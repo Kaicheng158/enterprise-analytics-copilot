@@ -1,0 +1,15 @@
+{
+  "freeze_version": "typed-result-reference-freeze-v1",
+  "target_stage": "PV2-05a.1",
+  "contract_version": "typed-result-ref-v1",
+  "resolution_version": "typed-result-resolution-v1",
+  "suite_sha256": "28edbc4b97aae777fc6431234c3a2b56ba27fb04e6f0e48afbb21b44ae37d85a",
+  "policy_sha256": "04f3bc3c2e599d3b92e097d501c47c259a2d755be9ad03ee81641bb97ddd79c4",
+  "contract_sha256": "3046bc882ad5810aa3184d8fa13dadfd2ab6750d53cc3d3930adde6c2a95ef8c",
+  "evaluator_sha256": "0f84c49471bb40be0b959277d2bb8fd037afb9adeecf6c575b21484dce88d053",
+  "schema_required_pass_rate": 1.0,
+  "hard_invariants_required_pass_rate": 1.0,
+  "core_completion_required_pass_rate": 1.0,
+  "semantic_quality_threshold": 0.85,
+  "paid_execution_authorized": false
+}

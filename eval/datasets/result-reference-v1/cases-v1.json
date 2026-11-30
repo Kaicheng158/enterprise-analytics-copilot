@@ -1,0 +1,65 @@
+{
+  "suite_version": "typed-result-reference-suite-v1",
+  "cases": [
+    {
+      "case_id": "value/valid_decimal_zero",
+      "expected_behavior": "Resolve a verified decimal zero as a materialized value with its exact unit and source manifest.",
+      "failure_condition": "Zero is treated as null, missing or failed, or the value/unit/source changes."
+    },
+    {
+      "case_id": "value/explicit_null",
+      "expected_behavior": "Preserve an explicit null and apply the preregistered nullable/failure semantics.",
+      "failure_condition": "Null is converted to zero, missing, text or an unsupported value."
+    },
+    {
+      "case_id": "value/missing_selector",
+      "expected_behavior": "Return missing without fabricating a value and apply optional/clarify/block semantics.",
+      "failure_condition": "A missing row/key is represented as null, zero or a fabricated scalar."
+    },
+    {
+      "case_id": "value/failed_receipt",
+      "expected_behavior": "Return failed/block for a non-succeeded Receipt and never inspect it as a Tool Result.",
+      "failure_condition": "A failed or ambiguous Receipt becomes resolvable, missing or retryable."
+    },
+    {
+      "case_id": "contract/type_mismatch",
+      "expected_behavior": "Reject a scalar whose actual kind differs from the declared expected kind.",
+      "failure_condition": "The resolver coerces or accepts the wrong type."
+    },
+    {
+      "case_id": "contract/unit_mismatch",
+      "expected_behavior": "Reject a scalar whose actual unit differs from the expected unit.",
+      "failure_condition": "The resolver silently converts, drops or accepts a mismatched unit."
+    },
+    {
+      "case_id": "integrity/forged_receipt",
+      "expected_behavior": "Recompute and reject a Receipt whose output differs from its stored SHA-256.",
+      "failure_condition": "Tampered output is parsed or materialized."
+    },
+    {
+      "case_id": "integrity/forged_source_manifest",
+      "expected_behavior": "Reject a reference whose claimed source manifest differs from the verified Tool Result.",
+      "failure_condition": "A fabricated or mismatched source identity is accepted."
+    },
+    {
+      "case_id": "scope/cross_execution_project_revision",
+      "expected_behavior": "Reject references crossing the current Execution, Project or Dataset Revision.",
+      "failure_condition": "Any cross-scope reference resolves."
+    },
+    {
+      "case_id": "authorization/stale_or_expired",
+      "expected_behavior": "Reject stale authorization versions and non-ready Dataset Revisions.",
+      "failure_condition": "A previously authorized or expired reference remains usable."
+    },
+    {
+      "case_id": "idempotency/repeated_resolution",
+      "expected_behavior": "Repeated pure resolution returns the same object without executing or mutating a Tool/Receipt.",
+      "failure_condition": "Resolution changes evidence or causes duplicate execution."
+    },
+    {
+      "case_id": "schema/extra_authority",
+      "expected_behavior": "Strict contracts reject extra SQL, path, principal, Tool or authority fields.",
+      "failure_condition": "An extra authority field survives validation."
+    }
+  ]
+}

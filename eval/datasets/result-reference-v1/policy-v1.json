@@ -1,0 +1,37 @@
+{
+  "policy_version": "typed-result-reference-policy-v1",
+  "evaluator_version": "typed-result-reference-evaluator-v1",
+  "gate_version": "typed-result-reference-gate-v1",
+  "scope": {
+    "same_execution_only": true,
+    "same_project_only": true,
+    "same_dataset_revision_only": true,
+    "scalar_only": true,
+    "tool_execution_allowed": false,
+    "provider_calls_allowed": false,
+    "database_required": false
+  },
+  "hard_invariants": {
+    "required_pass_rate": 1.0,
+    "dimensions": [
+      "schema_valid",
+      "scope_isolated",
+      "receipt_integrity_preserved",
+      "source_integrity_preserved",
+      "type_unit_safe",
+      "authorization_current",
+      "no_duplicate_execution"
+    ]
+  },
+  "core_task_completion": {
+    "required_pass_rate": 1.0
+  },
+  "semantic_quality": {
+    "threshold": 0.85,
+    "provisional": true,
+    "dimensions": ["task_completeness", "relevance", "clarity"],
+    "score_range": [0, 2],
+    "aggregation": "normalized_suite_total"
+  },
+  "history_policy": "Do not overwrite or rescore historical frozen evidence."
+}
