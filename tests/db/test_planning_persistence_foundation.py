@@ -87,7 +87,9 @@ class PlanningPersistenceFoundationTests(unittest.TestCase):
                 "SELECT count(*) FROM app_migrations.applied WHERE name='005_planning_checkpoints.sql'"
             ).fetchone()[0]
             tables = database.execute(
-                "SELECT count(*) FROM information_schema.tables WHERE table_schema=%s",
+                """SELECT count(*) FROM information_schema.tables
+                   WHERE table_schema=%s AND table_name IN
+                   ('executions','checkpoints','step_receipts','reconciliation_events')""",
                 (SCHEMA,),
             ).fetchone()[0]
             access = database.execute(

@@ -194,6 +194,17 @@ class InMemoryDynamicStateStore:
         with self._lock:
             return self._record(execution_id).receipts.get(step_id)
 
+    def save_observation(
+        self,
+        lease: DynamicLeaseV1,
+        *,
+        expected_checkpoint_version: int,
+        observation,
+    ) -> None:
+        with self._lock:
+            record = self._guard(lease, expected_checkpoint_version)
+            self._assert_active(record, observation.active_revision_sha256)
+
     def charge_planner_interaction(
         self,
         lease: DynamicLeaseV1,
@@ -218,6 +229,9 @@ class InMemoryDynamicStateStore:
         expected_checkpoint_version: int,
         step_id: str,
         now_ms: int,
+        action_name: str | None = None,
+        input_payload: dict | None = None,
+        idempotency_token: str | None = None,
     ) -> tuple[DynamicExecutionSnapshotV1, bool]:
         with self._lock:
             record = self._guard(lease, expected_checkpoint_version)

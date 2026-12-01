@@ -1,0 +1,23 @@
+{
+  "evidence_version":"dynamic-planning-persistence-local-evidence-v1",
+  "run_id":"pv2-05a3-local-2026-12-01",
+  "environment":"randomly named disposable PostgreSQL database; synthetic data only",
+  "provider_calls":0,
+  "gate_verdict":"PASS",
+  "hard_invariants":"9/9",
+  "core_completion":"9/9",
+  "semantic_quality_bps":10000,
+  "cases":[
+    {"case_id":"storage/migration_reuse","verdict":"PASS","evidence":"test_migration_reuses_runtime_tables_and_revokes_public_access"},
+    {"case_id":"flow/full_persistence","verdict":"PASS","evidence":"test_full_loop_persists_revisions_observations_checkpoints_receipts_and_budget"},
+    {"case_id":"recovery/fresh_process","verdict":"PASS","evidence":"test_checkpoint_is_readable_by_a_fresh_python_process"},
+    {"case_id":"recovery/no_replay","verdict":"PASS","evidence":"test_new_store_recovers_after_crash_without_replaying_succeeded_tool"},
+    {"case_id":"concurrency/cas_fencing","verdict":"PASS","evidence":"test_expired_takeover_fences_old_worker_and_cas_rejects_stale_version"},
+    {"case_id":"idempotency/concurrent","verdict":"PASS","evidence":"test_idempotency_survives_new_process_and_concurrent_submission"},
+    {"case_id":"authorization/revocation","verdict":"PASS","evidence":"test_revocation_is_persisted_as_terminal_and_prevents_publication"},
+    {"case_id":"budget/cumulative_restart","verdict":"PASS","evidence":"test_cumulative_budget_limit_cannot_reset_after_store_restart"},
+    {"case_id":"reconciliation/ambiguous_started_receipt","verdict":"PASS","evidence":"test_started_receipt_with_unknown_outcome_is_not_blindly_retried"}
+  ],
+  "regression":{"offline":"568/568 PASS","isolated_postgresql":"227/227 PASS","pv2_05a3_specialized":"12/12 PASS"},
+  "limitations":["local single-PostgreSQL acceptance only","Fake Planner only","no production migration or public API"]
+}

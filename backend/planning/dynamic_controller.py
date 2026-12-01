@@ -191,20 +191,27 @@ class BoundedDynamicPlanningController:
                 return self._stop(lease, revision_hash, "dynamic_authorization_changed")
 
             for step in revision.steps:
-                if self.state.receipt(execution_id, step.step_id) is not None:
-                    continue
+                existing_receipt = self.state.receipt(execution_id, step.step_id)
+                if existing_receipt is not None:
+                    if existing_receipt.status == "succeeded":
+                        continue
+                    return self._stop(lease, revision_hash, "dynamic_outcome_ambiguous")
                 if any(dep not in snapshot.completed_step_ids for dep in step.depends_on):
                     return self._stop(lease, revision_hash, "dynamic_dependency_incomplete")
                 try:
                     arguments = self._materialize(step, context)
                 except DynamicStateError as error:
                     return self._stop(lease, revision_hash, error.code)
+                step_token = sha256(f"{execution_id}:{step.step_id}".encode()).hexdigest()
                 snapshot, should_execute = self.state.start_step(
                     lease,
                     active_revision_sha256=revision_hash,
                     expected_checkpoint_version=snapshot.checkpoint_version,
                     step_id=step.step_id,
                     now_ms=self.clock_ms(),
+                    action_name=step.tool_name,
+                    input_payload=arguments,
+                    idempotency_token=step_token,
                 )
                 if not should_execute:
                     continue
@@ -225,7 +232,7 @@ class BoundedDynamicPlanningController:
                     execution_id=execution_id,
                     step_id=step.step_id,
                     action_name=step.tool_name,
-                    idempotency_token=sha256(f"{execution_id}:{step.step_id}".encode()).hexdigest(),
+                    idempotency_token=step_token,
                     input_sha256=canonical_json_sha256(arguments),
                     status="succeeded",
                     output=result.output,
@@ -259,6 +266,13 @@ class BoundedDynamicPlanningController:
                     ) for ref in references
                 ),
             )
+            save_observation = getattr(self.state, "save_observation", None)
+            if save_observation is not None:
+                save_observation(
+                    lease,
+                    expected_checkpoint_version=self.state.snapshot(execution_id).checkpoint_version,
+                    observation=observation,
+                )
             snapshot = self.state.charge_planner_interaction(
                 lease,
                 expected_checkpoint_version=self.state.snapshot(execution_id).checkpoint_version,

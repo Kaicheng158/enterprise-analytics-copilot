@@ -1,0 +1,12 @@
+{
+  "policy_version":"dynamic-planning-persistence-policy-v1",
+  "evaluator_version":"dynamic-persistence-evaluator-v1",
+  "gate_version":"dynamic-persistence-gate-v1",
+  "environment":"one-time isolated PostgreSQL database with synthetic data",
+  "provider_calls_allowed":false,
+  "public_api_allowed":false,
+  "hard_invariants":{"required_pass_rate":1.0,"dimensions":["schema_valid","durable_state_valid","cas_fencing_valid","receipt_integrity_valid","authorization_valid","budget_monotonic","no_duplicate_execution"]},
+  "core_completion":{"required_pass_rate":1.0},
+  "semantic_quality":{"threshold":0.85,"provisional":true,"dimensions":["task_completeness","relevance","clarity"],"range":[0,2]},
+  "history_policy":"PV2-05a.2 and earlier frozen assets and verdicts are immutable."
+}

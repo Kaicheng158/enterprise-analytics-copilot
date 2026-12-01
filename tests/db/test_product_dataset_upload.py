@@ -255,8 +255,9 @@ class ProductDatasetUploadDatabaseTests(unittest.TestCase):
                 "SELECT has_schema_privilege('public','product_facade','USAGE'),"
                 "has_table_privilege('public','product_facade.write_idempotency','SELECT')"
             ).fetchone()
-        self.assertEqual(applied[-1], "011_product_dataset_upload.sql")
-        self.assertEqual(len(applied), 11)
+        self.assertEqual(applied[10], "011_product_dataset_upload.sql")
+        self.assertEqual(applied[11], "012_dynamic_planning_runtime.sql")
+        self.assertEqual(len(applied), 12)
         self.assertEqual(privileges, (False, False))
 
     def test_named_project_creation_is_idempotent_and_conflict_safe(self):

@@ -1,0 +1,14 @@
+{
+  "suite_version":"dynamic-planning-persistence-suite-v1",
+  "cases":[
+    {"case_id":"storage/migration_reuse","expected":"Reuse executions, checkpoints and step_receipts; add only versioned revisions, observations and fencing.","failure":"A second runtime or public privilege is introduced."},
+    {"case_id":"flow/full_persistence","expected":"Persist two revisions, two observations, every checkpoint, two Receipts and cumulative budgets.","failure":"Any durable artifact or source binding is missing."},
+    {"case_id":"recovery/fresh_process","expected":"A fresh Python process reads the last succeeded Receipt and checkpoint after interruption.","failure":"State exists only in process memory."},
+    {"case_id":"recovery/no_replay","expected":"Expired-lease takeover resumes after the succeeded Receipt without repeating its Tool.","failure":"The completed Tool is executed twice."},
+    {"case_id":"concurrency/cas_fencing","expected":"Reject stale checkpoint versions and every old-worker write after fencing-token takeover.","failure":"A stale worker changes state or publishes."},
+    {"case_id":"idempotency/concurrent","expected":"HMAC-scoped duplicate and concurrent submissions resolve to one Execution.","failure":"Duplicate executions or cross-request reuse occurs."},
+    {"case_id":"authorization/revocation","expected":"Persist a terminal block and no result after current authorization is revoked.","failure":"Revoked work executes or publishes."},
+    {"case_id":"budget/cumulative_restart","expected":"All counters remain cumulative and limits still stop work after store/process recreation.","failure":"Restart or replan resets a counter or limit."},
+    {"case_id":"reconciliation/ambiguous_started_receipt","expected":"A started Receipt with unknown outcome blocks for reconciliation and is not blindly retried.","failure":"The Tool is automatically re-executed."}
+  ]
+}
