@@ -304,7 +304,10 @@ class DynamicWorkerRuntimeDatabaseTests(unittest.TestCase):
     def test_no_new_migration_and_history_remains_compatible(self):
         root = Path(__file__).resolve().parents[2]
         migrations = sorted(path.name for path in (root / "migrations").glob("*.sql"))
-        self.assertEqual(migrations[-1], "012_dynamic_planning_runtime.sql")
+        self.assertEqual(migrations[-2:], [
+            "012_dynamic_planning_runtime.sql",
+            "013_dynamic_planner_calls.sql",
+        ])
         controller = self.make_controller()
         submitted = self.submit(controller, "history-compatible")
         result = controller.run(

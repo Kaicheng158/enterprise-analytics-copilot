@@ -103,6 +103,15 @@ Phase 4 is complete for local engineering acceptance. Tool Calling remains defau
 - [ ] 5.7f Production Worker/API operations: deploy separate managed processes and add cancellation semantics, workload identity/RBAC, exported metrics/alerts, persistent non-disposable tasks, orphan cleanup and authorized operator reconciliation.
 - [ ] 5.8 Agent + RAG task type: reuse the existing `RagService`, retrieval security boundary and citation contract as a bounded evidence step; do not duplicate ingestion, retrieval, prompts or generation.
 
+### PV2-05a bounded dynamic planning
+
+- [x] PV2-05a.1 strict same-execution scalar Typed Result References and frozen local Gate.
+- [x] PV2-05a.2 bounded Fake Planner `Plan → Execute → Observe → Replan/Stop` loop with immutable revisions and cumulative limits.
+- [x] PV2-05a.3 PostgreSQL Plan revisions, Observations, Checkpoint/Receipt recovery, CAS/fencing and migration 012 in disposable databases.
+- [x] PV2-05a.4 default-off dynamic Worker Heartbeat/Lease integration for long Fake Planner and deterministic Tool work; stale publication and blind replay remain forbidden.
+- [x] PV2-05a.5 default-off durable Planner-call reservation, evidence and reconciliation ledger with migration 013, conservative cumulative budget and cross-module CAS/takeover acceptance.
+- [ ] PV2-05a.6 remains out of scope for this increment. Any real Planner transport, public product integration or production migration requires a new frozen preflight and explicit authorization.
+
 ## Independent Frontend / UI MVP track
 
 - [x] Phase 5.8a frontend refinement: Workspace v4.1 Login/Register, seven-entry bilingual shell, responsive layouts, token-aligned components and honest Demo boundaries are locally accepted. Final auth detail checks cover EN/中文 at 1440/768/390, keyboard password visibility, one Demo entry and no credential read/send/store. Figma native Auth synchronization and exact native-frame comparison remain pending and are not reported complete. See [visual review](phase5-8a-workspace-visual-qa.md), [alignment](phase5-8a-final-figma-alignment.md) and [auth acceptance](phase5-8a-auth-refinement-acceptance.md).

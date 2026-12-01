@@ -26,7 +26,7 @@ Only hashes and bounded, validated structured drafts are persisted. Raw prompts,
 
 `eval/datasets/dynamic-planner-calls-v1` pre-registers nine scenarios. Schema, identity, reservation-before-send, transaction atomicity, CAS/fencing, evidence integrity, no retry of ambiguous outcomes and authorization are hard invariants requiring 100%. Core completion requires 100%; provisional semantic quality requires at least 85%.
 
-Local evidence: 12 database/offline ledger tests and 3 Gate tests pass with zero provider calls. The full project regression is recorded at final integration.
+Local evidence: the isolated database/offline ledger tests and four Gate tests pass with zero provider calls. The final integrated regression additionally covers Heartbeat/Checkpoint races and takeover reconciliation without changing this frozen Gate.
 
 ## Learning Gate
 

@@ -23,6 +23,10 @@ from backend.planning.dynamic_planner_calls import (
     PlannerCallPersistenceSettings,
 )
 from backend.planning.dynamic_postgres_store import PostgresDynamicStateStore
+from backend.planning.dynamic_worker_runtime import (
+    DynamicWorkerRuntime,
+    DynamicWorkerSettingsV1,
+)
 from scripts.migrate import apply_migrations, connect_kwargs
 
 
@@ -321,6 +325,78 @@ print(json.dumps({'state':call.state,'input':call.reserved_input_tokens},sort_ke
             env=environment, check=True, capture_output=True, text=True, timeout=10,
         )
         self.assertEqual(json.loads(completed.stdout), {"input":100,"state":"reserved"})
+
+    def test_heartbeat_reconciles_planner_reservation_checkpoint_race(self):
+        """A Planner reservation may advance CAS between heartbeat read/write."""
+
+        worker = DynamicWorkerRuntime(
+            controller=object(),
+            store=self.runtime,
+            settings=DynamicWorkerSettingsV1(
+                enabled=True,
+                heartbeat_interval_ms=50,
+                operation_timeout_ms=1_000,
+            ),
+        )
+        original_renew = self.runtime.renew_lease
+        calls = 0
+
+        def reserve_then_renew(lease, *, expected_checkpoint_version):
+            nonlocal calls
+            calls += 1
+            if calls == 1:
+                self.reserve()
+            return original_renew(
+                lease,
+                expected_checkpoint_version=expected_checkpoint_version,
+            )
+
+        self.runtime.renew_lease = reserve_then_renew
+        renewed, counted = worker._heartbeat_with_one_cas_refresh(self.lease)
+        snapshot = self.runtime.snapshot(self.execution_id)
+        self.assertEqual(renewed, self.lease)
+        self.assertTrue(counted)
+        self.assertEqual(calls, 2)
+        self.assertEqual(snapshot.budget.planner_interactions, 2)
+        self.assertEqual(snapshot.budget.input_tokens, 100)
+        self.assertEqual(snapshot.budget.output_tokens, 50)
+        self.assertEqual(snapshot.budget.estimated_cost_microusd, 1000)
+
+    def test_takeover_and_reconciliation_preserve_reserved_budget(self):
+        reserved = self.reserve()
+        ambiguous = self.ledger.mark_call_ambiguous(
+            reserved.call_id,
+            safe_error_code="provider_outcome_unknown",
+            lease=self.lease,
+            expected_checkpoint_version=self.version(),
+        )
+        budget_before = self.runtime.snapshot(self.execution_id).budget
+        self.db_now += timedelta(seconds=6)
+        replacement = self.runtime.acquire_lease(
+            self.execution_id,
+            worker_id="worker-b",
+        )
+        with self.assertRaisesRegex(PlannerCallLedgerError, "planner_call_stale_fence"):
+            self.ledger.reconcile_call(
+                ambiguous.call_id,
+                decision="confirmed_completed_unusable",
+                evidence_sha256=HASH_A,
+                actor_id="service-reconciler",
+                lease=self.lease,
+                expected_checkpoint_version=self.version(),
+            )
+        reconciled = self.ledger.reconcile_call(
+            ambiguous.call_id,
+            decision="confirmed_completed_unusable",
+            evidence_sha256=HASH_A,
+            actor_id="service-reconciler",
+            lease=replacement,
+            expected_checkpoint_version=self.version(),
+        )
+        self.assertEqual(reconciled.state, "reconciled_unusable")
+        self.assertEqual(self.runtime.snapshot(self.execution_id).budget, budget_before)
+        with self.assertRaisesRegex(PlannerCallLedgerError, "planner_call_draft_unusable"):
+            self.ledger.usable_draft(reserved.call_id)
 
     def _call_ids(self):
         with self.connections() as connection:
