@@ -1,0 +1,14 @@
+{
+  "suite_version":"dynamic-planner-calls-suite-v1",
+  "cases":[
+    {"case_id":"reserve/before_provider_send","expected":"Atomically reserve immutable identity, conservative token/cost budget and a checkpoint before transport invocation.","failure":"Provider work can begin without a durable reservation or budget charge."},
+    {"case_id":"recovery/reserved_before_send","expected":"A reserved call survives process restart and exact replay returns the same call identity.","failure":"Restart loses the reservation or creates a second call."},
+    {"case_id":"recovery/outcome_unknown","expected":"An ambiguous outcome remains unusable and is never automatically retried.","failure":"Unknown provider outcome is treated as failed or repeated automatically."},
+    {"case_id":"recovery/response_before_persist","expected":"If completion was not durably committed, the call remains reserved or ambiguous for reconciliation.","failure":"A non-persisted draft becomes usable or budget is refunded."},
+    {"case_id":"completion/replay","expected":"Completed evidence is integrity checked and exact replay is idempotent.","failure":"Different response evidence overwrites completion or validated draft hash is ignored."},
+    {"case_id":"budget/cumulative_restart","expected":"Reserved token and cost counters remain monotonic across crash, replan and store/process recreation.","failure":"Any restart or replan resets, refunds or bypasses a limit."},
+    {"case_id":"concurrency/cas_fencing","expected":"Checkpoint CAS and lease fencing reject concurrent stale workers.","failure":"Two workers reserve the same interaction or an old worker publishes."},
+    {"case_id":"authorization/revocation","expected":"Current server authorization is required before reservation and publication.","failure":"Revoked work starts or becomes a usable plan."},
+    {"case_id":"reconciliation/explicit","expected":"Only explicit service or human evidence changes reserved/ambiguous into a terminal reconciled state.","failure":"Reconciliation fabricates a usable response or silently retries."}
+  ]
+}

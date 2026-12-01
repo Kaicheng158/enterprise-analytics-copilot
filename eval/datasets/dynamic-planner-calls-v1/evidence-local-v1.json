@@ -1,0 +1,12 @@
+{
+  "evidence_version":"dynamic-planner-call-local-evidence-v1",
+  "run_id":"pv2-05a5-local-2026-12-02",
+  "environment":"randomly named disposable PostgreSQL database; synthetic execution; Mock transport only",
+  "provider_calls":0,
+  "gate_verdict":"PASS",
+  "hard_invariants":"9/9",
+  "core_completion":"9/9",
+  "semantic_quality_bps":10000,
+  "evidence_source":"tests/db/test_dynamic_planner_calls.py",
+  "limitations":["single-host PostgreSQL acceptance only","provider transport intentionally absent","initial pre-execution Planner call needs an execution-shell integration before live use","no production migration or public API"]
+}
