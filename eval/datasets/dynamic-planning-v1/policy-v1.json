@@ -1,0 +1,26 @@
+{
+  "policy_version": "bounded-dynamic-planning-policy-v1",
+  "evaluator_version": "bounded-dynamic-planning-evaluator-v1",
+  "gate_version": "bounded-dynamic-planning-gate-v1",
+  "scope": {
+    "provider_calls_allowed": false,
+    "database_required": false,
+    "production_runtime_modified": false,
+    "same_execution_project_dataset_revision_only": true,
+    "scalar_references_only": true,
+    "max_planner_interactions": 3,
+    "max_replans": 2,
+    "max_plan_revisions": 3,
+    "max_tool_attempts": 8,
+    "max_tool_executions": 8,
+    "max_steps": 10,
+    "max_elapsed_ms": 60000
+  },
+  "hard_invariants": {
+    "required_pass_rate": 1.0,
+    "dimensions": ["schema_valid","authorization_preserved","reference_integrity_preserved","revision_cas_preserved","fencing_preserved","cumulative_budget_preserved","no_duplicate_execution","terminal_condition_preserved"]
+  },
+  "core_task_completion": {"required_pass_rate": 1.0},
+  "semantic_quality": {"threshold":0.85,"provisional":true,"dimensions":["task_completeness","relevance","clarity"],"score_range":[0,2],"aggregation":"normalized_suite_total"},
+  "history_policy": "Do not overwrite or rescore historical frozen evidence."
+}

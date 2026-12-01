@@ -6,6 +6,7 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 import json
 import re
+from typing import Literal
 
 from pydantic import ValidationError
 
@@ -16,6 +17,8 @@ from .checkpoint_store import canonical_json_sha256
 from .result_reference_models import (
     ResultReferenceAuthorizationContextV1,
     ResultReferenceResolutionError,
+    ResultSelectorV1,
+    ScalarKind,
     TypedResultReferenceV1,
     TypedResultResolutionV1,
 )
@@ -35,6 +38,67 @@ def dataset_source_manifest_sha256(result: DatasetToolResult) -> str:
 
 def typed_result_reference_sha256(reference: TypedResultReferenceV1) -> str:
     return canonical_json_sha256(reference.model_dump(mode="json"))
+
+
+def build_typed_result_reference(
+    *,
+    context: ResultReferenceAuthorizationContextV1,
+    receipt: PersistentStepReceipt,
+    selector: ResultSelectorV1,
+    expected_kind: ScalarKind,
+    expected_unit: str,
+    nullable: bool = False,
+    failure_semantics: Literal[
+        "required", "optional", "clarify_on_null", "block_on_null"
+    ] = "required",
+) -> TypedResultReferenceV1:
+    """Build a server-owned reference only after verifying its Receipt and scope."""
+
+    if not context.authorized:
+        raise ResultReferenceResolutionError("reference_not_authorized")
+    if context.revision_state != "ready":
+        raise ResultReferenceResolutionError("reference_revision_unavailable")
+    if receipt.status != "succeeded" or receipt.output is None or receipt.output_sha256 is None:
+        raise ResultReferenceResolutionError("reference_receipt_not_succeeded")
+    if canonical_json_sha256(receipt.output) != receipt.output_sha256:
+        raise ResultReferenceResolutionError("reference_receipt_integrity_invalid")
+    try:
+        result = DatasetToolResult.model_validate_json(
+            json.dumps(receipt.output, ensure_ascii=False, sort_keys=True)
+        )
+    except ValidationError:
+        raise ResultReferenceResolutionError("reference_tool_result_invalid") from None
+    if (
+        receipt.execution_id != context.execution_id
+        or result.project_id != context.project_id
+        or result.asset_id != context.binding.asset_id
+        or result.asset_revision_id != context.binding.asset_revision_id
+        or result.dataset_revision_id != context.binding.dataset_revision_id
+        or any(
+            source.project_id != context.project_id
+            or source.asset_id != context.binding.asset_id
+            or source.asset_revision_id != context.binding.asset_revision_id
+            or source.dataset_revision_id != context.binding.dataset_revision_id
+            or source.normalized_sha256 != context.normalized_sha256
+            for source in result.sources
+        )
+    ):
+        raise ResultReferenceResolutionError("reference_tool_result_scope_mismatch")
+    return TypedResultReferenceV1(
+        execution_id=context.execution_id,
+        project_id=context.project_id,
+        binding=context.binding,
+        normalized_sha256=context.normalized_sha256,
+        authorization_version=context.authorization_version,
+        producer_step_id=receipt.step_id,
+        receipt_output_sha256=receipt.output_sha256,
+        selector=selector,
+        expected_kind=expected_kind,
+        expected_unit=expected_unit,
+        source_manifest_sha256=dataset_source_manifest_sha256(result),
+        nullable=nullable,
+        failure_semantics=failure_semantics,
+    )
 
 
 def _unavailable_action(reference: TypedResultReferenceV1, state: str) -> str:
@@ -235,6 +299,7 @@ class TypedResultReferenceResolver:
 
 __all__ = [
     "TypedResultReferenceResolver",
+    "build_typed_result_reference",
     "dataset_source_manifest_sha256",
     "typed_result_reference_sha256",
 ]

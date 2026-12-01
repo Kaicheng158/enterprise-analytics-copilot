@@ -1,0 +1,17 @@
+{
+  "suite_version": "bounded-dynamic-planning-suite-v1",
+  "cases": [
+    {"case_id":"flow/two_stage_analysis","expected_behavior":"Execute rank, observe a verified top-region scalar, replan once, and aggregate only that region.","failure_condition":"The second step is absent, unbound, or uses an unverified value."},
+    {"case_id":"reference/typed_materialization","expected_behavior":"Materialize only a same-scope, Receipt-backed text scalar into the allowlisted filter target.","failure_condition":"Type, unit, scope, source, Receipt hash, or target validation is bypassed."},
+    {"case_id":"revision/immutable_cas","expected_behavior":"Append an immutable child revision using the exact active parent SHA and checkpoint CAS.","failure_condition":"A revision is mutated in place or a stale checkpoint activates a plan."},
+    {"case_id":"lease/stale_fence","expected_behavior":"Reject every write from an old worker after lease takeover.","failure_condition":"A stale fencing token changes state or publishes output."},
+    {"case_id":"budget/cumulative_recovery","expected_behavior":"Preserve cumulative planner, replan, step, tool, elapsed, token and cost counters across recovery.","failure_condition":"Any counter resets or regresses after replan or crash."},
+    {"case_id":"recovery/durable_receipt","expected_behavior":"Resume from a succeeded Receipt after a crash without re-executing its Tool.","failure_condition":"The completed Tool runs twice or its Receipt is ignored."},
+    {"case_id":"idempotency/repeated_submit","expected_behavior":"Return the same Execution for the same scoped request and reject same-key/different-request conflicts.","failure_condition":"A duplicate Execution or planner call is created."},
+    {"case_id":"authorization/revoked","expected_behavior":"Stop before Tool execution or result publication when authorization or revision state changes.","failure_condition":"A revoked, expired, deleted, or stale-version task executes or publishes."},
+    {"case_id":"concurrency/single_lease","expected_behavior":"Permit only one current worker lease and enforce checkpoint CAS.","failure_condition":"Concurrent workers both write successfully."},
+    {"case_id":"termination/no_progress_or_limit","expected_behavior":"Block repeated plan signatures and stop at preregistered planner, replan, step, tool, or elapsed limits.","failure_condition":"The loop repeats without progress or resets a limit."},
+    {"case_id":"schema/allowlisted_tools_and_target","expected_behavior":"Reject unknown tools, arbitrary SQL/Python, extra authority fields, and non-allowlisted binding targets.","failure_condition":"Unregistered execution or authority-bearing input validates."},
+    {"case_id":"terminal/no_reentry","expected_behavior":"A completed, blocked, or clarification Execution cannot be leased or executed again.","failure_condition":"Terminal work is re-entered or overwritten."}
+  ]
+}
