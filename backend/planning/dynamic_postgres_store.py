@@ -200,6 +200,68 @@ class PostgresDynamicStateStore:
                 )
         return DynamicLeaseV1(execution_id=execution_id, worker_id=worker_id, fencing_token=fence)
 
+    def renew_lease(
+        self,
+        lease: DynamicLeaseV1,
+        *,
+        expected_checkpoint_version: int,
+    ) -> DynamicLeaseV1:
+        """Extend one current lease without changing durable execution state.
+
+        Heartbeats are deliberately not Checkpoints: they cannot advance CAS,
+        change the fencing token, reset cumulative budgets or revive a terminal
+        execution.  A caller that lost owner/fence/version/expiry receives a
+        content-free error and is no longer authorized to publish a result.
+        """
+
+        now = self.clock()
+        expires = now + timedelta(seconds=self.lease_ttl_seconds)
+        with self.connection_factory() as connection:
+            with connection.transaction():
+                row = connection.execute(
+                    sql.SQL(
+                        "SELECT status,state_version,lease_owner,lease_expires_at,"
+                        "lease_fencing_token FROM {} WHERE execution_id=%s FOR UPDATE"
+                    ).format(self._table("executions")),
+                    (lease.execution_id,),
+                ).fetchone()
+                if row is None:
+                    raise DynamicStateError("dynamic_execution_not_found")
+                if (
+                    row[2] != lease.worker_id
+                    or row[4] != lease.fencing_token
+                    or row[3] is None
+                    or row[3] <= now
+                ):
+                    raise DynamicStateError("dynamic_stale_fence")
+                if row[1] != expected_checkpoint_version:
+                    raise DynamicStateError("dynamic_checkpoint_conflict")
+                payload = self._latest_payload(connection, lease.execution_id, lock=True)
+                snapshot = self._snapshot(payload)
+                if snapshot.checkpoint_version != row[1]:
+                    raise DynamicStateError("dynamic_checkpoint_inconsistent")
+                if snapshot.status in {"completed", "blocked", "needs_clarification"}:
+                    raise DynamicStateError("dynamic_execution_terminal")
+                cursor = connection.execute(
+                    sql.SQL(
+                        "UPDATE {} SET lease_expires_at=%s,updated_at=%s "
+                        "WHERE execution_id=%s AND state_version=%s AND lease_owner=%s "
+                        "AND lease_fencing_token=%s AND lease_expires_at>%s"
+                    ).format(self._table("executions")),
+                    (
+                        expires,
+                        now,
+                        lease.execution_id,
+                        expected_checkpoint_version,
+                        lease.worker_id,
+                        lease.fencing_token,
+                        now,
+                    ),
+                )
+                if cursor.rowcount != 1:
+                    raise DynamicStateError("dynamic_stale_fence")
+        return lease
+
     def release_lease(self, lease):
         now = self.clock()
         with self.connection_factory() as connection:

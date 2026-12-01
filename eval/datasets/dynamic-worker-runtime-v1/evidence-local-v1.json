@@ -1,0 +1,15 @@
+{
+  "evidence_version": "dynamic-worker-runtime-local-evidence-v1",
+  "scope": "synthetic isolated PostgreSQL and Fake Planner only",
+  "cases_total": 8,
+  "verdict": "PASS",
+  "limitations": [
+    "No paid or remote model call was executed.",
+    "No public route or production feature was enabled.",
+    "Process kill is simulated through lease loss and worker interruption; OS-level termination cannot run cleanup and relies on expiry/fencing."
+  ],
+  "evidence_refs": [
+    "tests/db/test_dynamic_worker_runtime.py",
+    "tests/test_dynamic_worker_runtime.py"
+  ]
+}

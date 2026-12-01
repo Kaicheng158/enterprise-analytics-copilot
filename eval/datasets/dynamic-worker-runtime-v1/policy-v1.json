@@ -1,0 +1,19 @@
+{
+  "policy_version": "dynamic-worker-runtime-policy-v1",
+  "hard_invariants": [
+    "schema_valid",
+    "lease_owner_valid",
+    "fencing_valid",
+    "checkpoint_cas_valid",
+    "no_stale_publication",
+    "cumulative_budget_preserved",
+    "authorization_preserved",
+    "recovery_safe"
+  ],
+  "core_completion_required": true,
+  "semantic_quality_dimensions": ["task_completeness", "relevance", "clarity"],
+  "semantic_quality_threshold": 0.85,
+  "hard_invariants_threshold": 1.0,
+  "core_completion_threshold": 1.0,
+  "paid_execution_authorized": false
+}

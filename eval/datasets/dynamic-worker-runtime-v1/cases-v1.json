@@ -1,0 +1,13 @@
+{
+  "suite_version": "dynamic-worker-runtime-suite-v1",
+  "cases": [
+    {"case_id": "heartbeat/long_tool", "expected": "lease remains current throughout a long deterministic tool call"},
+    {"case_id": "heartbeat/long_planner", "expected": "lease remains current throughout a long Fake Planner call"},
+    {"case_id": "heartbeat/failure_safe_stop", "expected": "heartbeat failure stops publication and leaves ambiguous work for reconciliation"},
+    {"case_id": "lease/cas_refresh", "expected": "one concurrent checkpoint CAS change is refreshed without resetting state"},
+    {"case_id": "lease/expired_takeover", "expected": "takeover increments fencing and rejects the old worker"},
+    {"case_id": "worker/graceful_stop", "expected": "shutdown releases authority before returning"},
+    {"case_id": "concurrency/live_lease", "expected": "another worker cannot take a live heartbeated lease"},
+    {"case_id": "compat/history", "expected": "legacy controller behavior and migrations remain unchanged"}
+  ]
+}
