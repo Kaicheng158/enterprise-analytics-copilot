@@ -30,6 +30,8 @@ PV2-05a.4/05a.5 extend the default-off durable dynamic-planning prototype with t
 
 ## Start
 
+PV2-05a.6 adds the **default-off Dynamic DeepSeek Planner Mock integration**: an immutable pre-Plan Execution Shell, initial/replan Ledger reservations, server compilation through the existing Validator, and the existing heartbeat Worker/Tool/Receipt/Checkpoint loop. The independent 22-case Mock Gate and 272 isolated PostgreSQL regressions passed with zero paid calls. This validates local protocol and recovery behavior, not live model quality or production readiness. See [design, evidence, limits and learning gate](docs/pv2-05a6-dynamic-deepseek-mock.md).
+
 Start Docker Desktop. From the repository root, create a local `.env` with your own password:
 
 ```text

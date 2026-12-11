@@ -1,0 +1,14 @@
+{
+  "version": "dynamic-deepseek-mock-freeze-v1",
+  "files": {
+    "backend/planning/dynamic_deepseek_contracts.py": "a8c545eb9d9bfe9354f3aaaae12b32f74b531438ec226a59143983181c348a2e",
+    "backend/planning/dynamic_mock_controller.py": "26243839ccb3da0d8fa47f76e024b116bb5cca355adfe5a359e6402ac5b725be",
+    "backend/planning/dynamic_mock_planner.py": "994ccaf9d9ee886b676b778eaf3d3b9c422f9a657e7b0755425ca4ba123ec741",
+    "backend/planning/dynamic_mock_store.py": "40ffd57c0bfa9c963c6d7167340e937e9bf58103dd8beb95f3088dca8500b341",
+    "backend/planning/dynamic_controller.py": "5a416835b45a1501682b27ba50a44ac1324f765f2353bfd0f9d5d242756316ba",
+    "migrations/014_dynamic_execution_shell.sql": "de802fe35de5ffc84d4bf8287133ed2621b5e2143174bb129db02f1b840756cc",
+    "tests/db/test_dynamic_mock_integration.py": "9e06509b2ae7985553883a77bef352836d6c3a3a1254aabb169bc2c6d21bee36",
+    "scripts/verify_dynamic_mock.py": "1bb79de82eb5a44683fc245bfd4a8965382a49145ca3384ff0f76aefb74b724b",
+    "eval/datasets/dynamic-deepseek-mock-v1/policy.json": "336f2f146300d7bdab879444201f5ac8e9d969c1212236f8823d29cf39ea6a2d"
+  }
+}

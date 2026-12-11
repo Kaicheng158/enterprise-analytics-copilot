@@ -136,7 +136,8 @@ class DynamicPlannerCallDatabaseTests(unittest.TestCase):
                 "has_table_privilege('public','agent_runtime.dynamic_planner_call_reconciliations','SELECT')"
             ).fetchone()
         names = [row[0] for row in applied]
-        self.assertEqual(names[-2:], ["012_dynamic_planning_runtime.sql", "013_dynamic_planner_calls.sql"])
+        self.assertEqual(names[11:13], ["012_dynamic_planning_runtime.sql", "013_dynamic_planner_calls.sql"])
+        self.assertEqual(names[13:], ["014_dynamic_execution_shell.sql"])
         self.assertEqual(privileges, (False, False))
 
     def test_reservation_is_atomic_with_checkpoint_and_cumulative_budget(self):

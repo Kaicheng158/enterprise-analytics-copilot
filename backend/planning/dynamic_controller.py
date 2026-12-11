@@ -279,6 +279,8 @@ class BoundedDynamicPlanningController:
                 now_ms=self.clock_ms(),
             )
             decision = self.planner.decide(question=question, revision=revision, observation=observation, references=references)
+            # A durable Planner may atomically reserve/settle a call Checkpoint.
+            snapshot = self.state.snapshot(execution_id)
             if not self._authorization_is_current(self._current_context(execution_id, revision), revision):
                 return self._stop(lease, revision_hash, "dynamic_authorization_changed", snapshot.checkpoint_version)
             if decision.action == "continue":

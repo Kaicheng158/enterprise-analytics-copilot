@@ -258,7 +258,8 @@ class ProductDatasetUploadDatabaseTests(unittest.TestCase):
         self.assertEqual(applied[10], "011_product_dataset_upload.sql")
         self.assertEqual(applied[11], "012_dynamic_planning_runtime.sql")
         self.assertEqual(applied[12], "013_dynamic_planner_calls.sql")
-        self.assertEqual(len(applied), 13)
+        self.assertEqual(applied[13], "014_dynamic_execution_shell.sql")
+        self.assertEqual(len(applied), 14)
         self.assertEqual(privileges, (False, False))
 
     def test_named_project_creation_is_idempotent_and_conflict_safe(self):

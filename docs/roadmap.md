@@ -158,3 +158,5 @@ PV2-04e 已建立默认关闭的可信结果合成基础：只消费 completed D
 PV2-04f 建立独立于开发验收的 15-case 端到端评估：Session→Project→Revision→Planner/Validator→Durable Runtime→Tool/Receipt→Synthesis→Chart/Report→Result Validator。覆盖两个数据结构、幂等、崩溃恢复、越权/撤权/过期/损坏、错误 Planner 意图及 Receipt/报告篡改。独立测试发现并最小修复 Receipt 完整性异常未被 Synthesis 安全封装的问题，未修改 Gate 或历史证据。全量回归 537/537 offline、197/197 disposable PostgreSQL 通过。新付费调用为 0，04d.4 DeepSeek 仅作冻结历史引用，Synthesizer 仍为 Fake。详见 [PV2-04f 评估](pv2-04f-integration-evaluation.md)。
 
 编号边界：历史 **Phase 5.4a–c** 指固定销售 Planner 的受控规划与验收；**PV2-04d.1–d.3** 指 Document-first Dataset Planner/Tool Contract 路线。两者共享底层 Runtime，但不是同一阶段，也不得互换编号。
+
+PV2-05a.6 已完成本地 Dynamic DeepSeek Planner Mock 接线：Initial/Replan Draft 经服务端编译及既有 Validator，首次调用通过 revision-zero Execution Shell 纳入持久化 Ledger，复用 Heartbeat、Lease/CAS/Fencing、Tool/Receipt/Checkpoint 和累计预算。22-case 独立 Mock Gate PASS，完整隔离 PostgreSQL 272/272 通过；真实模型调用为 0。历史冻结资产不变，新增 migration 014 仅在一次性数据库验证。PV2-05a.7 尚未开始，真实模型质量、费率及稳定性须独立预注册并另行授权。详见 [PV2-05a.6](pv2-05a6-dynamic-deepseek-mock.md)。

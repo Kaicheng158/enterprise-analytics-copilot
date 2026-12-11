@@ -1,0 +1,27 @@
+{
+  "version": "dynamic-deepseek-mock-gate-v1",
+  "hard_invariants_threshold": 1.0,
+  "schema_threshold": 1.0,
+  "core_completion_threshold": 1.0,
+  "semantic_quality_threshold": 0.85,
+  "semantic_scope": "Deterministic fixture task completion and result-reference relevance, scored only on complete_chain. No live-model quality or stability claim. Other safety cases are N/A for semantic quality.",
+  "criteria": {
+    "schema": "All expected Drafts, checkpoints and receipts validate; intentional invalid cases are rejected.",
+    "hard": "Every bound test passes without skip/error; reservation before transport, authorization, fencing, no unknown retry, no duplicate execution and immutable evidence hold.",
+    "core": "All registered scenarios execute their assertions; complete_chain completes two tools and three Mock interactions with the expected 240.00 result.",
+    "quality": "Complete chain: task completeness=2 only if the expected numeric result, receipt count and interaction count match; relevance=2 only if the aggregate consumes the verified North result. Failure is 0. Clarity=N/A for structured Mock planning."
+  },
+  "paid_calls_authorized": false,
+  "cases": [
+    "complete_chain", "initial_clarification", "illegal_tool_and_injection",
+    "invalid_field", "invalid_reference", "unknown_response_is_not_retried",
+    "crash_completed_draft_replay", "replan_crash_reuses_draft_and_receipt",
+    "concurrent_idempotent_submission", "revocation_before_and_after_provider",
+    "budget_exhaustion_before_transport", "old_worker_fenced_after_takeover",
+    "heartbeat_during_initial_http", "cross_process_checkpoint_and_ledger_read",
+    "stale_cas_rejected", "crash_after_send_keeps_reservation",
+    "concurrent_workers_send_once", "activation_transaction_rolls_back",
+    "tampered_draft_is_not_replayed", "result_reference_unit_mismatch",
+    "no_progress_loop_is_rejected", "invalid_json_and_truncation_stop_before_tools"
+  ]
+}

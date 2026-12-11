@@ -1,5 +1,7 @@
 # Architecture
 
+PV2-05a.6 adds a revision-zero, non-executable Execution Shell and a versioned Mock DeepSeek Draft/compiler adapter to the existing durable dynamic loop. Migration 014 extends the existing revision/Planner-call tables; the initial call and replans share the same cumulative Ledger, Lease/CAS/fencing and Worker heartbeat. Completed Drafts replay without a provider retry; unknown outcomes remain explicit-reconciliation bound. No second Runtime or public entry is introduced. See [the integrated contract and acceptance](pv2-05a6-dynamic-deepseek-mock.md).
+
 Browser -> 127.0.0.1:8765 -> API container port 8000 (Uvicorn/FastAPI) -> postgres:5432 (PostgreSQL container).
 
 - GET /health checks API responsiveness.
