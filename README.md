@@ -324,3 +324,9 @@ Phase 5.8b adds `backend.workspace_bridge_app:app`, an independent default-off l
 The browser prevents duplicate submits, preserves the exact request/idempotency key before POST, safely resumes an unknown response or known task after refresh, ignores stale state versions, stops bounded polling at terminal state or safety limit, retains the last trusted state on network loss and renders only validated result/source fields. Tasks shows only the current browser-session task because no authorized list endpoint exists. Visualizations explicitly identifies the short verified comparison and does not claim a full report.
 
 Final local verification passed **414 offline tests**, **110 isolated database tests**, **14 frontend unit tests**, browser/i18n/responsive/accessibility/auth/visual suites and a real Chrome → localhost Bridge → disposable PostgreSQL smoke. The smoke reached 3/3 steps, exposed `analytics.sales_orders` and `synthetic-sales-db-v1`, sent no internal key, created no task on locale switch and removed its disposable database at shutdown. All related flags remain false in `.env.example`; no paid model or Figma call was used. See the [Phase 5.8b design and acceptance](docs/phase5-8b-workspace-agent-integration.md).
+
+PV2-05a.7：默认关闭的 Dynamic DeepSeek 网络 Adapter 已完成 Mock 端到端验收，复用现有 Runtime、Ledger 和冻结 Prompt；独立 Gate 29/29 PASS，真实付费调用为 0。受控 live 入口要求单独授权、费率预检与 synthetic harness；Mock 不等于真实模型能力，生产仍 Hold。详见 [PV2-05a.7](docs/pv2-05a7-dynamic-deepseek-adapter.md)。
+
+PV2-05a.7 最终提交状态：**BLOCKED / 未提交**。全量数据库回归出现既有 Worker 终态交接竞态，新增候选尚未可靠消除此窗口；独立 Mock Gate PASS 不覆盖该失败。详见 [阻断审查](docs/pv2-05a7-final-review-blocker.md)。
+
+2026-12-12 · PV2-05a.7 最终本地验收 **PASS**：verified-terminal Worker 在续租失败后及最终返回时核验 Execution/Checkpoint/Receipt/fencing，兼容入口已委托给同一实现；旧失败及候选源码按 SHA 归档，未重判历史。588/588 offline、348/348 隔离 PostgreSQL、38/38 Adapter Gate 通过。默认关闭、付费调用为 0；真实 Smoke 仍待独立授权与预检。详见 [最终修复与验收](docs/pv2-05a7-verified-terminal-acceptance.md)。

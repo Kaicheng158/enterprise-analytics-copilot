@@ -160,3 +160,9 @@ PV2-04f 建立独立于开发验收的 15-case 端到端评估：Session→Proje
 编号边界：历史 **Phase 5.4a–c** 指固定销售 Planner 的受控规划与验收；**PV2-04d.1–d.3** 指 Document-first Dataset Planner/Tool Contract 路线。两者共享底层 Runtime，但不是同一阶段，也不得互换编号。
 
 PV2-05a.6 已完成本地 Dynamic DeepSeek Planner Mock 接线：Initial/Replan Draft 经服务端编译及既有 Validator，首次调用通过 revision-zero Execution Shell 纳入持久化 Ledger，复用 Heartbeat、Lease/CAS/Fencing、Tool/Receipt/Checkpoint 和累计预算。22-case 独立 Mock Gate PASS，完整隔离 PostgreSQL 272/272 通过；真实模型调用为 0。历史冻结资产不变，新增 migration 014 仅在一次性数据库验证。PV2-05a.7 尚未开始，真实模型质量、费率及稳定性须独立预注册并另行授权。详见 [PV2-05a.6](pv2-05a6-dynamic-deepseek-mock.md)。
+
+PV2-05a.7：默认关闭的 Dynamic DeepSeek 网络 Adapter 已完成 Mock 端到端验收，复用现有 Runtime、Ledger 和冻结 Prompt；独立 Gate 29/29 PASS，真实付费调用为 0。受控 live 入口要求单独授权、费率预检与 synthetic harness；Mock 不等于真实模型能力，生产仍 Hold。详见 [PV2-05a.7](pv2-05a7-dynamic-deepseek-adapter.md)。
+
+PV2-05a.7 最终提交状态：**BLOCKED / 未提交**。全量数据库回归出现既有 Worker 终态交接竞态，新增候选尚未可靠消除此窗口；独立 Mock Gate PASS 不覆盖该失败。详见 [阻断审查](pv2-05a7-final-review-blocker.md)。
+
+2026-12-12 · PV2-05a.7 最终本地验收 **PASS**：verified-terminal Worker 在续租失败后及最终返回时核验 Execution/Checkpoint/Receipt/fencing，兼容入口已委托给同一实现；旧失败及候选源码按 SHA 归档，未重判历史。588/588 offline、348/348 隔离 PostgreSQL、38/38 Adapter Gate 通过。默认关闭、付费调用为 0；真实 Smoke 仍待独立授权与预检。详见 [最终修复与验收](pv2-05a7-verified-terminal-acceptance.md)。

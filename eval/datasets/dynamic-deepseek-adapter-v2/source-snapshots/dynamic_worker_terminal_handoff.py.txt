@@ -1,0 +1,16 @@
+"""Additive terminal handoff fix; the frozen Worker v1 remains unchanged."""
+from .dynamic_worker_runtime import DynamicWorkerRuntime
+
+
+class TerminalAwareDynamicWorker(DynamicWorkerRuntime):
+    def _heartbeat_with_one_cas_refresh(self, lease):
+        snapshot = self.store.snapshot(lease.execution_id)
+        if (snapshot.status in {'completed', 'blocked', 'needs_clarification'}
+                and snapshot.lease_owner is None
+                and snapshot.fencing_token == lease.fencing_token):
+            # This fence committed a terminal Checkpoint and relinquished its
+            # lease. No renewal or write is allowed. The existing bounded loop
+            # still waits for its controller result, stop, or deadline; it does
+            # not report success merely because a database row is terminal.
+            return lease, False
+        return super()._heartbeat_with_one_cas_refresh(lease)

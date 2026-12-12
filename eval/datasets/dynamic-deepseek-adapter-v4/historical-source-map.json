@@ -1,0 +1,6 @@
+{
+  "reason": "Preserve rejected pre-read Worker source for immutable historical v2/v3 manifests; current compatibility entry delegates to verified implementation.",
+  "overrides": {
+    "backend/planning/dynamic_worker_terminal_handoff.py": "eval/datasets/dynamic-deepseek-adapter-v2/source-snapshots/dynamic_worker_terminal_handoff.py.txt"
+  }
+}

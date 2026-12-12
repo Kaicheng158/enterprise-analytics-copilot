@@ -1,0 +1,24 @@
+{
+  "version": "dynamic-deepseek-adapter-freeze-v2",
+  "files": {
+    "backend/planning/dynamic_controller.py": "5a416835b45a1501682b27ba50a44ac1324f765f2353bfd0f9d5d242756316ba",
+    "backend/planning/dynamic_deepseek_adapter.py": "b2b0feb3531a370305dfa0b70ac2783c495194bd358e38217b33ad186845a20a",
+    "backend/planning/dynamic_deepseek_contracts.py": "a8c545eb9d9bfe9354f3aaaae12b32f74b531438ec226a59143983181c348a2e",
+    "backend/planning/dynamic_mock_controller.py": "26243839ccb3da0d8fa47f76e024b116bb5cca355adfe5a359e6402ac5b725be",
+    "backend/planning/dynamic_mock_planner.py": "994ccaf9d9ee886b676b778eaf3d3b9c422f9a657e7b0755425ca4ba123ec741",
+    "backend/planning/dynamic_mock_store.py": "40ffd57c0bfa9c963c6d7167340e937e9bf58103dd8beb95f3088dca8500b341",
+    "backend/planning/dynamic_worker_terminal_handoff.py": "d134f0f39fe014e1fe190841d9c6f48243c09612bcc82cda4300d7846f5b798b",
+    "eval/datasets/dynamic-deepseek-adapter-v1/live-smoke-plan.json": "823e6cd28c9e5461f07ee8bee6aaa1d8c512b4ef1d47c0caf4f063426b5c3c4a",
+    "eval/datasets/dynamic-deepseek-adapter-v1/policy.json": "3600ee13fa053759ab98434eaabdf13dffa830f8f18bb42d01217c2a1716a3ae",
+    "eval/datasets/dynamic-deepseek-adapter-v2/policy.json": "bab88469d1794dddb86cd4390f9d156a6794ff3604219d54723a474101decf76",
+    "eval/datasets/dynamic-deepseek-mock-v1/policy.json": "336f2f146300d7bdab879444201f5ac8e9d969c1212236f8823d29cf39ea6a2d",
+    "migrations/014_dynamic_execution_shell.sql": "de802fe35de5ffc84d4bf8287133ed2621b5e2143174bb129db02f1b840756cc",
+    "scripts/verify_dynamic_adapter.py": "cdce8970d76ca889c08a8ee7566cb0a5c3e39cccca16786e0f6e39037e7d7055",
+    "scripts/verify_dynamic_adapter_v2.py": "b08cc78ff04c516f5c387ffcb7a2fd3d325a8a83a80e99ddfa989e35fdc9476b",
+    "scripts/verify_dynamic_mock.py": "1bb79de82eb5a44683fc245bfd4a8965382a49145ca3384ff0f76aefb74b724b",
+    "tests/db/test_dynamic_adapter_handoff.py": "1a7d0c2adae03a8a3b357920ef514bc702d2dbaa5bdf5c09096f3f229759d374",
+    "tests/db/test_dynamic_adapter_integration.py": "d678a9ecfb23ea0a8b66151a3f2d63e7b9d72a614e79e330e8d677763cee3e48",
+    "tests/db/test_dynamic_mock_integration.py": "9e06509b2ae7985553883a77bef352836d6c3a3a1254aabb169bc2c6d21bee36",
+    "tests/test_dynamic_deepseek_adapter.py": "6ec4fcbbf150123ca9493c8e0a8ee3576ab284675a9d7c1784392e15de8ae832"
+  }
+}
