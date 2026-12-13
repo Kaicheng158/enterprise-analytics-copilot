@@ -222,3 +222,6 @@ PV2-05a.7：默认关闭的 Dynamic DeepSeek 网络 Adapter 已完成 Mock 端�
 PV2-05a.7 最终提交状态：**BLOCKED / 未提交**。全量数据库回归出现既有 Worker 终态交接竞态，新增候选尚未可靠消除此窗口；独立 Mock Gate PASS 不覆盖该失败。详见 [阻断审查](pv2-05a7-final-review-blocker.md)。
 
 2026-12-12 · PV2-05a.7 最终本地验收 **PASS**：verified-terminal Worker 在续租失败后及最终返回时核验 Execution/Checkpoint/Receipt/fencing，兼容入口已委托给同一实现；旧失败及候选源码按 SHA 归档，未重判历史。588/588 offline、348/348 隔离 PostgreSQL、38/38 Adapter Gate 通过。默认关闭、付费调用为 0；真实 Smoke 仍待独立授权与预检。详见 [最终修复与验收](pv2-05a7-verified-terminal-acceptance.md)。
+
+
+2026-12-12 · **PV2-05a.8 免费验收准备**：三个既定 synthetic 场景已接入真实确定性 Dataset Tools、独立 Draft 语义评审 v2，以及共享预算/SHA/恢复保护的本地 Harness。59/59 免费 Gate PASS；真实 DeepSeek 调用仍为 0，所有生产开关保持默认关闭。下一步仅在单独授权后执行一轮三例、最多 5 次调用、零重试、USD 0.03 硬上限的有限 Smoke Test。旧预检阻断与 v1 证据保留；当前 READY 不代表模型能力或生产发布。详见 [当前准备、验收和边界](pv2-05a8-dynamic-live-readiness.md)。

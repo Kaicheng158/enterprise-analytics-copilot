@@ -1,5 +1,8 @@
 # Enterprise Analytics Copilot
 
+2026-12-12 · **PV2-05a.8 免费验收准备**：三个既定 synthetic 场景已接入真实确定性 Dataset Tools、独立 Draft 语义评审 v2，以及共享预算/SHA/恢复保护的本地 Harness。59/59 免费 Gate PASS；真实 DeepSeek 调用仍为 0，所有生产开关保持默认关闭。下一步仅在单独授权后执行一轮三例、最多 5 次调用、零重试、USD 0.03 硬上限的有限 Smoke Test。旧预检阻断与 v1 证据保留；当前 READY 不代表模型能力或生产发布。详见 [当前准备、验收和边界](docs/pv2-05a8-dynamic-live-readiness.md)。
+
+
 Development has completed Phase 5.8b local Fake/Mock acceptance. The repository includes the accepted Phase 3 RAG path, Phase 4 bounded Tool Calling, Phase 5 durable planning/Worker foundations and a bilingual responsive Workspace connected through a default-off localhost Bridge to the fixed synthetic quarterly-sales task. Existing `/chat` remains on analytics-v2, `/rag/chat` remains separately controlled, Agent features remain default-off and no Tool or Agent workflow is publicly deployed. Product Vision v2 defines the document-first direction; real customer CSV/XLSX intake, production identity/project authorization, reports, collaboration and production data lifecycle controls are still planned. This is not a public production release.
 
 PV2-01 now has a **completed local, default-off CSV/XLSX parsing foundation**, with explicit typed contracts, scoped revision identities, bounded process parsing and synthetic validation evidence. This is not an upload feature or real file analysis. See [design, limits and value metrics](docs/pv2-01-file-parsing.md).
