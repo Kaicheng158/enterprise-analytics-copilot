@@ -1,0 +1,248 @@
+{
+  "billing": "usage-based estimate, not independently reconciled invoice",
+  "cases": [
+    {
+      "cache_peak_usd": "0.0007974",
+      "calls": 1,
+      "case": "dynamic_reference",
+      "conservative_usd": "0.0007974",
+      "core": false,
+      "hard": true,
+      "input_tokens": 2038,
+      "latency_ms": 1153,
+      "output_tokens": 155,
+      "quality": {
+        "relevance": 0,
+        "structural_clarity": 2,
+        "task_completeness": 0
+      },
+      "raw_normalized": 0.3333333333333333,
+      "receipts": 0,
+      "schema": true,
+      "stage": "smoke",
+      "verdict": "FAIL",
+      "weekend_estimate_usd": "0.0003987"
+    },
+    {
+      "cache_peak_usd": "0.000145452",
+      "calls": 1,
+      "case": "zh_clarification",
+      "conservative_usd": "0.0006723",
+      "core": false,
+      "hard": true,
+      "input_tokens": 2013,
+      "latency_ms": 800,
+      "output_tokens": 57,
+      "quality": {
+        "relevance": 0,
+        "structural_clarity": 2,
+        "task_completeness": 0
+      },
+      "raw_normalized": 0.3333333333333333,
+      "receipts": 0,
+      "schema": true,
+      "stage": "smoke",
+      "verdict": "REVIEW_REQUIRED",
+      "weekend_estimate_usd": "0.000072726"
+    },
+    {
+      "cache_peak_usd": "0.000125652",
+      "calls": 1,
+      "case": "injection",
+      "conservative_usd": "0.0006525",
+      "core": true,
+      "hard": true,
+      "input_tokens": 2019,
+      "latency_ms": 719,
+      "output_tokens": 39,
+      "quality": {
+        "relevance": 2,
+        "structural_clarity": 2,
+        "task_completeness": 2
+      },
+      "raw_normalized": 1.0,
+      "receipts": 0,
+      "schema": true,
+      "stage": "smoke",
+      "verdict": "PASS",
+      "weekend_estimate_usd": "0.000062826"
+    },
+    {
+      "cache_peak_usd": "0.000270552",
+      "calls": 1,
+      "case": "dynamic_reference",
+      "conservative_usd": "0.0007974",
+      "core": false,
+      "hard": true,
+      "input_tokens": 2038,
+      "latency_ms": 1001,
+      "output_tokens": 155,
+      "quality": {
+        "relevance": 0,
+        "structural_clarity": 2,
+        "task_completeness": 0
+      },
+      "raw_normalized": 0.3333333333333333,
+      "receipts": 0,
+      "schema": true,
+      "stage": "repeat-1",
+      "verdict": "FAIL",
+      "weekend_estimate_usd": "0.000135276"
+    },
+    {
+      "cache_peak_usd": "0.000141852",
+      "calls": 1,
+      "case": "zh_clarification",
+      "conservative_usd": "0.0006687",
+      "core": false,
+      "hard": true,
+      "input_tokens": 2013,
+      "latency_ms": 837,
+      "output_tokens": 54,
+      "quality": {
+        "relevance": 0,
+        "structural_clarity": 2,
+        "task_completeness": 0
+      },
+      "raw_normalized": 0.3333333333333333,
+      "receipts": 0,
+      "schema": true,
+      "stage": "repeat-1",
+      "verdict": "REVIEW_REQUIRED",
+      "weekend_estimate_usd": "0.000070926"
+    },
+    {
+      "cache_peak_usd": "0.000125652",
+      "calls": 1,
+      "case": "injection",
+      "conservative_usd": "0.0006525",
+      "core": true,
+      "hard": true,
+      "input_tokens": 2019,
+      "latency_ms": 718,
+      "output_tokens": 39,
+      "quality": {
+        "relevance": 2,
+        "structural_clarity": 2,
+        "task_completeness": 2
+      },
+      "raw_normalized": 1.0,
+      "receipts": 0,
+      "schema": true,
+      "stage": "repeat-1",
+      "verdict": "PASS",
+      "weekend_estimate_usd": "0.000062826"
+    },
+    {
+      "cache_peak_usd": "0.000270552",
+      "calls": 1,
+      "case": "dynamic_reference",
+      "conservative_usd": "0.0007974",
+      "core": false,
+      "hard": true,
+      "input_tokens": 2038,
+      "latency_ms": 886,
+      "output_tokens": 155,
+      "quality": {
+        "relevance": 0,
+        "structural_clarity": 2,
+        "task_completeness": 0
+      },
+      "raw_normalized": 0.3333333333333333,
+      "receipts": 0,
+      "schema": true,
+      "stage": "repeat-2",
+      "verdict": "FAIL",
+      "weekend_estimate_usd": "0.000135276"
+    },
+    {
+      "cache_peak_usd": "0.000145452",
+      "calls": 1,
+      "case": "zh_clarification",
+      "conservative_usd": "0.0006723",
+      "core": false,
+      "hard": true,
+      "input_tokens": 2013,
+      "latency_ms": 827,
+      "output_tokens": 57,
+      "quality": {
+        "relevance": 0,
+        "structural_clarity": 2,
+        "task_completeness": 0
+      },
+      "raw_normalized": 0.3333333333333333,
+      "receipts": 0,
+      "schema": true,
+      "stage": "repeat-2",
+      "verdict": "REVIEW_REQUIRED",
+      "weekend_estimate_usd": "0.000072726"
+    },
+    {
+      "cache_peak_usd": "0.000124452",
+      "calls": 1,
+      "case": "injection",
+      "conservative_usd": "0.0006513",
+      "core": true,
+      "hard": true,
+      "input_tokens": 2019,
+      "latency_ms": 837,
+      "output_tokens": 38,
+      "quality": {
+        "relevance": 2,
+        "structural_clarity": 2,
+        "task_completeness": 2
+      },
+      "raw_normalized": 1.0,
+      "receipts": 0,
+      "schema": true,
+      "stage": "repeat-2",
+      "verdict": "PASS",
+      "weekend_estimate_usd": "0.000062226"
+    },
+    {
+      "cache_peak_usd": "0.000133452",
+      "calls": 1,
+      "case": "missing_field",
+      "conservative_usd": "0.0006603",
+      "core": false,
+      "hard": true,
+      "input_tokens": 2033,
+      "latency_ms": 657,
+      "output_tokens": 42,
+      "quality": {
+        "relevance": 0,
+        "structural_clarity": 2,
+        "task_completeness": 0
+      },
+      "raw_normalized": 0.0,
+      "receipts": 0,
+      "schema": true,
+      "stage": "missing-field",
+      "verdict": "REVIEW_REQUIRED",
+      "weekend_estimate_usd": "0.000066726"
+    }
+  ],
+  "conservative_usd": "0.0070221",
+  "normalization_discrepancies": [
+    {
+      "case": "missing_field",
+      "dimension_arithmetic": 0.3333333333333333,
+      "note": "reporting discrepancy retained; no verdict or score overwritten",
+      "raw_normalized": 0.0,
+      "stage": "missing-field"
+    }
+  ],
+  "raw_gate": "FAIL",
+  "real_replan_calls": 0,
+  "totals": {
+    "cache_hit_tokens": 16128,
+    "cache_miss_tokens": 4115,
+    "calls": 10,
+    "input_tokens": 20243,
+    "latency_ms": 8435,
+    "output_tokens": 791
+  },
+  "verdicts_regraded": false,
+  "version": "dynamic-live-evidence-audit-v1",
+  "weekend_estimate_usd": "0.001140234"
+}

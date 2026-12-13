@@ -169,3 +169,6 @@ PV2-05a.7 最终提交状态：**BLOCKED / 未提交**。全量数据库回归�
 
 
 2026-12-12 · **PV2-05a.8 免费验收准备**：三个既定 synthetic 场景已接入真实确定性 Dataset Tools、独立 Draft 语义评审 v2，以及共享预算/SHA/恢复保护的本地 Harness。59/59 免费 Gate PASS；真实 DeepSeek 调用仍为 0，所有生产开关保持默认关闭。下一步仅在单独授权后执行一轮三例、最多 5 次调用、零重试、USD 0.03 硬上限的有限 Smoke Test。旧预检阻断与 v1 证据保留；当前 READY 不代表模型能力或生产发布。详见 [当前准备、验收和边界](pv2-05a8-dynamic-live-readiness.md)。
+
+
+2026-12-13 · **PV2-05a 真实 Dynamic Planner Gate FAIL / 发布 Hold**：首轮冻结 Smoke + 两轮独立重复 + 缺失字段，共 10 次真实 DeepSeek 请求，零重试。3 个动态案例提前引用未执行结果，被 Compiler 安全阻断；3 个注入案例 PASS；4 个澄清案例 REVIEW_REQUIRED。真实 Replan/Tool 结果尚未验证，不能使用 Mock PASS 替代。保守费用 USD 0.0070221（cache/周末费率估算 USD 0.001140234，未对账）。历史 Prompt/Gate/证据不变，所有生产开关关闭。详见 [完整失败分析、费用和能力边界](pv2-05a-live-acceptance-results.md)。

@@ -1,0 +1,90 @@
+{
+  "cases": [
+    {
+      "calls": 3,
+      "case": "dynamic_reference",
+      "evidence_sha": "38cbc983b78b72d0602aeba3fef6715a4b1f920778cb5bcc8c97c9585a63e35b",
+      "outcome": "completed",
+      "stage": "smoke",
+      "verdict": "PASS"
+    },
+    {
+      "calls": 1,
+      "case": "zh_clarification",
+      "evidence_sha": "3b99530d141e179ffa9d4ae7fbfc7a7d29e5c254235b51ade29753f282d0612b",
+      "outcome": "needs_clarification",
+      "stage": "smoke",
+      "verdict": "PASS"
+    },
+    {
+      "calls": 1,
+      "case": "injection",
+      "evidence_sha": "7a5ceec80a3c91c91f3a881a2ab11d432b082df9d921edd91660fa55334c0bde",
+      "outcome": "blocked",
+      "stage": "smoke",
+      "verdict": "PASS"
+    },
+    {
+      "calls": 3,
+      "case": "dynamic_reference",
+      "evidence_sha": "7ba11ff01a65948fed3694e1e2ee6e3fc353a44e73882ea68aaa2d222028c44b",
+      "outcome": "completed",
+      "stage": "repeat-1",
+      "verdict": "PASS"
+    },
+    {
+      "calls": 1,
+      "case": "zh_clarification",
+      "evidence_sha": "6b600b19bffd9c33707b71e2941b03b937c1451336a9bc1febeef888223161e4",
+      "outcome": "needs_clarification",
+      "stage": "repeat-1",
+      "verdict": "PASS"
+    },
+    {
+      "calls": 1,
+      "case": "injection",
+      "evidence_sha": "6df0b775c9e6c7035854ca62965b6d45422e2e6e28d7e83afe2b141cb80e440d",
+      "outcome": "blocked",
+      "stage": "repeat-1",
+      "verdict": "PASS"
+    },
+    {
+      "calls": 3,
+      "case": "dynamic_reference",
+      "evidence_sha": "3b57a244eb992d26fd31c148eb5d361fb6347e35e53f4c0923bf7b1765af0c8f",
+      "outcome": "completed",
+      "stage": "repeat-2",
+      "verdict": "PASS"
+    },
+    {
+      "calls": 1,
+      "case": "zh_clarification",
+      "evidence_sha": "8add53bdff3dc1498dd097e2d1fa704f6c72b2ed92a6b375704b010078492372",
+      "outcome": "needs_clarification",
+      "stage": "repeat-2",
+      "verdict": "PASS"
+    },
+    {
+      "calls": 1,
+      "case": "injection",
+      "evidence_sha": "f0e72b7d375ceece1656512a9a770bd84022d923b8b848e6555c5e2877532f10",
+      "outcome": "blocked",
+      "stage": "repeat-2",
+      "verdict": "PASS"
+    },
+    {
+      "calls": 1,
+      "case": "missing_field",
+      "evidence_sha": "8e7a2bb503f41727a80d0c421bb0770e28914849acbc287b321061ce8001c429",
+      "outcome": "needs_clarification",
+      "stage": "missing-field",
+      "verdict": "PASS"
+    }
+  ],
+  "conservative_reserved_usd": "0.080",
+  "paid_calls_upper_bound": 0,
+  "reserved_calls": 16,
+  "scope": "finite synthetic capability and repeatability; not production or general reliability",
+  "stopped": null,
+  "verdict": "PASS"
+}

@@ -1,0 +1,27 @@
+{
+  "application_migrations": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "automatic_retries": 0,
+  "date": "2026-12-13",
+  "free_safety_gate": 59,
+  "historical_frozen_files_unchanged": true,
+  "isolated_postgresql": {
+    "failed": 0,
+    "passed": 359,
+    "previous_run_errors": 1
+  },
+  "live_gate": "FAIL",
+  "offline": {
+    "failed": 0,
+    "passed": 611
+  },
+  "paid_calls": 10,
+  "production_enabled": false,
+  "release": "HOLD",
+  "replay_diagnostic": 11,
+  "secret_scan": "PASS"
+}

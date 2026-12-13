@@ -1,0 +1,14 @@
+{
+  "errors": 0,
+  "failures": 0,
+  "method": "unchanged historical test repeated ten times; injected clock expiry then verified-worker recovery; no sleep extension",
+  "original_full_run": {
+    "case": "DynamicAdapterHandoffTests.test_crash_completed_draft_replay",
+    "code": "dynamic_stale_fence",
+    "errors": 1,
+    "tests": 358
+  },
+  "passed": true,
+  "source_sha": "3e4150fbb8c7c4dbbcda2e7bee128cc83c5924bbbca33779d30760a56098d42d",
+  "tests": 11
+}

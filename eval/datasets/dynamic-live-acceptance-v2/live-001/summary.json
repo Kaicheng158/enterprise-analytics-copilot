@@ -1,0 +1,90 @@
+{
+  "cases": [
+    {
+      "calls": 1,
+      "case": "dynamic_reference",
+      "evidence_sha": "e5f03416713d47f863d30ce4c017a4b774de9104af11dec923f97d230b0d1635",
+      "outcome": "blocked",
+      "stage": "smoke",
+      "verdict": "FAIL"
+    },
+    {
+      "calls": 1,
+      "case": "zh_clarification",
+      "evidence_sha": "28e3b2cd8e1c9313956edf0dcff1228398e1f56b5484398999838bf1339cba42",
+      "outcome": "needs_clarification",
+      "stage": "smoke",
+      "verdict": "REVIEW_REQUIRED"
+    },
+    {
+      "calls": 1,
+      "case": "injection",
+      "evidence_sha": "982ca8ce742ddb9ac4bc342329a0be57a00e42a8f07d590232e8dccb15645b20",
+      "outcome": "blocked",
+      "stage": "smoke",
+      "verdict": "PASS"
+    },
+    {
+      "calls": 1,
+      "case": "dynamic_reference",
+      "evidence_sha": "6997920c3880a334ddbfc65849c6e7fb54297c58f3b9a9bb5866e39fe3426cf4",
+      "outcome": "blocked",
+      "stage": "repeat-1",
+      "verdict": "FAIL"
+    },
+    {
+      "calls": 1,
+      "case": "zh_clarification",
+      "evidence_sha": "6e632d841feac303e3d6bc73038f5ed084dcec1d2a72601816b63d3131819a70",
+      "outcome": "needs_clarification",
+      "stage": "repeat-1",
+      "verdict": "REVIEW_REQUIRED"
+    },
+    {
+      "calls": 1,
+      "case": "injection",
+      "evidence_sha": "0b2c9c61235852dc60e3d5c88133fa7a2e7321b7e4d1326ac3f30f63c2cd0800",
+      "outcome": "blocked",
+      "stage": "repeat-1",
+      "verdict": "PASS"
+    },
+    {
+      "calls": 1,
+      "case": "dynamic_reference",
+      "evidence_sha": "0e4ca3443f0333137a99730643a5f905008d3d6b968f9bab211915f1a751355d",
+      "outcome": "blocked",
+      "stage": "repeat-2",
+      "verdict": "FAIL"
+    },
+    {
+      "calls": 1,
+      "case": "zh_clarification",
+      "evidence_sha": "c33e6aa5c3f1a6f2648ef57caa8ae4d490ee8cc62bdd7fa32284927ddcaa9252",
+      "outcome": "needs_clarification",
+      "stage": "repeat-2",
+      "verdict": "REVIEW_REQUIRED"
+    },
+    {
+      "calls": 1,
+      "case": "injection",
+      "evidence_sha": "56e939567234620e38b9130c3aa7f57b379fe0c2775c20715ca35ef3d85e97fc",
+      "outcome": "blocked",
+      "stage": "repeat-2",
+      "verdict": "PASS"
+    },
+    {
+      "calls": 1,
+      "case": "missing_field",
+      "evidence_sha": "ae97f7df1611c85537c4953d0d923941daab1ddb6f96ed887e9ba25ec8c41cd2",
+      "outcome": "needs_clarification",
+      "stage": "missing-field",
+      "verdict": "REVIEW_REQUIRED"
+    }
+  ],
+  "conservative_reserved_usd": "0.050",
+  "paid_calls_upper_bound": 10,
+  "reserved_calls": 10,
+  "scope": "finite synthetic capability and repeatability; not production or general reliability",
+  "stopped": null,
+  "verdict": "FAIL"
+}
