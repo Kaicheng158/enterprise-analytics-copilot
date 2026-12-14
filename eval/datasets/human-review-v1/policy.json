@@ -1,0 +1,7 @@
+{
+  "version": "human-review-v1",
+  "scope": "isolated synthetic PostgreSQL only",
+  "required": ["revocation", "evidence binding", "concurrent review", "duplicate decision", "defer", "lease takeover", "stale checkpoint", "audit rollback", "no budget reset", "no usable draft", "no clarification conversion"],
+  "threshold": "all required checks and both regression suites pass, zero skips",
+  "provider_requests": 0
+}

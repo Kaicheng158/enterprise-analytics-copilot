@@ -1,4 +1,5 @@
 """Synthetic review gate. Real records and contracts, mocked database boundary."""
+from contextlib import nullcontext
 from datetime import datetime, timezone
 import unittest
 from unittest.mock import Mock
@@ -28,7 +29,8 @@ class ReviewTests(unittest.TestCase):
         self.store.authorized = Mock(return_value=True)
         self.store.get_call.return_value = self.record
         self.allowed = Mock(return_value=True)
-        self.service = PlannerReview(self.store, actor="operator", can_review=self.allowed)
+        self.service = PlannerReview(self.store, actor="operator", can_review=self.allowed, runtime=Mock())
+        self.service._transaction = Mock(side_effect=lambda *args: nullcontext(self.store))
         self.call = self.record.call_id
         self.lease = DynamicLeaseV1(execution_id=self.record.execution_id,
                                     worker_id="worker", fencing_token=3)

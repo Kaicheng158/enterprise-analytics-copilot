@@ -1,5 +1,7 @@
 # Product Roadmap v2 — 阶段、依赖与验收
 
+2026-12-15 · PV2-05b 人工协调本地验收通过。下一步为三工具长链的四次 Planner 交互契约及故障恢复。生产、真实模型复验和对外审核界面仍待独立验收。 [验收与限制](pv2-05b-review.md)
+
 2026-12-15 · [PV2-05b 人工协调与长链依赖](pv2-05b-review.md) 开发检查点，Mock 8/8，完整回归 Hold。优先验证长链与人工恢复，再推进真实合成和 Memory。05a 仍为最近通过的有限真实验收。
 
 2026-12-14 · **PV2-05a Dynamic Planner 有限真实验收 PASS / 生产 Hold**：独立 Prompt v3 + Harness v3r2 在冻结规则下完成 15/15 真实案例执行（Smoke、两轮重复、改变数据、中文最低值/缺失字段），25 次请求，10 次真实 replan，实际 Dataset Tool/Receipt 结果一致。本次含失败修复共 33 请求，零自动重试，保守 usage USD 0.0277122；预算累计预留 USD 0.215 / 0.30。旧 FAIL/BLOCKED、SHA 和证据不重判。所有生产开关关闭；这不是长期稳定性或生产发布。详见 [修复、费用、覆盖与学习验收](pv2-05a-frontier-live-final-acceptance.md)。
