@@ -1,0 +1,7 @@
+{
+ "version":"grounded-v1","transport":"mock HTTP via real adapter, no external calls",
+ "expected":{"north":["highest","North","240","120"],"south":["highest","South","400","200"],"lowest":["lowest","South","100","50"],"short":["highest","North","240"]},
+ "hard_requirements":["exact region and direction","sum vs row average","no omitted requested measure","reversed aggregate order","USD and source identity","receipt and checkpoint integrity","deny changed authorization before publication and read","no untrusted prose, unsupported cause or invented data","deny malformed output, incorrect role, replay mismatch and unknown transport retry"],
+ "deliverables":["Chinese full report","English chart","short answer","typed evidence links","limitations"],
+ "threshold":"100% required for deterministic scenarios, no skips. Reject independent negative controls. Keep all failures. Measure local elapsed time; no claim of live quality or speed."
+}

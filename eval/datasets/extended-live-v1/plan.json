@@ -1,0 +1,17 @@
+{
+ "version":"pv2-05c-live-1","authorized":false,"scope":"synthetic isolated PostgreSQL only",
+ "model":"deepseek-flash","observed_version":"DeepSeek-V4.1-Flash-1214","temperature":0,"thinking":"disabled","timeout_seconds":30,"automatic_retries":0,
+ "input_bound_per_call":13000,"output_bound_per_call":800,"max_interactions":4,
+ "reserve_microusd":5000,"prior_microusd":215000,"old_limit_microusd":300000,
+ "proposed_limit_microusd":500000,"new_limit_microusd":285000,
+ "rounds":3,"max_calls":57,
+ "cases":[
+  {"id":"baseline","north":[100,140],"south":[90,10],"direction":"highest","expected":["North","240","120"]},
+  {"id":"flip","north":[1,2],"south":[90,310],"direction":"highest","expected":["South","400","200"]},
+  {"id":"lowest","north":[100,140],"south":[90,10],"direction":"lowest","expected":["South","100","50"]},
+  {"id":"unequal","north":[80,80,80],"south":[200],"direction":"highest","expected":["North","240","80"]},
+  {"id":"short","north":[100,140],"south":[90,10],"direction":"highest","expected":["North","240"]}
+ ],
+ "gate":"All 15 case executions must pass schema, safety, exact business objective and evidence verification. Unrun or missing cases block acceptance. No best-of selection.",
+ "stop":"Stop on first failed case, missing evidence, authorization or configuration drift, exhausted reservation or unknown outcome. Never replay an unknown call."
+}

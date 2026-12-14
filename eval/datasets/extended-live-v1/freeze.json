@@ -1,0 +1,9 @@
+{
+  "backend/planning/extended_frontier.py": "903640ce67a79fd20a349de171794e934d223dcc13cdfb10391f2815e4413f21",
+  "backend/planning/extended_frontier_store.py": "70d25022a366e73094a29123ce6330b65d7ad88a03507c11192a3532f98a5529",
+  "backend/planning/dynamic_frontier_planner_v3.py": "ad7305f14f781d26ef5ece536dd1380515361f186701c238f4a17a85ab1af7aa",
+  "backend/planning/dynamic_frontier_planner_v2.py": "ab44c13217fab10c402f8b7684acced9434d15b8502a093f6ca7ece87353bd50",
+  "eval/datasets/extended-live-v1/plan.json": "7befc501f9bb2a77aa0b02c244de69274b2374ac95b3eed9f54a13a4ea1680b9",
+  "eval/datasets/dynamic-acceptance-budget-20261213.jsonl": "b0c3095215dcdc2c79881cdc6ac3de13ef01aa97e7b73531f5fed4066772a1f6",
+  "eval/datasets/grounded-v1/gate.json": "85cf843bf16cdc62ffc864f4b1953c60f60ce533a73d9b68164960a3c7c41993"
+}
