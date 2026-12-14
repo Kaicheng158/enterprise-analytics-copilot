@@ -1,0 +1,23 @@
+# 工程研究与质量决策
+
+2026-12-15 核对。AGENTS.md 定义授权与底线，本页提供决策方法。选用与问题直接相关的资料。版本变化、安全边界变化或评估失效时重查原文，记录日期、适用条件、替代方案和改变决定的证据。参考框架不构成认证。
+
+## 从风险到可检查的工程控制
+
+| 依据 | 在本项目中的应用与限制 |
+|---|---|
+| [OWASP GenAI](https://genai.owasp.org/) LLM Top 10、[Agentic Apps 2026](https://genai.owasp.org/risk-maps-supported/top-10-for-agentic-apps-2026/)、[ACS](https://genai.owasp.org/resource/agent-control-standard-acs/) | 对输入、工具、身份、跨步结果及外部调用做威胁分析。测试越权、提示注入、伪造来源与资源耗尽。控制由服务端执行。 |
+| [NIST AI RMF 1.0 与生成式 AI Profile 600-1](https://www.nist.gov/publications/artificial-intelligence-risk-management-framework-generative-artificial-intelligence)、[ISO/IEC 42001:2023](https://www.iso.org/standard/42001) | 明确风险归属、使用范围、测量与处置。新增供应商或真实数据前单独评估隐私、访问与留存，按需复核 ISO/IEC 27001 等适用要求。 |
+| [ISO/IEC 25010:2023](https://www.iso.org/standard/78176.html)、[SRE](https://sre.google/workbook/implementing-slos/)、[DORA](https://dora.dev/insights/dora-metrics-history/) | 从任务质量选指标。上线前为用户路径定服务目标、时间窗与错误预算。交付趋势看变更周期和失败恢复等，不能用提交数代替质量。 |
+| [Anthropic](https://www.anthropic.com/research/demystifying-evals-for-ai-agents)、[OpenAI](https://developers.openai.com/api/docs/guides/trace-grading)、[τ-bench](https://arxiv.org/abs/2406.12045)、[LangGraph](https://docs.langchain.com/oss/python/langgraph/persistence) | 分开核对最终状态、过程与多次一致性。检查已完成步骤重放、幂等边界和外部副作用。只借鉴机制，具体 SDK 和服务可用性在接入前核实。 |
+
+## 最小决策记录
+
+1. 定义用户、任务、不可接受的错误、当前替代流程和候选改进。比较复用、扩展和替换的收益、复杂度、迁移风险及回退。按风险选取测试层级。
+2. 评估前独立准备预期值、允许的等价路径和禁止行为。区分开发集与验收集。记录样本、重复次数、随机性、超时、失败、跳过、版本和数据边界。确定性小样本要求硬条件逐案通过，不能推断真实模型成功率。评估器也要用刻意构造的错例检验。
+3. 任务完成率分母含失败和超时。成功任务成本为全部尝试投入除以合格成功数，零成功时报告未定义。报告延迟分布和样本量，吞吐量注明并发与硬件。比较同一数据、配置与任务；没有数据时明确未测。可靠性看恢复后重复副作用及状态一致性。可维护性看重复逻辑、迁移负担和变更涉及的模块。
+4. 对失败区分模型、工具、数据、契约、运行时和评分器原因。保留原证据，新版本独立验证。成本、响应时间和创新性不能抵消错误结果或授权违规。真实模型、生产服务和用户体验各自独立验收。
+
+## 产品机会与验证
+
+[Databricks Genie](https://docs.databricks.com/gcp/en/genie-agents/monitor) 的基准问题与 [Power BI 已验证回答](https://learn.microsoft.com/en-us/power-bi/create-reports/copilot-prepare-data-ai-verified-answers) 提供两个比较维度。面向需要复核区域销售结论的分析师，尝试将问题、数据版本、工具证据和停止原因串成可复核记录。先用合成数据对比纯答案与带证据答案的核验时间、错误发现率和操作数，再衡量存储与权限成本。未经用户实验，差异化和节时均为假设。
