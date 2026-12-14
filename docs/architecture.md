@@ -1,12 +1,14 @@
 # Architecture
 
+2026-12-15 · PV2-05c 复用已有 Controller、Ledger 和 Worker，扩展最后一次停止决策与可追溯的跨步引用。旧契约不变。 [实现、复验及限制](pv2-05c.md)
+
 架构变更需说明收益、证据、安全不变量和回退方式。 [研究与质量指南](engineering-guidance.md)
 
 2026-12-15 · PV2-05b 复用原 Ledger、执行壳和 Checkpoint。审核授权行锁 → CAS / fencing → 证据绑定 → 同连接嵌套事务 → 审计与 blocked 终态。普通澄清维持独立流程。 [验收与限制](pv2-05b-review.md)
 
 2026-12-14 · **PV2-05a Dynamic Planner 有限真实验收 PASS / 生产 Hold**：独立 Prompt v3 + Harness v3r2 在冻结规则下完成 15/15 真实案例执行（Smoke、两轮重复、改变数据、中文最低值/缺失字段），25 次请求，10 次真实 replan，实际 Dataset Tool/Receipt 结果一致。本次含失败修复共 33 请求，零自动重试，保守 usage USD 0.0277122；预算累计预留 USD 0.215 / 0.30。旧 FAIL/BLOCKED、SHA 和证据不重判。所有生产开关关闭；这不是长期稳定性或生产发布。详见 [修复、费用、覆盖与学习验收](pv2-05a-frontier-live-final-acceptance.md)。
 
-下文保留历次阶段状态；如与当前状态不同，以本条最新记录及其验收报告为准。
+保留历次阶段状态。当前状态以页首最近阶段的验收报告为准。
 
 PV2-05a.6 adds a revision-zero, non-executable Execution Shell and a versioned Mock DeepSeek Draft/compiler adapter to the existing durable dynamic loop. Migration 014 extends the existing revision/Planner-call tables; the initial call and replans share the same cumulative Ledger, Lease/CAS/fencing and Worker heartbeat. Completed Drafts replay without a provider retry; unknown outcomes remain explicit-reconciliation bound. No second Runtime or public entry is introduced. See [the integrated contract and acceptance](pv2-05a6-dynamic-deepseek-mock.md).
 

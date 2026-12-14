@@ -1,0 +1,7 @@
+test_completion_between_heartbeat_reads (tests.db.test_dynamic_verified_handoff.DynamicVerifiedHandoffTests.test_completion_between_heartbeat_reads) ... ok
+test_checkpoint_cas_race_refreshes_once_without_losing_lease (tests.db.test_dynamic_worker_runtime.DynamicWorkerRuntimeDatabaseTests.test_checkpoint_cas_race_refreshes_once_without_losing_lease) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 2.908s
+
+OK

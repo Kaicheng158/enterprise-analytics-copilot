@@ -1,0 +1,33 @@
+test_budget (tests.db.test_extended_frontier.ExtendedTests.test_budget) ... ok
+test_continue_at_limit (tests.db.test_extended_frontier.ExtendedTests.test_continue_at_limit) ... ok
+test_early (tests.db.test_extended_frontier.ExtendedTests.test_early) ... ok
+test_forged (tests.db.test_extended_frontier.ExtendedTests.test_forged) ... ok
+test_lowest (tests.db.test_extended_frontier.ExtendedTests.test_lowest) ... ok
+test_north (tests.db.test_extended_frontier.ExtendedTests.test_north) ... ok
+test_recover_final_draft (tests.db.test_extended_frontier.ExtendedTests.test_recover_final_draft) ... ok
+test_recover_receipt (tests.db.test_extended_frontier.ExtendedTests.test_recover_receipt) ... FAIL
+test_repeat (tests.db.test_extended_frontier.ExtendedTests.test_repeat) ... ok
+test_reverse_metric_order (tests.db.test_extended_frontier.ExtendedTests.test_reverse_metric_order) ... ok
+test_revocation (tests.db.test_extended_frontier.ExtendedTests.test_revocation) ... ok
+test_short (tests.db.test_extended_frontier.ExtendedTests.test_short) ... ok
+test_south (tests.db.test_extended_frontier.ExtendedTests.test_south) ... ok
+test_unknown_fourth (tests.db.test_extended_frontier.ExtendedTests.test_unknown_fourth) ... ok
+test_wrong (tests.db.test_extended_frontier.ExtendedTests.test_wrong) ... ok
+
+======================================================================
+FAIL: test_recover_receipt (tests.db.test_extended_frontier.ExtendedTests.test_recover_receipt)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "tests/db/test_extended_frontier.py", line 214, in test_recover_receipt
+    self.gate()
+  File "tests/db/test_extended_frontier.py", line 107, in gate
+    self.assertEqual(result.outcome, "completed", result)
+AssertionError: 'failed' != 'completed'
+- failed
++ completed
+ : result_version='dynamic-worker-run-result-v1' execution_id=UUID('a99280b2-a667-43e3-b171-91b01a45dd78') outcome='failed' heartbeat_count=5 checkpoint_version=16 receipt_count=2 safe_error_code='dynamic_worker_operation_failed'
+
+----------------------------------------------------------------------
+Ran 15 tests in 80.655s
+
+FAILED (failures=1)

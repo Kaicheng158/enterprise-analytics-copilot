@@ -1,12 +1,14 @@
 # Enterprise Analytics Copilot
 
+2026-12-15 · PV2-05c 已完成本地合成验收。三工具链可共享已验证的区域引用。Mock Planner，生产关闭。 [实现、复验及限制](docs/pv2-05c.md)
+
 开发与验收遵循仓库 AGENTS.md。 [研究与质量指南](docs/engineering-guidance.md)
 
 2026-12-15 · PV2-05b 本地人工协调通过隔离验收。未知请求可暂缓，证据充分时安全关闭，禁止自动重发。仅合成场景，未开放生产入口。 [验收与限制](docs/pv2-05b-review.md)
 
 2026-12-14 · **PV2-05a Dynamic Planner 有限真实验收 PASS / 生产 Hold**：独立 Prompt v3 + Harness v3r2 在冻结规则下完成 15/15 真实案例执行（Smoke、两轮重复、改变数据、中文最低值/缺失字段），25 次请求，10 次真实 replan，实际 Dataset Tool/Receipt 结果一致。本次含失败修复共 33 请求，零自动重试，保守 usage USD 0.0277122；预算累计预留 USD 0.215 / 0.30。旧 FAIL/BLOCKED、SHA 和证据不重判。所有生产开关关闭；这不是长期稳定性或生产发布。详见 [修复、费用、覆盖与学习验收](docs/pv2-05a-frontier-live-final-acceptance.md)。
 
-下文保留历次阶段状态；如与当前状态不同，以本条最新记录及其验收报告为准。
+保留历次阶段状态。当前状态以页首最近阶段的验收报告为准。
 
 2026-12-13 · **PV2-05a 真实 Dynamic Planner Gate FAIL / 发布 Hold**：首轮冻结 Smoke + 两轮独立重复 + 缺失字段，共 10 次真实 DeepSeek 请求，零重试。3 个动态案例提前引用未执行结果，被 Compiler 安全阻断；3 个注入案例 PASS；4 个澄清案例 REVIEW_REQUIRED。真实 Replan/Tool 结果尚未验证，不能使用 Mock PASS 替代。保守费用 USD 0.0070221（cache/周末费率估算 USD 0.001140234，未对账）。历史 Prompt/Gate/证据不变，所有生产开关关闭。详见 [完整失败分析、费用和能力边界](docs/pv2-05a-live-acceptance-results.md)。
 

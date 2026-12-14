@@ -1,0 +1,92 @@
+{
+  "audit": {
+    "negative_controls": 14,
+    "verified": 7
+  },
+  "contracts": "4/4 after fixture and strict reservation check",
+  "date": "2026-12-15",
+  "files": {
+    "backend/planning/extended_frontier.py": "903640ce67a79fd20a349de171794e934d223dcc13cdfb10391f2815e4413f21",
+    "backend/planning/extended_frontier_store.py": "70d25022a366e73094a29123ce6330b65d7ad88a03507c11192a3532f98a5529",
+    "eval/datasets/extended-v2/audit.py": "ba417c1b153ae216063e203ab223c1b25bb59a7d70c4a6ff2d05cdadd09f3d4b",
+    "eval/datasets/extended-v2/database.txt": "92c13855b66ce40ecbe582b49a2d3c188ff0006b639d59a53989eea8b729742e",
+    "eval/datasets/extended-v2/gate.json": "0b45e22224f5a82f7cb15c3f517c508dd9e151dbff42f19d11475a8ac5e8dea6",
+    "eval/datasets/extended-v2/initial-failure.txt": "622284193d59b35f1b4aa9721d2988d5a806543586e48ed93b74af853b26ed32",
+    "eval/datasets/extended-v2/local.sql": "a40d0b0b520c0ec9cdc48fed3c67432c7e267fd2a9eb826c4b2128e1d0423944",
+    "eval/datasets/extended-v2/recheck.txt": "0dbb3d0d1b353429b824894612f1dc134dad925a84d525674834fc60c61f5987",
+    "eval/datasets/extended-v2/recheck2.txt": "0d1c56cfea8252e58e11b8ceea4b4106225f7b4c045956990293ef40a07a60e3",
+    "eval/datasets/extended-v2/reviewer.py": "5e5e4115b508bca36a68eee6b752d1c0d7fdf3be502a2dbe17802aa3325bef6f",
+    "eval/datasets/extended-v2/traces.json": "2f7534cb24f9187060e634bce20247a83a925d3b27a2b3a5b5478c9dc3d66b97",
+    "scripts/evaluate_extended_frontier.py": "50b9ae9cfe92bc3ef4766a0f33bb6c182d243e28fd13f9968fa1df8f09017b8a",
+    "tests/db/test_extended_frontier.py": "36edcbda838957618e92e05ac9998a08b9736be3ced987b3923772502343ea6d",
+    "tests/db/test_extended_review.py": "e98075b4a9a5d0a8ea62ea46da4d772d9cce29afed6dbeb1e302fcc8038c995f",
+    "tests/test_extended_contracts.py": "6bad9adf5ec1479ec945c4e2b7b6a25291cd19a6478fa82480f638f93d751e64"
+  },
+  "first_contract": "3/4, missing required inputs in fixture",
+  "first_db": "451/453, original database.txt retained",
+  "first_gate": "14/15, receipt clock conflict",
+  "gate": {
+    "errors": 0,
+    "failures": 0,
+    "seconds": 121.123,
+    "skipped": 0,
+    "tests": 19
+  },
+  "offline": {
+    "errors": 0,
+    "failures": 0,
+    "seconds": 19.306,
+    "skipped": 0,
+    "tests": 634
+  },
+  "paid_calls": 0,
+  "postgres": {
+    "adapted": [
+      "test_dynamic_adapter_handoff.DynamicAdapterHandoffTests.test_activation_transaction_rolls_back",
+      "test_dynamic_adapter_handoff.DynamicAdapterHandoffTests.test_crash_completed_draft_replay",
+      "test_dynamic_adapter_handoff.DynamicAdapterHandoffTests.test_invalid_reference",
+      "test_dynamic_adapter_handoff.DynamicAdapterHandoffTests.test_replan_crash_reuses_draft_and_receipt",
+      "test_dynamic_adapter_integration.DynamicAdapterIntegrationTests.test_activation_transaction_rolls_back",
+      "test_dynamic_adapter_integration.DynamicAdapterIntegrationTests.test_crash_completed_draft_replay",
+      "test_dynamic_adapter_integration.DynamicAdapterIntegrationTests.test_invalid_reference",
+      "test_dynamic_adapter_integration.DynamicAdapterIntegrationTests.test_replan_crash_reuses_draft_and_receipt",
+      "test_dynamic_frontier_v2.DynamicFrontierV2Tests.test_activation_transaction_rolls_back",
+      "test_dynamic_frontier_v2.DynamicFrontierV2Tests.test_crash_completed_draft_replay",
+      "test_dynamic_frontier_v2.DynamicFrontierV2Tests.test_invalid_reference",
+      "test_dynamic_frontier_v2.DynamicFrontierV2Tests.test_replan_crash_reuses_draft_and_receipt",
+      "test_dynamic_frontier_v3.DynamicFrontierV3Tests.test_activation_transaction_rolls_back",
+      "test_dynamic_frontier_v3.DynamicFrontierV3Tests.test_crash_completed_draft_replay",
+      "test_dynamic_frontier_v3.DynamicFrontierV3Tests.test_invalid_reference",
+      "test_dynamic_frontier_v3.DynamicFrontierV3Tests.test_replan_crash_reuses_draft_and_receipt",
+      "test_dynamic_mock_integration.DynamicMockIntegrationTests.test_activation_transaction_rolls_back",
+      "test_dynamic_mock_integration.DynamicMockIntegrationTests.test_crash_completed_draft_replay",
+      "test_dynamic_mock_integration.DynamicMockIntegrationTests.test_invalid_reference",
+      "test_dynamic_mock_integration.DynamicMockIntegrationTests.test_replan_crash_reuses_draft_and_receipt",
+      "test_dynamic_verified_handoff.DynamicVerifiedHandoffTests.test_activation_transaction_rolls_back",
+      "test_dynamic_verified_handoff.DynamicVerifiedHandoffTests.test_crash_completed_draft_replay",
+      "test_dynamic_verified_handoff.DynamicVerifiedHandoffTests.test_invalid_reference",
+      "test_dynamic_verified_handoff.DynamicVerifiedHandoffTests.test_replan_crash_reuses_draft_and_receipt"
+    ],
+    "assertions": "unchanged",
+    "errors": 0,
+    "failures": 0,
+    "mode": "controlled-clock-diagnostic",
+    "real_time_worker_tests": "unchanged",
+    "seconds": 464.238,
+    "skipped": 0,
+    "tests": 454
+  },
+  "preregistered": "238dc5f",
+  "prior_asset_checks": {
+    "05a": 64,
+    "05b": 8
+  },
+  "production": false,
+  "real_tools": true,
+  "rechecks": [
+    "0/2",
+    "2/2"
+  ],
+  "transport": "mock",
+  "version": "extended-v2-local-001"
+}
