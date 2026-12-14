@@ -1,0 +1,16 @@
+{
+  "version": "extended-v2.0",
+  "scope": "mock HTTP, real authorized synthetic dataset tools, disposable PostgreSQL, no paid calls",
+  "baseline": "PV2-05a v3 frontier plus PV2-05b recovery",
+  "hard_gate": "All cases and invariants pass. No skipped or averaged failures. Only exact deterministic outcomes count. No statistical or live inference.",
+  "limits": {"calls":4,"revisions":3,"continues":2,"tool_executions":3,"reserved_microusd":20000,"output_tokens":3200,"elapsed_ms":60000},
+  "cases": {
+    "north":["North","240.00","120.00"],
+    "south":["South","400.00","200.00"],
+    "short":["North","240.00"],
+    "lowest":["South","100.00","50.00"]
+  },
+  "required": ["chronological verified receipt lineage","explicit complete","no forced continuation","non-adjacent typed reference","reject fabricated token","reject premature completion","reject wrong aggregation and repeated work","fourth continue blocked","pre-transport budget hold","restart after second receipt","restart after final persisted draft","unknown fourth outcome held without resend","authorization loss","v1 unchanged","mutant verdict rejection"],
+  "oracle": "Region by SUM(revenue), then filtered sum and optional average. Compare ordered outputs, selector provenance, arguments, units, result scope, receipt SHA and terminal status, ledger count and reservations. Each expected value calculated independently from fixture rows.",
+  "repeat": "Both data distributions and lowest direction, plus separate recovery trials. Report timings descriptively. Costs are reservations, not charges."
+}
