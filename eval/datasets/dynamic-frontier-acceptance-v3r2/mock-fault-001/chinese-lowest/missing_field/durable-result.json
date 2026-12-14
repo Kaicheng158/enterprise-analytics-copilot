@@ -1,0 +1,75 @@
+{
+  "checkpoint": {
+    "active_revision_number": 0,
+    "active_revision_sha256": "99b21bddeb8d97cd7ceab1bab4cf406aed946b7c3965dd1ecd15683a5a35b8ee",
+    "budget": {
+      "budget_version": "dynamic-cumulative-budget-v1",
+      "elapsed_ms": 965,
+      "estimated_cost_microusd": 5000,
+      "input_tokens": 9109,
+      "output_tokens": 800,
+      "plan_revisions": 0,
+      "planner_interactions": 1,
+      "replans": 0,
+      "steps_accepted": 0,
+      "tool_attempts": 0,
+      "tool_executions": 0
+    },
+    "checkpoint_version": 4,
+    "completed_step_ids": [],
+    "execution_id": "fe70039a-2918-4474-a7ff-f96ce8468e13",
+    "fencing_token": 1,
+    "final_output": null,
+    "lease_owner": null,
+    "request_sha256": "6e5b1bf75a823daeb125da855356020de46fd10855ab1ba64f73d0a3934da584",
+    "snapshot_version": "dynamic-execution-shell-snapshot-v1",
+    "status": "needs_clarification",
+    "stop_reason": "missing_field"
+  },
+  "ledger": [
+    {
+      "actual_cost_microusd": 180,
+      "call_id": "8311cf6c-67f0-4f9e-92ef-d7fbb97f38c4",
+      "created_at": "2026-12-14T00:56:14.589802Z",
+      "draft": {
+        "action": "needs_clarification",
+        "clarification_codes": [
+          "missing_field",
+          "metric_definition"
+        ],
+        "phase": "initial",
+        "reason_code": "missing_field",
+        "steps": [],
+        "version": "dynamic-executable-frontier-v2"
+      },
+      "draft_sha256": "d3d26d3461efbb64801641707dbe45c51ae12bba4700e55ea3c7510c8a45dae6",
+      "execution_id": "fe70039a-2918-4474-a7ff-f96ce8468e13",
+      "finish_reason": "stop",
+      "input_tokens": 200,
+      "interaction_number": 1,
+      "model_config_sha256": "600561c9fca34c7142d15ad4111c45a50883bcb678008e86f4697fa3e04dea4f",
+      "output_tokens": 100,
+      "prompt_sha256": "fae78abd3a506cd348e1309cbc31155889494702a2fa0b7790331f406669dd38",
+      "record_version": "dynamic-shell-call-record-v1",
+      "request_sha256": "1a8895ed92d1f7cb53f55f412ae22f85f60a3acc6822bde3c0fbae1dd7938491",
+      "reserved_cost_microusd": 5000,
+      "reserved_input_tokens": 9109,
+      "reserved_output_tokens": 800,
+      "response_sha256": "97442b41b38643f46eef037e7f39ae1e4376975952b8104ed422d39f267af37a",
+      "revision_number": 0,
+      "safe_error_code": null,
+      "state": "completed",
+      "updated_at": "2026-12-14T00:56:14.939925Z"
+    }
+  ],
+  "receipts": [],
+  "result": {
+    "checkpoint_version": 4,
+    "execution_id": "fe70039a-2918-4474-a7ff-f96ce8468e13",
+    "heartbeat_count": 2,
+    "outcome": "needs_clarification",
+    "receipt_count": 0,
+    "result_version": "dynamic-worker-run-result-v1",
+    "safe_error_code": "missing_field"
+  }
+}

@@ -1,0 +1,358 @@
+{
+  "checkpoint": {
+    "active_revision_number": 2,
+    "active_revision_sha256": "f99d12e97870f2dc32f497d3cf018289c8e013f79f07628fe04f0e1e0b7afd19",
+    "budget": {
+      "budget_version": "dynamic-cumulative-budget-v1",
+      "elapsed_ms": 3911,
+      "estimated_cost_microusd": 15000,
+      "input_tokens": 28294,
+      "output_tokens": 2400,
+      "plan_revisions": 2,
+      "planner_interactions": 3,
+      "replans": 1,
+      "steps_accepted": 2,
+      "tool_attempts": 2,
+      "tool_executions": 2
+    },
+    "checkpoint_version": 14,
+    "completed_step_ids": [
+      "rank_region",
+      "sum_top"
+    ],
+    "execution_id": "5697c1e8-9074-4b56-97a9-7fc6442adbd5",
+    "fencing_token": 1,
+    "final_output": {
+      "asset_id": "7b3b74f7-a304-5d61-a7df-5af4b5baf5c4",
+      "asset_revision_id": "0e9f79ec-0774-5946-bf94-d22076d48687",
+      "dataset_revision_id": "d5f42a63-bb87-5cc3-86e7-c2d1418f5793",
+      "findings": [],
+      "matched_rows": 2,
+      "operation": "aggregate",
+      "parameters_sha256": "37e5c0d5d36b9e09da3d74f1a023a3eaca2300a3eac71bcfeb6d83e433d28582",
+      "policy_version": "deterministic-dataset-analysis-v1",
+      "project_id": "f394a7d7-b962-5154-a560-1a134a505c96",
+      "result_version": "dataset-analysis-tool-result-v1",
+      "rows": [
+        {
+          "dimensions": [],
+          "measures": [
+            {
+              "key": "total",
+              "result": {
+                "kind": "decimal",
+                "unit": "USD",
+                "value": "400"
+              }
+            }
+          ]
+        }
+      ],
+      "scanned_rows": 4,
+      "sources": [
+        {
+          "asset_id": "7b3b74f7-a304-5d61-a7df-5af4b5baf5c4",
+          "asset_revision_id": "0e9f79ec-0774-5946-bf94-d22076d48687",
+          "columns": [
+            "revenue",
+            "region"
+          ],
+          "dataset_revision_id": "d5f42a63-bb87-5cc3-86e7-c2d1418f5793",
+          "normalized_sha256": "4ad44a60f17320d89a57a97385bbea7ab9c75f8e16c4303ea43b5490a4c598d6",
+          "project_id": "f394a7d7-b962-5154-a560-1a134a505c96",
+          "row_end": 5,
+          "row_start": 4,
+          "sheet": null,
+          "source_version": "dataset-analysis-source-v1",
+          "table_index": 1
+        }
+      ],
+      "status": "completed"
+    },
+    "lease_owner": null,
+    "request_sha256": "098fef96766033d4e9bc21fe705efc0249f16653c3ae204cfcd30c890213ace0",
+    "snapshot_version": "dynamic-execution-snapshot-v1",
+    "status": "completed",
+    "stop_reason": "task_complete"
+  },
+  "ledger": [
+    {
+      "actual_cost_microusd": 180,
+      "call_id": "907c5f3b-1040-4c05-9851-22f897cf28d0",
+      "created_at": "2026-12-14T00:55:54.676309Z",
+      "draft": {
+        "action": "plan",
+        "clarification_codes": [],
+        "phase": "initial",
+        "reason_code": "task_complete",
+        "steps": [
+          {
+            "arguments": {
+              "aggregation": "sum",
+              "dimension": "region",
+              "direction": "highest",
+              "limit": 1,
+              "measure": "revenue",
+              "table_index": 1
+            },
+            "depends_on": [],
+            "reference_token": null,
+            "step_id": "rank_region",
+            "tool_name": "rank_dataset_revision"
+          }
+        ],
+        "version": "dynamic-executable-frontier-v2"
+      },
+      "draft_sha256": "cd8ff326b90ed1f9ab30010ee3cf22d961bdae2600852b0eade70ca4c15d0445",
+      "execution_id": "5697c1e8-9074-4b56-97a9-7fc6442adbd5",
+      "finish_reason": "stop",
+      "input_tokens": 200,
+      "interaction_number": 1,
+      "model_config_sha256": "600561c9fca34c7142d15ad4111c45a50883bcb678008e86f4697fa3e04dea4f",
+      "output_tokens": 100,
+      "prompt_sha256": "fae78abd3a506cd348e1309cbc31155889494702a2fa0b7790331f406669dd38",
+      "record_version": "dynamic-shell-call-record-v1",
+      "request_sha256": "580c8ea399d4c22b61c24c5721f4ac83e477cc9ca1f21dc7c51d6d77a9c66dd0",
+      "reserved_cost_microusd": 5000,
+      "reserved_input_tokens": 9150,
+      "reserved_output_tokens": 800,
+      "response_sha256": "3c206d8e77f5e2abe652417a18137cb5d34813e271d8ef09825542956935a621",
+      "revision_number": 0,
+      "safe_error_code": null,
+      "state": "completed",
+      "updated_at": "2026-12-14T00:55:55.030938Z"
+    },
+    {
+      "actual_cost_microusd": 180,
+      "call_id": "db3103b2-99b7-459a-9370-10563de20a95",
+      "created_at": "2026-12-14T00:55:56.112459Z",
+      "draft": {
+        "action": "continue",
+        "clarification_codes": [],
+        "phase": "replan",
+        "reason_code": "task_complete",
+        "steps": [
+          {
+            "arguments": {
+              "aggregations": [
+                {
+                  "field": "revenue",
+                  "function": "sum",
+                  "result_id": "total"
+                }
+              ],
+              "filters": [
+                {
+                  "field": "region",
+                  "operator": "eq",
+                  "values": [
+                    "__typed_result_reference__"
+                  ]
+                }
+              ],
+              "group_by": [],
+              "limit": 1,
+              "table_index": 1
+            },
+            "depends_on": [
+              "rank_region"
+            ],
+            "reference_token": "bb0258ff6b248f23aef704599ac74cebaa7f175a14923d2ef8a9980c00d62ca5",
+            "step_id": "sum_top",
+            "tool_name": "aggregate_dataset_revision"
+          }
+        ],
+        "version": "dynamic-executable-frontier-v2"
+      },
+      "draft_sha256": "cd5204b8d0a7d17dac1be6f6181df67d6ee3625e53835a05c3a64d3ef1ce88c5",
+      "execution_id": "5697c1e8-9074-4b56-97a9-7fc6442adbd5",
+      "finish_reason": "stop",
+      "input_tokens": 200,
+      "interaction_number": 2,
+      "model_config_sha256": "600561c9fca34c7142d15ad4111c45a50883bcb678008e86f4697fa3e04dea4f",
+      "output_tokens": 100,
+      "prompt_sha256": "fae78abd3a506cd348e1309cbc31155889494702a2fa0b7790331f406669dd38",
+      "record_version": "dynamic-shell-call-record-v1",
+      "request_sha256": "7ad6a85e2572a0729ffcbfaf17a1d58c3927964e4807b9d66276288fadca37e1",
+      "reserved_cost_microusd": 5000,
+      "reserved_input_tokens": 9708,
+      "reserved_output_tokens": 800,
+      "response_sha256": "7679b330eb05969f538b977508333510be3df1ce424fc483f3c5dfa8fce725c0",
+      "revision_number": 1,
+      "safe_error_code": null,
+      "state": "completed",
+      "updated_at": "2026-12-14T00:55:56.452818Z"
+    },
+    {
+      "actual_cost_microusd": 180,
+      "call_id": "00d01acb-3b25-4dd4-b52d-428fda21abe7",
+      "created_at": "2026-12-14T00:55:57.492225Z",
+      "draft": {
+        "action": "complete",
+        "clarification_codes": [],
+        "phase": "replan",
+        "reason_code": "task_complete",
+        "steps": [],
+        "version": "dynamic-executable-frontier-v2"
+      },
+      "draft_sha256": "4f3c7f57453beeb70ca08a97c5fbdea64c4943e53c82a777a262da6801661ca5",
+      "execution_id": "5697c1e8-9074-4b56-97a9-7fc6442adbd5",
+      "finish_reason": "stop",
+      "input_tokens": 200,
+      "interaction_number": 3,
+      "model_config_sha256": "600561c9fca34c7142d15ad4111c45a50883bcb678008e86f4697fa3e04dea4f",
+      "output_tokens": 100,
+      "prompt_sha256": "fae78abd3a506cd348e1309cbc31155889494702a2fa0b7790331f406669dd38",
+      "record_version": "dynamic-shell-call-record-v1",
+      "request_sha256": "b8ad0fe4581720cb52aefaa4a0480c5287d9a4f55b67a14fb921ee9d27fb9485",
+      "reserved_cost_microusd": 5000,
+      "reserved_input_tokens": 9436,
+      "reserved_output_tokens": 800,
+      "response_sha256": "8b9c9b04be8194e0037b8ec512fa783b1d2ba29d06a34ce29e3742fe8e7b962f",
+      "revision_number": 2,
+      "safe_error_code": null,
+      "state": "completed",
+      "updated_at": "2026-12-14T00:55:57.860790Z"
+    }
+  ],
+  "receipts": [
+    {
+      "action_name": "rank_dataset_revision",
+      "error_code": null,
+      "execution_id": "5697c1e8-9074-4b56-97a9-7fc6442adbd5",
+      "finished_at": "2026-12-14T00:55:55.668085Z",
+      "idempotency_token": "14056210d829ee3beb349c393cc1e97885bba473085ab71c09af98e0415f27e2",
+      "input_sha256": "5ee58319ac0882ce8568d2c79169a57c175124d171945f49ce86380abfc21269",
+      "output": {
+        "asset_id": "7b3b74f7-a304-5d61-a7df-5af4b5baf5c4",
+        "asset_revision_id": "0e9f79ec-0774-5946-bf94-d22076d48687",
+        "dataset_revision_id": "d5f42a63-bb87-5cc3-86e7-c2d1418f5793",
+        "findings": [],
+        "matched_rows": 4,
+        "operation": "rank",
+        "parameters_sha256": "6d3de50153942c71364f8ac859407dd6ea8a193173509e7c007fc53a78e1893d",
+        "policy_version": "deterministic-dataset-analysis-v1",
+        "project_id": "f394a7d7-b962-5154-a560-1a134a505c96",
+        "result_version": "dataset-analysis-tool-result-v1",
+        "rows": [
+          {
+            "dimensions": [
+              {
+                "key": "region",
+                "result": {
+                  "kind": "text",
+                  "unit": null,
+                  "value": "South"
+                }
+              }
+            ],
+            "measures": [
+              {
+                "key": "rank_value",
+                "result": {
+                  "kind": "decimal",
+                  "unit": "USD",
+                  "value": "400"
+                }
+              }
+            ]
+          }
+        ],
+        "scanned_rows": 4,
+        "sources": [
+          {
+            "asset_id": "7b3b74f7-a304-5d61-a7df-5af4b5baf5c4",
+            "asset_revision_id": "0e9f79ec-0774-5946-bf94-d22076d48687",
+            "columns": [
+              "region",
+              "revenue"
+            ],
+            "dataset_revision_id": "d5f42a63-bb87-5cc3-86e7-c2d1418f5793",
+            "normalized_sha256": "4ad44a60f17320d89a57a97385bbea7ab9c75f8e16c4303ea43b5490a4c598d6",
+            "project_id": "f394a7d7-b962-5154-a560-1a134a505c96",
+            "row_end": 5,
+            "row_start": 2,
+            "sheet": null,
+            "source_version": "dataset-analysis-source-v1",
+            "table_index": 1
+          }
+        ],
+        "status": "completed"
+      },
+      "output_sha256": "1c5aa2af99f503d6d10c0e3a280603f585de30c7515fa496fb96dfb684baad74",
+      "started_at": "2026-12-14T00:55:55.479599Z",
+      "status": "succeeded",
+      "step_id": "rank_region",
+      "tool_call_id": "d1912cc7-98fe-4ec6-b283-4f0cf65f0ac2"
+    },
+    {
+      "action_name": "aggregate_dataset_revision",
+      "error_code": null,
+      "execution_id": "5697c1e8-9074-4b56-97a9-7fc6442adbd5",
+      "finished_at": "2026-12-14T00:55:57.083005Z",
+      "idempotency_token": "0d49959a7b3141b10cef34450769e92084712f4a440b0d05726da72dca2e4094",
+      "input_sha256": "8fbe932ba1a1ab6e445ddd7407d370b70b86c284bec9925879eb5c5376743661",
+      "output": {
+        "asset_id": "7b3b74f7-a304-5d61-a7df-5af4b5baf5c4",
+        "asset_revision_id": "0e9f79ec-0774-5946-bf94-d22076d48687",
+        "dataset_revision_id": "d5f42a63-bb87-5cc3-86e7-c2d1418f5793",
+        "findings": [],
+        "matched_rows": 2,
+        "operation": "aggregate",
+        "parameters_sha256": "37e5c0d5d36b9e09da3d74f1a023a3eaca2300a3eac71bcfeb6d83e433d28582",
+        "policy_version": "deterministic-dataset-analysis-v1",
+        "project_id": "f394a7d7-b962-5154-a560-1a134a505c96",
+        "result_version": "dataset-analysis-tool-result-v1",
+        "rows": [
+          {
+            "dimensions": [],
+            "measures": [
+              {
+                "key": "total",
+                "result": {
+                  "kind": "decimal",
+                  "unit": "USD",
+                  "value": "400"
+                }
+              }
+            ]
+          }
+        ],
+        "scanned_rows": 4,
+        "sources": [
+          {
+            "asset_id": "7b3b74f7-a304-5d61-a7df-5af4b5baf5c4",
+            "asset_revision_id": "0e9f79ec-0774-5946-bf94-d22076d48687",
+            "columns": [
+              "revenue",
+              "region"
+            ],
+            "dataset_revision_id": "d5f42a63-bb87-5cc3-86e7-c2d1418f5793",
+            "normalized_sha256": "4ad44a60f17320d89a57a97385bbea7ab9c75f8e16c4303ea43b5490a4c598d6",
+            "project_id": "f394a7d7-b962-5154-a560-1a134a505c96",
+            "row_end": 5,
+            "row_start": 4,
+            "sheet": null,
+            "source_version": "dataset-analysis-source-v1",
+            "table_index": 1
+          }
+        ],
+        "status": "completed"
+      },
+      "output_sha256": "573bc76a6049a342482c280966f006449401929d3052218f207d0b7b47a35082",
+      "started_at": "2026-12-14T00:55:56.882607Z",
+      "status": "succeeded",
+      "step_id": "sum_top",
+      "tool_call_id": "8ee4d2d2-16d0-49ae-9463-b5faf7e301eb"
+    }
+  ],
+  "result": {
+    "checkpoint_version": 14,
+    "execution_id": "5697c1e8-9074-4b56-97a9-7fc6442adbd5",
+    "heartbeat_count": 12,
+    "outcome": "completed",
+    "receipt_count": 2,
+    "result_version": "dynamic-worker-run-result-v1",
+    "safe_error_code": null
+  }
+}

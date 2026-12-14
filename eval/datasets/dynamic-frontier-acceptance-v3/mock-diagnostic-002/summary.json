@@ -1,0 +1,9 @@
+{
+  "cases": [],
+  "conservative_reserved_usd": "0.000",
+  "paid_calls_upper_bound": 0,
+  "reserved_calls": 0,
+  "scope": "finite synthetic capability and repeatability; not production or general reliability",
+  "stopped": "harness_error_ProductFacadeFailure",
+  "verdict": "BLOCKED"
+}

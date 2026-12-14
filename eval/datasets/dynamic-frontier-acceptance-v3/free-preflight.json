@@ -1,0 +1,13 @@
+{
+  "database_seconds": 31.621,
+  "database_targeted": 31,
+  "full_database_previous_version": {
+    "mode": "controlled-clock diagnostic",
+    "passed": true,
+    "tests": 390
+  },
+  "offline_seconds": 15.051,
+  "offline_tests": 620,
+  "paid_calls": 0,
+  "policy_changed": false
+}

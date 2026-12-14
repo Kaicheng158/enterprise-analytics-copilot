@@ -1,0 +1,9 @@
+{
+  "fix": "Independent runner v3r2 stores actual transmitted catalog and durable result before presentation; captures safe failure stack/checkpoint/receipts before cleanup. Runtime authorization is unchanged.",
+  "free_diagnostic": "Trace-enabled original v3 Mock campaign 15/15 PASS; transient lower-level error not reproduced.",
+  "history": "Raw HTTP, budget, manifest and BLOCKED verdict remain untouched. No actual tool result PASS claimed for this incomplete record.",
+  "known": "Only post-Worker catalog serialization can raise ToolRegistryError at this section. It unnecessarily reloads protected Dataset for metadata already captured in the transmitted request.",
+  "layer": "Harness evidence collection",
+  "no_auto_retry": true,
+  "unknown": "Original harness stored only exception class, not domain code/stack or durable result before cleanup. Exact lower-level authorization/storage/DB cause cannot be proved retrospectively."
+}

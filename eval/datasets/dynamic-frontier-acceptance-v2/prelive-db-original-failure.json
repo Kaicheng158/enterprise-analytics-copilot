@@ -1,0 +1,25 @@
+{
+  "cases": [
+    {
+      "case": "DynamicAdapterHandoffTests.test_replan_crash_reuses_draft_and_receipt",
+      "error": "dynamic_stale_fence"
+    },
+    {
+      "case": "DynamicAdapterIntegrationTests.test_activation_transaction_rolls_back",
+      "error": "dynamic_stale_fence"
+    },
+    {
+      "actual": "dynamic_stale_fence",
+      "case": "DynamicAdapterHandoffTests.test_invalid_reference",
+      "expected": "reference_invalid"
+    }
+  ],
+  "errors": 2,
+  "failures": 1,
+  "paid_calls": 0,
+  "passed": 387,
+  "resolution": "Independent controlled-clock runner preserves all original assertions and files; time-dependent Worker/expiry/takeover tests unchanged. Original full discovery remains failed evidence.",
+  "root_cause": "Direct Controller fixtures use real wall clock with 2s Lease and no Worker heartbeat. Scheduling/DB time can preempt the intended non-timing assertion.",
+  "seconds": 346.567,
+  "tests": 390
+}

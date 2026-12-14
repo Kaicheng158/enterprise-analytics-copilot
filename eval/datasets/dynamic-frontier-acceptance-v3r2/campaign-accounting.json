@@ -1,0 +1,16 @@
+{
+  "authorized_ceiling_usd": ".30",
+  "automatic_retries": 0,
+  "final_gate": "PASS",
+  "historical_failures_preserved": true,
+  "history_regraded": false,
+  "new_cache_peak_usd": "0.006790572",
+  "new_conservative_usage_usd": "0.0277122",
+  "new_paid_calls": 33,
+  "partial_durable_evidence_runs": 1,
+  "previous_paid_calls": 10,
+  "production": "Hold",
+  "total_recorded_calls": 43,
+  "total_reserved_usd": ".215",
+  "unknown_provider_calls": 0
+}

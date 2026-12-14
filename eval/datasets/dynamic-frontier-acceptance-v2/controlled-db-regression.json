@@ -1,0 +1,31 @@
+{
+  "adapted": [
+    "test_dynamic_adapter_handoff.DynamicAdapterHandoffTests.test_activation_transaction_rolls_back",
+    "test_dynamic_adapter_handoff.DynamicAdapterHandoffTests.test_crash_completed_draft_replay",
+    "test_dynamic_adapter_handoff.DynamicAdapterHandoffTests.test_invalid_reference",
+    "test_dynamic_adapter_handoff.DynamicAdapterHandoffTests.test_replan_crash_reuses_draft_and_receipt",
+    "test_dynamic_adapter_integration.DynamicAdapterIntegrationTests.test_activation_transaction_rolls_back",
+    "test_dynamic_adapter_integration.DynamicAdapterIntegrationTests.test_crash_completed_draft_replay",
+    "test_dynamic_adapter_integration.DynamicAdapterIntegrationTests.test_invalid_reference",
+    "test_dynamic_adapter_integration.DynamicAdapterIntegrationTests.test_replan_crash_reuses_draft_and_receipt",
+    "test_dynamic_frontier_v2.DynamicFrontierV2Tests.test_activation_transaction_rolls_back",
+    "test_dynamic_frontier_v2.DynamicFrontierV2Tests.test_crash_completed_draft_replay",
+    "test_dynamic_frontier_v2.DynamicFrontierV2Tests.test_invalid_reference",
+    "test_dynamic_frontier_v2.DynamicFrontierV2Tests.test_replan_crash_reuses_draft_and_receipt",
+    "test_dynamic_mock_integration.DynamicMockIntegrationTests.test_activation_transaction_rolls_back",
+    "test_dynamic_mock_integration.DynamicMockIntegrationTests.test_crash_completed_draft_replay",
+    "test_dynamic_mock_integration.DynamicMockIntegrationTests.test_invalid_reference",
+    "test_dynamic_mock_integration.DynamicMockIntegrationTests.test_replan_crash_reuses_draft_and_receipt",
+    "test_dynamic_verified_handoff.DynamicVerifiedHandoffTests.test_activation_transaction_rolls_back",
+    "test_dynamic_verified_handoff.DynamicVerifiedHandoffTests.test_crash_completed_draft_replay",
+    "test_dynamic_verified_handoff.DynamicVerifiedHandoffTests.test_invalid_reference",
+    "test_dynamic_verified_handoff.DynamicVerifiedHandoffTests.test_replan_crash_reuses_draft_and_receipt"
+  ],
+  "assertions": "unchanged",
+  "errors": 0,
+  "failures": 0,
+  "mode": "controlled-clock-diagnostic",
+  "real_time_worker_tests": "unchanged",
+  "skipped": 0,
+  "tests": 390
+}

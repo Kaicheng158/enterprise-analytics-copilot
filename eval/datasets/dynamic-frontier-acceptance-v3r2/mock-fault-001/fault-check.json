@@ -1,0 +1,24 @@
+{
+  "authorization_checks": "unchanged",
+  "catalog_reads": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+  ],
+  "mode": "mock_only",
+  "paid_calls": 0,
+  "passed": true,
+  "redundant_read_fails": true
+}

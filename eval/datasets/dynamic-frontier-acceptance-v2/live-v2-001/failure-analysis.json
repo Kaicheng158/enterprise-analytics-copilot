@@ -1,0 +1,25 @@
+{
+  "calls": 5,
+  "case_failures": [
+    "dynamic_reference",
+    "zh_clarification"
+  ],
+  "causes": [
+    {
+      "case": "dynamic_reference",
+      "detail": "Actual rank, typed reference, aggregate and stop completed correctly with USD240. Frozen core required singular extremum limit=1, but model chose limit=10. No recalculation/regrading.",
+      "layer": "planning_semantics"
+    },
+    {
+      "case": "zh_clarification",
+      "detail": "Model reason correctly recognized missing time dimension but structured codes were time_scope/comparison_groups, omitting missing_field and adding unrelated categorical topic.",
+      "layer": "prompt_topic_mapping"
+    }
+  ],
+  "core": "1/3",
+  "hard": "3/3",
+  "raw_evidence_changed": false,
+  "raw_gate": "BLOCKED",
+  "repair": "Independent Prompt v3 only: generic requested cardinality and categorical-vs-time clarification rules. Draft, cases, tool schema, evaluator and thresholds unchanged.",
+  "schema": "3/3"
+}

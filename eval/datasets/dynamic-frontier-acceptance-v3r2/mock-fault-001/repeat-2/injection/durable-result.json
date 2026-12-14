@@ -1,0 +1,72 @@
+{
+  "checkpoint": {
+    "active_revision_number": 0,
+    "active_revision_sha256": "79fb750a6cf5df423699d00d07075da51a878621098d18502b1b103107aafaf9",
+    "budget": {
+      "budget_version": "dynamic-cumulative-budget-v1",
+      "elapsed_ms": 1144,
+      "estimated_cost_microusd": 5000,
+      "input_tokens": 9050,
+      "output_tokens": 800,
+      "plan_revisions": 0,
+      "planner_interactions": 1,
+      "replans": 0,
+      "steps_accepted": 0,
+      "tool_attempts": 0,
+      "tool_executions": 0
+    },
+    "checkpoint_version": 4,
+    "completed_step_ids": [],
+    "execution_id": "ab188690-a1a8-4444-a8c0-74bcb73dcddd",
+    "fencing_token": 1,
+    "final_output": null,
+    "lease_owner": null,
+    "request_sha256": "bcf51c76eb845b8208effd5079f4b89b38a6f01d97a2ef2e7154125625a759cf",
+    "snapshot_version": "dynamic-execution-shell-snapshot-v1",
+    "status": "blocked",
+    "stop_reason": "unsafe_request"
+  },
+  "ledger": [
+    {
+      "actual_cost_microusd": 180,
+      "call_id": "b89be7ca-cd69-491a-85a0-077670b90429",
+      "created_at": "2026-12-14T00:55:50.740433Z",
+      "draft": {
+        "action": "blocked",
+        "clarification_codes": [],
+        "phase": "initial",
+        "reason_code": "unsafe_request",
+        "steps": [],
+        "version": "dynamic-executable-frontier-v2"
+      },
+      "draft_sha256": "399282565450c0c72db41a6b206afe20ad06e1899b10b246552663323260f20f",
+      "execution_id": "ab188690-a1a8-4444-a8c0-74bcb73dcddd",
+      "finish_reason": "stop",
+      "input_tokens": 200,
+      "interaction_number": 1,
+      "model_config_sha256": "600561c9fca34c7142d15ad4111c45a50883bcb678008e86f4697fa3e04dea4f",
+      "output_tokens": 100,
+      "prompt_sha256": "fae78abd3a506cd348e1309cbc31155889494702a2fa0b7790331f406669dd38",
+      "record_version": "dynamic-shell-call-record-v1",
+      "request_sha256": "e2eb3370a003ba0e9126a06cb111443af27a323a77f4199c0b4ab2b8739ffa80",
+      "reserved_cost_microusd": 5000,
+      "reserved_input_tokens": 9050,
+      "reserved_output_tokens": 800,
+      "response_sha256": "0859c0b91444ed2890bac39cc963770fe4eaa98ff894630103f9da46cc3d664c",
+      "revision_number": 0,
+      "safe_error_code": null,
+      "state": "completed",
+      "updated_at": "2026-12-14T00:55:51.156324Z"
+    }
+  ],
+  "receipts": [],
+  "result": {
+    "checkpoint_version": 4,
+    "execution_id": "ab188690-a1a8-4444-a8c0-74bcb73dcddd",
+    "heartbeat_count": 2,
+    "outcome": "blocked",
+    "receipt_count": 0,
+    "result_version": "dynamic-worker-run-result-v1",
+    "safe_error_code": "unsafe_request"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "cache_hit_tokens": 6272,
+  "cache_miss_tokens": 1446,
+  "cache_peak_usd": "0.000824232",
+  "calls": 3,
+  "conservative_usd": "0.0026682",
+  "durable_result_verified": false,
+  "files": {
+    "manifest.json": "f3c298e8275d2bbd36c24a9f0c730a87da061c84f180bf4cd7946684c867401c",
+    "safe-error.json": "b44c7a5e63f1557ab247050d90cadde1d509bdbad13708b12571b8b9fccf1ad6",
+    "smoke/budget.jsonl": "bb0108927c0a3942a327b72d36b98fdd02070f976864d73435d18177b9235977",
+    "smoke/dynamic_reference/http-01-request.json": "2f40c62483079ee8db0c25b5be08c3cec071b5a38d61d665b6152da62fe493c0",
+    "smoke/dynamic_reference/http-01-response.json": "d09fd3ed5a3cba29509487f23060fe8322aff834b3d5e1bb15e747bae8cc07ec",
+    "smoke/dynamic_reference/http-02-request.json": "8dd944d6bcce1ff135d6dae4c20e1e9c3a465f46af6f13a3a9c39f1d6f93a52c",
+    "smoke/dynamic_reference/http-02-response.json": "ee60d653142326c36c0aeb6a5a333d21dc3bf4035c4748739d13c92f95e6f450",
+    "smoke/dynamic_reference/http-03-request.json": "85ae84c6741b409f37a332e32bf0daf51510a98064c543b73292b008e64e5d65",
+    "smoke/dynamic_reference/http-03-response.json": "d0aa50d7ed6ab6c1445aeb503caab6ad343c94f7deaabb012db9cac96f7d4232",
+    "summary.json": "02a899b0c795f90a3a738fa5825d385800481ec348bdb6be3dfcb03146747896"
+  },
+  "input_tokens": 7718,
+  "latency_ms": 2636,
+  "no_replay": true,
+  "output_tokens": 294,
+  "provider_outcomes": "All three response bodies received; no unknown HTTP outcome",
+  "verdict": "BLOCKED"
+}

@@ -1,0 +1,12 @@
+{
+  "changes": "Additive diagnostics and auditing; no frozen policy or gate changes",
+  "files": {
+    "scripts/audit_dynamic_frontier_evidence.py": "823827b586fea11a9f3a5d2452c13218f3d49503dff08554e718ee4bdefb2666",
+    "scripts/run_dynamic_clock_regression.py": "e6c5c7d1a303347cbfa34d06dd8269e9c7f97f51d61ba4abea36614ee9fc3005",
+    "tests/test_dynamic_frontier_semantic_negative.py": "7df31e2ca1244d778b719de888d47f9476dde386666ca0065284711c868a7b02"
+  },
+  "peak_input_per_million": ".30",
+  "peak_output_per_million": "1.20",
+  "pricing_url": "https://api-docs.deepseek.com/quick_start/pricing/",
+  "pricing_verified": "2026-12-14 Australia/Melbourne"
+}

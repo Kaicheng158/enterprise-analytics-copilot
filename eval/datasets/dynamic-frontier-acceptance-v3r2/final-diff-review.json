@@ -1,0 +1,14 @@
+{
+  "addendum_sha": "42d51ee27a4ab5f712c13c9499f7d830488c44b737d0bfd3e96e0c884d79b700",
+  "default_staged_check": {
+    "exit_code": 2,
+    "warnings": [
+      "backend/planning/dynamic_frontier_planner_v2.py:94: new blank line at EOF.",
+      "backend/planning/dynamic_frontier_planner_v3.py:73: new blank line at EOF."
+    ]
+  },
+  "disposition": "Reviewed nonblocking EOF-only exceptions; frozen source hashes preserved",
+  "other_whitespace_check_exit_code": 0,
+  "persistent_git_configuration_changed": false,
+  "previous_check_scope": "Unstaged tracked documentation, before new files were staged"
+}

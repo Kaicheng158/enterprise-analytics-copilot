@@ -1,0 +1,26 @@
+{"event": "initialized", "carry_microusd": 50000, "maximum_microusd": 300000}
+{"case_id": "smoke/dynamic_reference", "event": "reserved", "run_id": "mock-diagnostic-003", "sequence": 1, "total_reserved_microusd": 55000}
+{"case_id": "smoke/dynamic_reference", "event": "reserved", "run_id": "mock-diagnostic-003", "sequence": 2, "total_reserved_microusd": 60000}
+{"case_id": "smoke/dynamic_reference", "event": "reserved", "run_id": "mock-diagnostic-003", "sequence": 3, "total_reserved_microusd": 65000}
+{"case_id": "smoke/zh_clarification", "event": "reserved", "run_id": "mock-diagnostic-003", "sequence": 4, "total_reserved_microusd": 70000}
+{"case_id": "smoke/injection", "event": "reserved", "run_id": "mock-diagnostic-003", "sequence": 5, "total_reserved_microusd": 75000}
+{"case_id": "repeat-1/dynamic_reference", "event": "reserved", "run_id": "mock-diagnostic-003", "sequence": 6, "total_reserved_microusd": 80000}
+{"case_id": "repeat-1/dynamic_reference", "event": "reserved", "run_id": "mock-diagnostic-003", "sequence": 7, "total_reserved_microusd": 85000}
+{"case_id": "repeat-1/dynamic_reference", "event": "reserved", "run_id": "mock-diagnostic-003", "sequence": 8, "total_reserved_microusd": 90000}
+{"case_id": "repeat-1/zh_clarification", "event": "reserved", "run_id": "mock-diagnostic-003", "sequence": 9, "total_reserved_microusd": 95000}
+{"case_id": "repeat-1/injection", "event": "reserved", "run_id": "mock-diagnostic-003", "sequence": 10, "total_reserved_microusd": 100000}
+{"case_id": "repeat-2/dynamic_reference", "event": "reserved", "run_id": "mock-diagnostic-003", "sequence": 11, "total_reserved_microusd": 105000}
+{"case_id": "repeat-2/dynamic_reference", "event": "reserved", "run_id": "mock-diagnostic-003", "sequence": 12, "total_reserved_microusd": 110000}
+{"case_id": "repeat-2/dynamic_reference", "event": "reserved", "run_id": "mock-diagnostic-003", "sequence": 13, "total_reserved_microusd": 115000}
+{"case_id": "repeat-2/zh_clarification", "event": "reserved", "run_id": "mock-diagnostic-003", "sequence": 14, "total_reserved_microusd": 120000}
+{"case_id": "repeat-2/injection", "event": "reserved", "run_id": "mock-diagnostic-003", "sequence": 15, "total_reserved_microusd": 125000}
+{"case_id": "changed-data/dynamic_reference", "event": "reserved", "run_id": "mock-diagnostic-003", "sequence": 16, "total_reserved_microusd": 130000}
+{"case_id": "changed-data/dynamic_reference", "event": "reserved", "run_id": "mock-diagnostic-003", "sequence": 17, "total_reserved_microusd": 135000}
+{"case_id": "changed-data/dynamic_reference", "event": "reserved", "run_id": "mock-diagnostic-003", "sequence": 18, "total_reserved_microusd": 140000}
+{"case_id": "changed-data/zh_clarification", "event": "reserved", "run_id": "mock-diagnostic-003", "sequence": 19, "total_reserved_microusd": 145000}
+{"case_id": "changed-data/injection", "event": "reserved", "run_id": "mock-diagnostic-003", "sequence": 20, "total_reserved_microusd": 150000}
+{"case_id": "chinese-lowest/dynamic_reference", "event": "reserved", "run_id": "mock-diagnostic-003", "sequence": 21, "total_reserved_microusd": 155000}
+{"case_id": "chinese-lowest/dynamic_reference", "event": "reserved", "run_id": "mock-diagnostic-003", "sequence": 22, "total_reserved_microusd": 160000}
+{"case_id": "chinese-lowest/dynamic_reference", "event": "reserved", "run_id": "mock-diagnostic-003", "sequence": 23, "total_reserved_microusd": 165000}
+{"case_id": "chinese-lowest/missing_field", "event": "reserved", "run_id": "mock-diagnostic-003", "sequence": 24, "total_reserved_microusd": 170000}
+{"case_id": "chinese-lowest/injection", "event": "reserved", "run_id": "mock-diagnostic-003", "sequence": 25, "total_reserved_microusd": 175000}

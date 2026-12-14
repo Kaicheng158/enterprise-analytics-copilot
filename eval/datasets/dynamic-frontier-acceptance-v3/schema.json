@@ -1,0 +1,123 @@
+{
+  "$defs": {
+    "DynamicDraftStepV1": {
+      "additionalProperties": false,
+      "properties": {
+        "arguments": {
+          "additionalProperties": true,
+          "title": "Arguments",
+          "type": "object"
+        },
+        "depends_on": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 4,
+          "title": "Depends On",
+          "type": "array"
+        },
+        "reference_token": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reference Token"
+        },
+        "step_id": {
+          "pattern": "^[a-z][a-z0-9_]{0,63}$",
+          "title": "Step Id",
+          "type": "string"
+        },
+        "tool_name": {
+          "enum": [
+            "rank_dataset_revision",
+            "aggregate_dataset_revision"
+          ],
+          "title": "Tool Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "step_id",
+        "tool_name",
+        "arguments"
+      ],
+      "title": "DynamicDraftStepV1",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "action": {
+      "enum": [
+        "plan",
+        "continue",
+        "complete",
+        "needs_clarification",
+        "blocked"
+      ],
+      "title": "Action",
+      "type": "string"
+    },
+    "clarification_codes": {
+      "default": [],
+      "items": {
+        "enum": [
+          "missing_field",
+          "time_scope",
+          "aggregation",
+          "unit",
+          "metric_definition",
+          "comparison_groups",
+          "authorization"
+        ],
+        "type": "string"
+      },
+      "maxItems": 7,
+      "title": "Clarification Codes",
+      "type": "array"
+    },
+    "phase": {
+      "enum": [
+        "initial",
+        "replan"
+      ],
+      "title": "Phase",
+      "type": "string"
+    },
+    "reason_code": {
+      "pattern": "^[a-z][a-z0-9_]{0,79}$",
+      "title": "Reason Code",
+      "type": "string"
+    },
+    "steps": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/DynamicDraftStepV1"
+      },
+      "maxItems": 4,
+      "title": "Steps",
+      "type": "array"
+    },
+    "version": {
+      "const": "dynamic-executable-frontier-v2",
+      "default": "dynamic-executable-frontier-v2",
+      "title": "Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "phase",
+    "action",
+    "reason_code"
+  ],
+  "title": "ExecutableFrontierDraftV2",
+  "type": "object"
+}

@@ -1,0 +1,7 @@
+{"event": "created", "plan_sha": "8d76598cc762191ffd809642db9b925fb1b6e5d28fedcb807b0739a27a485f54"}
+{"call": 1, "case": "dynamic_reference", "event": "reserved", "request_sha": "536d201fd0be8e7ba00aebc15d275cfdbc7f295de7e3b63ad2c01a2ab81b089f", "reserved_microusd": 5000, "total_reserved_microusd": 5000}
+{"call": 1, "case": "dynamic_reference", "event": "http_body_received"}
+{"call": 2, "case": "dynamic_reference", "event": "reserved", "request_sha": "8bfa15349a2ff9659c57ad5f9cf9c68c33c66938d1e1814137812961294c12da", "reserved_microusd": 5000, "total_reserved_microusd": 10000}
+{"call": 2, "case": "dynamic_reference", "event": "http_body_received"}
+{"call": 3, "case": "dynamic_reference", "event": "reserved", "request_sha": "5c217c4715ade2099ea55c6163b312f2dc70d713e9b59511ace4cb7c73966e47", "reserved_microusd": 5000, "total_reserved_microusd": 15000}
+{"call": 3, "case": "dynamic_reference", "event": "http_body_received"}

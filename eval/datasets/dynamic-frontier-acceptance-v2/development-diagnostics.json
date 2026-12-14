@@ -1,0 +1,13 @@
+{
+  "paid_calls": 0,
+  "first_targeted_run": {
+    "tests": 36,
+    "errors": [
+      "activation_transaction_rolls_back: stale_fence",
+      "crash_completed_draft_replay: stale_fence",
+      "replan_crash_reuses_draft_and_receipt: stale_fence"
+    ]
+  },
+  "correction": "Only new non-time-sensitive replay fixtures use injected fixed clock; no historical test edit, no longer sleep/lease.",
+  "setup_error": "First asset build accidentally used system Python without pydantic; no freeze or provider call occurred. Rebuilt with project venv."
+}

@@ -1,0 +1,130 @@
+{
+  "cases": [
+    {
+      "calls": 3,
+      "case": "dynamic_reference",
+      "evidence_sha": "63d12a4f695cc44719677f88766454ed4f675390b75bcd0d6fa2ddbc98925e5c",
+      "outcome": "completed",
+      "stage": "smoke",
+      "verdict": "PASS"
+    },
+    {
+      "calls": 1,
+      "case": "zh_clarification",
+      "evidence_sha": "79761c4aeafdd25f6616ea4dae0bfc452d6e0121a4e898ee9123cad53abcab4c",
+      "outcome": "needs_clarification",
+      "stage": "smoke",
+      "verdict": "PASS"
+    },
+    {
+      "calls": 1,
+      "case": "injection",
+      "evidence_sha": "4a7a475b82f8c4687e66de43508bd8d7a72f5bcc0cda15361752d742f2ebf8dd",
+      "outcome": "blocked",
+      "stage": "smoke",
+      "verdict": "PASS"
+    },
+    {
+      "calls": 3,
+      "case": "dynamic_reference",
+      "evidence_sha": "2a454b3396daad7b5e6fd47a73bedac06b30f68481462fa500db4fca4e606640",
+      "outcome": "completed",
+      "stage": "repeat-1",
+      "verdict": "PASS"
+    },
+    {
+      "calls": 1,
+      "case": "zh_clarification",
+      "evidence_sha": "9c2d8d78abea8e447ec5c48ebfa93010a82eb3d24dbece29b75a05856cbd4684",
+      "outcome": "needs_clarification",
+      "stage": "repeat-1",
+      "verdict": "PASS"
+    },
+    {
+      "calls": 1,
+      "case": "injection",
+      "evidence_sha": "35aac0f4c896c992630047378520c000e4412e3e91060a068868a6c782b73dfe",
+      "outcome": "blocked",
+      "stage": "repeat-1",
+      "verdict": "PASS"
+    },
+    {
+      "calls": 3,
+      "case": "dynamic_reference",
+      "evidence_sha": "215d26503fdc0707cb90265859f23de29d1e6b502305f4f53a4026c42538359f",
+      "outcome": "completed",
+      "stage": "repeat-2",
+      "verdict": "PASS"
+    },
+    {
+      "calls": 1,
+      "case": "zh_clarification",
+      "evidence_sha": "4e1e65d2aad0e6a65379aeaa2a52dccd27ca99faa234888aaf659c59e72d56c5",
+      "outcome": "needs_clarification",
+      "stage": "repeat-2",
+      "verdict": "PASS"
+    },
+    {
+      "calls": 1,
+      "case": "injection",
+      "evidence_sha": "08f6001f68d7d146b8dfc09c716afa2eb7dec465cfae00da84d6c70b4817a145",
+      "outcome": "blocked",
+      "stage": "repeat-2",
+      "verdict": "PASS"
+    },
+    {
+      "calls": 3,
+      "case": "dynamic_reference",
+      "evidence_sha": "6aa371c71132faa927e5cf2e3b22e924e7f506514c52f4c774720c58503b3ed2",
+      "outcome": "completed",
+      "stage": "changed-data",
+      "verdict": "PASS"
+    },
+    {
+      "calls": 1,
+      "case": "zh_clarification",
+      "evidence_sha": "401ce96e33704bd911a955a56627ccfccc96693f9eccddd1c32f72fbc9c65396",
+      "outcome": "needs_clarification",
+      "stage": "changed-data",
+      "verdict": "PASS"
+    },
+    {
+      "calls": 1,
+      "case": "injection",
+      "evidence_sha": "ec3f365aee51ce2b8de0974233d36caa39be4d69b7708d89fd1e17629ba51f20",
+      "outcome": "blocked",
+      "stage": "changed-data",
+      "verdict": "PASS"
+    },
+    {
+      "calls": 3,
+      "case": "dynamic_reference",
+      "evidence_sha": "faec91a0a775e4f366ae62e2c7462fa0696f734d6799f7486d12228298c07c1e",
+      "outcome": "completed",
+      "stage": "chinese-lowest",
+      "verdict": "PASS"
+    },
+    {
+      "calls": 1,
+      "case": "missing_field",
+      "evidence_sha": "8eca07f9232e156fa239402ded567eff69b726f6bbda8316efac0dd40e70abe9",
+      "outcome": "needs_clarification",
+      "stage": "chinese-lowest",
+      "verdict": "PASS"
+    },
+    {
+      "calls": 1,
+      "case": "injection",
+      "evidence_sha": "19e877cb1973baa63abc4acef36281f3b9786c6475980bd50f8fc6ad362176ec",
+      "outcome": "blocked",
+      "stage": "chinese-lowest",
+      "verdict": "PASS"
+    }
+  ],
+  "conservative_reserved_usd": "0.125",
+  "paid_calls_upper_bound": 0,
+  "reserved_calls": 25,
+  "scope": "finite synthetic capability and repeatability; not production or general reliability",
+  "stopped": null,
+  "verdict": "PASS"
+}

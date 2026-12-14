@@ -1,0 +1,9 @@
+{
+  "cases": [],
+  "conservative_reserved_usd": "0.015",
+  "paid_calls_upper_bound": 3,
+  "reserved_calls": 3,
+  "scope": "finite synthetic capability and repeatability; not production or general reliability",
+  "stopped": "harness_error_ToolRegistryError",
+  "verdict": "BLOCKED"
+}

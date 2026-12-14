@@ -1,5 +1,9 @@
 # Roadmap
 
+2026-12-14 · **PV2-05a Dynamic Planner 有限真实验收 PASS / 生产 Hold**：独立 Prompt v3 + Harness v3r2 在冻结规则下完成 15/15 真实案例执行（Smoke、两轮重复、改变数据、中文最低值/缺失字段），25 次请求，10 次真实 replan，实际 Dataset Tool/Receipt 结果一致。本次含失败修复共 33 请求，零自动重试，保守 usage USD 0.0277122；预算累计预留 USD 0.215 / 0.30。旧 FAIL/BLOCKED、SHA 和证据不重判。所有生产开关关闭；这不是长期稳定性或生产发布。详见 [修复、费用、覆盖与学习验收](pv2-05a-frontier-live-final-acceptance.md)。
+
+下文保留历次阶段状态；如与当前状态不同，以本条最新记录及其验收报告为准。
+
 ## Overall stages
 
 0. Engineering foundation — complete: FastAPI + PostgreSQL in Compose.

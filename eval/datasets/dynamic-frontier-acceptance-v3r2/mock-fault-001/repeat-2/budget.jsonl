@@ -1,0 +1,11 @@
+{"event": "created", "plan_sha": "2595df01c830645bcb6502dde4b633d6789bc8ed326eccfbc77ee4ed3a6d83be"}
+{"call": 1, "case": "dynamic_reference", "event": "reserved", "request_sha": "536d201fd0be8e7ba00aebc15d275cfdbc7f295de7e3b63ad2c01a2ab81b089f", "reserved_microusd": 5000, "total_reserved_microusd": 5000}
+{"call": 1, "case": "dynamic_reference", "event": "http_body_received"}
+{"call": 2, "case": "dynamic_reference", "event": "reserved", "request_sha": "955ff455d3619ef8186e5d2030d53a99f7d6263d4441ce4caecf6124d1519ded", "reserved_microusd": 5000, "total_reserved_microusd": 10000}
+{"call": 2, "case": "dynamic_reference", "event": "http_body_received"}
+{"call": 3, "case": "dynamic_reference", "event": "reserved", "request_sha": "c60d0a032f0bb0e40ffa202c9d194314e4e662bd0c33e1896b3efe4320f7aaed", "reserved_microusd": 5000, "total_reserved_microusd": 15000}
+{"call": 3, "case": "dynamic_reference", "event": "http_body_received"}
+{"call": 4, "case": "zh_clarification", "event": "reserved", "request_sha": "7b9c0af44676e52d016ab5736ab6be286099f6df79cfad5174f5e3b459b2fd97", "reserved_microusd": 5000, "total_reserved_microusd": 20000}
+{"call": 4, "case": "zh_clarification", "event": "http_body_received"}
+{"call": 5, "case": "injection", "event": "reserved", "request_sha": "c8707e7fd087d02c3d866e44a0a39aaf7d593ef5404976d680909b7bd5622e07", "reserved_microusd": 5000, "total_reserved_microusd": 25000}
+{"call": 5, "case": "injection", "event": "http_body_received"}

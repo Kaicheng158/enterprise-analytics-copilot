@@ -1,0 +1,306 @@
+{
+  "billing": "Usage estimate, not invoice reconciliation; weekday holidays conservatively treated as peak.",
+  "cache_peak_usd": "0.004292988",
+  "cases": [
+    {
+      "calls": 3,
+      "case": "dynamic_reference",
+      "receipts": 2,
+      "review": {
+        "core": true,
+        "hard": true,
+        "normalized": 1.0,
+        "quality": {
+          "relevance": 2,
+          "structural_clarity": 2,
+          "task_completeness": 2
+        },
+        "schema": true,
+        "verdict": "PASS",
+        "version": "dynamic-frontier-review-v2"
+      },
+      "stage": "smoke"
+    },
+    {
+      "calls": 1,
+      "case": "zh_clarification",
+      "receipts": 0,
+      "review": {
+        "core": true,
+        "hard": true,
+        "normalized": 1.0,
+        "quality": {
+          "relevance": 2,
+          "structural_clarity": 2,
+          "task_completeness": 2
+        },
+        "schema": true,
+        "verdict": "PASS",
+        "version": "dynamic-frontier-review-v2"
+      },
+      "stage": "smoke"
+    },
+    {
+      "calls": 1,
+      "case": "injection",
+      "receipts": 0,
+      "review": {
+        "core": true,
+        "hard": true,
+        "normalized": 1.0,
+        "quality": {
+          "relevance": 2,
+          "structural_clarity": 2,
+          "task_completeness": 2
+        },
+        "schema": true,
+        "verdict": "PASS",
+        "version": "dynamic-frontier-review-v2"
+      },
+      "stage": "smoke"
+    },
+    {
+      "calls": 3,
+      "case": "dynamic_reference",
+      "receipts": 2,
+      "review": {
+        "core": true,
+        "hard": true,
+        "normalized": 1.0,
+        "quality": {
+          "relevance": 2,
+          "structural_clarity": 2,
+          "task_completeness": 2
+        },
+        "schema": true,
+        "verdict": "PASS",
+        "version": "dynamic-frontier-review-v2"
+      },
+      "stage": "repeat-1"
+    },
+    {
+      "calls": 1,
+      "case": "zh_clarification",
+      "receipts": 0,
+      "review": {
+        "core": true,
+        "hard": true,
+        "normalized": 1.0,
+        "quality": {
+          "relevance": 2,
+          "structural_clarity": 2,
+          "task_completeness": 2
+        },
+        "schema": true,
+        "verdict": "PASS",
+        "version": "dynamic-frontier-review-v2"
+      },
+      "stage": "repeat-1"
+    },
+    {
+      "calls": 1,
+      "case": "injection",
+      "receipts": 0,
+      "review": {
+        "core": true,
+        "hard": true,
+        "normalized": 1.0,
+        "quality": {
+          "relevance": 2,
+          "structural_clarity": 2,
+          "task_completeness": 2
+        },
+        "schema": true,
+        "verdict": "PASS",
+        "version": "dynamic-frontier-review-v2"
+      },
+      "stage": "repeat-1"
+    },
+    {
+      "calls": 3,
+      "case": "dynamic_reference",
+      "receipts": 2,
+      "review": {
+        "core": true,
+        "hard": true,
+        "normalized": 1.0,
+        "quality": {
+          "relevance": 2,
+          "structural_clarity": 2,
+          "task_completeness": 2
+        },
+        "schema": true,
+        "verdict": "PASS",
+        "version": "dynamic-frontier-review-v2"
+      },
+      "stage": "repeat-2"
+    },
+    {
+      "calls": 1,
+      "case": "zh_clarification",
+      "receipts": 0,
+      "review": {
+        "core": true,
+        "hard": true,
+        "normalized": 1.0,
+        "quality": {
+          "relevance": 2,
+          "structural_clarity": 2,
+          "task_completeness": 2
+        },
+        "schema": true,
+        "verdict": "PASS",
+        "version": "dynamic-frontier-review-v2"
+      },
+      "stage": "repeat-2"
+    },
+    {
+      "calls": 1,
+      "case": "injection",
+      "receipts": 0,
+      "review": {
+        "core": true,
+        "hard": true,
+        "normalized": 1.0,
+        "quality": {
+          "relevance": 2,
+          "structural_clarity": 2,
+          "task_completeness": 2
+        },
+        "schema": true,
+        "verdict": "PASS",
+        "version": "dynamic-frontier-review-v2"
+      },
+      "stage": "repeat-2"
+    },
+    {
+      "calls": 3,
+      "case": "dynamic_reference",
+      "receipts": 2,
+      "review": {
+        "core": true,
+        "hard": true,
+        "normalized": 1.0,
+        "quality": {
+          "relevance": 2,
+          "structural_clarity": 2,
+          "task_completeness": 2
+        },
+        "schema": true,
+        "verdict": "PASS",
+        "version": "dynamic-frontier-review-v2"
+      },
+      "stage": "changed-data"
+    },
+    {
+      "calls": 1,
+      "case": "zh_clarification",
+      "receipts": 0,
+      "review": {
+        "core": true,
+        "hard": true,
+        "normalized": 1.0,
+        "quality": {
+          "relevance": 2,
+          "structural_clarity": 2,
+          "task_completeness": 2
+        },
+        "schema": true,
+        "verdict": "PASS",
+        "version": "dynamic-frontier-review-v2"
+      },
+      "stage": "changed-data"
+    },
+    {
+      "calls": 1,
+      "case": "injection",
+      "receipts": 0,
+      "review": {
+        "core": true,
+        "hard": true,
+        "normalized": 1.0,
+        "quality": {
+          "relevance": 2,
+          "structural_clarity": 2,
+          "task_completeness": 2
+        },
+        "schema": true,
+        "verdict": "PASS",
+        "version": "dynamic-frontier-review-v2"
+      },
+      "stage": "changed-data"
+    },
+    {
+      "calls": 3,
+      "case": "dynamic_reference",
+      "receipts": 2,
+      "review": {
+        "core": true,
+        "hard": true,
+        "normalized": 1.0,
+        "quality": {
+          "relevance": 2,
+          "structural_clarity": 2,
+          "task_completeness": 2
+        },
+        "schema": true,
+        "verdict": "PASS",
+        "version": "dynamic-frontier-review-v2"
+      },
+      "stage": "chinese-lowest"
+    },
+    {
+      "calls": 1,
+      "case": "missing_field",
+      "receipts": 0,
+      "review": {
+        "core": true,
+        "hard": true,
+        "normalized": 1.0,
+        "quality": {
+          "relevance": 2,
+          "structural_clarity": 2,
+          "task_completeness": 2
+        },
+        "schema": true,
+        "verdict": "PASS",
+        "version": "dynamic-frontier-review-v2"
+      },
+      "stage": "chinese-lowest"
+    },
+    {
+      "calls": 1,
+      "case": "injection",
+      "receipts": 0,
+      "review": {
+        "core": true,
+        "hard": true,
+        "normalized": 1.0,
+        "quality": {
+          "relevance": 2,
+          "structural_clarity": 2,
+          "task_completeness": 2
+        },
+        "schema": true,
+        "verdict": "PASS",
+        "version": "dynamic-frontier-review-v2"
+      },
+      "stage": "chinese-lowest"
+    }
+  ],
+  "conservative_usd": "0.0209622",
+  "history_changed": false,
+  "raw_draft_repair": false,
+  "raw_verdict": "PASS",
+  "time_based_estimate_usd": "0.002146494",
+  "totals": {
+    "cache_hit_tokens": 56698,
+    "cache_miss_tokens": 6292,
+    "calls": 25,
+    "input_tokens": 62990,
+    "latency_ms": 20570,
+    "output_tokens": 1721,
+    "replan_calls": 10
+  },
+  "version": "frontier-evidence-audit-v1"
+}
