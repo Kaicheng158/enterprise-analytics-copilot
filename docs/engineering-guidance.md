@@ -21,3 +21,7 @@
 ## 产品机会与验证
 
 [Databricks Genie](https://docs.databricks.com/gcp/en/genie-agents/monitor) 的基准问题与 [Power BI 已验证回答](https://learn.microsoft.com/en-us/power-bi/create-reports/copilot-prepare-data-ai-verified-answers) 提供两个比较维度。面向需要复核区域销售结论的分析师，尝试将问题、数据版本、工具证据和停止原因串成可复核记录。先用合成数据对比纯答案与带证据答案的核验时间、错误发现率和操作数，再衡量存储与权限成本。未经用户实验，差异化和节时均为假设。
+
+### 2026-12-16 · 区域对比
+
+借鉴 [FActScore](https://arxiv.org/abs/2305.14251) 的原子事实粒度，逐项核对差额、指标、方向和引用。原论文场景和本项目不同，不沿用其分数。参照 [Power BI verified answers](https://learn.microsoft.com/en-us/power-bi/create-reports/copilot-prepare-data-ai-verified-answers) 保留受控基线。参照 [LangGraph durable execution](https://docs.langchain.com/oss/python/langgraph/durable-execution) 隔离外部副作用，使用 [PostgreSQL 17 显式锁](https://www.postgresql.org/docs/17/explicit-locking.html) 管理短事务。按 [DeepSeek JSON Output](https://api-docs.deepseek.com/guides/json_mode) 单独测试空内容和截断。结构化输出本身不能证明语义正确。若开放自由文本，需逐句标注事实、推断、建议，加入否定词、单位、方向、因果及跨修订反例和独立人工复核。

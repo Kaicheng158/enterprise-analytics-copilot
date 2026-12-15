@@ -1,0 +1,53 @@
+first
+test_matrix (tests.db.test_insight.Insights.test_matrix) ... VERIFIED standard brief deterministic 0.7817 North 总营收 240 USD，South 为 100 USD，相差 140 USD。 North 每行平均营收 120 USD，高于 South 的 50 USD。 两项指标的排名一致。
+VERIFIED standard brief mock 1.1602 North 总营收 240 USD，South 为 100 USD，相差 140 USD。 North 每行平均营收 120 USD，高于 South 的 50 USD。 两项指标的排名一致。
+VERIFIED standard compare deterministic 0.6737 North exceeds South by 140 USD in total revenue. Mean revenue per row in North is higher than in South. Both rankings agree.
+VERIFIED standard compare mock 1.0775 North exceeds South by 140 USD in total revenue. Mean revenue per row in North is higher than in South. Both rankings agree.
+VERIFIED standard diagnose deterministic 0.653 North 总营收 240 USD，South 为 100 USD，相差 140 USD。 North 每行平均营收 120 USD，高于 South 的 50 USD。 两项指标的排名一致。
+VERIFIED standard diagnose mock 1.049 North 总营收 240 USD，South 为 100 USD，相差 140 USD。 North 每行平均营收 120 USD，高于 South 的 50 USD。 两项指标的排名一致。
+ERROR
+ERROR: test_matrix (tests.db.test_insight.Insights.test_matrix)
+ValueError: extended_local_dependencies_required
+Ran 1 test in 22.499s
+FAILED (errors=1)
+matrix
+test_matrix (tests.db.test_insight.Insights.test_matrix) ... VERIFIED standard brief deterministic 0.7778 North 总营收 240 USD，South 为 100 USD，相差 140 USD。 North 每行平均营收 120 USD，高于 South 的 50 USD。 两项指标的排名一致。
+VERIFIED standard brief mock 1.1551 North 总营收 240 USD，South 为 100 USD，相差 140 USD。 North 每行平均营收 120 USD，高于 South 的 50 USD。 两项指标的排名一致。
+VERIFIED standard compare deterministic 0.6985 North exceeds South by 140 USD in total revenue. Mean revenue per row in North is higher than in South. Both rankings agree.
+VERIFIED standard compare mock 1.0663 North exceeds South by 140 USD in total revenue. Mean revenue per row in North is higher than in South. Both rankings agree.
+VERIFIED standard diagnose deterministic 0.6812 North 总营收 240 USD，South 为 100 USD，相差 140 USD。 North 每行平均营收 120 USD，高于 South 的 50 USD。 两项指标的排名一致。
+VERIFIED standard diagnose mock 1.0473 North 总营收 240 USD，South 为 100 USD，相差 140 USD。 North 每行平均营收 120 USD，高于 South 的 50 USD。 两项指标的排名一致。
+VERIFIED flip brief deterministic 0.6887 South 总营收 400 USD，North 为 3 USD，相差 397 USD。 South 每行平均营收 200 USD，高于 North 的 1.5 USD。 两项指标的排名一致。
+ERROR
+ERROR: test_matrix (tests.db.test_insight.Insights.test_matrix)
+ValueError: invalid literal for int() with base 10: '1.5'
+Ran 1 test in 34.581s
+FAILED (errors=1)
+faults
+Ran 3 tests in 17.643s
+OK
+focused
+test_recovery (tests.db.test_insight.Faults.test_recovery) ... ok
+test_matrix (tests.db.test_insight.Insights.test_matrix) ... VERIFIED standard brief deterministic 0.7947 North 总营收 240 USD，South 为 100 USD，相差 140 USD。 North 每行平均营收 120 USD，高于 South 的 50 USD。 两项指标的排名一致。
+VERIFIED standard brief mock 1.345 North 总营收 240 USD，South 为 100 USD，相差 140 USD。 North 每行平均营收 120 USD，高于 South 的 50 USD。 两项指标的排名一致。
+VERIFIED standard compare deterministic 0.9453 North exceeds South by 140 USD in total revenue. Mean revenue per row in North is higher than in South. Both rankings agree.
+VERIFIED standard compare mock 1.4567 North exceeds South by 140 USD in total revenue. Mean revenue per row in North is higher than in South. Both rankings agree.
+VERIFIED standard diagnose deterministic 0.8394 North 总营收 240 USD，South 为 100 USD，相差 140 USD。 North 每行平均营收 120 USD，高于 South 的 50 USD。 两项指标的排名一致。
+VERIFIED standard diagnose mock 1.1706 North 总营收 240 USD，South 为 100 USD，相差 140 USD。 North 每行平均营收 120 USD，高于 South 的 50 USD。 两项指标的排名一致。
+VERIFIED flip brief deterministic 0.6502 South 总营收 400 USD，North 为 3 USD，相差 397 USD。 South 每行平均营收 200 USD，高于 North 的 1.5 USD。 两项指标的排名一致。
+VERIFIED flip brief mock 1.046 South 总营收 400 USD，North 为 3 USD，相差 397 USD。 South 每行平均营收 200 USD，高于 North 的 1.5 USD。 两项指标的排名一致。
+VERIFIED flip compare deterministic 0.7192 South exceeds North by 397 USD in total revenue. Mean revenue per row in South is higher than in North. Both rankings agree.
+VERIFIED flip compare mock 1.153 South exceeds North by 397 USD in total revenue. Mean revenue per row in South is higher than in North. Both rankings agree.
+VERIFIED flip diagnose deterministic 0.6481 South 总营收 400 USD，North 为 3 USD，相差 397 USD。 South 每行平均营收 200 USD，高于 North 的 1.5 USD。 两项指标的排名一致。
+VERIFIED flip diagnose mock 1.0417 South 总营收 400 USD，North 为 3 USD，相差 397 USD。 South 每行平均营收 200 USD，高于 North 的 1.5 USD。 两项指标的排名一致。
+VERIFIED diverge brief deterministic 0.6607 North 总营收 240 USD，South 为 180 USD，相差 60 USD。 North 每行平均营收 80 USD，低于 South 的 180 USD。 总额和行均值排序相反，按行均值评估会改变两地的排名。
+VERIFIED diverge brief mock 1.0362 总额和行均值排序相反，按行均值评估会改变两地的排名。 North 总营收 240 USD，South 为 180 USD，相差 60 USD。 North 每行平均营收 80 USD，低于 South 的 180 USD。
+VERIFIED diverge compare deterministic 0.7668 North exceeds South by 60 USD in total revenue. Mean revenue per row in North is lower than in South. The rankings reverse.
+VERIFIED diverge compare mock 1.046 The rankings reverse. North exceeds South by 60 USD in total revenue. Mean revenue per row in North is lower than in South.
+VERIFIED diverge diagnose deterministic 0.7863 North 总营收 240 USD，South 为 180 USD，相差 60 USD。 North 每行平均营收 80 USD，低于 South 的 180 USD。 总额和行均值排序相反，按行均值评估会改变两地的排名。
+VERIFIED diverge diagnose mock 1.0607 总额和行均值排序相反，按行均值评估会改变两地的排名。 North 总营收 240 USD，South 为 180 USD，相差 60 USD。 North 每行平均营收 80 USD，低于 South 的 180 USD。
+Ran 2 tests in 79.262s
+OK
+offline
+Ran 636 tests in 15.595s
+OK

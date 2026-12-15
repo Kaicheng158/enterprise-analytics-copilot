@@ -1,5 +1,7 @@
 # Architecture
 
+2026-12-16 · PV2-05e 两组执行回执 → 区域对比契约 → 可选 PostgreSQL 模拟调用记录 → 发布前复验。 [实现与评估](pv2-05e.md)
+
 2026-12-15 · PV2-05d LocalGroundedSession 在发布和读取时复核终态及权限，服务端从多份回执填充展示契约。 [设计与验收](pv2-05d.md)
 
 2026-12-15 · PV2-05c 复用已有 Controller、Ledger 和 Worker，扩展最后一次停止决策与可追溯的跨步引用。旧契约不变。 [实现、复验及限制](pv2-05c.md)
