@@ -52,3 +52,27 @@ Learning Gate 复述为什么两组表现改善仍可能整体下降，指出改
 ## PostgreSQL 回归检查点 HOLD
 
 [两轮原始摘要和单项复验](../eval/datasets/discovery-v1/db-regression.txt)。依次执行 python -m scripts.run_dynamic_clock_regression、python -m unittest -v 加首轮失败的两个 tests.db 用例、相同全套命令、第二轮失败用例。使用仓库已有受控时钟诊断，真实 Worker 时钟保持原样。首轮 464/466，检查点前丢租约，循环检测前触发过期栅栏。单测 2/2。第二轮 465/466，长规划测试已心跳 8 次，checkpoint_version 9，Receipt 2，仍报 dynamic_stale_fence。单测 1/1。未改 TTL、断言、测试时钟或 Worker。以上不能证明全套通过。下一步在隔离库区分锁等待、调度延迟和实际所有权变动，记录续约前后剩余时间与版本，不记录数据或密钥。未确定根因前不放宽执行权检查。
+
+### 2026-12-16 租约检查点 HOLD
+
+基于 86c9a1f。dynamic_postgres_store 原先在连接前取时，锁等待跨过到期点仍能进入检查点读取。tests/test_lease_timing.py 模拟到期边界，修复前错误进入快照解析并报 TypeError。获取租约改在锁定执行与检查点后读时钟，续约在执行锁后及更新前两次检查。TTL 不变。guard 与 renew 保留旧错误优先级，日志仅记阶段、单调耗时、剩余毫秒、版本差与所有者和令牌变化标志。elapsed 包含调度与查询，不可据此断言锁等待。Worker 仍将终态和所有者不匹配归并为 stale，连续两次 CAS 冲突后可能跳过一次续约。历史三处失败原因未定。
+
+使用 analytics-agent-env/bin/python -m unittest tests.test_lease_timing tests.test_dynamic_worker_runtime tests.test_discovery tests.test_discovery_mix 通过 12/12。-m unittest discover -s tests 通过 657/659。test_process_default_off_and_recovery 和 test_process_wall_timeout_and_cleanup 均 worker_failure，单文件 discover 24/26。macOS RSS 检查所需 /bin/ps 单独执行复现 PermissionError，保留保护。沙箱拒绝本地 5432、Docker 和 Git 索引写入，未完成隔离库或提交。恢复后先查远端，在隔离库记录心跳调度偏差和 pg_stat_activity 等待类型，对照锁跨期、正常续约、接管、恢复与幂等，再按原命令全套回归。
+
+学习检查：为什么等待锁前的有效租约不能授权等待后的续约？为什么 CAS 移动不能证明心跳成功？
+
+### 下一轮独立评估设计草案（未冻结，禁止发送）
+
+由独立验收方在实现封版后生成六个未见领域，每域各一题指定目标、开放异常、多指标构成、证据不足。用非运行时代码从原始行重算可接受事实集合，单独密封题意、必要覆盖、异常窗口、允许多解和澄清条件。运行端仅见问题与授权数据。先锁定数据与判据摘要、模型版本、顺序种子和评分器，再揭盲。当前无独立样本或评分。
+
+每题三次，四臂各 72 个分母。规则选取固定展示、模型从相同规则证据选取固定展示、自主探查固定展示、相同自主轨迹自适应展示。最后两臂共享选取以隔离展示贡献。旧 288 请求不含新增模型辅助臂，禁止沿用。权限、事实、单位、时间、引用、必要目标与不足时拒答逐项要求全部通过。每题三次均满足才计稳定。保留未运行与失败，禁止补跑替换。未知调用或权限异常全停，先持久化预留并人工协调。已知语义失败隔离并停止该题，后续独立题须符合冻结策略。双盲评沿用上文五项量表，另记核验秒数、打开证据次数、端到端延迟和含失败成本的每成功任务成本，零成功时未定义。先报告配对差和分歧，不以偏好抵销硬失败。
+
+### EAC-0315 · 租约回归复验通过
+
+主会话在原四文件状态独立复验 offline 659/659、Worker 9/9、受控时钟数据库 466/466（632.071 秒）。核对本地交接日志。原 464/466、465/466 和沙箱 657/659 记录保留。
+
+新增 tests/db/test_dynamic_worker_runtime.py 两项真实行锁实验。隔离库中一个连接持有目标执行行锁，另一连接续约。按 [PostgreSQL 会话信息函数](https://www.postgresql.org/docs/17/functions-info.html) 查询 pg_blocking_pids，要求到期前确实由测试连接阻塞，未观察到阻塞直接判失败。控制组提前释放后续约成功，仅延后到期时间。实验组保持到原到期点后释放，旧续约被拒绝，快照、到期时间、版本、所有者和令牌不变。新所有者取得更高令牌，旧令牌仍被拒绝。两组同用原一秒 TTL 和真实 Worker 时钟。查询耗时不单独解释为锁等待。
+
+analytics-agent-env/bin/python -m unittest -v tests.db.test_dynamic_worker_runtime 为 11/11（8.570 秒），随后 -m scripts.run_dynamic_clock_regression 为 468/468（660.252 秒），零跳过。沿用四个原有直接控制器方法的时钟适配，Worker 真实时钟不变。见[脱敏摘要](../eval/datasets/discovery-v1/eac0315-regression.txt)。这验证了跨期拒绝和控制组，不足以反推旧失败的调度、终态竞争或接管原因。尤其首次 Dataset Agent 失败不能归因于另一套 Dynamic Store。
+
+另见[词表迁移对照](discovery-transfer.md)。首列基线遗漏九次目标，保留全部结果。

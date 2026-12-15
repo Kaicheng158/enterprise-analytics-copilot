@@ -125,6 +125,75 @@ class DynamicWorkerRuntimeDatabaseTests(unittest.TestCase):
         values.update(updates)
         return DynamicWorkerSettingsV1(**values)
 
+    def _locked_renewal(self, *, cross_expiry):
+        from concurrent.futures import ThreadPoolExecutor
+
+        execution = self.submit(self.make_controller(), "locked-renewal").execution_id
+        query = (
+            "SELECT state_version, lease_owner, lease_fencing_token, lease_expires_at "
+            "FROM agent_runtime.executions WHERE execution_id=%s"
+        )
+        with self.connections() as blocker, self.connections() as waiter, \
+                ThreadPoolExecutor(max_workers=1) as pool:
+            waiter.execute("SET statement_timeout = '5s'")
+            waiter.commit()
+
+            @contextmanager
+            def waiting_connection():
+                yield waiter
+
+            store = PostgresDynamicStateStore(
+                waiting_connection, idempotency_secret=self.store.secret,
+                lease_ttl_seconds=self.store.lease_ttl_seconds,
+            )
+            lease = self.store.acquire_lease(execution, worker_id="worker-a")
+            before = self.store.snapshot(execution)
+            with blocker.transaction():
+                row = blocker.execute(query + " FOR UPDATE", (execution,)).fetchone()
+                expiry = row[3]
+                future = pool.submit(
+                    store.renew_lease, lease,
+                    expected_checkpoint_version=before.checkpoint_version,
+                )
+                # Observe actual contention while the original lease is valid.
+                while True:
+                    blocked = blocker.execute(
+                        "SELECT pg_backend_pid() = ANY(pg_blocking_pids(%s))",
+                        (waiter.info.backend_pid,),
+                    ).fetchone()[0]
+                    self.assertLess(datetime.now(UTC), expiry)
+                    if blocked:
+                        break
+                    self.assertFalse(future.done())
+                    time.sleep(0.005)
+                if cross_expiry:
+                    time.sleep(max(0, (expiry - datetime.now(UTC)).total_seconds()))
+                    self.assertGreaterEqual(datetime.now(UTC), expiry)
+                self.assertFalse(future.done())
+
+            if cross_expiry:
+                with self.assertRaisesRegex(DynamicStateError, "dynamic_stale_fence"):
+                    future.result(timeout=5)
+            else:
+                self.assertEqual(future.result(timeout=5), lease)
+            after = blocker.execute(query, (execution,)).fetchone()
+            self.assertEqual(after[:3], row[:3])
+            self.assertEqual(self.store.snapshot(execution), before)
+            if cross_expiry:
+                self.assertEqual(after[3], expiry)
+                successor = self.store.acquire_lease(execution, worker_id="worker-b")
+                self.assertGreater(successor.fencing_token, lease.fencing_token)
+                with self.assertRaisesRegex(DynamicStateError, "dynamic_stale_fence"):
+                    store.renew_lease(lease, expected_checkpoint_version=row[0])
+            else:
+                self.assertGreater(after[3], expiry)
+
+    def test_locked_renewal_across_expiry(self):
+        self._locked_renewal(cross_expiry=True)
+
+    def test_locked_renewal_before_expiry(self):
+        self._locked_renewal(cross_expiry=False)
+
     def test_renewal_changes_only_expiry_not_checkpoint_or_fence(self):
         now = [datetime(2026, 12, 2, 0, 0, tzinfo=UTC)]
         store = self.new_store(clock=lambda: now[0], lease_ttl_seconds=5)

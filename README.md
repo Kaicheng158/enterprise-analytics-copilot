@@ -357,3 +357,5 @@ PV2-05a.7：默认关闭的 Dynamic DeepSeek 网络 Adapter 已完成 Mock 端�
 PV2-05a.7 最终提交状态：**BLOCKED / 未提交**。全量数据库回归出现既有 Worker 终态交接竞态，新增候选尚未可靠消除此窗口；独立 Mock Gate PASS 不覆盖该失败。详见 [阻断审查](docs/pv2-05a7-final-review-blocker.md)。
 
 2026-12-12 · PV2-05a.7 最终本地验收 **PASS**：verified-terminal Worker 在续租失败后及最终返回时核验 Execution/Checkpoint/Receipt/fencing，兼容入口已委托给同一实现；旧失败及候选源码按 SHA 归档，未重判历史。588/588 offline、348/348 隔离 PostgreSQL、38/38 Adapter Gate 通过。默认关闭、付费调用为 0；真实 Smoke 仍待独立授权与预检。详见 [最终修复与验收](docs/pv2-05a7-verified-terminal-acceptance.md)。
+
+2026-12-16 · [动态租约复验](docs/discovery-v1.md) 隔离库 468/468。[自主洞察离线评估](docs/discovery-transfer.md)保留失败，未进行真实模型试验，生产关闭。

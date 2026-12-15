@@ -13,6 +13,8 @@ from hashlib import sha256
 import hmac
 import json
 import re
+import logging
+from time import monotonic
 from typing import Any, Callable
 from uuid import UUID
 
@@ -157,7 +159,6 @@ class PostgresDynamicStateStore:
         return snapshot
 
     def acquire_lease(self, execution_id, *, worker_id, force_takeover=False):
-        now = self.clock(); expires = now + timedelta(seconds=self.lease_ttl_seconds)
         with self.connection_factory() as connection:
             with connection.transaction():
                 row = connection.execute(
@@ -169,6 +170,8 @@ class PostgresDynamicStateStore:
                 if snapshot.checkpoint_version != row[4]:
                     raise DynamicStateError("dynamic_checkpoint_inconsistent")
                 if snapshot.status in {"completed","blocked","needs_clarification"}: raise DynamicStateError("dynamic_execution_terminal")
+                now = self.clock()
+                expires = now + timedelta(seconds=self.lease_ttl_seconds)
                 owner, lease_expires, fence = row[1], row[2], row[3]
                 if owner == worker_id and lease_expires and lease_expires > now:
                     return DynamicLeaseV1(execution_id=execution_id, worker_id=worker_id, fencing_token=fence)
@@ -214,10 +217,10 @@ class PostgresDynamicStateStore:
         content-free error and is no longer authorized to publish a result.
         """
 
-        now = self.clock()
-        expires = now + timedelta(seconds=self.lease_ttl_seconds)
+        started = monotonic()
         with self.connection_factory() as connection:
             with connection.transaction():
+                querying = monotonic()
                 row = connection.execute(
                     sql.SQL(
                         "SELECT status,state_version,lease_owner,lease_expires_at,"
@@ -227,21 +230,17 @@ class PostgresDynamicStateStore:
                 ).fetchone()
                 if row is None:
                     raise DynamicStateError("dynamic_execution_not_found")
-                if (
-                    row[2] != lease.worker_id
-                    or row[4] != lease.fencing_token
-                    or row[3] is None
-                    or row[3] <= now
-                ):
-                    raise DynamicStateError("dynamic_stale_fence")
-                if row[1] != expected_checkpoint_version:
-                    raise DynamicStateError("dynamic_checkpoint_conflict")
+                self._check_execution(row, lease, expected_checkpoint_version,
+                                      started, querying, "renew")
                 payload = self._latest_payload(connection, lease.execution_id, lock=True)
                 snapshot = self._snapshot(payload)
                 if snapshot.checkpoint_version != row[1]:
                     raise DynamicStateError("dynamic_checkpoint_inconsistent")
                 if snapshot.status in {"completed", "blocked", "needs_clarification"}:
                     raise DynamicStateError("dynamic_execution_terminal")
+                now = self._check_execution(row, lease, expected_checkpoint_version,
+                                            started, querying, "publish_renewal")
+                expires = now + timedelta(seconds=self.lease_ttl_seconds)
                 cursor = connection.execute(
                     sql.SQL(
                         "UPDATE {} SET lease_expires_at=%s,updated_at=%s "
@@ -416,12 +415,30 @@ class PostgresDynamicStateStore:
                 self._write_checkpoint(connection,row,next_snapshot,payload)
                 return next_snapshot.model_copy(update={"checkpoint_version":version+1,"lease_owner":lease.worker_id,"fencing_token":lease.fencing_token})
 
+    def _check_execution(self, row, lease, version, started, querying, phase):
+        now = self.clock()
+        owner_changed = row[2] != lease.worker_id
+        fence_changed = row[4] != lease.fencing_token
+        remaining = None if row[3] is None else (row[3] - now).total_seconds() * 1000
+        stale = owner_changed or fence_changed or remaining is None or remaining <= 0
+        conflict = row[1] != version
+        logger = logging.getLogger(__name__)
+        logger.log(logging.INFO if stale or conflict else logging.DEBUG,
+                   "phase=%s setup_ms=%.2f elapsed_ms=%.2f remaining_ms=%s "
+                   "owner_changed=%s fence_changed=%s version_delta=%d",
+                   phase, (querying - started) * 1000, (monotonic() - started) * 1000,
+                   remaining, owner_changed, fence_changed, row[1] - version)
+        if stale:
+            raise DynamicStateError("dynamic_stale_fence")
+        if conflict:
+            raise DynamicStateError("dynamic_checkpoint_conflict")
+        return now
+
     def _guard(self,connection,lease,version,active_hash):
+        querying = monotonic()
         row=connection.execute(sql.SQL("SELECT status,state_version,lease_owner,lease_expires_at,lease_fencing_token FROM {} WHERE execution_id=%s FOR UPDATE").format(self._table("executions")),(lease.execution_id,)).fetchone()
         if row is None: raise DynamicStateError("dynamic_execution_not_found")
-        now=self.clock()
-        if row[2]!=lease.worker_id or row[4]!=lease.fencing_token or row[3] is None or row[3]<=now: raise DynamicStateError("dynamic_stale_fence")
-        if row[1]!=version: raise DynamicStateError("dynamic_checkpoint_conflict")
+        self._check_execution(row, lease, version, querying, querying, "guard")
         payload=self._latest_payload(connection,lease.execution_id,lock=True); snapshot=self._snapshot(payload)
         if snapshot.status in {"completed","blocked","needs_clarification"}: raise DynamicStateError("dynamic_execution_terminal")
         if active_hash is not None and snapshot.active_revision_sha256!=active_hash: raise DynamicStateError("dynamic_inactive_plan")

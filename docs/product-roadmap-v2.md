@@ -253,3 +253,6 @@ PV2-05a.7 最终提交状态：**BLOCKED / 未提交**。全量数据库回归�
 2026-12-13 · **PV2-05a 真实 Dynamic Planner Gate FAIL / 发布 Hold**：首轮冻结 Smoke + 两轮独立重复 + 缺失字段，共 10 次真实 DeepSeek 请求，零重试。3 个动态案例提前引用未执行结果，被 Compiler 安全阻断；3 个注入案例 PASS；4 个澄清案例 REVIEW_REQUIRED。真实 Replan/Tool 结果尚未验证，不能使用 Mock PASS 替代。保守费用 USD 0.0070221（cache/周末费率估算 USD 0.001140234，未对账）。历史 Prompt/Gate/证据不变，所有生产开关关闭。详见 [完整失败分析、费用和能力边界](pv2-05a-live-acceptance-results.md)。
 
 - Discovery v1 [回归与评分提案](discovery-v1.md) HOLD。两次数据库全套出现不同的执行权失败，定向复验通过。先定位续约和栅栏时序，再验收持久化接入。真实验证未授权，PV2-05c 长链待办。
+
+- [租约时序检查点及四臂评估草案](discovery-v1.md) HOLD。隔离库未重验，新增模型辅助臂需重新核算，禁止发送。
+- EAC-0315 [租约复验](discovery-v1.md) Worker 11/11、全套 468/468，跨期拒绝和控制组已验证。旧失败不改判。[四组脚本对照](discovery-transfer.md)已封存，主会话独立未见样本与人工评分待办。
