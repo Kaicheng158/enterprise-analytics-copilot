@@ -1,0 +1,46 @@
+first
+test_lowest (tests.db.test_grounded.GroundedTests.test_lowest) ... ERROR
+ERROR: test_lowest (tests.db.test_grounded.GroundedTests.test_lowest)
+ValueError: grounded_validation_failed
+Ran 1 test in 8.083s
+FAILED (errors=1)
+second
+test_lowest (tests.db.test_grounded.GroundedTests.test_lowest) ... ERROR
+ERROR: test_lowest (tests.db.test_grounded.GroundedTests.test_lowest)
+AttributeError: 'AnalysisSourceReference' object has no attribute 'asset_id'
+Ran 1 test in 6.934s
+FAILED (errors=1)
+third
+test_lowest (tests.db.test_grounded.GroundedTests.test_lowest) ... ok
+test_north (tests.db.test_grounded.GroundedTests.test_north) ... ok
+test_reverse (tests.db.test_grounded.GroundedTests.test_reverse) ... ok
+test_short (tests.db.test_grounded.GroundedTests.test_short) ... ok
+test_south (tests.db.test_grounded.GroundedTests.test_south) ... ok
+Ran 5 tests in 45.457s
+OK
+final
+test_integrity (tests.db.test_grounded.GroundedTests.test_integrity) ... FAIL
+test_lowest (tests.db.test_grounded.GroundedTests.test_lowest) ... ok
+test_north (tests.db.test_grounded.GroundedTests.test_north) ... ok
+test_reverse (tests.db.test_grounded.GroundedTests.test_reverse) ... ok
+test_short (tests.db.test_grounded.GroundedTests.test_short) ... ok
+test_south (tests.db.test_grounded.GroundedTests.test_south) ... ok
+FAIL: test_integrity (tests.db.test_grounded.GroundedTests.test_integrity)
+AssertionError: DynamicStateError not raised
+Ran 6 tests in 88.231s
+FAILED (failures=1)
+retest
+test_integrity (tests.db.test_grounded.GroundedTests.test_integrity) ... ok
+test_lowest (tests.db.test_grounded.GroundedTests.test_lowest) ... ok
+test_north (tests.db.test_grounded.GroundedTests.test_north) ... ok
+test_reverse (tests.db.test_grounded.GroundedTests.test_reverse) ... ok
+test_short (tests.db.test_grounded.GroundedTests.test_short) ... ok
+test_south (tests.db.test_grounded.GroundedTests.test_south) ... ok
+Ran 6 tests in 81.391s
+OK
+offline
+Ran 634 tests in 16.451s
+OK
+offline2
+Ran 634 tests in 28.207s
+OK

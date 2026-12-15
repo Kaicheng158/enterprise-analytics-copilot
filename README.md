@@ -1,5 +1,7 @@
 # Enterprise Analytics Copilot
 
+2026-12-15 · PV2-05d 新增区域营收中文报告、英文图表与短答，限本地模拟模型。 [设计与验收](docs/pv2-05d.md)
+
 2026-12-15 · PV2-05c 已完成本地合成验收。三工具链可共享已验证的区域引用。Mock Planner，生产关闭。 [实现、复验及限制](docs/pv2-05c.md)
 
 开发与验收遵循仓库 AGENTS.md。 [研究与质量指南](docs/engineering-guidance.md)
