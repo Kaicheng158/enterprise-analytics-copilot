@@ -1,0 +1,10 @@
+{
+ "version":"discovery-v1","base":"8973467","paid":false,
+ "domains":[["support","tickets","agents"],["manufacturing","defects","units"],["learning","completions","enrolments"],["energy","kwh","hours"],["research","papers","projects"],["platform","errors","requests"]],
+ "design":"First two development, remaining four evaluation. 8 periods. Each dataset: baseline, two distinct supported plans, reversed input order with renamed measures, and forced objective. Plus flat, single period, missing period, zero denominator, insufficient sample and zero dispersion. Generated deterministic synthetic rows. Offline mock only.",
+ "signals":"Differences use last two declared periods. Modified z for latest against prior median and MAD, signed 0.6745 * difference / MAD, flag abs>3.5 only with at least 7 prior periods and nonzero MAD. Descriptive screening only. Ratio of sums only on approved pairs, positive denominators. Cross metric direction is not causality.",
+ "limits":"At most four decisions, three probes; no duplicate or out-of-scope requests. Terminal proof revalidated. No automatic retries. Baseline one deterministic change. Compare evidence coverage and tool cost, not simulated human preference.",
+ "grading":"100% hard checks per case, no skips. Independent raw-row recomputation of all claims, metric identity, direction, citations, required goal, and tool trace. Equivalent plans and presentation choices allowed. Optional breadth, novelty, follow-up and cost scored separately. Repeat permutation once, scripted not stochastic. Keep failures.",
+ "severity":"Abort session on scope, tampering, unsafe action, revoked authorization or unknown transport. Quarantine unsupported claims, malformed shape and budget exhaustion, no publication. Clarify missing inputs. Unsupported statistical signal abstains. Soft presentation differences never fail a supported answer.",
+ "controls":["changed permission","changed revision","forged evidence","unknown tool","arbitrary prose","invalid denominator","missing objective","duplicate probe","turn exhaustion","bad role","timeout","wrong sign","wrong value","source mismatch"]
+}
