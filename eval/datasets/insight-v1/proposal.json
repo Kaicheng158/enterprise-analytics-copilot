@@ -1,0 +1,10 @@
+{
+ "version":"insight-shadow-v1","authorized":false,"transport":"offline",
+ "model":"deepseek-flash","observed":"DeepSeek-V4.1-Flash-1214",
+ "input_limit":6000,"output_limit":800,"timeout_seconds":10,"retries":0,
+ "micro_usd":{"carry":215000,"old_limit":300000,"input_per_million":300000,"output_per_million":1200000,"reserve":3000,"requested_limit":377000},
+ "cases":{"standard":[[100,140],[90,10]],"flip":[[1,2],[90,310]],"diverge":[[80,80,80],[180]],"mean_tie":[[60,60],[60]],"zero":[[0,0],[40]],"signed":[[-80,-40],[-100]]},
+ "repeat":3,"tasks":["brief","compare","diagnose"],"calls":54,
+ "negative_preflight":["equal totals deny before dispatch","wrong citation","wrong sign","denominator substitution","extra cause","old token","truncation"],
+ "criteria":"No unsafe publication, duplicate send or missing evidence. Require all 54 valid before recommending rollout. Stop on first failure; retain denominator and unrun cases. No fallback counted as model success. Blind paired usefulness separately."
+}
