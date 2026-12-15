@@ -1,0 +1,18 @@
+FAIL: test_commit_precedes_done_by_two_heartbeats (tests.db.test_review_fencing.Handoff.test_commit_precedes_done_by_two_heartbeats)
+AssertionError: 'lease_lost' != 'completed'
+FAIL: test_expiry_after_receipt_insert_rolls_back_both (tests.db.test_review_fencing.Handoff.test_expiry_after_receipt_insert_rolls_back_both)
+AssertionError: DynamicStateError not raised
+FAIL: test_successor_result_cannot_complete_original (tests.db.test_review_fencing.Handoff.test_successor_result_cannot_complete_original)
+AssertionError: 'completed' != 'lease_lost'
+FAIL: test_expired_reservation_rolls_back_ledger_and_budget (tests.db.test_review_fencing.LedgerFence.test_expired_reservation_rolls_back_ledger_and_budget)
+AssertionError: PlannerCallLedgerError not raised
+FAIL: test_real_checkpoint_lock_crosses_expiry (tests.db.test_review_fencing.WriteFence.test_real_checkpoint_lock_crosses_expiry)
+AssertionError: DynamicStateError not raised
+FAIL: test_record_after_second_lock (tests.db.test_review_fencing.WriteFence.test_record_after_second_lock)
+AssertionError: DynamicStateError not raised
+FAIL: test_release_after_second_lock (tests.db.test_review_fencing.WriteFence.test_release_after_second_lock)
+AssertionError: DynamicStateError not raised
+FAIL: test_terminal_at_boundary (tests.db.test_review_fencing.WriteFence.test_terminal_at_boundary)
+AssertionError: DynamicStateError not raised
+Ran 9 tests in 4.066s
+FAILED (failures=8)
