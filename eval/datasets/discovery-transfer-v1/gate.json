@@ -1,0 +1,11 @@
+{
+  "version":"discovery-transfer-v1",
+  "status":"synthetic engineering holdout only, no model or human claims",
+  "design":"Six new vocabularies x target, open, anomaly, missing x three shuffled repeats per arm. Each task has new cells. No expected answer, type or required field passed to policy. Freeze policies and oracle before random generation, then seal data and schedule before evaluation.",
+  "arms":["first","lexical","breadth_fixed","breadth_adaptive"],
+  "arms_detail":"First metric brief. Literal metric selection brief. Query both series, table. Same series, trend if anomaly otherwise table. All scripted. No LLM.",
+  "denominator":72,
+  "hard":"72/72 per arm required including explicit target, exact primary claim, receipts, anomaly screening on every selected series, missing-period clarification with no view. 24/24 identical result hashes within arm. No retry, exclusions or best of three. Keep all failures. Verify both breadth arms use identical probes. Any failed hard case holds its arm.",
+  "secondary":"Open accepts one or both supported metrics. Report candidate recall on injected anomaly questions separately, all six must be found per repeat to claim coverage. Report local latency, never model latency. Editorial quality, implicit synonyms, composition and real model transfer outside this diagnostic.",
+  "failure":"Record only safe failure class. Continue independent synthetic cases. No network, zero USD. Unknown external state would stop all."
+}
