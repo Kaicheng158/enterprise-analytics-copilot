@@ -1,0 +1,22 @@
+ERROR: test_mix_authorized (tests.db.test_discovery.DiscoveryDB.test_mix_authorized)
+columns.2.kind
+  Input should be 'text', 'decimal', 'money', 'date' or 'boolean' [type=literal_error]
+columns.3.kind
+  Input should be 'text', 'decimal', 'money', 'date' or 'boolean' [type=literal_error]
+Ran 4 tests in 3.292s
+FAILED (errors=1)
+test_alignment (tests.test_discovery_mix.MixChecks.test_alignment) ... ok
+test_matrix (tests.test_discovery_mix.MixChecks.test_matrix) ... ok
+test_missing (tests.test_discovery_mix.MixChecks.test_missing) ... ok
+test_bad_source (tests.db.test_discovery.DiscoveryDB.test_bad_source) ... ok
+test_mix_authorized (tests.db.test_discovery.DiscoveryDB.test_mix_authorized) ... ok
+test_real_aggregate (tests.db.test_discovery.DiscoveryDB.test_real_aggregate) ... ok
+test_revision_change (tests.db.test_discovery.DiscoveryDB.test_revision_change) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 11.661s
+
+OK
+Ran 657 tests in 16.291s
+
+OK

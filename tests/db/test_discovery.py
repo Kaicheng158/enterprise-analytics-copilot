@@ -55,3 +55,30 @@ class DiscoveryDB(unittest.TestCase):
         with patch.object(runtime,"aggregate",corrupt):
             result=explore("inspect",self.cat,self.source,driver(probe("cost"),finish))
         self.assertEqual(result["status"],"abort")
+
+    def test_mix_authorized(self):
+        from scripts.evaluate_mix import scripted
+        from dataclasses import replace
+        from fractions import Fraction
+        h=self.fixture("runTest")
+        h.setUp()
+        self.addCleanup(h.doCleanups)
+        p=h.create_project()
+        data=b"period,region,events,exposure\n2026-01-01,E,10,100\n2026-01-01,W,300,1000\n2026-02-01,E,150,1000\n2026-02-01,W,35,100\n"
+        meta=h.metadata("mix.csv","Mix",[
+            dict(name="period",kind="date",required=True),dict(name="region",kind="text",required=True),
+            dict(name="events",kind="decimal",required=True),dict(name="exposure",kind="decimal",required=True)])
+        binding=h.binding(h.upload(p.project_id,key="mix-analysis-test-0001",source=data,metadata=meta))
+        runtime=AuthorizedDatasetAnalysisRuntime(h.connections,h.authorization,h.persistence,
+            principal=h.owner,project_id=p.project_id,settings=DatasetAnalysisSettings(enabled=True))
+        source=AuthorizedSeries(runtime,binding,"period","region")
+        cat=Catalog(("2026-01-01","2026-02-01"),(("events","number"),("exposure","number")),
+                    (("events","exposure"),),allow_mix=True,required_mix=("events","exposure"))
+        result=explore("check composition",cat,source,scripted(["events","exposure"],[]))
+        self.assertEqual(result["status"],"verified",result)
+        info=result["claims"][0]["decomposition"]
+        self.assertTrue(info["reversal"])
+        self.assertEqual(Fraction(info["within"]),Fraction(1,20))
+        self.assertEqual(Fraction(info["composition"]),Fraction(-9,55))
+        wrong=replace(cat,units=(("events","USD"),("exposure","number")))
+        self.assertEqual(explore("check",wrong,source,scripted(["events","exposure"],[]))["reason"],"unit")
