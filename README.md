@@ -359,3 +359,5 @@ PV2-05a.7 最终提交状态：**BLOCKED / 未提交**。全量数据库回归�
 2026-12-12 · PV2-05a.7 最终本地验收 **PASS**：verified-terminal Worker 在续租失败后及最终返回时核验 Execution/Checkpoint/Receipt/fencing，兼容入口已委托给同一实现；旧失败及候选源码按 SHA 归档，未重判历史。588/588 offline、348/348 隔离 PostgreSQL、38/38 Adapter Gate 通过。默认关闭、付费调用为 0；真实 Smoke 仍待独立授权与预检。详见 [最终修复与验收](docs/pv2-05a7-verified-terminal-acceptance.md)。
 
 2026-12-16 · [动态租约复验](docs/discovery-v1.md) 隔离库 468/468。[自主洞察离线评估](docs/discovery-transfer.md)保留失败，未进行真实模型试验，生产关闭。
+
+[Discovery 持久化检查点](docs/discovery-durable.md)仅供本地合成验证，支持已完成模拟决定复用、未知调用停止和授权重读。未开放真实模型或生产入口。

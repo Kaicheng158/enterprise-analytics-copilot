@@ -295,3 +295,5 @@ PV2-05a.7 最终提交状态：**BLOCKED / 未提交**。全量数据库回归�
 ### EAC-0315 · Dynamic PostgreSQL 执行权
 
 acquire_lease 在锁定执行和检查点后取时。renew_lease 先锁定执行行，再校验租约、CAS 和检查点，更新前重验到期时间。可注入 UTC 时钟判授权，单调时钟只测耗时。日志不记录执行、所有者标识和载荷。参见[锁等待对照](discovery-v1.md)。
+
+[Discovery 本地持久化](discovery-durable.md)在 Shell 检查点中保存四个有界模拟调用位置，Worker 管理租约，读取时重新核权和重算聚合。旧 Planner 限制及付费 Ledger 不变，未开放真实提供方。
