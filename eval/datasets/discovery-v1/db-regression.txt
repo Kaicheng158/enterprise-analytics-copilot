@@ -1,0 +1,22 @@
+abi-final-db
+FAIL: test_post_checkpoint_crash_resumes_without_replaying_completed_tool (test_dataset_agent_integration.DatasetAgentDatabaseTests.test_post_checkpoint_crash_resumes_without_replaying_completed_tool)
+AssertionError: 'lease_lost' != 'crashed'
+FAIL: test_no_progress_loop_is_rejected (test_dynamic_frontier_v2.DynamicFrontierV2Tests.test_no_progress_loop_is_rejected)
+backend.planning.dynamic_state.DynamicStateError: dynamic_stale_fence
+AssertionError: "no_progress" does not match "dynamic_stale_fence"
+Ran 466 tests in 732.634s
+FAILED (failures=2)
+abi-recheck
+test_post_checkpoint_crash_resumes_without_replaying_completed_tool (tests.db.test_dataset_agent_integration.DatasetAgentDatabaseTests.test_post_checkpoint_crash_resumes_without_replaying_completed_tool) ... ok
+test_no_progress_loop_is_rejected (tests.db.test_dynamic_frontier_v2.DynamicFrontierV2Tests.test_no_progress_loop_is_rejected) ... ok
+Ran 2 tests in 4.156s
+OK
+abi-final-db2
+FAIL: test_long_planner_operation_is_heartbeated (test_dynamic_worker_runtime.DynamicWorkerRuntimeDatabaseTests.test_long_planner_operation_is_heartbeated)
+AssertionError: 'lease_lost' != 'completed'
+Ran 466 tests in 751.891s
+FAILED (failures=1)
+abi-recheck2
+test_long_planner_operation_is_heartbeated (tests.db.test_dynamic_worker_runtime.DynamicWorkerRuntimeDatabaseTests.test_long_planner_operation_is_heartbeated) ... ok
+Ran 1 test in 1.670s
+OK

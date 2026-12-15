@@ -48,3 +48,7 @@ python -m scripts.evaluate_discovery。独立 oracle.py 使用原始行、独立
 按提案峰值每百万输入/输出 USD 0.30/1.20，8000/800 token 每请求 USD 0.00336，预留 0.004。首批新增 0.192，累计 0.437。全轮 72 任务最多 288 请求，新增 1.152，加历史 0.245 得 1.397，比旧上限 0.434 高 0.963。旧额度不自动复用。发送前须复核价格、模型及完整 token 上限，绑定统一账本与持久化 Worker，完成故障恢复演练、独立验证及单独授权。当前无付费发送。PV2-05e 与 decision-live-v2 失败结论不变，PV2-05c 真实长链待办，生产关闭。
 
 Learning Gate 复述为什么两组表现改善仍可能整体下降，指出改变基期影响哪项分解，解释何时应要求澄清，以及为什么有更多图表不能证明业务价值。
+
+## PostgreSQL 回归检查点 HOLD
+
+[两轮原始摘要和单项复验](../eval/datasets/discovery-v1/db-regression.txt)。依次执行 python -m scripts.run_dynamic_clock_regression、python -m unittest -v 加首轮失败的两个 tests.db 用例、相同全套命令、第二轮失败用例。使用仓库已有受控时钟诊断，真实 Worker 时钟保持原样。首轮 464/466，检查点前丢租约，循环检测前触发过期栅栏。单测 2/2。第二轮 465/466，长规划测试已心跳 8 次，checkpoint_version 9，Receipt 2，仍报 dynamic_stale_fence。单测 1/1。未改 TTL、断言、测试时钟或 Worker。以上不能证明全套通过。下一步在隔离库区分锁等待、调度延迟和实际所有权变动，记录续约前后剩余时间与版本，不记录数据或密钥。未确定根因前不放宽执行权检查。
