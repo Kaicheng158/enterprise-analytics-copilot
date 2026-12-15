@@ -201,6 +201,7 @@ class PostgresDynamicStateStore:
                     sql.SQL("INSERT INTO {} (execution_id,sequence,state_version,execution_status,agent_state,state_sha256,created_at) VALUES (%s,%s,%s,'running',%s,%s,%s)").format(self._table("checkpoints")),
                     (execution_id, version, version, json.dumps(state), canonical_json_sha256(state), now),
                 )
+                self._live_time(expires)
         return DynamicLeaseV1(execution_id=execution_id, worker_id=worker_id, fencing_token=fence)
 
     def renew_lease(
@@ -259,10 +260,10 @@ class PostgresDynamicStateStore:
                 )
                 if cursor.rowcount != 1:
                     raise DynamicStateError("dynamic_stale_fence")
+                self._live_time(row[3])
         return lease
 
     def release_lease(self, lease):
-        now = self.clock()
         with self.connection_factory() as connection:
             with connection.transaction():
                 row = connection.execute(
@@ -273,11 +274,22 @@ class PostgresDynamicStateStore:
                     raise DynamicStateError("dynamic_stale_fence")
                 payload = self._latest_payload(connection, lease.execution_id, lock=True)
                 snapshot = self._snapshot(payload)
+                now = self._live_time(row[3])
+                if snapshot.checkpoint_version != row[1]:
+                    raise DynamicStateError("dynamic_checkpoint_inconsistent")
                 version = row[1] + 1
                 released = snapshot.model_copy(update={"checkpoint_version":version,"lease_owner":None,"fencing_token":row[4]})
                 state = self._payload(released,started_ms=payload["started_ms"],in_flight=payload.get("in_flight",()),progress_signatures=payload.get("progress_signatures",()))
-                connection.execute(sql.SQL("UPDATE {} SET state_version=%s,checkpoint_sequence=%s,lease_owner=NULL,lease_expires_at=NULL,updated_at=%s WHERE execution_id=%s").format(self._table("executions")),(version,version,now,lease.execution_id))
+                cursor = connection.execute(sql.SQL(
+                    "UPDATE {} SET state_version=%s,checkpoint_sequence=%s,lease_owner=NULL,"
+                    "lease_expires_at=NULL,updated_at=%s WHERE execution_id=%s AND state_version=%s "
+                    "AND lease_owner=%s AND lease_fencing_token=%s AND lease_expires_at>%s"
+                ).format(self._table("executions")), (version, version, now, lease.execution_id,
+                                                     row[1], lease.worker_id, lease.fencing_token, now))
+                if cursor.rowcount != 1:
+                    raise DynamicStateError("dynamic_stale_fence")
                 connection.execute(sql.SQL("INSERT INTO {} (execution_id,sequence,state_version,execution_status,agent_state,state_sha256,created_at) VALUES (%s,%s,%s,%s,%s,%s,%s)").format(self._table("checkpoints")),(lease.execution_id,version,version,self._db_status(released.status),json.dumps(state),canonical_json_sha256(state),now))
+                self._live_time(row[3])
 
     def snapshot(self, execution_id):
         with self.connection_factory() as connection:
@@ -331,6 +343,7 @@ class PostgresDynamicStateStore:
                 self._write_checkpoint(connection,row,next_snapshot,payload,in_flight=in_flight)
                 now=self.clock()
                 connection.execute(sql.SQL("INSERT INTO {} (execution_id,step_id,action_name,idempotency_token,input_sha256,status,started_at) VALUES (%s,%s,%s,%s,%s,'started',%s)").format(self._table("step_receipts")), (lease.execution_id,step_id,action_name,idempotency_token,input_sha256,now))
+                self._live_time(row[3])
                 return next_snapshot.model_copy(update={"checkpoint_version":expected_checkpoint_version+1,"lease_owner":lease.worker_id,"fencing_token":lease.fencing_token}), True
 
     def finish_step(self, lease, *, active_revision_sha256, expected_checkpoint_version, receipt, now_ms):
@@ -350,13 +363,14 @@ class PostgresDynamicStateStore:
                 next_snapshot=snapshot.model_copy(update={"budget":budget,"completed_step_ids":completed})
                 self._write_checkpoint(connection,row,next_snapshot,payload,in_flight=tuple(x for x in payload.get("in_flight",[]) if x!=receipt.step_id))
                 connection.execute(sql.SQL("UPDATE {} SET action_name=%s,idempotency_token=%s,input_sha256=%s,status='succeeded',output_json=%s,output_sha256=%s,tool_call_id=%s,finished_at=%s WHERE execution_id=%s AND step_id=%s").format(self._table("step_receipts")),(receipt.action_name,receipt.idempotency_token,receipt.input_sha256,json.dumps(receipt.output),receipt.output_sha256,receipt.tool_call_id,receipt.finished_at,lease.execution_id,receipt.step_id))
+                self._live_time(row[3])
                 return next_snapshot.model_copy(update={"checkpoint_version":expected_checkpoint_version+1,"lease_owner":lease.worker_id,"fencing_token":lease.fencing_token})
 
     def save_observation(self, lease, *, expected_checkpoint_version, observation):
-        digest=canonical_json_sha256(observation.model_dump(mode="json")); now=self.clock()
+        digest=canonical_json_sha256(observation.model_dump(mode="json"))
         with self.connection_factory() as connection:
             with connection.transaction():
-                _,_,snapshot = self._guard(connection,lease,expected_checkpoint_version,observation.active_revision_sha256)
+                execution,_,snapshot = self._guard(connection,lease,expected_checkpoint_version,observation.active_revision_sha256)
                 if (
                     observation.execution_id != lease.execution_id
                     or observation.completed_step_ids != snapshot.completed_step_ids
@@ -372,7 +386,9 @@ class PostgresDynamicStateStore:
                     if row[0]!=digest: raise DynamicStateError("dynamic_observation_conflict")
                     return
                 revision=self._active_revision(connection,lease.execution_id)
+                now = self._live_time(execution[3])
                 connection.execute(sql.SQL("INSERT INTO {} (execution_id,revision_number,observation_sha256,observation_json,created_at) VALUES (%s,%s,%s,%s,%s)").format(self._table("dynamic_observations")),(lease.execution_id,revision.revision_number,digest,json.dumps(observation.model_dump(mode="json")),now))
+                self._live_time(execution[3])
 
     def activate_revision(self, lease, *, expected_checkpoint_version, expected_active_revision_sha256, revision, now_ms):
         with self.connection_factory() as connection:
@@ -434,23 +450,45 @@ class PostgresDynamicStateStore:
             raise DynamicStateError("dynamic_checkpoint_conflict")
         return now
 
+    def _live_time(self, expires):
+        # The execution row stays locked. Time, unlike owner and fence, can
+        # change during any later SQL statement. Raise inside the transaction.
+        now = self.clock()
+        if expires is None or now >= expires:
+            raise DynamicStateError("dynamic_stale_fence")
+        return now
+
     def _guard(self,connection,lease,version,active_hash):
         querying = monotonic()
         row=connection.execute(sql.SQL("SELECT status,state_version,lease_owner,lease_expires_at,lease_fencing_token FROM {} WHERE execution_id=%s FOR UPDATE").format(self._table("executions")),(lease.execution_id,)).fetchone()
         if row is None: raise DynamicStateError("dynamic_execution_not_found")
         self._check_execution(row, lease, version, querying, querying, "guard")
         payload=self._latest_payload(connection,lease.execution_id,lock=True); snapshot=self._snapshot(payload)
+        self._live_time(row[3])
+        if snapshot.checkpoint_version != version:
+            raise DynamicStateError("dynamic_checkpoint_inconsistent")
         if snapshot.status in {"completed","blocked","needs_clarification"}: raise DynamicStateError("dynamic_execution_terminal")
         if active_hash is not None and snapshot.active_revision_sha256!=active_hash: raise DynamicStateError("dynamic_inactive_plan")
         return row,payload,snapshot
 
     def _write_checkpoint(self,connection,row,snapshot,payload,*,in_flight=None,progress_signatures=None,terminal=False):
-        version=row[1]+1; now=self.clock()
+        version=row[1]+1
         updated=snapshot.model_copy(update={"checkpoint_version":version,"lease_owner":None if terminal else row[2],"fencing_token":row[4]})
         state=self._payload(updated,started_ms=payload["started_ms"],in_flight=payload.get("in_flight",()) if in_flight is None else in_flight,progress_signatures=payload.get("progress_signatures",()) if progress_signatures is None else progress_signatures)
-        cursor=connection.execute(sql.SQL("UPDATE {} SET status=%s,state_version=%s,checkpoint_sequence=%s,lease_owner=CASE WHEN %s THEN NULL ELSE lease_owner END,lease_expires_at=CASE WHEN %s THEN NULL ELSE lease_expires_at END,updated_at=%s WHERE execution_id=%s AND state_version=%s AND lease_owner=%s AND lease_fencing_token=%s").format(self._table("executions")),(self._db_status(updated.status),version,version,terminal,terminal,now,updated.execution_id,row[1],row[2],row[4]))
+        now = self._live_time(row[3])
+        cursor = connection.execute(sql.SQL(
+            "UPDATE {} SET status=%s,state_version=%s,checkpoint_sequence=%s,"
+            "lease_owner=CASE WHEN %s THEN NULL ELSE lease_owner END,"
+            "lease_expires_at=CASE WHEN %s THEN NULL ELSE lease_expires_at END,updated_at=%s "
+            "WHERE execution_id=%s AND state_version=%s AND lease_owner=%s "
+            "AND lease_fencing_token=%s AND lease_expires_at>%s"
+        ).format(self._table("executions")), (
+            self._db_status(updated.status), version, version, terminal, terminal, now,
+            updated.execution_id, row[1], row[2], row[4], now,
+        ))
         if cursor.rowcount!=1: raise DynamicStateError("dynamic_checkpoint_conflict")
         connection.execute(sql.SQL("INSERT INTO {} (execution_id,sequence,state_version,execution_status,agent_state,state_sha256,created_at) VALUES (%s,%s,%s,%s,%s,%s,%s)").format(self._table("checkpoints")),(updated.execution_id,version,version,self._db_status(updated.status),json.dumps(state),canonical_json_sha256(state),now))
+        self._live_time(row[3])
 
     def _next_budget(self,budget,started_ms,now_ms,**updates):
         if now_ms < started_ms:

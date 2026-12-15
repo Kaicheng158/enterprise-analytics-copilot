@@ -404,6 +404,14 @@ class DynamicWorkerRuntimeDatabaseTests(unittest.TestCase):
             / "planning"
             / "dynamic_worker_runtime.py",
         }
+        review = folder.parent / "review-fencing-v1"
+        current = json.loads((review / "freeze-v2.json").read_text())
+        mapping_v1 = {**mapping, "runtime_sha256": review / "runtime-v1.py.txt"}
+        for key, path in mapping_v1.items():
+            self.assertEqual(freeze[key], sha256(path.read_bytes()).hexdigest())
+        self.assertEqual(current, {**freeze, "freeze_version": "dynamic-worker-runtime-freeze-v2",
+                                   "runtime_sha256": current["runtime_sha256"]})
+        freeze = current
         for key, path in mapping.items():
             self.assertEqual(freeze[key], sha256(path.read_bytes()).hexdigest())
         self.assertFalse(freeze["paid_execution_authorized"])

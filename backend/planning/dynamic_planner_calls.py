@@ -223,14 +223,23 @@ class DynamicPlannerCallStore:
         payload=connection.execute(sql.SQL("SELECT agent_state FROM {} WHERE execution_id=%s ORDER BY sequence DESC LIMIT 1 FOR UPDATE").format(self._table("checkpoints")),(lease.execution_id,)).fetchone()[0]
         snapshot=DynamicExecutionSnapshotV1.model_validate_json(json.dumps(payload["snapshot"],sort_keys=True))
         if snapshot.checkpoint_version!=version or snapshot.status not in {"pending","running"}: raise PlannerCallLedgerError("planner_call_checkpoint_invalid")
+        self._live_time(row[2])
         return row,payload,snapshot
 
+    def _live_time(self, expires):
+        now = self.clock()
+        if expires is None or now >= expires:
+            raise PlannerCallLedgerError("planner_call_stale_fence")
+        return now
+
     def _checkpoint(self,connection,row,payload,snapshot):
-        version=row[0]+1; now=self.clock(); updated=snapshot.model_copy(update={"checkpoint_version":version,"lease_owner":row[1],"fencing_token":row[3]})
+        version=row[0]+1; updated=snapshot.model_copy(update={"checkpoint_version":version,"lease_owner":row[1],"fencing_token":row[3]})
         state={**payload,"snapshot":updated.model_dump(mode="json")}
-        cursor=connection.execute(sql.SQL("UPDATE {} SET state_version=%s,checkpoint_sequence=%s,updated_at=%s WHERE execution_id=%s AND state_version=%s AND lease_owner=%s AND lease_fencing_token=%s").format(self._table("executions")),(version,version,now,updated.execution_id,row[0],row[1],row[3]))
+        now = self._live_time(row[2])
+        cursor=connection.execute(sql.SQL("UPDATE {} SET state_version=%s,checkpoint_sequence=%s,updated_at=%s WHERE execution_id=%s AND state_version=%s AND lease_owner=%s AND lease_fencing_token=%s AND lease_expires_at>%s").format(self._table("executions")),(version,version,now,updated.execution_id,row[0],row[1],row[3],now))
         if cursor.rowcount!=1: raise PlannerCallLedgerError("planner_call_checkpoint_conflict")
         connection.execute(sql.SQL("INSERT INTO {} (execution_id,sequence,state_version,execution_status,agent_state,state_sha256,created_at) VALUES (%s,%s,%s,%s,%s,%s,%s)").format(self._table("checkpoints")),(updated.execution_id,version,version,"running",json.dumps(state),canonical_json_sha256(state),now))
+        self._live_time(row[2])
 
     @staticmethod
     def _budget(prior,**changes):

@@ -22,6 +22,7 @@ from .dynamic_controller import BoundedDynamicPlanningController
 from .dynamic_models import DynamicLeaseV1, DynamicLoopResultV1
 from .dynamic_postgres_store import PostgresDynamicStateStore
 from .dynamic_state import DynamicStateError
+from .dynamic_completion_verification import verified_terminal
 
 
 class DynamicWorkerSettingsV1(ProductContract):
@@ -174,15 +175,16 @@ class DynamicWorkerRuntime:
                 lease, renewed = self._heartbeat_with_one_cas_refresh(lease)
                 heartbeat_count += int(renewed)
             except DynamicStateError as error:
-                # The controller's terminal transaction clears the lease just
-                # before it publishes its in-process result.  That expected
-                # hand-off is not lease loss; only accept it when this exact
-                # controller thread has actually finished.
-                if error.code in {
-                    "dynamic_stale_fence",
-                    "dynamic_execution_terminal",
-                } and done.wait(self.settings.shutdown_wait_ms / 1_000):
-                    break
+                # A committed terminal clears ownership before the controller
+                # returns. Only a proof for this fence permits waiting for done.
+                if error.code in {"dynamic_stale_fence", "dynamic_execution_terminal"}:
+                    try:
+                        if self._terminal_proof(lease, question) is not None:
+                            continue
+                    except DynamicStateError as proof_error:
+                        return self._proof_failure(lease, heartbeat_count, proof_error.code)
+                    except Exception:
+                        return self._proof_failure(lease, heartbeat_count)
                 self._safe_release(lease)
                 done.wait(self.settings.shutdown_wait_ms / 1_000)
                 return self._safe_result(
@@ -203,7 +205,31 @@ class DynamicWorkerRuntime:
                     safe_error_code="dynamic_heartbeat_failed",
                 )
 
+        result = holder.get("result")
+        if isinstance(result, DynamicLoopResultV1):
+            # Also cover a fast controller that finishes before heartbeat one.
+            try:
+                proof = self._terminal_proof(lease, question)
+                if proof is None or proof != (result.execution, result.receipt_count):
+                    return self._proof_failure(lease, heartbeat_count)
+            except DynamicStateError as error:
+                return self._proof_failure(lease, heartbeat_count, error.code)
+            except Exception:
+                return self._proof_failure(lease, heartbeat_count)
         return self._from_controller(execution_id, holder, heartbeat_count)
+
+    def _terminal_proof(self, lease, question):
+        if isinstance(self.controller, BoundedDynamicPlanningController):
+            return verified_terminal(self.store, lease, self.controller.authorization_context)
+        return self.controller.discovery_terminal(lease, question)
+
+    def _proof_failure(self, lease, count, code="dynamic_completion_unknown"):
+        return self._safe_result(
+            lease.execution_id,
+            outcome="lease_lost" if code == "dynamic_stale_fence" else "failed",
+            heartbeat_count=count,
+            safe_error_code=code,
+        )
 
     def _heartbeat_with_one_cas_refresh(
         self, lease: DynamicLeaseV1

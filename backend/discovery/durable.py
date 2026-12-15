@@ -7,6 +7,7 @@ from typing import Literal
 from psycopg import sql
 from pydantic import Field
 
+from backend.planning.dynamic_completion_verification import terminal_checkpoint
 from backend.planning.dynamic_mock_store import DynamicMockStateStore, ShellSnapshotV1
 from backend.planning.dynamic_models import DynamicLeaseV1, DynamicLoopResultV1
 from backend.planning.dynamic_state import DynamicStateError
@@ -169,6 +170,26 @@ class LocalDiscovery:
         return DynamicLoopResultV1(execution=final,
                                    plan_revision_hashes=(snap.active_revision_sha256,),
                                    receipt_count=0)
+
+    def discovery_terminal(self, lease, question):
+        # A shell completion commits a digest, never a tool output. Verify the
+        # checkpoint here; read() still requires full authorized recomputation.
+        with self.store.connection_factory() as conn:
+            conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+            snap = terminal_checkpoint(conn, self.store, lease)
+            if snap is None:
+                return None
+            self.check(question, snap)
+            if snap.completed_step_ids or snap.active_revision_number != 0:
+                raise DynamicStateError("dynamic_completion_unknown")
+            if snap.status == "completed":
+                if not snap.turns or any(t.decision is None for t in snap.turns):
+                    raise DynamicStateError("dynamic_completion_unknown")
+                if not snap.final_output or set(snap.final_output) != {"result_sha256"}:
+                    raise DynamicStateError("dynamic_completion_unknown")
+            elif snap.final_output is not None:
+                raise DynamicStateError("dynamic_completion_unknown")
+            return snap, 0
 
     def read(self, execution_id, question):
         snap = self.store.snapshot(execution_id)

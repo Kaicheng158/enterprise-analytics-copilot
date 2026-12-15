@@ -76,3 +76,5 @@ Learning Gate 复述为什么两组表现改善仍可能整体下降，指出改
 analytics-agent-env/bin/python -m unittest -v tests.db.test_dynamic_worker_runtime 为 11/11（8.570 秒），随后 -m scripts.run_dynamic_clock_regression 为 468/468（660.252 秒），零跳过。沿用四个原有直接控制器方法的时钟适配，Worker 真实时钟不变。见[脱敏摘要](../eval/datasets/discovery-v1/eac0315-regression.txt)。这验证了跨期拒绝和控制组，不足以反推旧失败的调度、终态竞争或接管原因。尤其首次 Dataset Agent 失败不能归因于另一套 Dynamic Store。
 
 另见[词表迁移对照](discovery-transfer.md)。首列基线遗漏九次目标，保留全部结果。
+
+[独立复验 EAC-REVIEW-01](review-fencing.md) 覆盖终态交接与事务内越过到期点，取代此前仅凭 468 项与单独七项结果作出的解除结论。原失败和重放仍保留。

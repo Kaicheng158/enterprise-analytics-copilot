@@ -111,6 +111,7 @@ class DynamicMockCallLedger(DynamicPlannerCallStore):
         snapshot=DynamicMockStateStore._snapshot(payload)
         if snapshot.checkpoint_version!=version or snapshot.status not in {'pending','running'}:
             raise PlannerCallLedgerError('planner_call_checkpoint_invalid')
+        self._live_time(row[2])
         return row,payload,snapshot
 
     def for_revision(self, execution_id, number):

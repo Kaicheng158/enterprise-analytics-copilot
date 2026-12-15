@@ -13,29 +13,9 @@ def verified_terminal(store, lease, authorization_context):
     """None means nonterminal; inconsistent/unknown evidence never means success."""
     with store.connection_factory() as connection:
         connection.execute('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY')
-        row = connection.execute(sql.SQL(
-            'SELECT status,state_version,checkpoint_sequence,lease_owner,lease_expires_at,lease_fencing_token '
-            'FROM {} WHERE execution_id=%s').format(store._table('executions')),
-            (lease.execution_id,)).fetchone()
-        if row is None:
-            raise DynamicStateError('dynamic_completion_unknown')
-        if row[5] != lease.fencing_token:
-            raise DynamicStateError('dynamic_stale_fence')
-        checkpoint = connection.execute(sql.SQL(
-            'SELECT agent_state,state_sha256,state_version,sequence,execution_status FROM {} '
-            'WHERE execution_id=%s ORDER BY sequence DESC LIMIT 1').format(store._table('checkpoints')),
-            (lease.execution_id,)).fetchone()
-        if checkpoint is None or digest(checkpoint[0]) != checkpoint[1]:
-            raise DynamicStateError('dynamic_completion_unknown')
-        snapshot = store._snapshot(checkpoint[0])
-        if (snapshot.execution_id != lease.execution_id or snapshot.fencing_token != row[5]
-                or not row[1] == row[2] == checkpoint[2] == checkpoint[3] == snapshot.checkpoint_version
-                or row[0] != checkpoint[4] or row[0] != store._db_status(snapshot.status)):
-            raise DynamicStateError('dynamic_completion_unknown')
-        if snapshot.status not in {'completed', 'blocked', 'needs_clarification'}:
+        snapshot = terminal_checkpoint(connection, store, lease)
+        if snapshot is None:
             return None
-        if row[3] is not None or row[4] is not None or snapshot.lease_owner is not None or checkpoint[0]['in_flight']:
-            raise DynamicStateError('dynamic_completion_unknown')
         revisions = connection.execute(sql.SQL(
             'SELECT revision_json,revision_sha256 FROM {} WHERE execution_id=%s ORDER BY revision_number'
         ).format(store._table('dynamic_plan_revisions')), (lease.execution_id,)).fetchall()
@@ -86,3 +66,31 @@ def verified_terminal(store, lease, authorization_context):
                     or snapshot.final_output != by_id[snapshot.completed_step_ids[-1]][2]):
                 raise DynamicStateError('dynamic_completion_unknown')
         return snapshot, len(snapshot.completed_step_ids)
+
+
+def terminal_checkpoint(connection, store, lease):
+    """Caller supplies a repeatable-read transaction for this proof."""
+    row = connection.execute(sql.SQL(
+        'SELECT status,state_version,checkpoint_sequence,lease_owner,lease_expires_at,lease_fencing_token '
+        'FROM {} WHERE execution_id=%s').format(store._table('executions')),
+        (lease.execution_id,)).fetchone()
+    if row is None:
+        raise DynamicStateError('dynamic_completion_unknown')
+    if row[5] != lease.fencing_token:
+        raise DynamicStateError('dynamic_stale_fence')
+    checkpoint = connection.execute(sql.SQL(
+        'SELECT agent_state,state_sha256,state_version,sequence,execution_status FROM {} '
+        'WHERE execution_id=%s ORDER BY sequence DESC LIMIT 1').format(store._table('checkpoints')),
+        (lease.execution_id,)).fetchone()
+    if checkpoint is None or digest(checkpoint[0]) != checkpoint[1]:
+        raise DynamicStateError('dynamic_completion_unknown')
+    snapshot = store._snapshot(checkpoint[0])
+    if (snapshot.execution_id != lease.execution_id or snapshot.fencing_token != row[5]
+            or not row[1] == row[2] == checkpoint[2] == checkpoint[3] == snapshot.checkpoint_version
+            or row[0] != checkpoint[4] or row[0] != store._db_status(snapshot.status)):
+        raise DynamicStateError('dynamic_completion_unknown')
+    if snapshot.status not in {'completed', 'blocked', 'needs_clarification'}:
+        return None
+    if row[3] is not None or row[4] is not None or snapshot.lease_owner is not None or checkpoint[0]['in_flight']:
+        raise DynamicStateError('dynamic_completion_unknown')
+    return snapshot
