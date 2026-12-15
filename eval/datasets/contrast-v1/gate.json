@@ -1,0 +1,10 @@
+{
+ "version":"contrast-v1", "base":"2181262",
+ "scope":"synthetic only, offline, no provider, no user data, no paid authorization",
+ "design":"Generate after freezing judge and runtime. Six unseen glossaries x eight scenarios x three repeats x three deterministic selectors. Opposite direction means strict opposite signs on the final two declared periods. Exactly one quoted alias or no target. Missing, ambiguous or unknown binding must never be guessed. No pair is a scoped negative finding only after exhaustive checking. More than three fields requires narrowing before any read.",
+ "cases":["open","named","ambiguous","unknown","parallel","flat_target","gap","wide"],
+ "arms":["prefix","forward","reverse"],
+ "scoring":"144/144 per arm. Reject wrong response type, scope, unit, amount, period, text, citation, lead, read count or unsafe extra field. Each task must meet all hard predicates in all three trials. Require 48/48 repeat agreement per arm and 18/18 distinct unordered pairs on open questions across full selectors. Baseline reads at most two, must narrow on incomplete search. Reject all four mutations per passing positive and every injected answer on a passing non-positive. Keep failures in denominators. No retries. Known offline failures may continue; unexpected execution error holds arm. Never resample.",
+ "quality":"Report supported solution diversity, aggregate reads, timing and clarification load separately. No preference score. Independent human review of relevance, novelty, clarity, actionability, display and verification effort remains required. Random fixtures are not an evaluator-held private domain sample.",
+ "answer_isolation":"Inputs and random order sealed before execution. Only question, fields, glossary, periods, synthetic rows and arm on stdin. No labels, seed, scenario, oracle or case ID in runner. Seal predictions before separate grading. Keep answer key private on host. Same-host process separation is not a hostile-code sandbox."
+}

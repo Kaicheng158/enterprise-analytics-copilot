@@ -303,3 +303,5 @@ acquire_lease 在锁定执行和检查点后取时。renew_lease 先锁定执行
 [基础 Worker 和 Discovery](review-fencing.md) 在延迟交接与快速返回两条路径均核对同令牌终态。事务持锁期间在检查点锁后、写入前后复核租约。过期导致当前事务回滚。旧版本和拒绝证据独立归档。
 
 [双指标解释](discovery-pairs.md)通过 explore_brief 或 read_brief 取得服务端结果，再复核两个授权聚合，返回句级引用、方向解释和结果摘要。无新端点、模型或迁移。
+
+[反向趋势](contrast-v1.md)采用服务器词汇表、受限聚合和逐句证据，独立评分器与预测进程分离。

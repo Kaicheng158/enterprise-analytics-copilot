@@ -1,0 +1,6 @@
+{
+ "version":"discovery-recovery-v2","prior":"2181262","paid":false,
+ "scope":"PostgreSQL, synthetic mock, real child process termination. No TTL increase, no live recovery.",
+ "hard":["independent successful aggregate receipts bind execution, scope, request, ordinal and result; reject missing, extra, corrupted or moved evidence","crash after reservation with unknown delivery never resends; takeover after expiry only","crash after completed decision replays without paying twice; committed reads cannot call mock","review requires scoped actor capability and matched evidence, append once, idempotent same decision, refuse contradictory or missing evidence, no budget refund, no publication or resend","real read revocation and old owner rejection remain mandatory"],
+ "acceptance":"All targeted cases, three repetitions per process boundary, original assertions unchanged. Full offline and isolated PostgreSQL, zero skipped. Retain every failed attempt. No paid or production path."
+}
