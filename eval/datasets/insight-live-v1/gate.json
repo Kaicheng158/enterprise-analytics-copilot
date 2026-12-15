@@ -1,0 +1,11 @@
+{
+ "version":"insight-live-v1","base":"615620a","date":"2026-12-16",
+ "authorization":"Synthetic synthesis only. No planner, production, user data or retries.",
+ "model":"deepseek-flash","version_observed":"DeepSeek-V4.1-Flash-1214",
+ "endpoint":"https://api.deepseek.com/chat/completions",
+ "schedule":"../insight-v1/wire.json","calls":54,"carry":215000,"cap":377000,"per_call":3000,
+ "criteria":"First failure stops. All 54 pass strict wire and independent arithmetic, citation, format and scope checks. Three passes per scenario and intent. Unrun remains in denominator. No model credit for deterministic fallback. Report all costs, unknowns, latency distribution.",
+ "value":"Paired comparison against fixed gap-first lead. Count distinct validated claims, contrast-first reversals, task format differences, and token/latency overhead. No claims of human preference without two independent blinded reviewers. No free prose in this authorization.",
+ "recovery":"Exclusive permanent campaign journal, legacy ledger lock, fsync unknown before send. No restart after any reservation, failure or success. Inspect evidence manually. Never refund. Empty nullable reasoning metadata not part of answer. Stop on malformed content, redirect, overflow, timeout or unknown model.",
+ "controls":["crash after reserve","duplicate launch","corrupt journal","price cap","response mismatch","scope change","timeout","negative amount","wrong denominator","source order","truncated reply"]
+}
