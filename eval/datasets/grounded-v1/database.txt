@@ -1,0 +1,97 @@
+............................................................................................E..................................................................................................................................................................................F....FFE....................................................................................................................................................................................
+======================================================================
+ERROR: test_completion_between_heartbeat_reads (test_dynamic_frontier_v2.DynamicFrontierV2Tests.test_completion_between_heartbeat_reads)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/tests/db/test_dynamic_verified_handoff.py", line 42, in test_completion_between_heartbeat_reads
+    self.assertEqual(worker._heartbeat_with_one_cas_refresh(lease),(lease,False))
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<repo>/backend/planning/dynamic_worker_verified_terminal.py", line 21, in _heartbeat_with_one_cas_refresh
+    return super()._heartbeat_with_one_cas_refresh(lease)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<repo>/tests/db/test_dynamic_verified_handoff.py", line 39, in commit_then_stale
+    controller.run(lease.execution_id,question='Find the top region and its revenue.',worker_id='worker-one')
+  File "<repo>/backend/planning/dynamic_mock_controller.py", line 49, in run
+    raise DynamicStateError('dynamic_stale_fence') from None
+backend.planning.dynamic_state.DynamicStateError: dynamic_stale_fence
+
+======================================================================
+ERROR: test_no_new_migration_and_history_remains_compatible (test_dynamic_worker_runtime.DynamicWorkerRuntimeDatabaseTests.test_no_new_migration_and_history_remains_compatible)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/tests/db/test_dynamic_worker_runtime.py", line 314, in test_no_new_migration_and_history_remains_compatible
+    result = controller.run(
+             ^^^^^^^^^^^^^^^
+  File "<repo>/backend/planning/dynamic_controller.py", line 309, in run
+    terminal = self.state.finish_execution(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<repo>/backend/planning/dynamic_postgres_store.py", line 399, in finish_execution
+    return self._terminal(lease,expected_checkpoint_version,expected_active_revision_sha256,status,reason,final_output,now_ms)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<repo>/backend/planning/dynamic_postgres_store.py", line 404, in _terminal
+    row,payload,snapshot=self._guard(connection,lease,version,active_hash)
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<repo>/backend/planning/dynamic_postgres_store.py", line 423, in _guard
+    if row[2]!=lease.worker_id or row[4]!=lease.fencing_token or row[3] is None or row[3]<=now: raise DynamicStateError("dynamic_stale_fence")
+                                                                                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+backend.planning.dynamic_state.DynamicStateError: dynamic_stale_fence
+
+======================================================================
+FAIL: test_checkpoint_cas_race_refreshes_once_without_losing_lease (test_dynamic_worker_runtime.DynamicWorkerRuntimeDatabaseTests.test_checkpoint_cas_race_refreshes_once_without_losing_lease)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/tests/db/test_dynamic_worker_runtime.py", line 214, in test_checkpoint_cas_race_refreshes_once_without_losing_lease
+    self.assertEqual(result.outcome, "completed", result)
+AssertionError: 'lease_lost' != 'completed'
+- lease_lost
++ completed
+ : result_version='dynamic-worker-run-result-v1' execution_id=UUID('f90a9971-3729-4563-9e11-e9c0048dc804') outcome='lease_lost' heartbeat_count=8 checkpoint_version=9 receipt_count=2 safe_error_code='dynamic_stale_fence'
+
+======================================================================
+FAIL: test_long_planner_operation_is_heartbeated (test_dynamic_worker_runtime.DynamicWorkerRuntimeDatabaseTests.test_long_planner_operation_is_heartbeated)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/tests/db/test_dynamic_worker_runtime.py", line 193, in test_long_planner_operation_is_heartbeated
+    self.assertEqual(result.outcome, "completed", result)
+AssertionError: 'lease_lost' != 'completed'
+- lease_lost
++ completed
+ : result_version='dynamic-worker-run-result-v1' execution_id=UUID('d868ac83-afc9-4b59-93a4-f06b09cd9bac') outcome='lease_lost' heartbeat_count=8 checkpoint_version=9 receipt_count=2 safe_error_code='dynamic_stale_fence'
+
+======================================================================
+FAIL: test_long_tool_is_heartbeated_and_live_lease_blocks_takeover (test_dynamic_worker_runtime.DynamicWorkerRuntimeDatabaseTests.test_long_tool_is_heartbeated_and_live_lease_blocks_takeover)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/tests/db/test_dynamic_worker_runtime.py", line 183, in test_long_tool_is_heartbeated_and_live_lease_blocks_takeover
+    self.assertEqual(result.outcome, "completed", result)
+AssertionError: 'lease_lost' != 'completed'
+- lease_lost
++ completed
+ : result_version='dynamic-worker-run-result-v1' execution_id=UUID('759becb3-5103-409e-b492-4b750e2505db') outcome='lease_lost' heartbeat_count=15 checkpoint_version=9 receipt_count=2 safe_error_code='dynamic_stale_fence'
+
+----------------------------------------------------------------------
+Ran 459 tests in 661.676s
+
+FAILED (failures=3, errors=2)
+{"adapted": ["test_dynamic_adapter_handoff.DynamicAdapterHandoffTests.test_activation_transaction_rolls_back", "test_dynamic_adapter_handoff.DynamicAdapterHandoffTests.test_crash_completed_draft_replay", "test_dynamic_adapter_handoff.DynamicAdapterHandoffTests.test_invalid_reference", "test_dynamic_adapter_handoff.DynamicAdapterHandoffTests.test_replan_crash_reuses_draft_and_receipt", "test_dynamic_adapter_integration.DynamicAdapterIntegrationTests.test_activation_transaction_rolls_back", "test_dynamic_adapter_integration.DynamicAdapterIntegrationTests.test_crash_completed_draft_replay", "test_dynamic_adapter_integration.DynamicAdapterIntegrationTests.test_invalid_reference", "test_dynamic_adapter_integration.DynamicAdapterIntegrationTests.test_replan_crash_reuses_draft_and_receipt", "test_dynamic_frontier_v2.DynamicFrontierV2Tests.test_activation_transaction_rolls_back", "test_dynamic_frontier_v2.DynamicFrontierV2Tests.test_crash_completed_draft_replay", "test_dynamic_frontier_v2.DynamicFrontierV2Tests.test_invalid_reference", "test_dynamic_frontier_v2.DynamicFrontierV2Tests.test_replan_crash_reuses_draft_and_receipt", "test_dynamic_frontier_v3.DynamicFrontierV3Tests.test_activation_transaction_rolls_back", "test_dynamic_frontier_v3.DynamicFrontierV3Tests.test_crash_completed_draft_replay", "test_dynamic_frontier_v3.DynamicFrontierV3Tests.test_invalid_reference", "test_dynamic_frontier_v3.DynamicFrontierV3Tests.test_replan_crash_reuses_draft_and_receipt", "test_dynamic_mock_integration.DynamicMockIntegrationTests.test_activation_transaction_rolls_back", "test_dynamic_mock_integration.DynamicMockIntegrationTests.test_crash_completed_draft_replay", "test_dynamic_mock_integration.DynamicMockIntegrationTests.test_invalid_reference", "test_dynamic_mock_integration.DynamicMockIntegrationTests.test_replan_crash_reuses_draft_and_receipt", "test_dynamic_verified_handoff.DynamicVerifiedHandoffTests.test_activation_transaction_rolls_back", "test_dynamic_verified_handoff.DynamicVerifiedHandoffTests.test_crash_completed_draft_replay", "test_dynamic_verified_handoff.DynamicVerifiedHandoffTests.test_invalid_reference", "test_dynamic_verified_handoff.DynamicVerifiedHandoffTests.test_replan_crash_reuses_draft_and_receipt"], "assertions": "unchanged", "errors": 2, "failures": 3, "mode": "controlled-clock-diagnostic", "real_time_worker_tests": "unchanged", "skipped": 0, "tests": 459}
+test_completion_between_heartbeat_reads (tests.db.test_dynamic_frontier_v2.DynamicFrontierV2Tests.test_completion_between_heartbeat_reads) ... ok
+test_checkpoint_cas_race_refreshes_once_without_losing_lease (tests.db.test_dynamic_worker_runtime.DynamicWorkerRuntimeDatabaseTests.test_checkpoint_cas_race_refreshes_once_without_losing_lease) ... ok
+test_expired_takeover_fences_old_worker_and_old_renewal (tests.db.test_dynamic_worker_runtime.DynamicWorkerRuntimeDatabaseTests.test_expired_takeover_fences_old_worker_and_old_renewal) ... ok
+test_frozen_gate_assets_match_implementation (tests.db.test_dynamic_worker_runtime.DynamicWorkerRuntimeDatabaseTests.test_frozen_gate_assets_match_implementation) ... ok
+test_graceful_stop_releases_lease_and_old_worker_cannot_write (tests.db.test_dynamic_worker_runtime.DynamicWorkerRuntimeDatabaseTests.test_graceful_stop_releases_lease_and_old_worker_cannot_write) ... ok
+test_heartbeat_failure_fences_publication_and_recovery_is_conservative (tests.db.test_dynamic_worker_runtime.DynamicWorkerRuntimeDatabaseTests.test_heartbeat_failure_fences_publication_and_recovery_is_conservative) ... ok
+test_long_planner_operation_is_heartbeated (tests.db.test_dynamic_worker_runtime.DynamicWorkerRuntimeDatabaseTests.test_long_planner_operation_is_heartbeated) ... ok
+test_long_tool_is_heartbeated_and_live_lease_blocks_takeover (tests.db.test_dynamic_worker_runtime.DynamicWorkerRuntimeDatabaseTests.test_long_tool_is_heartbeated_and_live_lease_blocks_takeover) ... ok
+test_no_new_migration_and_history_remains_compatible (tests.db.test_dynamic_worker_runtime.DynamicWorkerRuntimeDatabaseTests.test_no_new_migration_and_history_remains_compatible) ... ok
+test_renewal_changes_only_expiry_not_checkpoint_or_fence (tests.db.test_dynamic_worker_runtime.DynamicWorkerRuntimeDatabaseTests.test_renewal_changes_only_expiry_not_checkpoint_or_fence) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 8.509s
+
+OK
+............................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+----------------------------------------------------------------------
+Ran 460 tests in 518.273s
+
+OK
+{"adapted": ["test_dynamic_adapter_handoff.DynamicAdapterHandoffTests.test_activation_transaction_rolls_back", "test_dynamic_adapter_handoff.DynamicAdapterHandoffTests.test_crash_completed_draft_replay", "test_dynamic_adapter_handoff.DynamicAdapterHandoffTests.test_invalid_reference", "test_dynamic_adapter_handoff.DynamicAdapterHandoffTests.test_replan_crash_reuses_draft_and_receipt", "test_dynamic_adapter_integration.DynamicAdapterIntegrationTests.test_activation_transaction_rolls_back", "test_dynamic_adapter_integration.DynamicAdapterIntegrationTests.test_crash_completed_draft_replay", "test_dynamic_adapter_integration.DynamicAdapterIntegrationTests.test_invalid_reference", "test_dynamic_adapter_integration.DynamicAdapterIntegrationTests.test_replan_crash_reuses_draft_and_receipt", "test_dynamic_frontier_v2.DynamicFrontierV2Tests.test_activation_transaction_rolls_back", "test_dynamic_frontier_v2.DynamicFrontierV2Tests.test_crash_completed_draft_replay", "test_dynamic_frontier_v2.DynamicFrontierV2Tests.test_invalid_reference", "test_dynamic_frontier_v2.DynamicFrontierV2Tests.test_replan_crash_reuses_draft_and_receipt", "test_dynamic_frontier_v3.DynamicFrontierV3Tests.test_activation_transaction_rolls_back", "test_dynamic_frontier_v3.DynamicFrontierV3Tests.test_crash_completed_draft_replay", "test_dynamic_frontier_v3.DynamicFrontierV3Tests.test_invalid_reference", "test_dynamic_frontier_v3.DynamicFrontierV3Tests.test_replan_crash_reuses_draft_and_receipt", "test_dynamic_mock_integration.DynamicMockIntegrationTests.test_activation_transaction_rolls_back", "test_dynamic_mock_integration.DynamicMockIntegrationTests.test_crash_completed_draft_replay", "test_dynamic_mock_integration.DynamicMockIntegrationTests.test_invalid_reference", "test_dynamic_mock_integration.DynamicMockIntegrationTests.test_replan_crash_reuses_draft_and_receipt", "test_dynamic_verified_handoff.DynamicVerifiedHandoffTests.test_activation_transaction_rolls_back", "test_dynamic_verified_handoff.DynamicVerifiedHandoffTests.test_crash_completed_draft_replay", "test_dynamic_verified_handoff.DynamicVerifiedHandoffTests.test_invalid_reference", "test_dynamic_verified_handoff.DynamicVerifiedHandoffTests.test_replan_crash_reuses_draft_and_receipt"], "assertions": "unchanged", "errors": 0, "failures": 0, "mode": "controlled-clock-diagnostic", "real_time_worker_tests": "unchanged", "skipped": 0, "tests": 460}
