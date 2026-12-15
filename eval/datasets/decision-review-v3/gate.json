@@ -1,0 +1,6 @@
+{
+ "scope":"retrospective replay, new offline controls only. No request or change to v2 verdict.",
+ "seen":"9 sales responses inspected during development. No claims of holdout accuracy.",
+ "criteria":"Recompute each field and objective disagreement separately. Flag explicit prose contradiction and unresolved tie wording. Compare two baselines. Verify SHA against all private bytes. Never publish raw prose. Test equal, reverse, aligned, negation, goal overrides and invalid unit/denominator. For fixed objectives never let generated recommendations override them. Mark unsigned or ambiguous rate explanations for manual review.",
+ "minimum":"9/9 identity and evidence match, 24/24 goal policies, all explicit control cases. Semantic flags are review cues, not proof of factuality."
+}

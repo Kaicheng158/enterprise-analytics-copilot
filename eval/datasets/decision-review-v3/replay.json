@@ -1,0 +1,124 @@
+{
+  "mode": "live",
+  "calls": 9,
+  "passed": 8,
+  "unrun": 63,
+  "missing_usage": 0,
+  "reserved": 245000,
+  "peak_estimate_usd": 0.0022362,
+  "rows": [
+    {
+      "index": 1,
+      "differences": [],
+      "review": [
+        "review_hypothesis"
+      ],
+      "same_base_action": true,
+      "same_base_focus": true,
+      "same_base_layout": true,
+      "goal_match": true
+    },
+    {
+      "index": 2,
+      "differences": [],
+      "review": [
+        "review_hypothesis"
+      ],
+      "same_base_action": true,
+      "same_base_focus": true,
+      "same_base_layout": true,
+      "goal_match": true
+    },
+    {
+      "index": 3,
+      "differences": [],
+      "review": [
+        "review_hypothesis"
+      ],
+      "same_base_action": true,
+      "same_base_focus": true,
+      "same_base_layout": true,
+      "goal_match": true
+    },
+    {
+      "index": 4,
+      "differences": [],
+      "review": [
+        "review_hypothesis"
+      ],
+      "same_base_action": true,
+      "same_base_focus": true,
+      "same_base_layout": true,
+      "goal_match": true
+    },
+    {
+      "index": 5,
+      "differences": [],
+      "review": [
+        "review_hypothesis"
+      ],
+      "same_base_action": true,
+      "same_base_focus": true,
+      "same_base_layout": true,
+      "goal_match": true
+    },
+    {
+      "index": 6,
+      "differences": [],
+      "review": [
+        "relation_conflict",
+        "review_hypothesis"
+      ],
+      "same_base_action": true,
+      "same_base_focus": true,
+      "same_base_layout": true,
+      "goal_match": true
+    },
+    {
+      "index": 7,
+      "differences": [],
+      "review": [
+        "review_hypothesis"
+      ],
+      "same_base_action": true,
+      "same_base_focus": true,
+      "same_base_layout": true,
+      "goal_match": true
+    },
+    {
+      "index": 8,
+      "differences": [],
+      "review": [
+        "review_hypothesis"
+      ],
+      "same_base_action": true,
+      "same_base_focus": true,
+      "same_base_layout": true,
+      "goal_match": true
+    },
+    {
+      "index": 9,
+      "differences": [
+        "action"
+      ],
+      "review": [
+        "review_hypothesis"
+      ],
+      "same_base_action": false,
+      "same_base_focus": true,
+      "same_base_layout": true,
+      "goal_match": false
+    }
+  ],
+  "latency_median": 0.92656,
+  "latency_p95": 1.20599,
+  "tokens": [
+    3398,
+    1014
+  ],
+  "peak_per_structured_success": 0.000279525,
+  "flags": {
+    "review_hypothesis": 9,
+    "relation_conflict": 1
+  }
+}
