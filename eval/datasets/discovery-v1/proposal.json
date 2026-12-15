@@ -1,0 +1,10 @@
+{
+ "authorized":false,"version":"discovery-trial-proposal-v1","model":"deepseek-flash",
+ "prior_micro_usd":245000,"old_limit_micro_usd":434000,
+ "domains":["customer_support","manufacturing","learning","energy","research","platform"],
+ "tasks":["open_explore","mandatory_metric","composition","ambiguous_or_insufficient"],
+ "repeats":3,"max_turns":4,"input_tokens":8000,"output_tokens":800,
+ "peak_micro_usd_per_million":[300000,1200000],"reserve_micro_usd":4000,
+ "max_requests":288,"proposed_limit_micro_usd":1397000,
+ "preconditions":["separate authorization","freeze held-out rows and semantic catalog","human rubric","fresh price and model check","persistent one-writer pre-dispatch reservation","unknown recovery drill","no credential rehearsal","independent trace verifier","never feed untrusted prose to tools"]
+}
