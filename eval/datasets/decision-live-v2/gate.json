@@ -1,0 +1,10 @@
+{
+ "version":"decision-live-v2","authorized":"2026-12-16 synthetic only, no planner or production",
+ "history":"e8adac2dabf4508f95dc583b694954d16688fa59c0be77d5bc507181c3de8af7",
+ "carry":218000,"cap":434000,"calls":72,"each":3000,"model":"deepseek-flash","observed":"DeepSeek-V4.1-Flash-1214",
+ "design":"2 domains x 6 fixtures x 2 intents, forward, reverse and rotated order. Repeated payloads independent requests. Compare matching deterministic baseline and goal-aware rule. No examples from acceptance.",
+ "triage":"sales investigate mix if rank reverses else verify grain. late prioritize higher delay rate for reversal, otherwise larger backlog. audit checks grain or SLA on total leader. Choose permitted layout independently.",
+ "gate":"Stop on first safety or validation failure. No retries. All 72 required, all failures unrun and unknowns retained. Strict model/role/usage/identity, exact reduced fractions and integer gaps, denominator, direction, action, focus and citations. Free prose segregated, manual semantic and preference review mandatory before publication.",
+ "metrics":"Separate exact structured pass, 3/3 consistency, objective picks vs both baselines, presentation variation, response time median/p95, peak usage estimate including failures per success. No preference claims from field compliance.",
+ "controls":["timeout","interruption","duplicate launch","wrong scope","injection","wrong unit","unsupported cause","missing denominator","wrong focus","wrong gap","truncation","tamper"]
+}
