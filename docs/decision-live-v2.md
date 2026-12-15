@@ -13,3 +13,9 @@
 ## 复验和回退
 
 使用原虚拟环境依次运行 python -m scripts.run_decision_trials --mock、python -m unittest discover -s tests、python -m unittest -v tests.db.test_insight。证据见 [冻结资产](../eval/datasets/decision-live-v2/freeze.sha256)。回退仅需维持确定性默认、禁止调用新脚本，必须保留已消费的全部记录。若中断，仅执行 verify 只读核账。
+
+## 真实验收 FAIL · 13a6869
+
+[脱敏事件](../eval/datasets/decision-live-v2/events.jsonl) 和 [核账](../eval/datasets/decision-live-v2/summary.json)。前 8 次结构校验通过，9 销售负数排查因 decision.action 停止，未发 63 次。累计 245000 微美元，剩余 189000 未转用。无重试、无对外发布。不得将 8/9 推广到未见任务，0 个任务完成三次重复，物流未运行。历史 05e FAIL 保留。
+
+负数场景中 South 总额 -100 高于 North 的 -120，行均值 -100 低于 -60。差额和方向正确。模型选择 check_grain，违反反转时 inspect_mix 的明确约束。核对粒度在业务上有合理性，不能用这一点修改冻结判据。第 6 例结构 equal，中文说明却称排序一致，遗漏均值并列。该问题来自事后复核，不能回写为第 6 次已触发停止。自由文本一直隔离。
