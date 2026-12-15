@@ -1,0 +1,223 @@
+{
+  "offline_cases": 24,
+  "paid_calls": 0,
+  "source": "scripted choices",
+  "results": [
+    {
+      "domain": "sales",
+      "fixture": 0,
+      "intent": "triage",
+      "relation": "reverse",
+      "bytes": 1337,
+      "changed_focus": false,
+      "example": "North 的总营收比 South 多 60 美元。North的每行平均营收更低（North 为 80 美元，South 为 180 美元）。"
+    },
+    {
+      "domain": "sales",
+      "fixture": 0,
+      "intent": "audit",
+      "relation": "reverse",
+      "bytes": 1321,
+      "changed_focus": false,
+      "example": "North 的总营收比 South 多 60 美元。North的每行平均营收更低（North 为 80 美元，South 为 180 美元）。"
+    },
+    {
+      "domain": "sales",
+      "fixture": 1,
+      "intent": "triage",
+      "relation": "aligned",
+      "bytes": 1320,
+      "changed_focus": false,
+      "example": "North 的总营收比 South 多 140 美元。North的每行平均营收更高（North 为 120 美元，South 为 50 美元）。"
+    },
+    {
+      "domain": "sales",
+      "fixture": 1,
+      "intent": "audit",
+      "relation": "aligned",
+      "bytes": 1321,
+      "changed_focus": false,
+      "example": "North 的总营收比 South 多 140 美元。North的每行平均营收更高（North 为 120 美元，South 为 50 美元）。"
+    },
+    {
+      "domain": "sales",
+      "fixture": 2,
+      "intent": "triage",
+      "relation": "equal",
+      "bytes": 1319,
+      "changed_focus": false,
+      "example": "South 的总营收比 North 多 60 美元。两地的每行平均营收相同（South 为 60 美元，North 为 60 美元）。"
+    },
+    {
+      "domain": "sales",
+      "fixture": 2,
+      "intent": "audit",
+      "relation": "equal",
+      "bytes": 1320,
+      "changed_focus": false,
+      "example": "South 的总营收比 North 多 60 美元。两地的每行平均营收相同（South 为 60 美元，North 为 60 美元）。"
+    },
+    {
+      "domain": "sales",
+      "fixture": 3,
+      "intent": "triage",
+      "relation": "aligned",
+      "bytes": 1317,
+      "changed_focus": false,
+      "example": "South 的总营收比 North 多 40 美元。South的每行平均营收更高（South 为 40 美元，North 为 0 美元）。"
+    },
+    {
+      "domain": "sales",
+      "fixture": 3,
+      "intent": "audit",
+      "relation": "aligned",
+      "bytes": 1318,
+      "changed_focus": false,
+      "example": "South 的总营收比 North 多 40 美元。South的每行平均营收更高（South 为 40 美元，North 为 0 美元）。"
+    },
+    {
+      "domain": "sales",
+      "fixture": 4,
+      "intent": "triage",
+      "relation": "reverse",
+      "bytes": 1339,
+      "changed_focus": false,
+      "example": "South 的总营收比 North 多 20 美元。South的每行平均营收更低（South 为 -100 美元，North 为 -60 美元）。"
+    },
+    {
+      "domain": "sales",
+      "fixture": 4,
+      "intent": "audit",
+      "relation": "reverse",
+      "bytes": 1323,
+      "changed_focus": false,
+      "example": "South 的总营收比 North 多 20 美元。South的每行平均营收更低（South 为 -100 美元，North 为 -60 美元）。"
+    },
+    {
+      "domain": "sales",
+      "fixture": 5,
+      "intent": "triage",
+      "relation": "aligned",
+      "bytes": 1319,
+      "changed_focus": false,
+      "example": "North 的总营收比 South 多 46 美元。North的每行平均营收更高（North 为 101/3 美元，South 为 55/2 美元）。"
+    },
+    {
+      "domain": "sales",
+      "fixture": 5,
+      "intent": "audit",
+      "relation": "aligned",
+      "bytes": 1320,
+      "changed_focus": false,
+      "example": "North 的总营收比 South 多 46 美元。North的每行平均营收更高（North 为 101/3 美元，South 为 55/2 美元）。"
+    },
+    {
+      "domain": "late",
+      "fixture": 0,
+      "intent": "triage",
+      "relation": "reverse",
+      "bytes": 1342,
+      "changed_focus": true,
+      "example": "North 的延误订单数比 South 多 20 单。North的延误率更低（North 为 3%，South 为 10%）。"
+    },
+    {
+      "domain": "late",
+      "fixture": 0,
+      "intent": "audit",
+      "relation": "reverse",
+      "bytes": 1321,
+      "changed_focus": false,
+      "example": "North 的延误订单数比 South 多 20 单。North的延误率更低（North 为 3%，South 为 10%）。"
+    },
+    {
+      "domain": "late",
+      "fixture": 1,
+      "intent": "triage",
+      "relation": "aligned",
+      "bytes": 1324,
+      "changed_focus": false,
+      "example": "North 的延误订单数比 South 多 20 单。North的延误率更高（North 为 30%，South 为 10%）。"
+    },
+    {
+      "domain": "late",
+      "fixture": 1,
+      "intent": "audit",
+      "relation": "aligned",
+      "bytes": 1320,
+      "changed_focus": false,
+      "example": "North 的延误订单数比 South 多 20 单。North的延误率更高（North 为 30%，South 为 10%）。"
+    },
+    {
+      "domain": "late",
+      "fixture": 2,
+      "intent": "triage",
+      "relation": "equal",
+      "bytes": 1320,
+      "changed_focus": false,
+      "example": "South 的延误订单数比 North 多 3 单。两地的延误率相同（South 为 10%，North 为 10%）。"
+    },
+    {
+      "domain": "late",
+      "fixture": 2,
+      "intent": "audit",
+      "relation": "equal",
+      "bytes": 1316,
+      "changed_focus": false,
+      "example": "South 的延误订单数比 North 多 3 单。两地的延误率相同（South 为 10%，North 为 10%）。"
+    },
+    {
+      "domain": "late",
+      "fixture": 3,
+      "intent": "triage",
+      "relation": "aligned",
+      "bytes": 1321,
+      "changed_focus": false,
+      "example": "South 的延误订单数比 North 多 4 单。South的延误率更高（South 为 4%，North 为 0%）。"
+    },
+    {
+      "domain": "late",
+      "fixture": 3,
+      "intent": "audit",
+      "relation": "aligned",
+      "bytes": 1317,
+      "changed_focus": false,
+      "example": "South 的延误订单数比 North 多 4 单。South的延误率更高（South 为 4%，North 为 0%）。"
+    },
+    {
+      "domain": "late",
+      "fixture": 4,
+      "intent": "triage",
+      "relation": "reverse",
+      "bytes": 1337,
+      "changed_focus": true,
+      "example": "South 的延误订单数比 North 多 3 单。South的延误率更低（South 为 2%，North 为 100/3%）。"
+    },
+    {
+      "domain": "late",
+      "fixture": 4,
+      "intent": "audit",
+      "relation": "reverse",
+      "bytes": 1316,
+      "changed_focus": false,
+      "example": "South 的延误订单数比 North 多 3 单。South的延误率更低（South 为 2%，North 为 100/3%）。"
+    },
+    {
+      "domain": "late",
+      "fixture": 5,
+      "intent": "triage",
+      "relation": "aligned",
+      "bytes": 1318,
+      "changed_focus": false,
+      "example": "North 的延误订单数比 South 多 1 单。North的延误率更高（North 为 200/3%，South 为 60%）。"
+    },
+    {
+      "domain": "late",
+      "fixture": 5,
+      "intent": "audit",
+      "relation": "aligned",
+      "bytes": 1314,
+      "changed_focus": false,
+      "example": "North 的延误订单数比 South 多 1 单。North的延误率更高（North 为 200/3%，South 为 60%）。"
+    }
+  ]
+}

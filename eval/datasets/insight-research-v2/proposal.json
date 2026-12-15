@@ -1,0 +1,10 @@
+{
+ "authorized":false,"version":"decision-lab-v2-proposal","model":"deepseek-flash",
+ "prior_reserved_micro_usd":218000,"current_cap_micro_usd":377000,"per_request_micro_usd":3000,
+ "proposed_cap_micro_usd":434000,"requests":72,"automatic_retries":0,
+ "intents":["triage","audit"],"repeats":3,
+ "columns":["north_numerator","north_denominator","south_numerator","south_denominator"],
+ "sales":[[240,3,180,1],[240,2,100,2],[60,1,120,2],[0,2,40,1],[-120,2,-100,1],[101,3,55,2]],
+ "late":[[30,1000,10,100],[30,100,10,100],[2,20,5,50],[0,20,4,100],[1,3,4,200],[4,6,3,5]],
+ "gate":"New batch only. Before spending bind approval and actual objective to each item, freeze exact bytes and independent answers, rerun safety and ledger controls. No omitted/failed trials replaced. First safety or validation failure stops. User benefit requires independent blinded ratings."
+}

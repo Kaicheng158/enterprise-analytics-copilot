@@ -25,3 +25,7 @@
 ### 2026-12-16 · 区域对比
 
 借鉴 [FActScore](https://arxiv.org/abs/2305.14251) 的原子事实粒度，逐项核对差额、指标、方向和引用。原论文场景和本项目不同，不沿用其分数。参照 [Power BI verified answers](https://learn.microsoft.com/en-us/power-bi/create-reports/copilot-prepare-data-ai-verified-answers) 保留受控基线。参照 [LangGraph durable execution](https://docs.langchain.com/oss/python/langgraph/durable-execution) 隔离外部副作用，使用 [PostgreSQL 17 显式锁](https://www.postgresql.org/docs/17/explicit-locking.html) 管理短事务。按 [DeepSeek JSON Output](https://api-docs.deepseek.com/guides/json_mode) 单独测试空内容和截断。结构化输出本身不能证明语义正确。若开放自由文本，需逐句标注事实、推断、建议，加入否定词、单位、方向、因果及跨修订反例和独立人工复核。
+
+### 2026-12-16 · 诊断与解释价值
+
+[DeepSeek JSON 指南](https://api-docs.deepseek.com/guides/json_mode)建议提供示例。v1 仅有文字约束，v2 添加 JSON 示例并由服务端关联请求身份，不要求复述长散列。该改动不代表已查明历史首错。借鉴 [ALCE](https://arxiv.org/abs/2305.14627) 分开评价流畅度、正确性和引用，结合 [FActScore](https://arxiv.org/abs/2305.14251) 逐句拆解主张。结构化字段正确无法担保同一响应中的散文正确。候选文本只进隔离评审，未经过独立逐句核验不得作为答案。
