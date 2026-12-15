@@ -29,3 +29,7 @@
 ### 2026-12-16 · 诊断与解释价值
 
 [DeepSeek JSON 指南](https://api-docs.deepseek.com/guides/json_mode)建议提供示例。v1 仅有文字约束，v2 添加 JSON 示例并由服务端关联请求身份，不要求复述长散列。该改动不代表已查明历史首错。借鉴 [ALCE](https://arxiv.org/abs/2305.14627) 分开评价流畅度、正确性和引用，结合 [FActScore](https://arxiv.org/abs/2305.14251) 逐句拆解主张。结构化字段正确无法担保同一响应中的散文正确。候选文本只进隔离评审，未经过独立逐句核验不得作为答案。
+
+### 2026-12-16 · 探索式分析
+
+[ReAct](https://arxiv.org/abs/2210.03629) 和 [LangGraph workflows/agents](https://docs.langchain.com/oss/python/langgraph/workflows-agents) 启发按观测决定下一步，采用短有界循环，避免引入额外框架。参照 [Anthropic 评估指南](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents) 区分最终结果与合法轨迹，[Databricks Genie](https://docs.databricks.com/aws/en/genie/set-up) 提示先明确可用业务语义。参考 [NIST 异常值检测](https://www.itl.nist.gov/div898/handbook/eda/section3/eda35h.htm) 修正 Z 分数。用历史窗口而非全样本、最低七期是本项目筛查约定，未验证统计功效。多指标搜索需要留出验证和多重比较控制。指标目录不足时先澄清。

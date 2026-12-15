@@ -1,0 +1,15 @@
+test_abstention (tests.test_discovery.Discovery.test_abstention) ... ok
+test_revoke (tests.test_discovery.Discovery.test_revoke) ... ok
+test_scope_and_quarantine (tests.test_discovery.Discovery.test_scope_and_quarantine) ... ok
+test_transport (tests.test_discovery.Discovery.test_transport) ... ok
+test_bad_source (tests.db.test_discovery.DiscoveryDB.test_bad_source) ... ok
+test_real_aggregate (tests.db.test_discovery.DiscoveryDB.test_real_aggregate) ... ok
+test_revision_change (tests.db.test_discovery.DiscoveryDB.test_revision_change) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 6.458s
+
+OK
+Ran 654 tests in 17.139s
+
+OK
