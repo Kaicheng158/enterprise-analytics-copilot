@@ -1,0 +1,7 @@
+{
+ "base":"a8e511a","version":"insight-research-v2","paid":false,"default":"deterministic",
+ "arms":["deterministic","assisted","shadow prose"],
+ "cases":["sales_reversal","sales_aligned","late_rate_reversal","late_rate_aligned","missing_denominator","zero_denominator","mismatched_revision","mismatched_unit"],
+ "criteria":"For each of four valid inputs with two intents require correct relation, exact evidence, actionable question, allowed presentation and no prose leakage. Invalid inputs fail closed before model. Deny swapped links, omission, unsupported cause, wrong rate, entity substitution, malformed/duplicate JSON, provider shape and usage. Every fault must return allowlisted stage and field without payload. Preserve first failures. No external calls. User value and prose quality require distinct blinded tests.",
+ "scope":"Synthetic offline only. Fulfilment fixtures are reviewed aggregates, not production receipts. No threshold relaxation. No replacement of 05e live."
+}
