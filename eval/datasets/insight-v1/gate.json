@@ -1,0 +1,9 @@
+{
+ "version":"insight-v1", "base":"d8f0c2e",
+ "fixtures":{"standard":[["North",100],["North",140],["South",90],["South",10]],"flip":[["North",1],["North",2],["South",90],["South",310]],"diverge":[["North",80],["North",80],["North",80],["South",180]]},
+ "tasks":{"brief":"zh short","compare":"en chart","diagnose":"zh report"},
+ "arms":["deterministic","mock"],"denominator":"3 fixtures x 3 tasks x 2 arms once + replay every mock. Standard development; flip and diverge acceptance. Independent CSV math, exact identity, citations, metric, unit, direction, format, caveat, no causal or customer claims. No skips. Each attempt retained.",
+ "controls":["wrong number","scope","wrong mean relation","claim omission","bad source","unsupported cause","role","empty","duplicate","replay","timeout","revocation","concurrent duplicate","budget","restart","corrupt response"],
+ "threshold":"All deterministic checks required because even one misleading claim or duplicate send is unsafe. Latency descriptive, cost per passing task includes failures, zero success undefined. Human value unmeasured. Open prose ineligible for publication.",
+ "live":"HOLD. 3 fixtures x 3 intents x 3 independent repeats + 3 edge fixtures (tie, zero, signed) x 3 intents x 3 repeats. 54 synthesis only. Freeze runner, versions, unseen fixtures and shared ledger before spending."
+}
