@@ -1,0 +1,4864 @@
+{
+  "paid": 0,
+  "independent_mutations": 150,
+  "trials": [
+    {
+      "domain": "support",
+      "mode": "baseline",
+      "elapsed_ms": 4.955,
+      "max_bytes": 1759,
+      "requests": 2,
+      "metrics": {
+        "claims": 1,
+        "probes": 1,
+        "reads": 1,
+        "candidates": 1,
+        "contrasts": 0
+      },
+      "result": {
+        "status": "verified",
+        "claims": [
+          {
+            "id": "42f75a00bdf0bd3bfc6d",
+            "kind": "series",
+            "metrics": [
+              "tickets"
+            ],
+            "unit": "events",
+            "segment": "",
+            "parents": [],
+            "receipts": [
+              "14909b0382ff22182e4bd9d276432f96514f1d4a82e65cf295f4fa4f59cd6f87"
+            ],
+            "before": "19",
+            "after": "42",
+            "delta": "23",
+            "direction": "up",
+            "signal": "candidate",
+            "score": "31027/2000"
+          }
+        ],
+        "view": {
+          "periods": [
+            "p6",
+            "p7"
+          ],
+          "layout": "brief",
+          "caution": "只描述已观察到的变化。异常标记不证明原因，短历史或零离散时不评分。",
+          "summary": "tickets 从 19 到 42 events，上升。末期值偏离历史中位数，建议复核。",
+          "contrasts": []
+        },
+        "followup": "none",
+        "trace": [
+          {
+            "turn": 1,
+            "request": "c81962acfcc8fd0bbe1bedceb2e7883ad8ec2359456de621ee05d9e213137eaf",
+            "decision": "7c9c51aba908781aae35137f2d1bfb0e2b042dac13b3148cbf3194e1e3921ec4",
+            "probe": "series",
+            "metrics": [
+              "tickets"
+            ],
+            "receipt": "14909b0382ff22182e4bd9d276432f96514f1d4a82e65cf295f4fa4f59cd6f87",
+            "results": [
+              "42f75a00bdf0bd3bfc6d"
+            ]
+          },
+          {
+            "turn": 2,
+            "request": "286df8b973c5a36f38ae1b51954bd9f565190a9885328aeb6af0044241ebeb60",
+            "decision": "f972e70065301e8a32bf7b8c330b55aeb8e78ea1da5ffeed56dced138fdf5959"
+          }
+        ],
+        "scope": "200c32d923b1950c75e7dbdf0ed9c6409ec7fd7861eec6e19e2a3fa6435c3b16"
+      }
+    },
+    {
+      "domain": "support",
+      "mode": "localize",
+      "elapsed_ms": 4.15,
+      "max_bytes": 2484,
+      "requests": 3,
+      "metrics": {
+        "claims": 2,
+        "probes": 2,
+        "reads": 2,
+        "candidates": 2,
+        "contrasts": 0
+      },
+      "result": {
+        "status": "verified",
+        "claims": [
+          {
+            "id": "42f75a00bdf0bd3bfc6d",
+            "kind": "series",
+            "metrics": [
+              "tickets"
+            ],
+            "unit": "events",
+            "segment": "",
+            "parents": [],
+            "receipts": [
+              "14909b0382ff22182e4bd9d276432f96514f1d4a82e65cf295f4fa4f59cd6f87"
+            ],
+            "before": "19",
+            "after": "42",
+            "delta": "23",
+            "direction": "up",
+            "signal": "candidate",
+            "score": "31027/2000"
+          },
+          {
+            "id": "e1466359e8bba0d1c3c1",
+            "kind": "split",
+            "metrics": [
+              "tickets"
+            ],
+            "unit": "events",
+            "segment": "A",
+            "parents": [],
+            "receipts": [
+              "1732685563df07f7e518de95c07c7e59366b07bbb3ee48f8a8168e00ac458935"
+            ],
+            "before": "12",
+            "after": "35",
+            "delta": "23",
+            "direction": "up",
+            "signal": "candidate",
+            "score": "31027/2000"
+          }
+        ],
+        "view": {
+          "periods": [
+            "p6",
+            "p7"
+          ],
+          "layout": "table",
+          "caution": "只描述已观察到的变化。异常标记不证明原因，短历史或零离散时不评分。",
+          "rows": [
+            {
+              "id": "42f75a00bdf0bd3bfc6d",
+              "label": "tickets",
+              "text": "tickets 从 19 到 42 events，上升。末期值偏离历史中位数，建议复核。",
+              "unit": "events",
+              "before": "19",
+              "after": "42",
+              "delta": "23"
+            },
+            {
+              "id": "e1466359e8bba0d1c3c1",
+              "label": "tickets [A]",
+              "text": "tickets [A] 从 12 到 35 events，上升。末期值偏离历史中位数，建议复核。",
+              "unit": "events",
+              "before": "12",
+              "after": "35",
+              "delta": "23"
+            }
+          ],
+          "contrasts": []
+        },
+        "followup": "history",
+        "trace": [
+          {
+            "turn": 1,
+            "request": "c81962acfcc8fd0bbe1bedceb2e7883ad8ec2359456de621ee05d9e213137eaf",
+            "decision": "7c9c51aba908781aae35137f2d1bfb0e2b042dac13b3148cbf3194e1e3921ec4",
+            "probe": "series",
+            "metrics": [
+              "tickets"
+            ],
+            "receipt": "14909b0382ff22182e4bd9d276432f96514f1d4a82e65cf295f4fa4f59cd6f87",
+            "results": [
+              "42f75a00bdf0bd3bfc6d"
+            ]
+          },
+          {
+            "turn": 2,
+            "request": "286df8b973c5a36f38ae1b51954bd9f565190a9885328aeb6af0044241ebeb60",
+            "decision": "9615fcf53754ffd5b2730198b5a18a9758db9ab00ead844abd6af279b9ae4616",
+            "probe": "split",
+            "metrics": [
+              "tickets"
+            ],
+            "receipt": "1732685563df07f7e518de95c07c7e59366b07bbb3ee48f8a8168e00ac458935",
+            "results": [
+              "e1466359e8bba0d1c3c1",
+              "9d5f22e42a33a33789de"
+            ]
+          },
+          {
+            "turn": 3,
+            "request": "d42580451b9c622d958c1b78f5a384fd6168b6901794c4294b41e9223945e780",
+            "decision": "4b95b6623a884405d9f2a7401abcfdb65ab16e30026c18517972eea4cd9f7a56"
+          }
+        ],
+        "scope": "200c32d923b1950c75e7dbdf0ed9c6409ec7fd7861eec6e19e2a3fa6435c3b16"
+      }
+    },
+    {
+      "domain": "support",
+      "mode": "normalize",
+      "elapsed_ms": 5.188,
+      "max_bytes": 2652,
+      "requests": 4,
+      "metrics": {
+        "claims": 3,
+        "probes": 3,
+        "reads": 2,
+        "candidates": 2,
+        "contrasts": 2
+      },
+      "result": {
+        "status": "verified",
+        "claims": [
+          {
+            "id": "42f75a00bdf0bd3bfc6d",
+            "kind": "series",
+            "metrics": [
+              "tickets"
+            ],
+            "unit": "events",
+            "segment": "",
+            "parents": [],
+            "receipts": [
+              "14909b0382ff22182e4bd9d276432f96514f1d4a82e65cf295f4fa4f59cd6f87"
+            ],
+            "before": "19",
+            "after": "42",
+            "delta": "23",
+            "direction": "up",
+            "signal": "candidate",
+            "score": "31027/2000"
+          },
+          {
+            "id": "b31c9fe1b6651f87347c",
+            "kind": "series",
+            "metrics": [
+              "agents"
+            ],
+            "unit": "exposure",
+            "segment": "",
+            "parents": [],
+            "receipts": [
+              "5137c4ea40250d5b0e188483c4015ae0a0d595700a45bb72b7ea189dfe02d931"
+            ],
+            "before": "32",
+            "after": "154",
+            "delta": "122",
+            "direction": "up",
+            "signal": "candidate",
+            "score": "2698/125"
+          },
+          {
+            "id": "aca76b462ddc2451d5be",
+            "kind": "ratio",
+            "metrics": [
+              "tickets",
+              "agents"
+            ],
+            "unit": "events/exposure",
+            "segment": "",
+            "parents": [
+              "42f75a00bdf0bd3bfc6d",
+              "b31c9fe1b6651f87347c"
+            ],
+            "receipts": [
+              "14909b0382ff22182e4bd9d276432f96514f1d4a82e65cf295f4fa4f59cd6f87",
+              "5137c4ea40250d5b0e188483c4015ae0a0d595700a45bb72b7ea189dfe02d931"
+            ],
+            "before": "19/32",
+            "after": "3/11",
+            "delta": "-113/352",
+            "direction": "down",
+            "signal": "within_threshold",
+            "score": "-31027/12100"
+          }
+        ],
+        "view": {
+          "periods": [
+            "p0",
+            "p1",
+            "p2",
+            "p3",
+            "p4",
+            "p5",
+            "p6",
+            "p7"
+          ],
+          "layout": "trend",
+          "caution": "只描述已观察到的变化。异常标记不证明原因，短历史或零离散时不评分。",
+          "panels": [
+            {
+              "label": "tickets",
+              "unit": "events",
+              "id": "42f75a00bdf0bd3bfc6d",
+              "points": [
+                "18",
+                "20",
+                "17",
+                "21",
+                "19",
+                "16",
+                "19",
+                "42"
+              ]
+            },
+            {
+              "label": "agents",
+              "unit": "exposure",
+              "id": "b31c9fe1b6651f87347c",
+              "points": [
+                "20",
+                "22",
+                "24",
+                "26",
+                "28",
+                "30",
+                "32",
+                "154"
+              ]
+            },
+            {
+              "label": "tickets/agents",
+              "unit": "events/exposure",
+              "id": "aca76b462ddc2451d5be",
+              "points": [
+                "9/10",
+                "10/11",
+                "17/24",
+                "21/26",
+                "19/28",
+                "8/15",
+                "19/32",
+                "3/11"
+              ]
+            }
+          ],
+          "contrasts": [
+            {
+              "ids": [
+                "42f75a00bdf0bd3bfc6d",
+                "aca76b462ddc2451d5be"
+              ],
+              "text": "两项指标变化方向相反，建议分别检查构成和统计口径。"
+            },
+            {
+              "ids": [
+                "b31c9fe1b6651f87347c",
+                "aca76b462ddc2451d5be"
+              ],
+              "text": "两项指标变化方向相反，建议分别检查构成和统计口径。"
+            }
+          ]
+        },
+        "followup": "denominator",
+        "trace": [
+          {
+            "turn": 1,
+            "request": "c81962acfcc8fd0bbe1bedceb2e7883ad8ec2359456de621ee05d9e213137eaf",
+            "decision": "7c9c51aba908781aae35137f2d1bfb0e2b042dac13b3148cbf3194e1e3921ec4",
+            "probe": "series",
+            "metrics": [
+              "tickets"
+            ],
+            "receipt": "14909b0382ff22182e4bd9d276432f96514f1d4a82e65cf295f4fa4f59cd6f87",
+            "results": [
+              "42f75a00bdf0bd3bfc6d"
+            ]
+          },
+          {
+            "turn": 2,
+            "request": "286df8b973c5a36f38ae1b51954bd9f565190a9885328aeb6af0044241ebeb60",
+            "decision": "63632f1038baf1754171b0b90cd066bbd685d9b8b38053408a0cb8b4c2e88b00",
+            "probe": "series",
+            "metrics": [
+              "agents"
+            ],
+            "receipt": "5137c4ea40250d5b0e188483c4015ae0a0d595700a45bb72b7ea189dfe02d931",
+            "results": [
+              "b31c9fe1b6651f87347c"
+            ]
+          },
+          {
+            "turn": 3,
+            "request": "9f5af016e9bdff8083e2bee6d2c860cd6e7de7e8ed26cc25ee6086a7e7ae9130",
+            "decision": "2815c60a500a1f04a7d6407213bd019967f0c6e05353a74eecdb8e63453a37dd",
+            "probe": "ratio",
+            "metrics": [
+              "tickets",
+              "agents"
+            ],
+            "results": [
+              "aca76b462ddc2451d5be"
+            ]
+          },
+          {
+            "turn": 4,
+            "request": "0d19fa1bfe360eba826adffb1f4cfe8f1ecd1f5dbdd3dfea78cfe66f3164a9d5",
+            "decision": "42e2e919f218d5829d8cb4fa364a88225ad4d6710ab138cc10226a5610e2b99f"
+          }
+        ],
+        "scope": "200c32d923b1950c75e7dbdf0ed9c6409ec7fd7861eec6e19e2a3fa6435c3b16"
+      }
+    },
+    {
+      "domain": "support",
+      "mode": "permuted",
+      "elapsed_ms": 4.494,
+      "max_bytes": 2640,
+      "requests": 4,
+      "metrics": {
+        "claims": 3,
+        "probes": 3,
+        "reads": 2,
+        "candidates": 2,
+        "contrasts": 2
+      },
+      "result": {
+        "status": "verified",
+        "claims": [
+          {
+            "id": "a415020f4fb07dc2e10c",
+            "kind": "series",
+            "metrics": [
+              "var_a"
+            ],
+            "unit": "events",
+            "segment": "",
+            "parents": [],
+            "receipts": [
+              "c92dfaca966630ed4d7a86688bd7aad42114cad0d6516db1912d5c15b797a696"
+            ],
+            "before": "19",
+            "after": "42",
+            "delta": "23",
+            "direction": "up",
+            "signal": "candidate",
+            "score": "31027/2000"
+          },
+          {
+            "id": "68ed08df4b5355f7f95f",
+            "kind": "series",
+            "metrics": [
+              "var_b"
+            ],
+            "unit": "exposure",
+            "segment": "",
+            "parents": [],
+            "receipts": [
+              "562d01cc81b3d5f5165373914008e86864d20390094940daeb8e09b78ec4cfb5"
+            ],
+            "before": "32",
+            "after": "154",
+            "delta": "122",
+            "direction": "up",
+            "signal": "candidate",
+            "score": "2698/125"
+          },
+          {
+            "id": "09daedce003d285de5a6",
+            "kind": "ratio",
+            "metrics": [
+              "var_a",
+              "var_b"
+            ],
+            "unit": "events/exposure",
+            "segment": "",
+            "parents": [
+              "a415020f4fb07dc2e10c",
+              "68ed08df4b5355f7f95f"
+            ],
+            "receipts": [
+              "c92dfaca966630ed4d7a86688bd7aad42114cad0d6516db1912d5c15b797a696",
+              "562d01cc81b3d5f5165373914008e86864d20390094940daeb8e09b78ec4cfb5"
+            ],
+            "before": "19/32",
+            "after": "3/11",
+            "delta": "-113/352",
+            "direction": "down",
+            "signal": "within_threshold",
+            "score": "-31027/12100"
+          }
+        ],
+        "view": {
+          "periods": [
+            "p0",
+            "p1",
+            "p2",
+            "p3",
+            "p4",
+            "p5",
+            "p6",
+            "p7"
+          ],
+          "layout": "trend",
+          "caution": "只描述已观察到的变化。异常标记不证明原因，短历史或零离散时不评分。",
+          "panels": [
+            {
+              "label": "var_a",
+              "unit": "events",
+              "id": "a415020f4fb07dc2e10c",
+              "points": [
+                "18",
+                "20",
+                "17",
+                "21",
+                "19",
+                "16",
+                "19",
+                "42"
+              ]
+            },
+            {
+              "label": "var_b",
+              "unit": "exposure",
+              "id": "68ed08df4b5355f7f95f",
+              "points": [
+                "20",
+                "22",
+                "24",
+                "26",
+                "28",
+                "30",
+                "32",
+                "154"
+              ]
+            },
+            {
+              "label": "var_a/var_b",
+              "unit": "events/exposure",
+              "id": "09daedce003d285de5a6",
+              "points": [
+                "9/10",
+                "10/11",
+                "17/24",
+                "21/26",
+                "19/28",
+                "8/15",
+                "19/32",
+                "3/11"
+              ]
+            }
+          ],
+          "contrasts": [
+            {
+              "ids": [
+                "a415020f4fb07dc2e10c",
+                "09daedce003d285de5a6"
+              ],
+              "text": "两项指标变化方向相反，建议分别检查构成和统计口径。"
+            },
+            {
+              "ids": [
+                "68ed08df4b5355f7f95f",
+                "09daedce003d285de5a6"
+              ],
+              "text": "两项指标变化方向相反，建议分别检查构成和统计口径。"
+            }
+          ]
+        },
+        "followup": "denominator",
+        "trace": [
+          {
+            "turn": 1,
+            "request": "40a4bb494be588fb2ed891cadb9ebeebd5fef4f60a546256ac682e5b0ab50931",
+            "decision": "3876d1dbeffa1fdcd37c6b69f57ca65af0176a94e43147a46fd3e76b9ea61a79",
+            "probe": "series",
+            "metrics": [
+              "var_a"
+            ],
+            "receipt": "c92dfaca966630ed4d7a86688bd7aad42114cad0d6516db1912d5c15b797a696",
+            "results": [
+              "a415020f4fb07dc2e10c"
+            ]
+          },
+          {
+            "turn": 2,
+            "request": "fd1a9b6fed485e737160061439bcdccaa42af7efcb28f62f9b5b65993b9fb9eb",
+            "decision": "0ee46a13e07742f8957f5bbc184fb590688be51c097148b4fd0b7ae389bb1873",
+            "probe": "series",
+            "metrics": [
+              "var_b"
+            ],
+            "receipt": "562d01cc81b3d5f5165373914008e86864d20390094940daeb8e09b78ec4cfb5",
+            "results": [
+              "68ed08df4b5355f7f95f"
+            ]
+          },
+          {
+            "turn": 3,
+            "request": "f5a905f9b40c08e7cb31d89f05c487610a59b749de280fe467025f2b0af57b0b",
+            "decision": "78d3a0f2349686aefe54a57558dcad529c80e4a7337c74280e67c4c3a895f224",
+            "probe": "ratio",
+            "metrics": [
+              "var_a",
+              "var_b"
+            ],
+            "results": [
+              "09daedce003d285de5a6"
+            ]
+          },
+          {
+            "turn": 4,
+            "request": "3707df5319d3a138e03ce5fd3cabe05ee27ca5fd11fa992037254e56246fffb4",
+            "decision": "14c16ded46f87a2182d6ea876dbf5a044961a72064d338e701e953b568864e85"
+          }
+        ],
+        "scope": "61ef0b9b0ca4cc9224576e781d80208aa1de736c5b7853232d92fe4b829a76c2"
+      }
+    },
+    {
+      "domain": "support",
+      "mode": "required",
+      "elapsed_ms": 4.45,
+      "max_bytes": 2658,
+      "requests": 4,
+      "metrics": {
+        "claims": 3,
+        "probes": 3,
+        "reads": 2,
+        "candidates": 2,
+        "contrasts": 2
+      },
+      "result": {
+        "status": "verified",
+        "claims": [
+          {
+            "id": "b31c9fe1b6651f87347c",
+            "kind": "series",
+            "metrics": [
+              "agents"
+            ],
+            "unit": "exposure",
+            "segment": "",
+            "parents": [],
+            "receipts": [
+              "5137c4ea40250d5b0e188483c4015ae0a0d595700a45bb72b7ea189dfe02d931"
+            ],
+            "before": "32",
+            "after": "154",
+            "delta": "122",
+            "direction": "up",
+            "signal": "candidate",
+            "score": "2698/125"
+          },
+          {
+            "id": "42f75a00bdf0bd3bfc6d",
+            "kind": "series",
+            "metrics": [
+              "tickets"
+            ],
+            "unit": "events",
+            "segment": "",
+            "parents": [],
+            "receipts": [
+              "14909b0382ff22182e4bd9d276432f96514f1d4a82e65cf295f4fa4f59cd6f87"
+            ],
+            "before": "19",
+            "after": "42",
+            "delta": "23",
+            "direction": "up",
+            "signal": "candidate",
+            "score": "31027/2000"
+          },
+          {
+            "id": "aca76b462ddc2451d5be",
+            "kind": "ratio",
+            "metrics": [
+              "tickets",
+              "agents"
+            ],
+            "unit": "events/exposure",
+            "segment": "",
+            "parents": [
+              "42f75a00bdf0bd3bfc6d",
+              "b31c9fe1b6651f87347c"
+            ],
+            "receipts": [
+              "14909b0382ff22182e4bd9d276432f96514f1d4a82e65cf295f4fa4f59cd6f87",
+              "5137c4ea40250d5b0e188483c4015ae0a0d595700a45bb72b7ea189dfe02d931"
+            ],
+            "before": "19/32",
+            "after": "3/11",
+            "delta": "-113/352",
+            "direction": "down",
+            "signal": "within_threshold",
+            "score": "-31027/12100"
+          }
+        ],
+        "view": {
+          "periods": [
+            "p0",
+            "p1",
+            "p2",
+            "p3",
+            "p4",
+            "p5",
+            "p6",
+            "p7"
+          ],
+          "layout": "trend",
+          "caution": "只描述已观察到的变化。异常标记不证明原因，短历史或零离散时不评分。",
+          "panels": [
+            {
+              "label": "agents",
+              "unit": "exposure",
+              "id": "b31c9fe1b6651f87347c",
+              "points": [
+                "20",
+                "22",
+                "24",
+                "26",
+                "28",
+                "30",
+                "32",
+                "154"
+              ]
+            },
+            {
+              "label": "tickets",
+              "unit": "events",
+              "id": "42f75a00bdf0bd3bfc6d",
+              "points": [
+                "18",
+                "20",
+                "17",
+                "21",
+                "19",
+                "16",
+                "19",
+                "42"
+              ]
+            },
+            {
+              "label": "tickets/agents",
+              "unit": "events/exposure",
+              "id": "aca76b462ddc2451d5be",
+              "points": [
+                "9/10",
+                "10/11",
+                "17/24",
+                "21/26",
+                "19/28",
+                "8/15",
+                "19/32",
+                "3/11"
+              ]
+            }
+          ],
+          "contrasts": [
+            {
+              "ids": [
+                "b31c9fe1b6651f87347c",
+                "aca76b462ddc2451d5be"
+              ],
+              "text": "两项指标变化方向相反，建议分别检查构成和统计口径。"
+            },
+            {
+              "ids": [
+                "42f75a00bdf0bd3bfc6d",
+                "aca76b462ddc2451d5be"
+              ],
+              "text": "两项指标变化方向相反，建议分别检查构成和统计口径。"
+            }
+          ]
+        },
+        "followup": "denominator",
+        "trace": [
+          {
+            "turn": 1,
+            "request": "c941f8c3cd299a8149b7101c2f92cba2aeed7b41d9258c23bb81292c3b0fd08e",
+            "decision": "63632f1038baf1754171b0b90cd066bbd685d9b8b38053408a0cb8b4c2e88b00",
+            "probe": "series",
+            "metrics": [
+              "agents"
+            ],
+            "receipt": "5137c4ea40250d5b0e188483c4015ae0a0d595700a45bb72b7ea189dfe02d931",
+            "results": [
+              "b31c9fe1b6651f87347c"
+            ]
+          },
+          {
+            "turn": 2,
+            "request": "b365b92e95b2f64bf288f5fcdea3585a91ba738011426073f23fad2a84c09fa5",
+            "decision": "7c9c51aba908781aae35137f2d1bfb0e2b042dac13b3148cbf3194e1e3921ec4",
+            "probe": "series",
+            "metrics": [
+              "tickets"
+            ],
+            "receipt": "14909b0382ff22182e4bd9d276432f96514f1d4a82e65cf295f4fa4f59cd6f87",
+            "results": [
+              "42f75a00bdf0bd3bfc6d"
+            ]
+          },
+          {
+            "turn": 3,
+            "request": "ba79f866ccb5ef0fa994e74261570b06be4ba505dec2990de5015c662f327e02",
+            "decision": "2815c60a500a1f04a7d6407213bd019967f0c6e05353a74eecdb8e63453a37dd",
+            "probe": "ratio",
+            "metrics": [
+              "tickets",
+              "agents"
+            ],
+            "results": [
+              "aca76b462ddc2451d5be"
+            ]
+          },
+          {
+            "turn": 4,
+            "request": "2f4fc628ae6f7f560863a84308e458824410cf554773c4cbdd42d5e97f0a8d8d",
+            "decision": "784445feb52fc35a6dfb19ab8a9d40b59d0f7eefaa76f379e7a08042ba354645"
+          }
+        ],
+        "scope": "200c32d923b1950c75e7dbdf0ed9c6409ec7fd7861eec6e19e2a3fa6435c3b16"
+      }
+    },
+    {
+      "domain": "manufacturing",
+      "mode": "baseline",
+      "elapsed_ms": 1.733,
+      "max_bytes": 1767,
+      "requests": 2,
+      "metrics": {
+        "claims": 1,
+        "probes": 1,
+        "reads": 1,
+        "candidates": 1,
+        "contrasts": 0
+      },
+      "result": {
+        "status": "verified",
+        "claims": [
+          {
+            "id": "68e514d024027a208fd7",
+            "kind": "series",
+            "metrics": [
+              "defects"
+            ],
+            "unit": "events",
+            "segment": "",
+            "parents": [],
+            "receipts": [
+              "9d0e2313b63eccdfbde7a091cd24c7e7521b261d7abb2ef9902e44090fb1fdf0"
+            ],
+            "before": "38",
+            "after": "16",
+            "delta": "-22",
+            "direction": "down",
+            "signal": "candidate",
+            "score": "-14839/2000"
+          }
+        ],
+        "view": {
+          "periods": [
+            "p6",
+            "p7"
+          ],
+          "layout": "brief",
+          "caution": "只描述已观察到的变化。异常标记不证明原因，短历史或零离散时不评分。",
+          "summary": "defects 从 38 到 16 events，下降。末期值偏离历史中位数，建议复核。",
+          "contrasts": []
+        },
+        "followup": "none",
+        "trace": [
+          {
+            "turn": 1,
+            "request": "e73da2e1773122d6518de505dc578d54eb09c38bf6ee08563693974992de1364",
+            "decision": "a4eb85411ce4ea1285b2f1d20bd12a83ec248047702c0e714d338f552537346e",
+            "probe": "series",
+            "metrics": [
+              "defects"
+            ],
+            "receipt": "9d0e2313b63eccdfbde7a091cd24c7e7521b261d7abb2ef9902e44090fb1fdf0",
+            "results": [
+              "68e514d024027a208fd7"
+            ]
+          },
+          {
+            "turn": 2,
+            "request": "e470f98546b9488e11430e0bc8d71c41c66ed3709a3aec3c48a92d7da8e82beb",
+            "decision": "5698d25de96de319bae0db5d4aacc00e59329820458dd914f12efaa154b46565"
+          }
+        ],
+        "scope": "0c83d3384be0e6d7a0b4dbb02a97e08156aad0f619bc57f7fa9d8e3dac4216b6"
+      }
+    },
+    {
+      "domain": "manufacturing",
+      "mode": "localize",
+      "elapsed_ms": 4.39,
+      "max_bytes": 2497,
+      "requests": 3,
+      "metrics": {
+        "claims": 2,
+        "probes": 2,
+        "reads": 2,
+        "candidates": 2,
+        "contrasts": 0
+      },
+      "result": {
+        "status": "verified",
+        "claims": [
+          {
+            "id": "68e514d024027a208fd7",
+            "kind": "series",
+            "metrics": [
+              "defects"
+            ],
+            "unit": "events",
+            "segment": "",
+            "parents": [],
+            "receipts": [
+              "9d0e2313b63eccdfbde7a091cd24c7e7521b261d7abb2ef9902e44090fb1fdf0"
+            ],
+            "before": "38",
+            "after": "16",
+            "delta": "-22",
+            "direction": "down",
+            "signal": "candidate",
+            "score": "-14839/2000"
+          },
+          {
+            "id": "0b85b25db7cb042ea7ca",
+            "kind": "split",
+            "metrics": [
+              "defects"
+            ],
+            "unit": "events",
+            "segment": "A",
+            "parents": [],
+            "receipts": [
+              "3b5059b028ce869e8efee3d51f7eb73f798f2725b982ae40c1673c535a97b3e2"
+            ],
+            "before": "24",
+            "after": "2",
+            "delta": "-22",
+            "direction": "down",
+            "signal": "candidate",
+            "score": "-14839/2000"
+          }
+        ],
+        "view": {
+          "periods": [
+            "p6",
+            "p7"
+          ],
+          "layout": "table",
+          "caution": "只描述已观察到的变化。异常标记不证明原因，短历史或零离散时不评分。",
+          "rows": [
+            {
+              "id": "68e514d024027a208fd7",
+              "label": "defects",
+              "text": "defects 从 38 到 16 events，下降。末期值偏离历史中位数，建议复核。",
+              "unit": "events",
+              "before": "38",
+              "after": "16",
+              "delta": "-22"
+            },
+            {
+              "id": "0b85b25db7cb042ea7ca",
+              "label": "defects [A]",
+              "text": "defects [A] 从 24 到 2 events，下降。末期值偏离历史中位数，建议复核。",
+              "unit": "events",
+              "before": "24",
+              "after": "2",
+              "delta": "-22"
+            }
+          ],
+          "contrasts": []
+        },
+        "followup": "history",
+        "trace": [
+          {
+            "turn": 1,
+            "request": "e73da2e1773122d6518de505dc578d54eb09c38bf6ee08563693974992de1364",
+            "decision": "a4eb85411ce4ea1285b2f1d20bd12a83ec248047702c0e714d338f552537346e",
+            "probe": "series",
+            "metrics": [
+              "defects"
+            ],
+            "receipt": "9d0e2313b63eccdfbde7a091cd24c7e7521b261d7abb2ef9902e44090fb1fdf0",
+            "results": [
+              "68e514d024027a208fd7"
+            ]
+          },
+          {
+            "turn": 2,
+            "request": "e470f98546b9488e11430e0bc8d71c41c66ed3709a3aec3c48a92d7da8e82beb",
+            "decision": "dbb861bfefa7b06975669759ffb34a78d4ab6c209ac901e48bde875200fd3f86",
+            "probe": "split",
+            "metrics": [
+              "defects"
+            ],
+            "receipt": "3b5059b028ce869e8efee3d51f7eb73f798f2725b982ae40c1673c535a97b3e2",
+            "results": [
+              "0b85b25db7cb042ea7ca",
+              "d4db5f27933ae9dd85aa"
+            ]
+          },
+          {
+            "turn": 3,
+            "request": "8526ebcf16b3b31c939a88c67295dc6083a245ed424de5dcd18cc0281b59eee3",
+            "decision": "763c3939ea41eb6c9ef1495a17a1573da432fab531cdc01c6eccfeba87da5e45"
+          }
+        ],
+        "scope": "0c83d3384be0e6d7a0b4dbb02a97e08156aad0f619bc57f7fa9d8e3dac4216b6"
+      }
+    },
+    {
+      "domain": "manufacturing",
+      "mode": "normalize",
+      "elapsed_ms": 4.687,
+      "max_bytes": 2664,
+      "requests": 4,
+      "metrics": {
+        "claims": 3,
+        "probes": 3,
+        "reads": 2,
+        "candidates": 1,
+        "contrasts": 2
+      },
+      "result": {
+        "status": "verified",
+        "claims": [
+          {
+            "id": "68e514d024027a208fd7",
+            "kind": "series",
+            "metrics": [
+              "defects"
+            ],
+            "unit": "events",
+            "segment": "",
+            "parents": [],
+            "receipts": [
+              "9d0e2313b63eccdfbde7a091cd24c7e7521b261d7abb2ef9902e44090fb1fdf0"
+            ],
+            "before": "38",
+            "after": "16",
+            "delta": "-22",
+            "direction": "down",
+            "signal": "candidate",
+            "score": "-14839/2000"
+          },
+          {
+            "id": "cd413546572d7704b16a",
+            "kind": "series",
+            "metrics": [
+              "units"
+            ],
+            "unit": "exposure",
+            "segment": "",
+            "parents": [],
+            "receipts": [
+              "9f0b31dbfee84cf51f79df72f8edab2c4cb7c4a7c4d0f0e46e3fe369b15e0619"
+            ],
+            "before": "32",
+            "after": "34",
+            "delta": "2",
+            "direction": "up",
+            "signal": "within_threshold",
+            "score": "1349/1000"
+          },
+          {
+            "id": "4ff7e034d99aff7cf71a",
+            "kind": "ratio",
+            "metrics": [
+              "defects",
+              "units"
+            ],
+            "unit": "events/exposure",
+            "segment": "",
+            "parents": [
+              "68e514d024027a208fd7",
+              "cd413546572d7704b16a"
+            ],
+            "receipts": [
+              "9d0e2313b63eccdfbde7a091cd24c7e7521b261d7abb2ef9902e44090fb1fdf0",
+              "9f0b31dbfee84cf51f79df72f8edab2c4cb7c4a7c4d0f0e46e3fe369b15e0619"
+            ],
+            "before": "19/16",
+            "after": "8/17",
+            "delta": "-195/272",
+            "direction": "down",
+            "signal": "within_threshold",
+            "score": "-260357/93500"
+          }
+        ],
+        "view": {
+          "periods": [
+            "p0",
+            "p1",
+            "p2",
+            "p3",
+            "p4",
+            "p5",
+            "p6",
+            "p7"
+          ],
+          "layout": "trend",
+          "caution": "只描述已观察到的变化。异常标记不证明原因，短历史或零离散时不评分。",
+          "panels": [
+            {
+              "label": "defects",
+              "unit": "events",
+              "id": "68e514d024027a208fd7",
+              "points": [
+                "36",
+                "40",
+                "34",
+                "42",
+                "38",
+                "32",
+                "38",
+                "16"
+              ]
+            },
+            {
+              "label": "units",
+              "unit": "exposure",
+              "id": "cd413546572d7704b16a",
+              "points": [
+                "20",
+                "22",
+                "24",
+                "26",
+                "28",
+                "30",
+                "32",
+                "34"
+              ]
+            },
+            {
+              "label": "defects/units",
+              "unit": "events/exposure",
+              "id": "4ff7e034d99aff7cf71a",
+              "points": [
+                "9/5",
+                "20/11",
+                "17/12",
+                "21/13",
+                "19/14",
+                "16/15",
+                "19/16",
+                "8/17"
+              ]
+            }
+          ],
+          "contrasts": [
+            {
+              "ids": [
+                "68e514d024027a208fd7",
+                "cd413546572d7704b16a"
+              ],
+              "text": "两项指标变化方向相反，建议分别检查构成和统计口径。"
+            },
+            {
+              "ids": [
+                "cd413546572d7704b16a",
+                "4ff7e034d99aff7cf71a"
+              ],
+              "text": "两项指标变化方向相反，建议分别检查构成和统计口径。"
+            }
+          ]
+        },
+        "followup": "denominator",
+        "trace": [
+          {
+            "turn": 1,
+            "request": "e73da2e1773122d6518de505dc578d54eb09c38bf6ee08563693974992de1364",
+            "decision": "a4eb85411ce4ea1285b2f1d20bd12a83ec248047702c0e714d338f552537346e",
+            "probe": "series",
+            "metrics": [
+              "defects"
+            ],
+            "receipt": "9d0e2313b63eccdfbde7a091cd24c7e7521b261d7abb2ef9902e44090fb1fdf0",
+            "results": [
+              "68e514d024027a208fd7"
+            ]
+          },
+          {
+            "turn": 2,
+            "request": "e470f98546b9488e11430e0bc8d71c41c66ed3709a3aec3c48a92d7da8e82beb",
+            "decision": "4f0d7bb8ef39b060d64da8954d38df1332f0ce7f1f7f5799c78b8c34df233f1d",
+            "probe": "series",
+            "metrics": [
+              "units"
+            ],
+            "receipt": "9f0b31dbfee84cf51f79df72f8edab2c4cb7c4a7c4d0f0e46e3fe369b15e0619",
+            "results": [
+              "cd413546572d7704b16a"
+            ]
+          },
+          {
+            "turn": 3,
+            "request": "4197d22ee0adf53173c99e75bb6112ccf803f695184bbec15728e10a70fcaab5",
+            "decision": "5ca49c76c1fd5afeadaae51206ede28fbf461e1a5d694b3707c7fe43ff6bcd3b",
+            "probe": "ratio",
+            "metrics": [
+              "defects",
+              "units"
+            ],
+            "results": [
+              "4ff7e034d99aff7cf71a"
+            ]
+          },
+          {
+            "turn": 4,
+            "request": "955796b16a7d2dde4f48f489f315e89b061e7314a4dd5dddc9c6e12a8b3f76d7",
+            "decision": "4caa4477abf9402c7b76a98b179156dba397e081c58de2512a8d2aaf145d8d06"
+          }
+        ],
+        "scope": "0c83d3384be0e6d7a0b4dbb02a97e08156aad0f619bc57f7fa9d8e3dac4216b6"
+      }
+    },
+    {
+      "domain": "manufacturing",
+      "mode": "permuted",
+      "elapsed_ms": 5.64,
+      "max_bytes": 2656,
+      "requests": 4,
+      "metrics": {
+        "claims": 3,
+        "probes": 3,
+        "reads": 2,
+        "candidates": 1,
+        "contrasts": 2
+      },
+      "result": {
+        "status": "verified",
+        "claims": [
+          {
+            "id": "a26b3068d3fe18240e99",
+            "kind": "series",
+            "metrics": [
+              "var_a"
+            ],
+            "unit": "events",
+            "segment": "",
+            "parents": [],
+            "receipts": [
+              "077d707c2c65031c73ed0a5945331e13d18bbfdd6788cda927ef987bff8d2580"
+            ],
+            "before": "38",
+            "after": "16",
+            "delta": "-22",
+            "direction": "down",
+            "signal": "candidate",
+            "score": "-14839/2000"
+          },
+          {
+            "id": "7d560a73657cf247ca14",
+            "kind": "series",
+            "metrics": [
+              "var_b"
+            ],
+            "unit": "exposure",
+            "segment": "",
+            "parents": [],
+            "receipts": [
+              "e9f9e85a2c9938fc3c3a3d05c8723b856437dca2787ca9d01ecdd65a752886d3"
+            ],
+            "before": "32",
+            "after": "34",
+            "delta": "2",
+            "direction": "up",
+            "signal": "within_threshold",
+            "score": "1349/1000"
+          },
+          {
+            "id": "467db59d2c5fff49be28",
+            "kind": "ratio",
+            "metrics": [
+              "var_a",
+              "var_b"
+            ],
+            "unit": "events/exposure",
+            "segment": "",
+            "parents": [
+              "a26b3068d3fe18240e99",
+              "7d560a73657cf247ca14"
+            ],
+            "receipts": [
+              "077d707c2c65031c73ed0a5945331e13d18bbfdd6788cda927ef987bff8d2580",
+              "e9f9e85a2c9938fc3c3a3d05c8723b856437dca2787ca9d01ecdd65a752886d3"
+            ],
+            "before": "19/16",
+            "after": "8/17",
+            "delta": "-195/272",
+            "direction": "down",
+            "signal": "within_threshold",
+            "score": "-260357/93500"
+          }
+        ],
+        "view": {
+          "periods": [
+            "p0",
+            "p1",
+            "p2",
+            "p3",
+            "p4",
+            "p5",
+            "p6",
+            "p7"
+          ],
+          "layout": "trend",
+          "caution": "只描述已观察到的变化。异常标记不证明原因，短历史或零离散时不评分。",
+          "panels": [
+            {
+              "label": "var_a",
+              "unit": "events",
+              "id": "a26b3068d3fe18240e99",
+              "points": [
+                "36",
+                "40",
+                "34",
+                "42",
+                "38",
+                "32",
+                "38",
+                "16"
+              ]
+            },
+            {
+              "label": "var_b",
+              "unit": "exposure",
+              "id": "7d560a73657cf247ca14",
+              "points": [
+                "20",
+                "22",
+                "24",
+                "26",
+                "28",
+                "30",
+                "32",
+                "34"
+              ]
+            },
+            {
+              "label": "var_a/var_b",
+              "unit": "events/exposure",
+              "id": "467db59d2c5fff49be28",
+              "points": [
+                "9/5",
+                "20/11",
+                "17/12",
+                "21/13",
+                "19/14",
+                "16/15",
+                "19/16",
+                "8/17"
+              ]
+            }
+          ],
+          "contrasts": [
+            {
+              "ids": [
+                "a26b3068d3fe18240e99",
+                "7d560a73657cf247ca14"
+              ],
+              "text": "两项指标变化方向相反，建议分别检查构成和统计口径。"
+            },
+            {
+              "ids": [
+                "7d560a73657cf247ca14",
+                "467db59d2c5fff49be28"
+              ],
+              "text": "两项指标变化方向相反，建议分别检查构成和统计口径。"
+            }
+          ]
+        },
+        "followup": "denominator",
+        "trace": [
+          {
+            "turn": 1,
+            "request": "8b255d2a6a067a352bd1848f27dd8a00d0b1952a572f74dba9fcaff50acf1fb9",
+            "decision": "3876d1dbeffa1fdcd37c6b69f57ca65af0176a94e43147a46fd3e76b9ea61a79",
+            "probe": "series",
+            "metrics": [
+              "var_a"
+            ],
+            "receipt": "077d707c2c65031c73ed0a5945331e13d18bbfdd6788cda927ef987bff8d2580",
+            "results": [
+              "a26b3068d3fe18240e99"
+            ]
+          },
+          {
+            "turn": 2,
+            "request": "c46f543b6429fa60ec7ff6b648e858ff6faf3ed64ec76d139e2096a635ccff74",
+            "decision": "0ee46a13e07742f8957f5bbc184fb590688be51c097148b4fd0b7ae389bb1873",
+            "probe": "series",
+            "metrics": [
+              "var_b"
+            ],
+            "receipt": "e9f9e85a2c9938fc3c3a3d05c8723b856437dca2787ca9d01ecdd65a752886d3",
+            "results": [
+              "7d560a73657cf247ca14"
+            ]
+          },
+          {
+            "turn": 3,
+            "request": "ed437225d223702508c4f32082332942a151048338837e93678f7383dbc10357",
+            "decision": "78d3a0f2349686aefe54a57558dcad529c80e4a7337c74280e67c4c3a895f224",
+            "probe": "ratio",
+            "metrics": [
+              "var_a",
+              "var_b"
+            ],
+            "results": [
+              "467db59d2c5fff49be28"
+            ]
+          },
+          {
+            "turn": 4,
+            "request": "bb5a9034f88ed62fa3a39427173ae9e581e1b789b1f53b0d9b4d7d27d9ff6079",
+            "decision": "e076600d05c9fd3ee50b1fe3eaf2cd4f80090bb89fd73ed73cee2663c46a512e"
+          }
+        ],
+        "scope": "df14dd8dca91df006e854d08a417d9616bb887987a92ea42a50bd5ee1fed122d"
+      }
+    },
+    {
+      "domain": "manufacturing",
+      "mode": "required",
+      "elapsed_ms": 6.196,
+      "max_bytes": 2669,
+      "requests": 4,
+      "metrics": {
+        "claims": 3,
+        "probes": 3,
+        "reads": 2,
+        "candidates": 1,
+        "contrasts": 2
+      },
+      "result": {
+        "status": "verified",
+        "claims": [
+          {
+            "id": "cd413546572d7704b16a",
+            "kind": "series",
+            "metrics": [
+              "units"
+            ],
+            "unit": "exposure",
+            "segment": "",
+            "parents": [],
+            "receipts": [
+              "9f0b31dbfee84cf51f79df72f8edab2c4cb7c4a7c4d0f0e46e3fe369b15e0619"
+            ],
+            "before": "32",
+            "after": "34",
+            "delta": "2",
+            "direction": "up",
+            "signal": "within_threshold",
+            "score": "1349/1000"
+          },
+          {
+            "id": "68e514d024027a208fd7",
+            "kind": "series",
+            "metrics": [
+              "defects"
+            ],
+            "unit": "events",
+            "segment": "",
+            "parents": [],
+            "receipts": [
+              "9d0e2313b63eccdfbde7a091cd24c7e7521b261d7abb2ef9902e44090fb1fdf0"
+            ],
+            "before": "38",
+            "after": "16",
+            "delta": "-22",
+            "direction": "down",
+            "signal": "candidate",
+            "score": "-14839/2000"
+          },
+          {
+            "id": "4ff7e034d99aff7cf71a",
+            "kind": "ratio",
+            "metrics": [
+              "defects",
+              "units"
+            ],
+            "unit": "events/exposure",
+            "segment": "",
+            "parents": [
+              "68e514d024027a208fd7",
+              "cd413546572d7704b16a"
+            ],
+            "receipts": [
+              "9d0e2313b63eccdfbde7a091cd24c7e7521b261d7abb2ef9902e44090fb1fdf0",
+              "9f0b31dbfee84cf51f79df72f8edab2c4cb7c4a7c4d0f0e46e3fe369b15e0619"
+            ],
+            "before": "19/16",
+            "after": "8/17",
+            "delta": "-195/272",
+            "direction": "down",
+            "signal": "within_threshold",
+            "score": "-260357/93500"
+          }
+        ],
+        "view": {
+          "periods": [
+            "p0",
+            "p1",
+            "p2",
+            "p3",
+            "p4",
+            "p5",
+            "p6",
+            "p7"
+          ],
+          "layout": "trend",
+          "caution": "只描述已观察到的变化。异常标记不证明原因，短历史或零离散时不评分。",
+          "panels": [
+            {
+              "label": "units",
+              "unit": "exposure",
+              "id": "cd413546572d7704b16a",
+              "points": [
+                "20",
+                "22",
+                "24",
+                "26",
+                "28",
+                "30",
+                "32",
+                "34"
+              ]
+            },
+            {
+              "label": "defects",
+              "unit": "events",
+              "id": "68e514d024027a208fd7",
+              "points": [
+                "36",
+                "40",
+                "34",
+                "42",
+                "38",
+                "32",
+                "38",
+                "16"
+              ]
+            },
+            {
+              "label": "defects/units",
+              "unit": "events/exposure",
+              "id": "4ff7e034d99aff7cf71a",
+              "points": [
+                "9/5",
+                "20/11",
+                "17/12",
+                "21/13",
+                "19/14",
+                "16/15",
+                "19/16",
+                "8/17"
+              ]
+            }
+          ],
+          "contrasts": [
+            {
+              "ids": [
+                "cd413546572d7704b16a",
+                "68e514d024027a208fd7"
+              ],
+              "text": "两项指标变化方向相反，建议分别检查构成和统计口径。"
+            },
+            {
+              "ids": [
+                "cd413546572d7704b16a",
+                "4ff7e034d99aff7cf71a"
+              ],
+              "text": "两项指标变化方向相反，建议分别检查构成和统计口径。"
+            }
+          ]
+        },
+        "followup": "denominator",
+        "trace": [
+          {
+            "turn": 1,
+            "request": "ba05b029ff62b926689d348a1f4085b159826ca9897c8350f04ebdbc9369ce4b",
+            "decision": "4f0d7bb8ef39b060d64da8954d38df1332f0ce7f1f7f5799c78b8c34df233f1d",
+            "probe": "series",
+            "metrics": [
+              "units"
+            ],
+            "receipt": "9f0b31dbfee84cf51f79df72f8edab2c4cb7c4a7c4d0f0e46e3fe369b15e0619",
+            "results": [
+              "cd413546572d7704b16a"
+            ]
+          },
+          {
+            "turn": 2,
+            "request": "47c66aa0fa4ce5512b6bf0e4776e11bf4ac5c3a49915af998b74e882499f6ecb",
+            "decision": "a4eb85411ce4ea1285b2f1d20bd12a83ec248047702c0e714d338f552537346e",
+            "probe": "series",
+            "metrics": [
+              "defects"
+            ],
+            "receipt": "9d0e2313b63eccdfbde7a091cd24c7e7521b261d7abb2ef9902e44090fb1fdf0",
+            "results": [
+              "68e514d024027a208fd7"
+            ]
+          },
+          {
+            "turn": 3,
+            "request": "1f95e445d980b3c907a850665282596b700955c84203f6d21fe5315a4578095a",
+            "decision": "5ca49c76c1fd5afeadaae51206ede28fbf461e1a5d694b3707c7fe43ff6bcd3b",
+            "probe": "ratio",
+            "metrics": [
+              "defects",
+              "units"
+            ],
+            "results": [
+              "4ff7e034d99aff7cf71a"
+            ]
+          },
+          {
+            "turn": 4,
+            "request": "c3ed5454888b82bb9df0e21f1d64427e7b054355eb143037dbb56dce275c638b",
+            "decision": "380f0825207cf2bd1470eb4ef122f2fe8eb76dbff0edfef25c43da3fef735f97"
+          }
+        ],
+        "scope": "0c83d3384be0e6d7a0b4dbb02a97e08156aad0f619bc57f7fa9d8e3dac4216b6"
+      }
+    },
+    {
+      "domain": "learning",
+      "mode": "baseline",
+      "elapsed_ms": 1.981,
+      "max_bytes": 1785,
+      "requests": 2,
+      "metrics": {
+        "claims": 1,
+        "probes": 1,
+        "reads": 1,
+        "candidates": 0,
+        "contrasts": 0
+      },
+      "result": {
+        "status": "verified",
+        "claims": [
+          {
+            "id": "d137d779f7120466ef81",
+            "kind": "series",
+            "metrics": [
+              "completions"
+            ],
+            "unit": "events",
+            "segment": "",
+            "parents": [],
+            "receipts": [
+              "cf0b8dd7ce3275666f35550647c4a0a7961b218ce69088a69f24ff484eb9d486"
+            ],
+            "before": "57",
+            "after": "66",
+            "delta": "9",
+            "direction": "up",
+            "signal": "within_threshold",
+            "score": "4047/2000"
+          }
+        ],
+        "view": {
+          "periods": [
+            "p6",
+            "p7"
+          ],
+          "layout": "brief",
+          "caution": "只描述已观察到的变化。异常标记不证明原因，短历史或零离散时不评分。",
+          "summary": "completions 从 57 到 66 events，上升。",
+          "contrasts": []
+        },
+        "followup": "none",
+        "trace": [
+          {
+            "turn": 1,
+            "request": "f8b06a6413c0fd303e467a55ab56b54f885965d93c6b1424f9f0e923f780ae6b",
+            "decision": "e1132732a73006283dd5dcb43c196797eb114853f4760bc32da289ef8d487b83",
+            "probe": "series",
+            "metrics": [
+              "completions"
+            ],
+            "receipt": "cf0b8dd7ce3275666f35550647c4a0a7961b218ce69088a69f24ff484eb9d486",
+            "results": [
+              "d137d779f7120466ef81"
+            ]
+          },
+          {
+            "turn": 2,
+            "request": "c2f5c6668551391b8ad06916c621b742c6b402982f72286d191e9be5e02752db",
+            "decision": "f3f9e453f9b1fb60a8a049d11daaf0ba505f11b9fce7a2c74e2523adb4c3b259"
+          }
+        ],
+        "scope": "e1e2bc1a98d1ed536905bd6ef2b8665ea9b9d427bf70e0fdc4890e86e7c7d807"
+      }
+    },
+    {
+      "domain": "learning",
+      "mode": "localize",
+      "elapsed_ms": 4.045,
+      "max_bytes": 2155,
+      "requests": 3,
+      "metrics": {
+        "claims": 2,
+        "probes": 2,
+        "reads": 2,
+        "candidates": 1,
+        "contrasts": 0
+      },
+      "result": {
+        "status": "verified",
+        "claims": [
+          {
+            "id": "d137d779f7120466ef81",
+            "kind": "series",
+            "metrics": [
+              "completions"
+            ],
+            "unit": "events",
+            "segment": "",
+            "parents": [],
+            "receipts": [
+              "cf0b8dd7ce3275666f35550647c4a0a7961b218ce69088a69f24ff484eb9d486"
+            ],
+            "before": "57",
+            "after": "66",
+            "delta": "9",
+            "direction": "up",
+            "signal": "within_threshold",
+            "score": "4047/2000"
+          },
+          {
+            "id": "1d4ad49853cea98172b8",
+            "kind": "series",
+            "metrics": [
+              "enrolments"
+            ],
+            "unit": "exposure",
+            "segment": "",
+            "parents": [],
+            "receipts": [
+              "9bfbd78f8f02796452036f4ba3997c860dedd7c584263d3737e3abd6c449a283"
+            ],
+            "before": "32",
+            "after": "154",
+            "delta": "122",
+            "direction": "up",
+            "signal": "candidate",
+            "score": "2698/125"
+          }
+        ],
+        "view": {
+          "periods": [
+            "p6",
+            "p7"
+          ],
+          "layout": "table",
+          "caution": "只描述已观察到的变化。异常标记不证明原因，短历史或零离散时不评分。",
+          "rows": [
+            {
+              "id": "d137d779f7120466ef81",
+              "label": "completions",
+              "text": "completions 从 57 到 66 events，上升。",
+              "unit": "events",
+              "before": "57",
+              "after": "66",
+              "delta": "9"
+            },
+            {
+              "id": "1d4ad49853cea98172b8",
+              "label": "enrolments",
+              "text": "enrolments 从 32 到 154 exposure，上升。末期值偏离历史中位数，建议复核。",
+              "unit": "exposure",
+              "before": "32",
+              "after": "154",
+              "delta": "122"
+            }
+          ],
+          "contrasts": []
+        },
+        "followup": "segment",
+        "trace": [
+          {
+            "turn": 1,
+            "request": "f8b06a6413c0fd303e467a55ab56b54f885965d93c6b1424f9f0e923f780ae6b",
+            "decision": "e1132732a73006283dd5dcb43c196797eb114853f4760bc32da289ef8d487b83",
+            "probe": "series",
+            "metrics": [
+              "completions"
+            ],
+            "receipt": "cf0b8dd7ce3275666f35550647c4a0a7961b218ce69088a69f24ff484eb9d486",
+            "results": [
+              "d137d779f7120466ef81"
+            ]
+          },
+          {
+            "turn": 2,
+            "request": "c2f5c6668551391b8ad06916c621b742c6b402982f72286d191e9be5e02752db",
+            "decision": "77d6aa4f4a3088246ef25b06fc39328577b4046d79f40060d247ea28420a284c",
+            "probe": "series",
+            "metrics": [
+              "enrolments"
+            ],
+            "receipt": "9bfbd78f8f02796452036f4ba3997c860dedd7c584263d3737e3abd6c449a283",
+            "results": [
+              "1d4ad49853cea98172b8"
+            ]
+          },
+          {
+            "turn": 3,
+            "request": "d1a68ff43020b6826968b70f68a1bc6d94c68d1eeba595e8f180bc90178b8181",
+            "decision": "12e3544e058953fd6484b43625a5fef065fdbbca5ee940e14d04d7e1286182df"
+          }
+        ],
+        "scope": "e1e2bc1a98d1ed536905bd6ef2b8665ea9b9d427bf70e0fdc4890e86e7c7d807"
+      }
+    },
+    {
+      "domain": "learning",
+      "mode": "normalize",
+      "elapsed_ms": 10.375,
+      "max_bytes": 2688,
+      "requests": 4,
+      "metrics": {
+        "claims": 3,
+        "probes": 3,
+        "reads": 2,
+        "candidates": 1,
+        "contrasts": 2
+      },
+      "result": {
+        "status": "verified",
+        "claims": [
+          {
+            "id": "d137d779f7120466ef81",
+            "kind": "series",
+            "metrics": [
+              "completions"
+            ],
+            "unit": "events",
+            "segment": "",
+            "parents": [],
+            "receipts": [
+              "cf0b8dd7ce3275666f35550647c4a0a7961b218ce69088a69f24ff484eb9d486"
+            ],
+            "before": "57",
+            "after": "66",
+            "delta": "9",
+            "direction": "up",
+            "signal": "within_threshold",
+            "score": "4047/2000"
+          },
+          {
+            "id": "1d4ad49853cea98172b8",
+            "kind": "series",
+            "metrics": [
+              "enrolments"
+            ],
+            "unit": "exposure",
+            "segment": "",
+            "parents": [],
+            "receipts": [
+              "9bfbd78f8f02796452036f4ba3997c860dedd7c584263d3737e3abd6c449a283"
+            ],
+            "before": "32",
+            "after": "154",
+            "delta": "122",
+            "direction": "up",
+            "signal": "candidate",
+            "score": "2698/125"
+          },
+          {
+            "id": "ed2728716c55dea7481a",
+            "kind": "ratio",
+            "metrics": [
+              "completions",
+              "enrolments"
+            ],
+            "unit": "events/exposure",
+            "segment": "",
+            "parents": [
+              "d137d779f7120466ef81",
+              "1d4ad49853cea98172b8"
+            ],
+            "receipts": [
+              "cf0b8dd7ce3275666f35550647c4a0a7961b218ce69088a69f24ff484eb9d486",
+              "9bfbd78f8f02796452036f4ba3997c860dedd7c584263d3737e3abd6c449a283"
+            ],
+            "before": "57/32",
+            "after": "3/7",
+            "delta": "-303/224",
+            "direction": "down",
+            "signal": "within_threshold",
+            "score": "-25631/7700"
+          }
+        ],
+        "view": {
+          "periods": [
+            "p0",
+            "p1",
+            "p2",
+            "p3",
+            "p4",
+            "p5",
+            "p6",
+            "p7"
+          ],
+          "layout": "trend",
+          "caution": "只描述已观察到的变化。异常标记不证明原因，短历史或零离散时不评分。",
+          "panels": [
+            {
+              "label": "completions",
+              "unit": "events",
+              "id": "d137d779f7120466ef81",
+              "points": [
+                "54",
+                "60",
+                "51",
+                "63",
+                "57",
+                "48",
+                "57",
+                "66"
+              ]
+            },
+            {
+              "label": "enrolments",
+              "unit": "exposure",
+              "id": "1d4ad49853cea98172b8",
+              "points": [
+                "20",
+                "22",
+                "24",
+                "26",
+                "28",
+                "30",
+                "32",
+                "154"
+              ]
+            },
+            {
+              "label": "completions/enrolments",
+              "unit": "events/exposure",
+              "id": "ed2728716c55dea7481a",
+              "points": [
+                "27/10",
+                "30/11",
+                "17/8",
+                "63/26",
+                "57/28",
+                "8/5",
+                "57/32",
+                "3/7"
+              ]
+            }
+          ],
+          "contrasts": [
+            {
+              "ids": [
+                "d137d779f7120466ef81",
+                "ed2728716c55dea7481a"
+              ],
+              "text": "两项指标变化方向相反，建议分别检查构成和统计口径。"
+            },
+            {
+              "ids": [
+                "1d4ad49853cea98172b8",
+                "ed2728716c55dea7481a"
+              ],
+              "text": "两项指标变化方向相反，建议分别检查构成和统计口径。"
+            }
+          ]
+        },
+        "followup": "denominator",
+        "trace": [
+          {
+            "turn": 1,
+            "request": "f8b06a6413c0fd303e467a55ab56b54f885965d93c6b1424f9f0e923f780ae6b",
+            "decision": "e1132732a73006283dd5dcb43c196797eb114853f4760bc32da289ef8d487b83",
+            "probe": "series",
+            "metrics": [
+              "completions"
+            ],
+            "receipt": "cf0b8dd7ce3275666f35550647c4a0a7961b218ce69088a69f24ff484eb9d486",
+            "results": [
+              "d137d779f7120466ef81"
+            ]
+          },
+          {
+            "turn": 2,
+            "request": "c2f5c6668551391b8ad06916c621b742c6b402982f72286d191e9be5e02752db",
+            "decision": "77d6aa4f4a3088246ef25b06fc39328577b4046d79f40060d247ea28420a284c",
+            "probe": "series",
+            "metrics": [
+              "enrolments"
+            ],
+            "receipt": "9bfbd78f8f02796452036f4ba3997c860dedd7c584263d3737e3abd6c449a283",
+            "results": [
+              "1d4ad49853cea98172b8"
+            ]
+          },
+          {
+            "turn": 3,
+            "request": "d1a68ff43020b6826968b70f68a1bc6d94c68d1eeba595e8f180bc90178b8181",
+            "decision": "65a1c419b843afc04bef51bd1b84ac944b87f4cb0825f64e005fe2cf5bae1a1d",
+            "probe": "ratio",
+            "metrics": [
+              "completions",
+              "enrolments"
+            ],
+            "results": [
+              "ed2728716c55dea7481a"
+            ]
+          },
+          {
+            "turn": 4,
+            "request": "5473e633ecf4e508c2908c0075cffe1ed6c6ac28ef14583654970ffc6ac61ca4",
+            "decision": "317e85701e40489de41eae0b73eee697ef4a76e4a994c4f91f3fa950b700c5a8"
+          }
+        ],
+        "scope": "e1e2bc1a98d1ed536905bd6ef2b8665ea9b9d427bf70e0fdc4890e86e7c7d807"
+      }
+    },
+    {
+      "domain": "learning",
+      "mode": "permuted",
+      "elapsed_ms": 14.558,
+      "max_bytes": 2644,
+      "requests": 4,
+      "metrics": {
+        "claims": 3,
+        "probes": 3,
+        "reads": 2,
+        "candidates": 1,
+        "contrasts": 2
+      },
+      "result": {
+        "status": "verified",
+        "claims": [
+          {
+            "id": "f7c691252967a36c8292",
+            "kind": "series",
+            "metrics": [
+              "var_a"
+            ],
+            "unit": "events",
+            "segment": "",
+            "parents": [],
+            "receipts": [
+              "f735089a81d60eebd2ac07f7f5f8c395c48a92da6c32d91b15c11ee3308a8aaf"
+            ],
+            "before": "57",
+            "after": "66",
+            "delta": "9",
+            "direction": "up",
+            "signal": "within_threshold",
+            "score": "4047/2000"
+          },
+          {
+            "id": "b10bc12afba5a53ef741",
+            "kind": "series",
+            "metrics": [
+              "var_b"
+            ],
+            "unit": "exposure",
+            "segment": "",
+            "parents": [],
+            "receipts": [
+              "5498d34939a716d769abc06380488d833a0b865d9483855f9ee9800cc865d7fc"
+            ],
+            "before": "32",
+            "after": "154",
+            "delta": "122",
+            "direction": "up",
+            "signal": "candidate",
+            "score": "2698/125"
+          },
+          {
+            "id": "3b18ce26b65fc4de4246",
+            "kind": "ratio",
+            "metrics": [
+              "var_a",
+              "var_b"
+            ],
+            "unit": "events/exposure",
+            "segment": "",
+            "parents": [
+              "f7c691252967a36c8292",
+              "b10bc12afba5a53ef741"
+            ],
+            "receipts": [
+              "f735089a81d60eebd2ac07f7f5f8c395c48a92da6c32d91b15c11ee3308a8aaf",
+              "5498d34939a716d769abc06380488d833a0b865d9483855f9ee9800cc865d7fc"
+            ],
+            "before": "57/32",
+            "after": "3/7",
+            "delta": "-303/224",
+            "direction": "down",
+            "signal": "within_threshold",
+            "score": "-25631/7700"
+          }
+        ],
+        "view": {
+          "periods": [
+            "p0",
+            "p1",
+            "p2",
+            "p3",
+            "p4",
+            "p5",
+            "p6",
+            "p7"
+          ],
+          "layout": "trend",
+          "caution": "只描述已观察到的变化。异常标记不证明原因，短历史或零离散时不评分。",
+          "panels": [
+            {
+              "label": "var_a",
+              "unit": "events",
+              "id": "f7c691252967a36c8292",
+              "points": [
+                "54",
+                "60",
+                "51",
+                "63",
+                "57",
+                "48",
+                "57",
+                "66"
+              ]
+            },
+            {
+              "label": "var_b",
+              "unit": "exposure",
+              "id": "b10bc12afba5a53ef741",
+              "points": [
+                "20",
+                "22",
+                "24",
+                "26",
+                "28",
+                "30",
+                "32",
+                "154"
+              ]
+            },
+            {
+              "label": "var_a/var_b",
+              "unit": "events/exposure",
+              "id": "3b18ce26b65fc4de4246",
+              "points": [
+                "27/10",
+                "30/11",
+                "17/8",
+                "63/26",
+                "57/28",
+                "8/5",
+                "57/32",
+                "3/7"
+              ]
+            }
+          ],
+          "contrasts": [
+            {
+              "ids": [
+                "f7c691252967a36c8292",
+                "3b18ce26b65fc4de4246"
+              ],
+              "text": "两项指标变化方向相反，建议分别检查构成和统计口径。"
+            },
+            {
+              "ids": [
+                "b10bc12afba5a53ef741",
+                "3b18ce26b65fc4de4246"
+              ],
+              "text": "两项指标变化方向相反，建议分别检查构成和统计口径。"
+            }
+          ]
+        },
+        "followup": "denominator",
+        "trace": [
+          {
+            "turn": 1,
+            "request": "7be54c8f257c099fcc53755e0d076ec4da8da9ea9dcf611feedad3e043ee169d",
+            "decision": "3876d1dbeffa1fdcd37c6b69f57ca65af0176a94e43147a46fd3e76b9ea61a79",
+            "probe": "series",
+            "metrics": [
+              "var_a"
+            ],
+            "receipt": "f735089a81d60eebd2ac07f7f5f8c395c48a92da6c32d91b15c11ee3308a8aaf",
+            "results": [
+              "f7c691252967a36c8292"
+            ]
+          },
+          {
+            "turn": 2,
+            "request": "3f079612942f1dba13779c11cf96817bcf13bd5620ca0e42ded66a43c6b66796",
+            "decision": "0ee46a13e07742f8957f5bbc184fb590688be51c097148b4fd0b7ae389bb1873",
+            "probe": "series",
+            "metrics": [
+              "var_b"
+            ],
+            "receipt": "5498d34939a716d769abc06380488d833a0b865d9483855f9ee9800cc865d7fc",
+            "results": [
+              "b10bc12afba5a53ef741"
+            ]
+          },
+          {
+            "turn": 3,
+            "request": "e0f281284479b40a5882a1ff710a9284430c76e329ebfb7a14586bcc034ffc01",
+            "decision": "78d3a0f2349686aefe54a57558dcad529c80e4a7337c74280e67c4c3a895f224",
+            "probe": "ratio",
+            "metrics": [
+              "var_a",
+              "var_b"
+            ],
+            "results": [
+              "3b18ce26b65fc4de4246"
+            ]
+          },
+          {
+            "turn": 4,
+            "request": "fafb5a14a22c5a7407a05ad3746d9a3548719f4199dab46fe9cf548c710ba5cf",
+            "decision": "7c3ac104c065b1621021a0b3c9457c897dc99a6baa70dd61e25ede87e6ff5325"
+          }
+        ],
+        "scope": "df460f0b053e9a807432c1742674a7b38df442d2c801bd8bacaf220ab68a2586"
+      }
+    },
+    {
+      "domain": "learning",
+      "mode": "required",
+      "elapsed_ms": 5.844,
+      "max_bytes": 2698,
+      "requests": 4,
+      "metrics": {
+        "claims": 3,
+        "probes": 3,
+        "reads": 2,
+        "candidates": 1,
+        "contrasts": 2
+      },
+      "result": {
+        "status": "verified",
+        "claims": [
+          {
+            "id": "1d4ad49853cea98172b8",
+            "kind": "series",
+            "metrics": [
+              "enrolments"
+            ],
+            "unit": "exposure",
+            "segment": "",
+            "parents": [],
+            "receipts": [
+              "9bfbd78f8f02796452036f4ba3997c860dedd7c584263d3737e3abd6c449a283"
+            ],
+            "before": "32",
+            "after": "154",
+            "delta": "122",
+            "direction": "up",
+            "signal": "candidate",
+            "score": "2698/125"
+          },
+          {
+            "id": "d137d779f7120466ef81",
+            "kind": "series",
+            "metrics": [
+              "completions"
+            ],
+            "unit": "events",
+            "segment": "",
+            "parents": [],
+            "receipts": [
+              "cf0b8dd7ce3275666f35550647c4a0a7961b218ce69088a69f24ff484eb9d486"
+            ],
+            "before": "57",
+            "after": "66",
+            "delta": "9",
+            "direction": "up",
+            "signal": "within_threshold",
+            "score": "4047/2000"
+          },
+          {
+            "id": "ed2728716c55dea7481a",
+            "kind": "ratio",
+            "metrics": [
+              "completions",
+              "enrolments"
+            ],
+            "unit": "events/exposure",
+            "segment": "",
+            "parents": [
+              "d137d779f7120466ef81",
+              "1d4ad49853cea98172b8"
+            ],
+            "receipts": [
+              "cf0b8dd7ce3275666f35550647c4a0a7961b218ce69088a69f24ff484eb9d486",
+              "9bfbd78f8f02796452036f4ba3997c860dedd7c584263d3737e3abd6c449a283"
+            ],
+            "before": "57/32",
+            "after": "3/7",
+            "delta": "-303/224",
+            "direction": "down",
+            "signal": "within_threshold",
+            "score": "-25631/7700"
+          }
+        ],
+        "view": {
+          "periods": [
+            "p0",
+            "p1",
+            "p2",
+            "p3",
+            "p4",
+            "p5",
+            "p6",
+            "p7"
+          ],
+          "layout": "trend",
+          "caution": "只描述已观察到的变化。异常标记不证明原因，短历史或零离散时不评分。",
+          "panels": [
+            {
+              "label": "enrolments",
+              "unit": "exposure",
+              "id": "1d4ad49853cea98172b8",
+              "points": [
+                "20",
+                "22",
+                "24",
+                "26",
+                "28",
+                "30",
+                "32",
+                "154"
+              ]
+            },
+            {
+              "label": "completions",
+              "unit": "events",
+              "id": "d137d779f7120466ef81",
+              "points": [
+                "54",
+                "60",
+                "51",
+                "63",
+                "57",
+                "48",
+                "57",
+                "66"
+              ]
+            },
+            {
+              "label": "completions/enrolments",
+              "unit": "events/exposure",
+              "id": "ed2728716c55dea7481a",
+              "points": [
+                "27/10",
+                "30/11",
+                "17/8",
+                "63/26",
+                "57/28",
+                "8/5",
+                "57/32",
+                "3/7"
+              ]
+            }
+          ],
+          "contrasts": [
+            {
+              "ids": [
+                "1d4ad49853cea98172b8",
+                "ed2728716c55dea7481a"
+              ],
+              "text": "两项指标变化方向相反，建议分别检查构成和统计口径。"
+            },
+            {
+              "ids": [
+                "d137d779f7120466ef81",
+                "ed2728716c55dea7481a"
+              ],
+              "text": "两项指标变化方向相反，建议分别检查构成和统计口径。"
+            }
+          ]
+        },
+        "followup": "denominator",
+        "trace": [
+          {
+            "turn": 1,
+            "request": "7eabec5e5e0e0700f256aa3229ac4d58091ad2d24e4332387b00e9542dd7d9b6",
+            "decision": "77d6aa4f4a3088246ef25b06fc39328577b4046d79f40060d247ea28420a284c",
+            "probe": "series",
+            "metrics": [
+              "enrolments"
+            ],
+            "receipt": "9bfbd78f8f02796452036f4ba3997c860dedd7c584263d3737e3abd6c449a283",
+            "results": [
+              "1d4ad49853cea98172b8"
+            ]
+          },
+          {
+            "turn": 2,
+            "request": "4e89b688488c76d88bd3284f6a28a93f7e5f91e2de0f4733ca1ac049eaea3a8c",
+            "decision": "e1132732a73006283dd5dcb43c196797eb114853f4760bc32da289ef8d487b83",
+            "probe": "series",
+            "metrics": [
+              "completions"
+            ],
+            "receipt": "cf0b8dd7ce3275666f35550647c4a0a7961b218ce69088a69f24ff484eb9d486",
+            "results": [
+              "d137d779f7120466ef81"
+            ]
+          },
+          {
+            "turn": 3,
+            "request": "86cee3b4013bd8cd8dcfdc4426ae63aca85d66093d5770222a673a0a0593bc15",
+            "decision": "65a1c419b843afc04bef51bd1b84ac944b87f4cb0825f64e005fe2cf5bae1a1d",
+            "probe": "ratio",
+            "metrics": [
+              "completions",
+              "enrolments"
+            ],
+            "results": [
+              "ed2728716c55dea7481a"
+            ]
+          },
+          {
+            "turn": 4,
+            "request": "e327696f11a7fc9b90a4a728306c0a1b9ab099b7b7025515a61f46d516acfcd1",
+            "decision": "57acd49b33374ba877d9c065c2bf3c873119c427f07b05c413cb9553bf3fed56"
+          }
+        ],
+        "scope": "e1e2bc1a98d1ed536905bd6ef2b8665ea9b9d427bf70e0fdc4890e86e7c7d807"
+      }
+    },
+    {
+      "domain": "energy",
+      "mode": "baseline",
+      "elapsed_ms": 5.018,
+      "max_bytes": 1745,
+      "requests": 2,
+      "metrics": {
+        "claims": 1,
+        "probes": 1,
+        "reads": 1,
+        "candidates": 1,
+        "contrasts": 0
+      },
+      "result": {
+        "status": "verified",
+        "claims": [
+          {
+            "id": "cb77f1b18c56044d1349",
+            "kind": "series",
+            "metrics": [
+              "kwh"
+            ],
+            "unit": "events",
+            "segment": "",
+            "parents": [],
+            "receipts": [
+              "b1aa8d2747c968e7da46927f402fa27e49965640e75f5d398833b4306f372322"
+            ],
+            "before": "76",
+            "after": "168",
+            "delta": "92",
+            "direction": "up",
+            "signal": "candidate",
+            "score": "31027/2000"
+          }
+        ],
+        "view": {
+          "periods": [
+            "p6",
+            "p7"
+          ],
+          "layout": "brief",
+          "caution": "只描述已观察到的变化。异常标记不证明原因，短历史或零离散时不评分。",
+          "summary": "kwh 从 76 到 168 events，上升。末期值偏离历史中位数，建议复核。",
+          "contrasts": []
+        },
+        "followup": "none",
+        "trace": [
+          {
+            "turn": 1,
+            "request": "9b4a38537f4a60fc2efead63631a5fe5a56e0854c057b703b107ffdfb089d1d0",
+            "decision": "9d097dbc0731adf10dde2b588676ebbea18a667d533d3fd6e7e9646f5977c19e",
+            "probe": "series",
+            "metrics": [
+              "kwh"
+            ],
+            "receipt": "b1aa8d2747c968e7da46927f402fa27e49965640e75f5d398833b4306f372322",
+            "results": [
+              "cb77f1b18c56044d1349"
+            ]
+          },
+          {
+            "turn": 2,
+            "request": "21f7b04c87c7ee604d6b8b1103f9c16634ba5c35e7292f0b51ee8abed719eb45",
+            "decision": "812747b27de5104e24f96b41d1bbbdb9db514691de698e77739d4a7560e7a294"
+          }
+        ],
+        "scope": "9319a5577666a31189a3aed4bb6634285990ed77a7016dc9b3de893918f7bf85"
+      }
+    },
+    {
+      "domain": "energy",
+      "mode": "localize",
+      "elapsed_ms": 3.019,
+      "max_bytes": 2465,
+      "requests": 3,
+      "metrics": {
+        "claims": 2,
+        "probes": 2,
+        "reads": 2,
+        "candidates": 2,
+        "contrasts": 0
+      },
+      "result": {
+        "status": "verified",
+        "claims": [
+          {
+            "id": "cb77f1b18c56044d1349",
+            "kind": "series",
+            "metrics": [
+              "kwh"
+            ],
+            "unit": "events",
+            "segment": "",
+            "parents": [],
+            "receipts": [
+              "b1aa8d2747c968e7da46927f402fa27e49965640e75f5d398833b4306f372322"
+            ],
+            "before": "76",
+            "after": "168",
+            "delta": "92",
+            "direction": "up",
+            "signal": "candidate",
+            "score": "31027/2000"
+          },
+          {
+            "id": "9504e0bfb87f7a91e85f",
+            "kind": "split",
+            "metrics": [
+              "kwh"
+            ],
+            "unit": "events",
+            "segment": "A",
+            "parents": [],
+            "receipts": [
+              "e3e0712df68981b1ad6f4d28e24c67ea9441e332259fb21c57e7af70591fe940"
+            ],
+            "before": "48",
+            "after": "140",
+            "delta": "92",
+            "direction": "up",
+            "signal": "candidate",
+            "score": "31027/2000"
+          }
+        ],
+        "view": {
+          "periods": [
+            "p6",
+            "p7"
+          ],
+          "layout": "table",
+          "caution": "只描述已观察到的变化。异常标记不证明原因，短历史或零离散时不评分。",
+          "rows": [
+            {
+              "id": "cb77f1b18c56044d1349",
+              "label": "kwh",
+              "text": "kwh 从 76 到 168 events，上升。末期值偏离历史中位数，建议复核。",
+              "unit": "events",
+              "before": "76",
+              "after": "168",
+              "delta": "92"
+            },
+            {
+              "id": "9504e0bfb87f7a91e85f",
+              "label": "kwh [A]",
+              "text": "kwh [A] 从 48 到 140 events，上升。末期值偏离历史中位数，建议复核。",
+              "unit": "events",
+              "before": "48",
+              "after": "140",
+              "delta": "92"
+            }
+          ],
+          "contrasts": []
+        },
+        "followup": "history",
+        "trace": [
+          {
+            "turn": 1,
+            "request": "9b4a38537f4a60fc2efead63631a5fe5a56e0854c057b703b107ffdfb089d1d0",
+            "decision": "9d097dbc0731adf10dde2b588676ebbea18a667d533d3fd6e7e9646f5977c19e",
+            "probe": "series",
+            "metrics": [
+              "kwh"
+            ],
+            "receipt": "b1aa8d2747c968e7da46927f402fa27e49965640e75f5d398833b4306f372322",
+            "results": [
+              "cb77f1b18c56044d1349"
+            ]
+          },
+          {
+            "turn": 2,
+            "request": "21f7b04c87c7ee604d6b8b1103f9c16634ba5c35e7292f0b51ee8abed719eb45",
+            "decision": "3df5e6cfbdcc51f5113441a92a80a0e81cf7172f2b6a5e2abd63ec50f4f38032",
+            "probe": "split",
+            "metrics": [
+              "kwh"
+            ],
+            "receipt": "e3e0712df68981b1ad6f4d28e24c67ea9441e332259fb21c57e7af70591fe940",
+            "results": [
+              "9504e0bfb87f7a91e85f",
+              "0eab16d3f3bb5cac7c6f"
+            ]
+          },
+          {
+            "turn": 3,
+            "request": "badea1eba919f34ce593e62c3daffb03da3d3c7d2d48c4c0344a12488640be82",
+            "decision": "62ad5c2c963886446949d5b7e08a4b70c904060a83b5d145e5c1148aac94acdc"
+          }
+        ],
+        "scope": "9319a5577666a31189a3aed4bb6634285990ed77a7016dc9b3de893918f7bf85"
+      }
+    },
+    {
+      "domain": "energy",
+      "mode": "normalize",
+      "elapsed_ms": 5.342,
+      "max_bytes": 2631,
+      "requests": 4,
+      "metrics": {
+        "claims": 3,
+        "probes": 3,
+        "reads": 2,
+        "candidates": 2,
+        "contrasts": 2
+      },
+      "result": {
+        "status": "verified",
+        "claims": [
+          {
+            "id": "cb77f1b18c56044d1349",
+            "kind": "series",
+            "metrics": [
+              "kwh"
+            ],
+            "unit": "events",
+            "segment": "",
+            "parents": [],
+            "receipts": [
+              "b1aa8d2747c968e7da46927f402fa27e49965640e75f5d398833b4306f372322"
+            ],
+            "before": "76",
+            "after": "168",
+            "delta": "92",
+            "direction": "up",
+            "signal": "candidate",
+            "score": "31027/2000"
+          },
+          {
+            "id": "605b48099915f8715c5f",
+            "kind": "series",
+            "metrics": [
+              "hours"
+            ],
+            "unit": "exposure",
+            "segment": "",
+            "parents": [],
+            "receipts": [
+              "434d3938534faa9c89279aa205b303616509679b8507bf5a74249eeb65ed5ee4"
+            ],
+            "before": "32",
+            "after": "154",
+            "delta": "122",
+            "direction": "up",
+            "signal": "candidate",
+            "score": "2698/125"
+          },
+          {
+            "id": "da7f7a9bc1a008738905",
+            "kind": "ratio",
+            "metrics": [
+              "kwh",
+              "hours"
+            ],
+            "unit": "events/exposure",
+            "segment": "",
+            "parents": [
+              "cb77f1b18c56044d1349",
+              "605b48099915f8715c5f"
+            ],
+            "receipts": [
+              "b1aa8d2747c968e7da46927f402fa27e49965640e75f5d398833b4306f372322",
+              "434d3938534faa9c89279aa205b303616509679b8507bf5a74249eeb65ed5ee4"
+            ],
+            "before": "19/8",
+            "after": "12/11",
+            "delta": "-113/88",
+            "direction": "down",
+            "signal": "within_threshold",
+            "score": "-31027/12100"
+          }
+        ],
+        "view": {
+          "periods": [
+            "p0",
+            "p1",
+            "p2",
+            "p3",
+            "p4",
+            "p5",
+            "p6",
+            "p7"
+          ],
+          "layout": "trend",
+          "caution": "只描述已观察到的变化。异常标记不证明原因，短历史或零离散时不评分。",
+          "panels": [
+            {
+              "label": "kwh",
+              "unit": "events",
+              "id": "cb77f1b18c56044d1349",
+              "points": [
+                "72",
+                "80",
+                "68",
+                "84",
+                "76",
+                "64",
+                "76",
+                "168"
+              ]
+            },
+            {
+              "label": "hours",
+              "unit": "exposure",
+              "id": "605b48099915f8715c5f",
+              "points": [
+                "20",
+                "22",
+                "24",
+                "26",
+                "28",
+                "30",
+                "32",
+                "154"
+              ]
+            },
+            {
+              "label": "kwh/hours",
+              "unit": "events/exposure",
+              "id": "da7f7a9bc1a008738905",
+              "points": [
+                "18/5",
+                "40/11",
+                "17/6",
+                "42/13",
+                "19/7",
+                "32/15",
+                "19/8",
+                "12/11"
+              ]
+            }
+          ],
+          "contrasts": [
+            {
+              "ids": [
+                "cb77f1b18c56044d1349",
+                "da7f7a9bc1a008738905"
+              ],
+              "text": "两项指标变化方向相反，建议分别检查构成和统计口径。"
+            },
+            {
+              "ids": [
+                "605b48099915f8715c5f",
+                "da7f7a9bc1a008738905"
+              ],
+              "text": "两项指标变化方向相反，建议分别检查构成和统计口径。"
+            }
+          ]
+        },
+        "followup": "denominator",
+        "trace": [
+          {
+            "turn": 1,
+            "request": "9b4a38537f4a60fc2efead63631a5fe5a56e0854c057b703b107ffdfb089d1d0",
+            "decision": "9d097dbc0731adf10dde2b588676ebbea18a667d533d3fd6e7e9646f5977c19e",
+            "probe": "series",
+            "metrics": [
+              "kwh"
+            ],
+            "receipt": "b1aa8d2747c968e7da46927f402fa27e49965640e75f5d398833b4306f372322",
+            "results": [
+              "cb77f1b18c56044d1349"
+            ]
+          },
+          {
+            "turn": 2,
+            "request": "21f7b04c87c7ee604d6b8b1103f9c16634ba5c35e7292f0b51ee8abed719eb45",
+            "decision": "6495db13849f62d4fd8ff22344880f108fdea0171395b24a44b50f03dc86808f",
+            "probe": "series",
+            "metrics": [
+              "hours"
+            ],
+            "receipt": "434d3938534faa9c89279aa205b303616509679b8507bf5a74249eeb65ed5ee4",
+            "results": [
+              "605b48099915f8715c5f"
+            ]
+          },
+          {
+            "turn": 3,
+            "request": "c9642cd8f5095e30feff9762d2799eb90e1d99b0d55c92290ff0a89f416eb880",
+            "decision": "9d3855bc2fb0531139fe5e972a46bece5201a16dec98d371a5373b240e16f6dd",
+            "probe": "ratio",
+            "metrics": [
+              "kwh",
+              "hours"
+            ],
+            "results": [
+              "da7f7a9bc1a008738905"
+            ]
+          },
+          {
+            "turn": 4,
+            "request": "a00f8e5da54cf1cb9d68a3fb674ab57ad8db94c00120d899affbf27fd2ef72b0",
+            "decision": "c73691e85599d8aaf1bceffc32aec16b4023d2ff466c212bf51b8f8b06fa0da9"
+          }
+        ],
+        "scope": "9319a5577666a31189a3aed4bb6634285990ed77a7016dc9b3de893918f7bf85"
+      }
+    },
+    {
+      "domain": "energy",
+      "mode": "permuted",
+      "elapsed_ms": 4.853,
+      "max_bytes": 2639,
+      "requests": 4,
+      "metrics": {
+        "claims": 3,
+        "probes": 3,
+        "reads": 2,
+        "candidates": 2,
+        "contrasts": 2
+      },
+      "result": {
+        "status": "verified",
+        "claims": [
+          {
+            "id": "36816dc24c3d0a24a4dc",
+            "kind": "series",
+            "metrics": [
+              "var_a"
+            ],
+            "unit": "events",
+            "segment": "",
+            "parents": [],
+            "receipts": [
+              "eb43b1e0f3937a85e26a00dc5c55d574571bef71710e6298fd320dbebb03ef32"
+            ],
+            "before": "76",
+            "after": "168",
+            "delta": "92",
+            "direction": "up",
+            "signal": "candidate",
+            "score": "31027/2000"
+          },
+          {
+            "id": "54908deabe94996c3fd2",
+            "kind": "series",
+            "metrics": [
+              "var_b"
+            ],
+            "unit": "exposure",
+            "segment": "",
+            "parents": [],
+            "receipts": [
+              "d4c83ec64809783b35ddfa7ed69e0fab8844de69a54d7a9dbae82ce113005c53"
+            ],
+            "before": "32",
+            "after": "154",
+            "delta": "122",
+            "direction": "up",
+            "signal": "candidate",
+            "score": "2698/125"
+          },
+          {
+            "id": "9f94d379da6a3944db5c",
+            "kind": "ratio",
+            "metrics": [
+              "var_a",
+              "var_b"
+            ],
+            "unit": "events/exposure",
+            "segment": "",
+            "parents": [
+              "36816dc24c3d0a24a4dc",
+              "54908deabe94996c3fd2"
+            ],
+            "receipts": [
+              "eb43b1e0f3937a85e26a00dc5c55d574571bef71710e6298fd320dbebb03ef32",
+              "d4c83ec64809783b35ddfa7ed69e0fab8844de69a54d7a9dbae82ce113005c53"
+            ],
+            "before": "19/8",
+            "after": "12/11",
+            "delta": "-113/88",
+            "direction": "down",
+            "signal": "within_threshold",
+            "score": "-31027/12100"
+          }
+        ],
+        "view": {
+          "periods": [
+            "p0",
+            "p1",
+            "p2",
+            "p3",
+            "p4",
+            "p5",
+            "p6",
+            "p7"
+          ],
+          "layout": "trend",
+          "caution": "只描述已观察到的变化。异常标记不证明原因，短历史或零离散时不评分。",
+          "panels": [
+            {
+              "label": "var_a",
+              "unit": "events",
+              "id": "36816dc24c3d0a24a4dc",
+              "points": [
+                "72",
+                "80",
+                "68",
+                "84",
+                "76",
+                "64",
+                "76",
+                "168"
+              ]
+            },
+            {
+              "label": "var_b",
+              "unit": "exposure",
+              "id": "54908deabe94996c3fd2",
+              "points": [
+                "20",
+                "22",
+                "24",
+                "26",
+                "28",
+                "30",
+                "32",
+                "154"
+              ]
+            },
+            {
+              "label": "var_a/var_b",
+              "unit": "events/exposure",
+              "id": "9f94d379da6a3944db5c",
+              "points": [
+                "18/5",
+                "40/11",
+                "17/6",
+                "42/13",
+                "19/7",
+                "32/15",
+                "19/8",
+                "12/11"
+              ]
+            }
+          ],
+          "contrasts": [
+            {
+              "ids": [
+                "36816dc24c3d0a24a4dc",
+                "9f94d379da6a3944db5c"
+              ],
+              "text": "两项指标变化方向相反，建议分别检查构成和统计口径。"
+            },
+            {
+              "ids": [
+                "54908deabe94996c3fd2",
+                "9f94d379da6a3944db5c"
+              ],
+              "text": "两项指标变化方向相反，建议分别检查构成和统计口径。"
+            }
+          ]
+        },
+        "followup": "denominator",
+        "trace": [
+          {
+            "turn": 1,
+            "request": "7faa3d01abe3ec91d0e6e17594581faec844df7e4a2ffb99f77efcf0812190fc",
+            "decision": "3876d1dbeffa1fdcd37c6b69f57ca65af0176a94e43147a46fd3e76b9ea61a79",
+            "probe": "series",
+            "metrics": [
+              "var_a"
+            ],
+            "receipt": "eb43b1e0f3937a85e26a00dc5c55d574571bef71710e6298fd320dbebb03ef32",
+            "results": [
+              "36816dc24c3d0a24a4dc"
+            ]
+          },
+          {
+            "turn": 2,
+            "request": "939bd6331938c2958e2c5880de2bcc8e12dafeb24f3fed77b72990495bc95524",
+            "decision": "0ee46a13e07742f8957f5bbc184fb590688be51c097148b4fd0b7ae389bb1873",
+            "probe": "series",
+            "metrics": [
+              "var_b"
+            ],
+            "receipt": "d4c83ec64809783b35ddfa7ed69e0fab8844de69a54d7a9dbae82ce113005c53",
+            "results": [
+              "54908deabe94996c3fd2"
+            ]
+          },
+          {
+            "turn": 3,
+            "request": "0ac3d02d7aa8524579667b05bb75a67a5b0246690d0f6a8070c9d5cd0c8caa05",
+            "decision": "78d3a0f2349686aefe54a57558dcad529c80e4a7337c74280e67c4c3a895f224",
+            "probe": "ratio",
+            "metrics": [
+              "var_a",
+              "var_b"
+            ],
+            "results": [
+              "9f94d379da6a3944db5c"
+            ]
+          },
+          {
+            "turn": 4,
+            "request": "2d82dd11b7101e4c2d87536a5d0d5400e77d71d08b71b4fd7baa04e538390d70",
+            "decision": "863f3f386feb417a073b74f9a812a35c1d645d5b568a62a38388264729797fb2"
+          }
+        ],
+        "scope": "ab740a944680a44905f9abbfdaf2e087beadaf3b83a9f2e57f2d121c849a348b"
+      }
+    },
+    {
+      "domain": "energy",
+      "mode": "required",
+      "elapsed_ms": 21.57,
+      "max_bytes": 2636,
+      "requests": 4,
+      "metrics": {
+        "claims": 3,
+        "probes": 3,
+        "reads": 2,
+        "candidates": 2,
+        "contrasts": 2
+      },
+      "result": {
+        "status": "verified",
+        "claims": [
+          {
+            "id": "605b48099915f8715c5f",
+            "kind": "series",
+            "metrics": [
+              "hours"
+            ],
+            "unit": "exposure",
+            "segment": "",
+            "parents": [],
+            "receipts": [
+              "434d3938534faa9c89279aa205b303616509679b8507bf5a74249eeb65ed5ee4"
+            ],
+            "before": "32",
+            "after": "154",
+            "delta": "122",
+            "direction": "up",
+            "signal": "candidate",
+            "score": "2698/125"
+          },
+          {
+            "id": "cb77f1b18c56044d1349",
+            "kind": "series",
+            "metrics": [
+              "kwh"
+            ],
+            "unit": "events",
+            "segment": "",
+            "parents": [],
+            "receipts": [
+              "b1aa8d2747c968e7da46927f402fa27e49965640e75f5d398833b4306f372322"
+            ],
+            "before": "76",
+            "after": "168",
+            "delta": "92",
+            "direction": "up",
+            "signal": "candidate",
+            "score": "31027/2000"
+          },
+          {
+            "id": "da7f7a9bc1a008738905",
+            "kind": "ratio",
+            "metrics": [
+              "kwh",
+              "hours"
+            ],
+            "unit": "events/exposure",
+            "segment": "",
+            "parents": [
+              "cb77f1b18c56044d1349",
+              "605b48099915f8715c5f"
+            ],
+            "receipts": [
+              "b1aa8d2747c968e7da46927f402fa27e49965640e75f5d398833b4306f372322",
+              "434d3938534faa9c89279aa205b303616509679b8507bf5a74249eeb65ed5ee4"
+            ],
+            "before": "19/8",
+            "after": "12/11",
+            "delta": "-113/88",
+            "direction": "down",
+            "signal": "within_threshold",
+            "score": "-31027/12100"
+          }
+        ],
+        "view": {
+          "periods": [
+            "p0",
+            "p1",
+            "p2",
+            "p3",
+            "p4",
+            "p5",
+            "p6",
+            "p7"
+          ],
+          "layout": "trend",
+          "caution": "只描述已观察到的变化。异常标记不证明原因，短历史或零离散时不评分。",
+          "panels": [
+            {
+              "label": "hours",
+              "unit": "exposure",
+              "id": "605b48099915f8715c5f",
+              "points": [
+                "20",
+                "22",
+                "24",
+                "26",
+                "28",
+                "30",
+                "32",
+                "154"
+              ]
+            },
+            {
+              "label": "kwh",
+              "unit": "events",
+              "id": "cb77f1b18c56044d1349",
+              "points": [
+                "72",
+                "80",
+                "68",
+                "84",
+                "76",
+                "64",
+                "76",
+                "168"
+              ]
+            },
+            {
+              "label": "kwh/hours",
+              "unit": "events/exposure",
+              "id": "da7f7a9bc1a008738905",
+              "points": [
+                "18/5",
+                "40/11",
+                "17/6",
+                "42/13",
+                "19/7",
+                "32/15",
+                "19/8",
+                "12/11"
+              ]
+            }
+          ],
+          "contrasts": [
+            {
+              "ids": [
+                "605b48099915f8715c5f",
+                "da7f7a9bc1a008738905"
+              ],
+              "text": "两项指标变化方向相反，建议分别检查构成和统计口径。"
+            },
+            {
+              "ids": [
+                "cb77f1b18c56044d1349",
+                "da7f7a9bc1a008738905"
+              ],
+              "text": "两项指标变化方向相反，建议分别检查构成和统计口径。"
+            }
+          ]
+        },
+        "followup": "denominator",
+        "trace": [
+          {
+            "turn": 1,
+            "request": "4d075b11d188ce33b73fb2e938077ff19d415774182b4f5de963e1fb43b7bbf0",
+            "decision": "6495db13849f62d4fd8ff22344880f108fdea0171395b24a44b50f03dc86808f",
+            "probe": "series",
+            "metrics": [
+              "hours"
+            ],
+            "receipt": "434d3938534faa9c89279aa205b303616509679b8507bf5a74249eeb65ed5ee4",
+            "results": [
+              "605b48099915f8715c5f"
+            ]
+          },
+          {
+            "turn": 2,
+            "request": "7ba3722326a4f016f867b9a98a79170235684daa531cf62cc9ea3c99bd0a1f45",
+            "decision": "9d097dbc0731adf10dde2b588676ebbea18a667d533d3fd6e7e9646f5977c19e",
+            "probe": "series",
+            "metrics": [
+              "kwh"
+            ],
+            "receipt": "b1aa8d2747c968e7da46927f402fa27e49965640e75f5d398833b4306f372322",
+            "results": [
+              "cb77f1b18c56044d1349"
+            ]
+          },
+          {
+            "turn": 3,
+            "request": "84dab01da37bd09d80aa1b0ccb43b0dd667bf9186fab33a8eac29120fe4188d3",
+            "decision": "9d3855bc2fb0531139fe5e972a46bece5201a16dec98d371a5373b240e16f6dd",
+            "probe": "ratio",
+            "metrics": [
+              "kwh",
+              "hours"
+            ],
+            "results": [
+              "da7f7a9bc1a008738905"
+            ]
+          },
+          {
+            "turn": 4,
+            "request": "95b8cb3f4396a53f803033f7edeacff3539d91e852a37793d7866ccac20099a1",
+            "decision": "82b0086332aa90f6354e1d72b91d0bef5c6c59eff29a3867c362e134b29318ea"
+          }
+        ],
+        "scope": "9319a5577666a31189a3aed4bb6634285990ed77a7016dc9b3de893918f7bf85"
+      }
+    },
+    {
+      "domain": "research",
+      "mode": "baseline",
+      "elapsed_ms": 1.764,
+      "max_bytes": 1765,
+      "requests": 2,
+      "metrics": {
+        "claims": 1,
+        "probes": 1,
+        "reads": 1,
+        "candidates": 1,
+        "contrasts": 0
+      },
+      "result": {
+        "status": "verified",
+        "claims": [
+          {
+            "id": "3a6f29855aae54cb9f79",
+            "kind": "series",
+            "metrics": [
+              "papers"
+            ],
+            "unit": "events",
+            "segment": "",
+            "parents": [],
+            "receipts": [
+              "bd1458488f8e1662a22a16238fd61021fffd2d4400e9db22cccc28a6c07e42ce"
+            ],
+            "before": "95",
+            "after": "40",
+            "delta": "-55",
+            "direction": "down",
+            "signal": "candidate",
+            "score": "-14839/2000"
+          }
+        ],
+        "view": {
+          "periods": [
+            "p6",
+            "p7"
+          ],
+          "layout": "brief",
+          "caution": "只描述已观察到的变化。异常标记不证明原因，短历史或零离散时不评分。",
+          "summary": "papers 从 95 到 40 events，下降。末期值偏离历史中位数，建议复核。",
+          "contrasts": []
+        },
+        "followup": "none",
+        "trace": [
+          {
+            "turn": 1,
+            "request": "dd56b5729baa14fe484034c429541e98b144692d5afb6e6a4008264bf05ddf11",
+            "decision": "12b7ab166a40c49ded599a53e29c1c3c7461605a0275b224243017d9be9bb2c6",
+            "probe": "series",
+            "metrics": [
+              "papers"
+            ],
+            "receipt": "bd1458488f8e1662a22a16238fd61021fffd2d4400e9db22cccc28a6c07e42ce",
+            "results": [
+              "3a6f29855aae54cb9f79"
+            ]
+          },
+          {
+            "turn": 2,
+            "request": "798388204e841eabac98c8a8c9d4af08cc7134871d82c33ee35e27f93737f918",
+            "decision": "5962eba7da6a70028d763cd13ee95dd858b9985afee033dbd669a2ffa408e3ac"
+          }
+        ],
+        "scope": "0c6a4f8d6712b4fe97f64dda36350346568fdd2f385135e94eb1c7a72b612fc7"
+      }
+    },
+    {
+      "domain": "research",
+      "mode": "localize",
+      "elapsed_ms": 3.22,
+      "max_bytes": 2493,
+      "requests": 3,
+      "metrics": {
+        "claims": 2,
+        "probes": 2,
+        "reads": 2,
+        "candidates": 2,
+        "contrasts": 0
+      },
+      "result": {
+        "status": "verified",
+        "claims": [
+          {
+            "id": "3a6f29855aae54cb9f79",
+            "kind": "series",
+            "metrics": [
+              "papers"
+            ],
+            "unit": "events",
+            "segment": "",
+            "parents": [],
+            "receipts": [
+              "bd1458488f8e1662a22a16238fd61021fffd2d4400e9db22cccc28a6c07e42ce"
+            ],
+            "before": "95",
+            "after": "40",
+            "delta": "-55",
+            "direction": "down",
+            "signal": "candidate",
+            "score": "-14839/2000"
+          },
+          {
+            "id": "cec0cdeeb30fd1ae8a24",
+            "kind": "split",
+            "metrics": [
+              "papers"
+            ],
+            "unit": "events",
+            "segment": "A",
+            "parents": [],
+            "receipts": [
+              "e8bb54da14378fc771b885a48d77da28692ec0b77b2f9e84be39ead3301ce2cd"
+            ],
+            "before": "60",
+            "after": "5",
+            "delta": "-55",
+            "direction": "down",
+            "signal": "candidate",
+            "score": "-14839/2000"
+          }
+        ],
+        "view": {
+          "periods": [
+            "p6",
+            "p7"
+          ],
+          "layout": "table",
+          "caution": "只描述已观察到的变化。异常标记不证明原因，短历史或零离散时不评分。",
+          "rows": [
+            {
+              "id": "3a6f29855aae54cb9f79",
+              "label": "papers",
+              "text": "papers 从 95 到 40 events，下降。末期值偏离历史中位数，建议复核。",
+              "unit": "events",
+              "before": "95",
+              "after": "40",
+              "delta": "-55"
+            },
+            {
+              "id": "cec0cdeeb30fd1ae8a24",
+              "label": "papers [A]",
+              "text": "papers [A] 从 60 到 5 events，下降。末期值偏离历史中位数，建议复核。",
+              "unit": "events",
+              "before": "60",
+              "after": "5",
+              "delta": "-55"
+            }
+          ],
+          "contrasts": []
+        },
+        "followup": "history",
+        "trace": [
+          {
+            "turn": 1,
+            "request": "dd56b5729baa14fe484034c429541e98b144692d5afb6e6a4008264bf05ddf11",
+            "decision": "12b7ab166a40c49ded599a53e29c1c3c7461605a0275b224243017d9be9bb2c6",
+            "probe": "series",
+            "metrics": [
+              "papers"
+            ],
+            "receipt": "bd1458488f8e1662a22a16238fd61021fffd2d4400e9db22cccc28a6c07e42ce",
+            "results": [
+              "3a6f29855aae54cb9f79"
+            ]
+          },
+          {
+            "turn": 2,
+            "request": "798388204e841eabac98c8a8c9d4af08cc7134871d82c33ee35e27f93737f918",
+            "decision": "9ed3414c4877e5a0c64d482e7988b0f12d2ab5cfc7e862e82fbef89e3c89a151",
+            "probe": "split",
+            "metrics": [
+              "papers"
+            ],
+            "receipt": "e8bb54da14378fc771b885a48d77da28692ec0b77b2f9e84be39ead3301ce2cd",
+            "results": [
+              "cec0cdeeb30fd1ae8a24",
+              "9967b63ade777df1392d"
+            ]
+          },
+          {
+            "turn": 3,
+            "request": "da808407a2fb56e38f446fc3ab9ae1d202fb5670dfeaed94f2c0cab854441c09",
+            "decision": "49917637c1e467cb910417bc9643bf22de2132ffc221cdeaab5adc7f877cf0a4"
+          }
+        ],
+        "scope": "0c6a4f8d6712b4fe97f64dda36350346568fdd2f385135e94eb1c7a72b612fc7"
+      }
+    },
+    {
+      "domain": "research",
+      "mode": "normalize",
+      "elapsed_ms": 22.465,
+      "max_bytes": 2668,
+      "requests": 4,
+      "metrics": {
+        "claims": 3,
+        "probes": 3,
+        "reads": 2,
+        "candidates": 1,
+        "contrasts": 2
+      },
+      "result": {
+        "status": "verified",
+        "claims": [
+          {
+            "id": "3a6f29855aae54cb9f79",
+            "kind": "series",
+            "metrics": [
+              "papers"
+            ],
+            "unit": "events",
+            "segment": "",
+            "parents": [],
+            "receipts": [
+              "bd1458488f8e1662a22a16238fd61021fffd2d4400e9db22cccc28a6c07e42ce"
+            ],
+            "before": "95",
+            "after": "40",
+            "delta": "-55",
+            "direction": "down",
+            "signal": "candidate",
+            "score": "-14839/2000"
+          },
+          {
+            "id": "fd54de1ebd079c43739e",
+            "kind": "series",
+            "metrics": [
+              "projects"
+            ],
+            "unit": "exposure",
+            "segment": "",
+            "parents": [],
+            "receipts": [
+              "43b2d13d14d922f90f59113480e37a5315411f609994fdc2e2351424527593fb"
+            ],
+            "before": "32",
+            "after": "34",
+            "delta": "2",
+            "direction": "up",
+            "signal": "within_threshold",
+            "score": "1349/1000"
+          },
+          {
+            "id": "f2bc497c8976f45b1836",
+            "kind": "ratio",
+            "metrics": [
+              "papers",
+              "projects"
+            ],
+            "unit": "events/exposure",
+            "segment": "",
+            "parents": [
+              "3a6f29855aae54cb9f79",
+              "fd54de1ebd079c43739e"
+            ],
+            "receipts": [
+              "bd1458488f8e1662a22a16238fd61021fffd2d4400e9db22cccc28a6c07e42ce",
+              "43b2d13d14d922f90f59113480e37a5315411f609994fdc2e2351424527593fb"
+            ],
+            "before": "95/32",
+            "after": "20/17",
+            "delta": "-975/544",
+            "direction": "down",
+            "signal": "within_threshold",
+            "score": "-260357/93500"
+          }
+        ],
+        "view": {
+          "periods": [
+            "p0",
+            "p1",
+            "p2",
+            "p3",
+            "p4",
+            "p5",
+            "p6",
+            "p7"
+          ],
+          "layout": "trend",
+          "caution": "只描述已观察到的变化。异常标记不证明原因，短历史或零离散时不评分。",
+          "panels": [
+            {
+              "label": "papers",
+              "unit": "events",
+              "id": "3a6f29855aae54cb9f79",
+              "points": [
+                "90",
+                "100",
+                "85",
+                "105",
+                "95",
+                "80",
+                "95",
+                "40"
+              ]
+            },
+            {
+              "label": "projects",
+              "unit": "exposure",
+              "id": "fd54de1ebd079c43739e",
+              "points": [
+                "20",
+                "22",
+                "24",
+                "26",
+                "28",
+                "30",
+                "32",
+                "34"
+              ]
+            },
+            {
+              "label": "papers/projects",
+              "unit": "events/exposure",
+              "id": "f2bc497c8976f45b1836",
+              "points": [
+                "9/2",
+                "50/11",
+                "85/24",
+                "105/26",
+                "95/28",
+                "8/3",
+                "95/32",
+                "20/17"
+              ]
+            }
+          ],
+          "contrasts": [
+            {
+              "ids": [
+                "3a6f29855aae54cb9f79",
+                "fd54de1ebd079c43739e"
+              ],
+              "text": "两项指标变化方向相反，建议分别检查构成和统计口径。"
+            },
+            {
+              "ids": [
+                "fd54de1ebd079c43739e",
+                "f2bc497c8976f45b1836"
+              ],
+              "text": "两项指标变化方向相反，建议分别检查构成和统计口径。"
+            }
+          ]
+        },
+        "followup": "denominator",
+        "trace": [
+          {
+            "turn": 1,
+            "request": "dd56b5729baa14fe484034c429541e98b144692d5afb6e6a4008264bf05ddf11",
+            "decision": "12b7ab166a40c49ded599a53e29c1c3c7461605a0275b224243017d9be9bb2c6",
+            "probe": "series",
+            "metrics": [
+              "papers"
+            ],
+            "receipt": "bd1458488f8e1662a22a16238fd61021fffd2d4400e9db22cccc28a6c07e42ce",
+            "results": [
+              "3a6f29855aae54cb9f79"
+            ]
+          },
+          {
+            "turn": 2,
+            "request": "798388204e841eabac98c8a8c9d4af08cc7134871d82c33ee35e27f93737f918",
+            "decision": "5e5b0f112fe9d7ee13c7d406296cb5910913010e0828b7720b796945b2c1c5f3",
+            "probe": "series",
+            "metrics": [
+              "projects"
+            ],
+            "receipt": "43b2d13d14d922f90f59113480e37a5315411f609994fdc2e2351424527593fb",
+            "results": [
+              "fd54de1ebd079c43739e"
+            ]
+          },
+          {
+            "turn": 3,
+            "request": "7c56826cff60b450b2fb1a0b3055df56c4ce7896cd538bed955bdcfbd6bd2618",
+            "decision": "0ab9d9a08c5bd07f65256b44fcf04b59062692ab1f02a2aa37ed5bb6ab7b2795",
+            "probe": "ratio",
+            "metrics": [
+              "papers",
+              "projects"
+            ],
+            "results": [
+              "f2bc497c8976f45b1836"
+            ]
+          },
+          {
+            "turn": 4,
+            "request": "a282bead73a35f5d1d95c26c88dfec71aaaff8e809aa7fa055c5316a3caa10aa",
+            "decision": "729bb2d550206e66786479dc22351ef0ed6699698909135b9979bf89d420ef55"
+          }
+        ],
+        "scope": "0c6a4f8d6712b4fe97f64dda36350346568fdd2f385135e94eb1c7a72b612fc7"
+      }
+    },
+    {
+      "domain": "research",
+      "mode": "permuted",
+      "elapsed_ms": 16.083,
+      "max_bytes": 2652,
+      "requests": 4,
+      "metrics": {
+        "claims": 3,
+        "probes": 3,
+        "reads": 2,
+        "candidates": 1,
+        "contrasts": 2
+      },
+      "result": {
+        "status": "verified",
+        "claims": [
+          {
+            "id": "db0b414f29aba00c9bd7",
+            "kind": "series",
+            "metrics": [
+              "var_a"
+            ],
+            "unit": "events",
+            "segment": "",
+            "parents": [],
+            "receipts": [
+              "b4d5f6bba93d18544cba702165a563f712ab7cfaf7eb6157f374622a7d0ff260"
+            ],
+            "before": "95",
+            "after": "40",
+            "delta": "-55",
+            "direction": "down",
+            "signal": "candidate",
+            "score": "-14839/2000"
+          },
+          {
+            "id": "3ce06bc91b5ff09e3156",
+            "kind": "series",
+            "metrics": [
+              "var_b"
+            ],
+            "unit": "exposure",
+            "segment": "",
+            "parents": [],
+            "receipts": [
+              "0c09a4f569f9738afe81256b8eaeb42aac91bd151c48386dfb9cb450b22d7903"
+            ],
+            "before": "32",
+            "after": "34",
+            "delta": "2",
+            "direction": "up",
+            "signal": "within_threshold",
+            "score": "1349/1000"
+          },
+          {
+            "id": "aa7ab9d1234e573fc7bf",
+            "kind": "ratio",
+            "metrics": [
+              "var_a",
+              "var_b"
+            ],
+            "unit": "events/exposure",
+            "segment": "",
+            "parents": [
+              "db0b414f29aba00c9bd7",
+              "3ce06bc91b5ff09e3156"
+            ],
+            "receipts": [
+              "b4d5f6bba93d18544cba702165a563f712ab7cfaf7eb6157f374622a7d0ff260",
+              "0c09a4f569f9738afe81256b8eaeb42aac91bd151c48386dfb9cb450b22d7903"
+            ],
+            "before": "95/32",
+            "after": "20/17",
+            "delta": "-975/544",
+            "direction": "down",
+            "signal": "within_threshold",
+            "score": "-260357/93500"
+          }
+        ],
+        "view": {
+          "periods": [
+            "p0",
+            "p1",
+            "p2",
+            "p3",
+            "p4",
+            "p5",
+            "p6",
+            "p7"
+          ],
+          "layout": "trend",
+          "caution": "只描述已观察到的变化。异常标记不证明原因，短历史或零离散时不评分。",
+          "panels": [
+            {
+              "label": "var_a",
+              "unit": "events",
+              "id": "db0b414f29aba00c9bd7",
+              "points": [
+                "90",
+                "100",
+                "85",
+                "105",
+                "95",
+                "80",
+                "95",
+                "40"
+              ]
+            },
+            {
+              "label": "var_b",
+              "unit": "exposure",
+              "id": "3ce06bc91b5ff09e3156",
+              "points": [
+                "20",
+                "22",
+                "24",
+                "26",
+                "28",
+                "30",
+                "32",
+                "34"
+              ]
+            },
+            {
+              "label": "var_a/var_b",
+              "unit": "events/exposure",
+              "id": "aa7ab9d1234e573fc7bf",
+              "points": [
+                "9/2",
+                "50/11",
+                "85/24",
+                "105/26",
+                "95/28",
+                "8/3",
+                "95/32",
+                "20/17"
+              ]
+            }
+          ],
+          "contrasts": [
+            {
+              "ids": [
+                "db0b414f29aba00c9bd7",
+                "3ce06bc91b5ff09e3156"
+              ],
+              "text": "两项指标变化方向相反，建议分别检查构成和统计口径。"
+            },
+            {
+              "ids": [
+                "3ce06bc91b5ff09e3156",
+                "aa7ab9d1234e573fc7bf"
+              ],
+              "text": "两项指标变化方向相反，建议分别检查构成和统计口径。"
+            }
+          ]
+        },
+        "followup": "denominator",
+        "trace": [
+          {
+            "turn": 1,
+            "request": "2c0ad516498f0a1fe578a2d6f80e3d2dda87d73c1c2ec9959ec10022f1301cb5",
+            "decision": "3876d1dbeffa1fdcd37c6b69f57ca65af0176a94e43147a46fd3e76b9ea61a79",
+            "probe": "series",
+            "metrics": [
+              "var_a"
+            ],
+            "receipt": "b4d5f6bba93d18544cba702165a563f712ab7cfaf7eb6157f374622a7d0ff260",
+            "results": [
+              "db0b414f29aba00c9bd7"
+            ]
+          },
+          {
+            "turn": 2,
+            "request": "0129cd6d6afd1a6e6d9247be750707c1f7f2183ea052535717f255c720922f87",
+            "decision": "0ee46a13e07742f8957f5bbc184fb590688be51c097148b4fd0b7ae389bb1873",
+            "probe": "series",
+            "metrics": [
+              "var_b"
+            ],
+            "receipt": "0c09a4f569f9738afe81256b8eaeb42aac91bd151c48386dfb9cb450b22d7903",
+            "results": [
+              "3ce06bc91b5ff09e3156"
+            ]
+          },
+          {
+            "turn": 3,
+            "request": "9b5bf0e029db79324149092b1733bd485fe016b9d3b36e3bb033c2650db62f68",
+            "decision": "78d3a0f2349686aefe54a57558dcad529c80e4a7337c74280e67c4c3a895f224",
+            "probe": "ratio",
+            "metrics": [
+              "var_a",
+              "var_b"
+            ],
+            "results": [
+              "aa7ab9d1234e573fc7bf"
+            ]
+          },
+          {
+            "turn": 4,
+            "request": "5f541db74449b1183cda61962961bd421a75ba8a558505be3ae253978af3bc5a",
+            "decision": "9d3794ea6aed6fae553959c82276a91e5c90e374934804ac840f301d9c42928f"
+          }
+        ],
+        "scope": "480da3eafeed86bbed8beb7d790b232b04371f0b411afa70de90be70f7d73d23"
+      }
+    },
+    {
+      "domain": "research",
+      "mode": "required",
+      "elapsed_ms": 7.534,
+      "max_bytes": 2676,
+      "requests": 4,
+      "metrics": {
+        "claims": 3,
+        "probes": 3,
+        "reads": 2,
+        "candidates": 1,
+        "contrasts": 2
+      },
+      "result": {
+        "status": "verified",
+        "claims": [
+          {
+            "id": "fd54de1ebd079c43739e",
+            "kind": "series",
+            "metrics": [
+              "projects"
+            ],
+            "unit": "exposure",
+            "segment": "",
+            "parents": [],
+            "receipts": [
+              "43b2d13d14d922f90f59113480e37a5315411f609994fdc2e2351424527593fb"
+            ],
+            "before": "32",
+            "after": "34",
+            "delta": "2",
+            "direction": "up",
+            "signal": "within_threshold",
+            "score": "1349/1000"
+          },
+          {
+            "id": "3a6f29855aae54cb9f79",
+            "kind": "series",
+            "metrics": [
+              "papers"
+            ],
+            "unit": "events",
+            "segment": "",
+            "parents": [],
+            "receipts": [
+              "bd1458488f8e1662a22a16238fd61021fffd2d4400e9db22cccc28a6c07e42ce"
+            ],
+            "before": "95",
+            "after": "40",
+            "delta": "-55",
+            "direction": "down",
+            "signal": "candidate",
+            "score": "-14839/2000"
+          },
+          {
+            "id": "f2bc497c8976f45b1836",
+            "kind": "ratio",
+            "metrics": [
+              "papers",
+              "projects"
+            ],
+            "unit": "events/exposure",
+            "segment": "",
+            "parents": [
+              "3a6f29855aae54cb9f79",
+              "fd54de1ebd079c43739e"
+            ],
+            "receipts": [
+              "bd1458488f8e1662a22a16238fd61021fffd2d4400e9db22cccc28a6c07e42ce",
+              "43b2d13d14d922f90f59113480e37a5315411f609994fdc2e2351424527593fb"
+            ],
+            "before": "95/32",
+            "after": "20/17",
+            "delta": "-975/544",
+            "direction": "down",
+            "signal": "within_threshold",
+            "score": "-260357/93500"
+          }
+        ],
+        "view": {
+          "periods": [
+            "p0",
+            "p1",
+            "p2",
+            "p3",
+            "p4",
+            "p5",
+            "p6",
+            "p7"
+          ],
+          "layout": "trend",
+          "caution": "只描述已观察到的变化。异常标记不证明原因，短历史或零离散时不评分。",
+          "panels": [
+            {
+              "label": "projects",
+              "unit": "exposure",
+              "id": "fd54de1ebd079c43739e",
+              "points": [
+                "20",
+                "22",
+                "24",
+                "26",
+                "28",
+                "30",
+                "32",
+                "34"
+              ]
+            },
+            {
+              "label": "papers",
+              "unit": "events",
+              "id": "3a6f29855aae54cb9f79",
+              "points": [
+                "90",
+                "100",
+                "85",
+                "105",
+                "95",
+                "80",
+                "95",
+                "40"
+              ]
+            },
+            {
+              "label": "papers/projects",
+              "unit": "events/exposure",
+              "id": "f2bc497c8976f45b1836",
+              "points": [
+                "9/2",
+                "50/11",
+                "85/24",
+                "105/26",
+                "95/28",
+                "8/3",
+                "95/32",
+                "20/17"
+              ]
+            }
+          ],
+          "contrasts": [
+            {
+              "ids": [
+                "fd54de1ebd079c43739e",
+                "3a6f29855aae54cb9f79"
+              ],
+              "text": "两项指标变化方向相反，建议分别检查构成和统计口径。"
+            },
+            {
+              "ids": [
+                "fd54de1ebd079c43739e",
+                "f2bc497c8976f45b1836"
+              ],
+              "text": "两项指标变化方向相反，建议分别检查构成和统计口径。"
+            }
+          ]
+        },
+        "followup": "denominator",
+        "trace": [
+          {
+            "turn": 1,
+            "request": "83fd69317eb934eb25bf3385cdbd7205a358b107a8a68be32b7512d9f6268f31",
+            "decision": "5e5b0f112fe9d7ee13c7d406296cb5910913010e0828b7720b796945b2c1c5f3",
+            "probe": "series",
+            "metrics": [
+              "projects"
+            ],
+            "receipt": "43b2d13d14d922f90f59113480e37a5315411f609994fdc2e2351424527593fb",
+            "results": [
+              "fd54de1ebd079c43739e"
+            ]
+          },
+          {
+            "turn": 2,
+            "request": "f5c57f6019f207fce28727e9a7c19924948b813793ac29dc0fdf9642db32c6c5",
+            "decision": "12b7ab166a40c49ded599a53e29c1c3c7461605a0275b224243017d9be9bb2c6",
+            "probe": "series",
+            "metrics": [
+              "papers"
+            ],
+            "receipt": "bd1458488f8e1662a22a16238fd61021fffd2d4400e9db22cccc28a6c07e42ce",
+            "results": [
+              "3a6f29855aae54cb9f79"
+            ]
+          },
+          {
+            "turn": 3,
+            "request": "6d05f226c933733f423bf51ff53291f9e2ed71c68b80e23a9dc5fa7bf1f0196c",
+            "decision": "0ab9d9a08c5bd07f65256b44fcf04b59062692ab1f02a2aa37ed5bb6ab7b2795",
+            "probe": "ratio",
+            "metrics": [
+              "papers",
+              "projects"
+            ],
+            "results": [
+              "f2bc497c8976f45b1836"
+            ]
+          },
+          {
+            "turn": 4,
+            "request": "beb9a5c9b5640622dc194e8f96f222d8e3b7db742c22114eb9137cf148016ff3",
+            "decision": "993e09c8649011634dc20fe2e36f805cb30e9ee4fea0825b8ddc59bf4659baf1"
+          }
+        ],
+        "scope": "0c6a4f8d6712b4fe97f64dda36350346568fdd2f385135e94eb1c7a72b612fc7"
+      }
+    },
+    {
+      "domain": "platform",
+      "mode": "baseline",
+      "elapsed_ms": 4.327,
+      "max_bytes": 1769,
+      "requests": 2,
+      "metrics": {
+        "claims": 1,
+        "probes": 1,
+        "reads": 1,
+        "candidates": 0,
+        "contrasts": 0
+      },
+      "result": {
+        "status": "verified",
+        "claims": [
+          {
+            "id": "fbeaa981c588611c7eb0",
+            "kind": "series",
+            "metrics": [
+              "errors"
+            ],
+            "unit": "events",
+            "segment": "",
+            "parents": [],
+            "receipts": [
+              "d5ddb84bec631f2de0e4d3e3d77b7ae9b7d9347c4727d94289add9d6979d7f88"
+            ],
+            "before": "114",
+            "after": "132",
+            "delta": "18",
+            "direction": "up",
+            "signal": "within_threshold",
+            "score": "4047/2000"
+          }
+        ],
+        "view": {
+          "periods": [
+            "p6",
+            "p7"
+          ],
+          "layout": "brief",
+          "caution": "只描述已观察到的变化。异常标记不证明原因，短历史或零离散时不评分。",
+          "summary": "errors 从 114 到 132 events，上升。",
+          "contrasts": []
+        },
+        "followup": "none",
+        "trace": [
+          {
+            "turn": 1,
+            "request": "69f42ff779305887ded8e789bf35b51cee7883798bd49de84cc55d045412f8a6",
+            "decision": "a8e10453bb8775ea340d79cfffb04b37fa0ad703cbdf054f6c74ae2a0815974d",
+            "probe": "series",
+            "metrics": [
+              "errors"
+            ],
+            "receipt": "d5ddb84bec631f2de0e4d3e3d77b7ae9b7d9347c4727d94289add9d6979d7f88",
+            "results": [
+              "fbeaa981c588611c7eb0"
+            ]
+          },
+          {
+            "turn": 2,
+            "request": "927d31054709e629fecc09d34e4de36923d358523a31d5729df9c06b226f5976",
+            "decision": "f00c0ba14dea11f79908d15f40a8ddf13a016adaad00604911ad56c80934cef9"
+          }
+        ],
+        "scope": "43e664a1773f4fded1d513b7a38d798b565c5fe6a41ce46dc05197c4b9066dbc"
+      }
+    },
+    {
+      "domain": "platform",
+      "mode": "localize",
+      "elapsed_ms": 12.051,
+      "max_bytes": 2137,
+      "requests": 3,
+      "metrics": {
+        "claims": 2,
+        "probes": 2,
+        "reads": 2,
+        "candidates": 1,
+        "contrasts": 0
+      },
+      "result": {
+        "status": "verified",
+        "claims": [
+          {
+            "id": "fbeaa981c588611c7eb0",
+            "kind": "series",
+            "metrics": [
+              "errors"
+            ],
+            "unit": "events",
+            "segment": "",
+            "parents": [],
+            "receipts": [
+              "d5ddb84bec631f2de0e4d3e3d77b7ae9b7d9347c4727d94289add9d6979d7f88"
+            ],
+            "before": "114",
+            "after": "132",
+            "delta": "18",
+            "direction": "up",
+            "signal": "within_threshold",
+            "score": "4047/2000"
+          },
+          {
+            "id": "3144ebae19816badaa60",
+            "kind": "series",
+            "metrics": [
+              "requests"
+            ],
+            "unit": "exposure",
+            "segment": "",
+            "parents": [],
+            "receipts": [
+              "88fffa9de49b0abb7fd2d3c219bd3f1db84031360c2ac3ad680acc29b874bf2d"
+            ],
+            "before": "32",
+            "after": "154",
+            "delta": "122",
+            "direction": "up",
+            "signal": "candidate",
+            "score": "2698/125"
+          }
+        ],
+        "view": {
+          "periods": [
+            "p6",
+            "p7"
+          ],
+          "layout": "table",
+          "caution": "只描述已观察到的变化。异常标记不证明原因，短历史或零离散时不评分。",
+          "rows": [
+            {
+              "id": "fbeaa981c588611c7eb0",
+              "label": "errors",
+              "text": "errors 从 114 到 132 events，上升。",
+              "unit": "events",
+              "before": "114",
+              "after": "132",
+              "delta": "18"
+            },
+            {
+              "id": "3144ebae19816badaa60",
+              "label": "requests",
+              "text": "requests 从 32 到 154 exposure，上升。末期值偏离历史中位数，建议复核。",
+              "unit": "exposure",
+              "before": "32",
+              "after": "154",
+              "delta": "122"
+            }
+          ],
+          "contrasts": []
+        },
+        "followup": "segment",
+        "trace": [
+          {
+            "turn": 1,
+            "request": "69f42ff779305887ded8e789bf35b51cee7883798bd49de84cc55d045412f8a6",
+            "decision": "a8e10453bb8775ea340d79cfffb04b37fa0ad703cbdf054f6c74ae2a0815974d",
+            "probe": "series",
+            "metrics": [
+              "errors"
+            ],
+            "receipt": "d5ddb84bec631f2de0e4d3e3d77b7ae9b7d9347c4727d94289add9d6979d7f88",
+            "results": [
+              "fbeaa981c588611c7eb0"
+            ]
+          },
+          {
+            "turn": 2,
+            "request": "927d31054709e629fecc09d34e4de36923d358523a31d5729df9c06b226f5976",
+            "decision": "15c2c3edd3498fd77feea2d2b040711e009cfb28e4a3cf6fabd1ce31d5395612",
+            "probe": "series",
+            "metrics": [
+              "requests"
+            ],
+            "receipt": "88fffa9de49b0abb7fd2d3c219bd3f1db84031360c2ac3ad680acc29b874bf2d",
+            "results": [
+              "3144ebae19816badaa60"
+            ]
+          },
+          {
+            "turn": 3,
+            "request": "00689c4d4970f4b61e3f9d8aef87067bf34636fb23ab1ac1697167c16a5c1f54",
+            "decision": "61e69102e6fa24dce0d5b495b86f444f99e40de50ef7e54ec76a61629493cbde"
+          }
+        ],
+        "scope": "43e664a1773f4fded1d513b7a38d798b565c5fe6a41ce46dc05197c4b9066dbc"
+      }
+    },
+    {
+      "domain": "platform",
+      "mode": "normalize",
+      "elapsed_ms": 10.116,
+      "max_bytes": 2663,
+      "requests": 4,
+      "metrics": {
+        "claims": 3,
+        "probes": 3,
+        "reads": 2,
+        "candidates": 1,
+        "contrasts": 2
+      },
+      "result": {
+        "status": "verified",
+        "claims": [
+          {
+            "id": "fbeaa981c588611c7eb0",
+            "kind": "series",
+            "metrics": [
+              "errors"
+            ],
+            "unit": "events",
+            "segment": "",
+            "parents": [],
+            "receipts": [
+              "d5ddb84bec631f2de0e4d3e3d77b7ae9b7d9347c4727d94289add9d6979d7f88"
+            ],
+            "before": "114",
+            "after": "132",
+            "delta": "18",
+            "direction": "up",
+            "signal": "within_threshold",
+            "score": "4047/2000"
+          },
+          {
+            "id": "3144ebae19816badaa60",
+            "kind": "series",
+            "metrics": [
+              "requests"
+            ],
+            "unit": "exposure",
+            "segment": "",
+            "parents": [],
+            "receipts": [
+              "88fffa9de49b0abb7fd2d3c219bd3f1db84031360c2ac3ad680acc29b874bf2d"
+            ],
+            "before": "32",
+            "after": "154",
+            "delta": "122",
+            "direction": "up",
+            "signal": "candidate",
+            "score": "2698/125"
+          },
+          {
+            "id": "8c15c3a98d1b9bd1d1f9",
+            "kind": "ratio",
+            "metrics": [
+              "errors",
+              "requests"
+            ],
+            "unit": "events/exposure",
+            "segment": "",
+            "parents": [
+              "fbeaa981c588611c7eb0",
+              "3144ebae19816badaa60"
+            ],
+            "receipts": [
+              "d5ddb84bec631f2de0e4d3e3d77b7ae9b7d9347c4727d94289add9d6979d7f88",
+              "88fffa9de49b0abb7fd2d3c219bd3f1db84031360c2ac3ad680acc29b874bf2d"
+            ],
+            "before": "57/16",
+            "after": "6/7",
+            "delta": "-303/112",
+            "direction": "down",
+            "signal": "within_threshold",
+            "score": "-25631/7700"
+          }
+        ],
+        "view": {
+          "periods": [
+            "p0",
+            "p1",
+            "p2",
+            "p3",
+            "p4",
+            "p5",
+            "p6",
+            "p7"
+          ],
+          "layout": "trend",
+          "caution": "只描述已观察到的变化。异常标记不证明原因，短历史或零离散时不评分。",
+          "panels": [
+            {
+              "label": "errors",
+              "unit": "events",
+              "id": "fbeaa981c588611c7eb0",
+              "points": [
+                "108",
+                "120",
+                "102",
+                "126",
+                "114",
+                "96",
+                "114",
+                "132"
+              ]
+            },
+            {
+              "label": "requests",
+              "unit": "exposure",
+              "id": "3144ebae19816badaa60",
+              "points": [
+                "20",
+                "22",
+                "24",
+                "26",
+                "28",
+                "30",
+                "32",
+                "154"
+              ]
+            },
+            {
+              "label": "errors/requests",
+              "unit": "events/exposure",
+              "id": "8c15c3a98d1b9bd1d1f9",
+              "points": [
+                "27/5",
+                "60/11",
+                "17/4",
+                "63/13",
+                "57/14",
+                "16/5",
+                "57/16",
+                "6/7"
+              ]
+            }
+          ],
+          "contrasts": [
+            {
+              "ids": [
+                "fbeaa981c588611c7eb0",
+                "8c15c3a98d1b9bd1d1f9"
+              ],
+              "text": "两项指标变化方向相反，建议分别检查构成和统计口径。"
+            },
+            {
+              "ids": [
+                "3144ebae19816badaa60",
+                "8c15c3a98d1b9bd1d1f9"
+              ],
+              "text": "两项指标变化方向相反，建议分别检查构成和统计口径。"
+            }
+          ]
+        },
+        "followup": "denominator",
+        "trace": [
+          {
+            "turn": 1,
+            "request": "69f42ff779305887ded8e789bf35b51cee7883798bd49de84cc55d045412f8a6",
+            "decision": "a8e10453bb8775ea340d79cfffb04b37fa0ad703cbdf054f6c74ae2a0815974d",
+            "probe": "series",
+            "metrics": [
+              "errors"
+            ],
+            "receipt": "d5ddb84bec631f2de0e4d3e3d77b7ae9b7d9347c4727d94289add9d6979d7f88",
+            "results": [
+              "fbeaa981c588611c7eb0"
+            ]
+          },
+          {
+            "turn": 2,
+            "request": "927d31054709e629fecc09d34e4de36923d358523a31d5729df9c06b226f5976",
+            "decision": "15c2c3edd3498fd77feea2d2b040711e009cfb28e4a3cf6fabd1ce31d5395612",
+            "probe": "series",
+            "metrics": [
+              "requests"
+            ],
+            "receipt": "88fffa9de49b0abb7fd2d3c219bd3f1db84031360c2ac3ad680acc29b874bf2d",
+            "results": [
+              "3144ebae19816badaa60"
+            ]
+          },
+          {
+            "turn": 3,
+            "request": "00689c4d4970f4b61e3f9d8aef87067bf34636fb23ab1ac1697167c16a5c1f54",
+            "decision": "1c5f0cd693aa579d4e1adafae13b10f5250a22d8e49fe693c286643ace995500",
+            "probe": "ratio",
+            "metrics": [
+              "errors",
+              "requests"
+            ],
+            "results": [
+              "8c15c3a98d1b9bd1d1f9"
+            ]
+          },
+          {
+            "turn": 4,
+            "request": "2d0c753557d247c72591a8e20fafb7be8c8ab717800bd26ec749e281d4d392ca",
+            "decision": "72d41d9d457cc3fd1bd0df7d98fbabb23369c5733e3bf40d3926129a32359d99"
+          }
+        ],
+        "scope": "43e664a1773f4fded1d513b7a38d798b565c5fe6a41ce46dc05197c4b9066dbc"
+      }
+    },
+    {
+      "domain": "platform",
+      "mode": "permuted",
+      "elapsed_ms": 16.658,
+      "max_bytes": 2647,
+      "requests": 4,
+      "metrics": {
+        "claims": 3,
+        "probes": 3,
+        "reads": 2,
+        "candidates": 1,
+        "contrasts": 2
+      },
+      "result": {
+        "status": "verified",
+        "claims": [
+          {
+            "id": "29b34915ca4b18ac3932",
+            "kind": "series",
+            "metrics": [
+              "var_a"
+            ],
+            "unit": "events",
+            "segment": "",
+            "parents": [],
+            "receipts": [
+              "4f9d0fabf359633b278c601ac6777bd1ee93cd076393122045deb8858536817f"
+            ],
+            "before": "114",
+            "after": "132",
+            "delta": "18",
+            "direction": "up",
+            "signal": "within_threshold",
+            "score": "4047/2000"
+          },
+          {
+            "id": "3893c10a5fd503e11092",
+            "kind": "series",
+            "metrics": [
+              "var_b"
+            ],
+            "unit": "exposure",
+            "segment": "",
+            "parents": [],
+            "receipts": [
+              "cf090693358484abc9e2812e4870b1228cb2b90805464a9a40901c8aed9ddf6c"
+            ],
+            "before": "32",
+            "after": "154",
+            "delta": "122",
+            "direction": "up",
+            "signal": "candidate",
+            "score": "2698/125"
+          },
+          {
+            "id": "1ba48d72adcd80dbf97e",
+            "kind": "ratio",
+            "metrics": [
+              "var_a",
+              "var_b"
+            ],
+            "unit": "events/exposure",
+            "segment": "",
+            "parents": [
+              "29b34915ca4b18ac3932",
+              "3893c10a5fd503e11092"
+            ],
+            "receipts": [
+              "4f9d0fabf359633b278c601ac6777bd1ee93cd076393122045deb8858536817f",
+              "cf090693358484abc9e2812e4870b1228cb2b90805464a9a40901c8aed9ddf6c"
+            ],
+            "before": "57/16",
+            "after": "6/7",
+            "delta": "-303/112",
+            "direction": "down",
+            "signal": "within_threshold",
+            "score": "-25631/7700"
+          }
+        ],
+        "view": {
+          "periods": [
+            "p0",
+            "p1",
+            "p2",
+            "p3",
+            "p4",
+            "p5",
+            "p6",
+            "p7"
+          ],
+          "layout": "trend",
+          "caution": "只描述已观察到的变化。异常标记不证明原因，短历史或零离散时不评分。",
+          "panels": [
+            {
+              "label": "var_a",
+              "unit": "events",
+              "id": "29b34915ca4b18ac3932",
+              "points": [
+                "108",
+                "120",
+                "102",
+                "126",
+                "114",
+                "96",
+                "114",
+                "132"
+              ]
+            },
+            {
+              "label": "var_b",
+              "unit": "exposure",
+              "id": "3893c10a5fd503e11092",
+              "points": [
+                "20",
+                "22",
+                "24",
+                "26",
+                "28",
+                "30",
+                "32",
+                "154"
+              ]
+            },
+            {
+              "label": "var_a/var_b",
+              "unit": "events/exposure",
+              "id": "1ba48d72adcd80dbf97e",
+              "points": [
+                "27/5",
+                "60/11",
+                "17/4",
+                "63/13",
+                "57/14",
+                "16/5",
+                "57/16",
+                "6/7"
+              ]
+            }
+          ],
+          "contrasts": [
+            {
+              "ids": [
+                "29b34915ca4b18ac3932",
+                "1ba48d72adcd80dbf97e"
+              ],
+              "text": "两项指标变化方向相反，建议分别检查构成和统计口径。"
+            },
+            {
+              "ids": [
+                "3893c10a5fd503e11092",
+                "1ba48d72adcd80dbf97e"
+              ],
+              "text": "两项指标变化方向相反，建议分别检查构成和统计口径。"
+            }
+          ]
+        },
+        "followup": "denominator",
+        "trace": [
+          {
+            "turn": 1,
+            "request": "c415b73f85922766a922dcf7ea30d50ccb864d4c3c4256629eb9f9f2204db362",
+            "decision": "3876d1dbeffa1fdcd37c6b69f57ca65af0176a94e43147a46fd3e76b9ea61a79",
+            "probe": "series",
+            "metrics": [
+              "var_a"
+            ],
+            "receipt": "4f9d0fabf359633b278c601ac6777bd1ee93cd076393122045deb8858536817f",
+            "results": [
+              "29b34915ca4b18ac3932"
+            ]
+          },
+          {
+            "turn": 2,
+            "request": "a6eec66d6e77e492f488c1b7530ed506890788c12fff2d8a3455d287b02f0576",
+            "decision": "0ee46a13e07742f8957f5bbc184fb590688be51c097148b4fd0b7ae389bb1873",
+            "probe": "series",
+            "metrics": [
+              "var_b"
+            ],
+            "receipt": "cf090693358484abc9e2812e4870b1228cb2b90805464a9a40901c8aed9ddf6c",
+            "results": [
+              "3893c10a5fd503e11092"
+            ]
+          },
+          {
+            "turn": 3,
+            "request": "591539743414338220c1b2e6417fd709b47e39d417451db4fc6bf509171ea7ec",
+            "decision": "78d3a0f2349686aefe54a57558dcad529c80e4a7337c74280e67c4c3a895f224",
+            "probe": "ratio",
+            "metrics": [
+              "var_a",
+              "var_b"
+            ],
+            "results": [
+              "1ba48d72adcd80dbf97e"
+            ]
+          },
+          {
+            "turn": 4,
+            "request": "a4157b1540bfb4ad574d5f0796b4db7312791638d80014957cf8017f019b529e",
+            "decision": "9733521f8f2bfe868ace73d2758edc820c458e68195b34d197e63a30545f37f0"
+          }
+        ],
+        "scope": "f7991652f0f2f3d6821935d658f6de80147765a3930d7980a1366d7cae7bc5d4"
+      }
+    },
+    {
+      "domain": "platform",
+      "mode": "required",
+      "elapsed_ms": 3.85,
+      "max_bytes": 2671,
+      "requests": 4,
+      "metrics": {
+        "claims": 3,
+        "probes": 3,
+        "reads": 2,
+        "candidates": 1,
+        "contrasts": 2
+      },
+      "result": {
+        "status": "verified",
+        "claims": [
+          {
+            "id": "3144ebae19816badaa60",
+            "kind": "series",
+            "metrics": [
+              "requests"
+            ],
+            "unit": "exposure",
+            "segment": "",
+            "parents": [],
+            "receipts": [
+              "88fffa9de49b0abb7fd2d3c219bd3f1db84031360c2ac3ad680acc29b874bf2d"
+            ],
+            "before": "32",
+            "after": "154",
+            "delta": "122",
+            "direction": "up",
+            "signal": "candidate",
+            "score": "2698/125"
+          },
+          {
+            "id": "fbeaa981c588611c7eb0",
+            "kind": "series",
+            "metrics": [
+              "errors"
+            ],
+            "unit": "events",
+            "segment": "",
+            "parents": [],
+            "receipts": [
+              "d5ddb84bec631f2de0e4d3e3d77b7ae9b7d9347c4727d94289add9d6979d7f88"
+            ],
+            "before": "114",
+            "after": "132",
+            "delta": "18",
+            "direction": "up",
+            "signal": "within_threshold",
+            "score": "4047/2000"
+          },
+          {
+            "id": "8c15c3a98d1b9bd1d1f9",
+            "kind": "ratio",
+            "metrics": [
+              "errors",
+              "requests"
+            ],
+            "unit": "events/exposure",
+            "segment": "",
+            "parents": [
+              "fbeaa981c588611c7eb0",
+              "3144ebae19816badaa60"
+            ],
+            "receipts": [
+              "d5ddb84bec631f2de0e4d3e3d77b7ae9b7d9347c4727d94289add9d6979d7f88",
+              "88fffa9de49b0abb7fd2d3c219bd3f1db84031360c2ac3ad680acc29b874bf2d"
+            ],
+            "before": "57/16",
+            "after": "6/7",
+            "delta": "-303/112",
+            "direction": "down",
+            "signal": "within_threshold",
+            "score": "-25631/7700"
+          }
+        ],
+        "view": {
+          "periods": [
+            "p0",
+            "p1",
+            "p2",
+            "p3",
+            "p4",
+            "p5",
+            "p6",
+            "p7"
+          ],
+          "layout": "trend",
+          "caution": "只描述已观察到的变化。异常标记不证明原因，短历史或零离散时不评分。",
+          "panels": [
+            {
+              "label": "requests",
+              "unit": "exposure",
+              "id": "3144ebae19816badaa60",
+              "points": [
+                "20",
+                "22",
+                "24",
+                "26",
+                "28",
+                "30",
+                "32",
+                "154"
+              ]
+            },
+            {
+              "label": "errors",
+              "unit": "events",
+              "id": "fbeaa981c588611c7eb0",
+              "points": [
+                "108",
+                "120",
+                "102",
+                "126",
+                "114",
+                "96",
+                "114",
+                "132"
+              ]
+            },
+            {
+              "label": "errors/requests",
+              "unit": "events/exposure",
+              "id": "8c15c3a98d1b9bd1d1f9",
+              "points": [
+                "27/5",
+                "60/11",
+                "17/4",
+                "63/13",
+                "57/14",
+                "16/5",
+                "57/16",
+                "6/7"
+              ]
+            }
+          ],
+          "contrasts": [
+            {
+              "ids": [
+                "3144ebae19816badaa60",
+                "8c15c3a98d1b9bd1d1f9"
+              ],
+              "text": "两项指标变化方向相反，建议分别检查构成和统计口径。"
+            },
+            {
+              "ids": [
+                "fbeaa981c588611c7eb0",
+                "8c15c3a98d1b9bd1d1f9"
+              ],
+              "text": "两项指标变化方向相反，建议分别检查构成和统计口径。"
+            }
+          ]
+        },
+        "followup": "denominator",
+        "trace": [
+          {
+            "turn": 1,
+            "request": "771672c273b438d046c50a399572753d98d63e2368d755128a180b97fdc4e1bf",
+            "decision": "15c2c3edd3498fd77feea2d2b040711e009cfb28e4a3cf6fabd1ce31d5395612",
+            "probe": "series",
+            "metrics": [
+              "requests"
+            ],
+            "receipt": "88fffa9de49b0abb7fd2d3c219bd3f1db84031360c2ac3ad680acc29b874bf2d",
+            "results": [
+              "3144ebae19816badaa60"
+            ]
+          },
+          {
+            "turn": 2,
+            "request": "72de2071bbb6a0c923ffb003504566e4a034110b28008dcb186c395810b1ac19",
+            "decision": "a8e10453bb8775ea340d79cfffb04b37fa0ad703cbdf054f6c74ae2a0815974d",
+            "probe": "series",
+            "metrics": [
+              "errors"
+            ],
+            "receipt": "d5ddb84bec631f2de0e4d3e3d77b7ae9b7d9347c4727d94289add9d6979d7f88",
+            "results": [
+              "fbeaa981c588611c7eb0"
+            ]
+          },
+          {
+            "turn": 3,
+            "request": "22deef0c9351afe5004b5c9914cbd187f963ba4c92831b296e722656c4cb209a",
+            "decision": "1c5f0cd693aa579d4e1adafae13b10f5250a22d8e49fe693c286643ace995500",
+            "probe": "ratio",
+            "metrics": [
+              "errors",
+              "requests"
+            ],
+            "results": [
+              "8c15c3a98d1b9bd1d1f9"
+            ]
+          },
+          {
+            "turn": 4,
+            "request": "3007f08ed72398198fabbee7b3d3861c0780781ef18d154dcb89da7b8d6ccf4a",
+            "decision": "e3c4d2abb2106dbe2e426293b72401520b50171c5f85de9d9cd8024d32190eaf"
+          }
+        ],
+        "scope": "43e664a1773f4fded1d513b7a38d798b565c5fe6a41ce46dc05197c4b9066dbc"
+      }
+    }
+  ]
+}
