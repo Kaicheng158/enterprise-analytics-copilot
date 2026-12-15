@@ -1,0 +1,8 @@
+{
+  "version":"pairs-v1",
+  "scope":"Offline synthetic engineering challenge. No real model, paid send, production route, user or human preference evidence.",
+  "arms":["first_two","early","late"],
+  "design":"Six new domain vocabularies. Per vocabulary, one open divergence with two possible contrasts, one lead alias, one flat example, one absent period. Unique cells, randomized names and column position. Three interleaved trials each. Baseline chooses first two. Alternatives choose either contrasting pair from observed values, or an arbitrary distinct pair if no contrast. A named business alias requires that measure first.",
+  "hard":"72/72 per arm. Verify every published sentence, delta, unit, receipt, recomputed claim ID, supporting IDs, target order, time range and absence of answer on missing data. Require contrast for open divergence. No causal inference. Reject all amount, citation and interpretation mutations of passing outputs. 24/24 identical commitments across three trials. For combined early and late require 6/6 distinct unordered valid open pairs in every repetition. Baseline failures retained. Zero retries. Any failure holds the affected arm.",
+  "limits":"No grading of wording preference. Random cells sealed after code, before attempts. Only public synthetic fixtures, not evaluator-held independent business tasks. Report local elapsed time, repeats and all failed cases. Continue independent offline cases on a known local failure."
+}
