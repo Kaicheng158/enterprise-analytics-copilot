@@ -1,0 +1,8 @@
+{
+ "version":"mix-v1","base":"afb6ead",
+ "question":"Did the combined ratio move against every within-group ratio? Could changing exposure shares reconcile them?",
+ "design":"Opt-in expert, independent of industry. Two approved additive measures split by the same dimension and periods. Two component probes then one stratified calculation. Up to four aggregate groups for this experiment. Fixed prior-share counterfactual and exact residual. No causal attribution.",
+ "cases":"2,3,4 groups x 2,5,9 periods x 5 mechanisms: all improve but overall falls, all fall but overall rises, stable shares, flat groups with changing shares, mixed directions. Run each in both numerator/denominator probe orders, permuting raw records. 90 attempts. Compare to naive equal-weight averaging.",
+ "hard":"All attempts must match independent rational arithmetic for pooled levels, each segment movement, prior-share standardized current level, composition and within components, reversal iff ALL strict directions oppose nonzero aggregate change, source linkage. Reject mismatched groups, nonpositive exposure, unknown units, missing periods, stale identity, fabricated citations, incompatible goal and confirmation bias. No evidence means clarify, no causal text. Every essential assertion required.",
+ "value":"Count hidden reversals discovered, evidence and read cost separately. Deterministic synthetic test only, no model quality or statistical significance claims."
+}
