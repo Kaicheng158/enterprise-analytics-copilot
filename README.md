@@ -417,3 +417,5 @@ PV2-05a.7 最终提交状态：**BLOCKED / 未提交**。全量数据库回归�
 [SEM-10 逆向规划与瓶颈解释](docs/inverse-v10-results.md) 运行 `analytics-agent-env/bin/python -B -m scripts.demo_conversion` 查看 119 分钟的追问。同一解释器使用 `-B -m scripts.inverse_eval replay` 复核预测，`-B -m scripts.inverse_review` 生成本地盲评材料。
 
 [SEM-11 预注册](docs/frontier-v11.md) 用二维正向网格核验多约束最小方案。
+
+[SEM-11 联合上限与方案取舍](docs/frontier-v11-results.md) 运行 `analytics-agent-env/bin/python -B -m scripts.demo_frontier` 演示七轮调查。使用同一解释器运行 `-B -m scripts.frontier_eval replay` 核对三臂，`-B -m scripts.frontier_review` 生成独立盲评包。

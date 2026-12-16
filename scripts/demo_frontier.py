@@ -1,0 +1,33 @@
+"""Synthetic joint limits with two incomparable portfolios and an event budget."""
+from scripts.frontier_runner import session
+
+QUESTIONS = (
+    "上月环比接单中修复比例",
+    "共10分钟，每组最多5分钟，总共最多6次，哪些组能达标",
+    "最少还要增加多少分钟才能再多一组达标",
+    "共享和每组上限都可以调整，有哪些方案",
+    "优先少加共享工时",
+    "改为优先少加每组工时",
+    "取消偏好",
+)
+
+
+def example():
+    periods = ["2026-02-01","2026-03-01"]
+    terms = dict(done=["修复"],work=["接单"],minutes=["核准作业分钟"],units=["核准调整次数"])
+    rows = []
+    for group,gap,cost in (("g_a",5,2),("g_b",3,7),("g_c",3,7),("g_d",1,11)):
+        for i,p in enumerate(periods):
+            rows.append(dict(period=p,group=group,done=8-gap if i else 7,work=10,minutes=cost,units=gap))
+    return dict(rows=rows,terms=terms,pair=["done","work"],periods=periods,as_of="2026-04-18",
+                target=["higher",80],effort=["minutes","units"],capacity=None)
+
+
+if __name__=="__main__":
+    dialogue,source = session(example())
+    for text in QUESTIONS:
+        before = len(source.log)
+        answer = dialogue.start(text)
+        print(f"\n问　{text}（新增读取 {len(source.log)-before}）")
+        for line in answer["lines"]:
+            print(line["text"])

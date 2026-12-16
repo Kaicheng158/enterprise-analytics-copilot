@@ -51,3 +51,5 @@
 - SEM-06 [Decision evidence](decision-v6-results.md) compares within-group rate changes, contributions to the aggregate and event gaps under an approved target. The exercise examines why each ranking can have a different leader and why a gap cannot establish a return on investment.
 
 - SEM-10 [Inverse planning](inverse-v10-results.md) examines why a shared budget increase cannot resolve a fixed per-group bottleneck and how to verify minimality when the forward optimum skips a target size.
+
+- SEM-11 [Joint constraints](frontier-v11-results.md) examines why independently minimized limits can be incompatible, why different locked portfolios need separate comparisons, and why fewer tool steps need not reduce latency.
