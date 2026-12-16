@@ -337,3 +337,5 @@ TargetDialogue 的排序依据由独立目标和显式方向决定。复合问�
 [InverseDialogue](inverse-v10-results.md) 在已授权的 ConversionDialogue 上保存私有方案副本。Goal 只指定目标、要改变的一个上限和保留要求。求解器枚举目标组合，返回最低增量、并列解或固定约束的阻断项。会话返回前复核权限，推演不改变原分配。
 
 [FrontierDialogue](frontier-v11-results.md) 复用授权的逆向目标与分配。联合调整由 Request 明确两项同量纲上限，其他约束固定。模拟规划器只根据证据状态和向量数提议下一步。执行层检查必要的比较和诊断，保留所有非支配点及并列分组，未经明确偏好不选首项。
+
+[ProposalDialogue](proposal-v12-results.md) 在单一授权来源、目标和锁定条件下绑定候选。不依赖最优组合清单判定可行性。独立枚举前向合格组合，在候选不足时按剩余缺口计算最小补救。原约束和候选分别管理，核验无调度副作用。

@@ -1,5 +1,5 @@
 """Synthetic joint limits with two incomparable portfolios and an event budget."""
-from scripts.frontier_runner import session
+from scripts.proposal_runner import session
 
 QUESTIONS = (
     "上月环比接单中修复比例",
@@ -25,7 +25,8 @@ def example():
 
 if __name__=="__main__":
     dialogue,source = session(example())
-    for text in QUESTIONS:
+    for text in (*QUESTIONS,"能不能把两个方案里最小的增量合在一起",
+                 "在刚才基础上，共享再加1分钟呢","共享加8分钟，每组加6分钟，够吗"):
         before = len(source.log)
         answer = dialogue.start(text)
         print(f"\n问　{text}（新增读取 {len(source.log)-before}）")

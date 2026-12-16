@@ -1,5 +1,5 @@
 """Synthetic, reproducible decision dialogue with three different leaders."""
-from scripts.frontier_runner import session
+from scripts.proposal_runner import session
 
 
 def example():

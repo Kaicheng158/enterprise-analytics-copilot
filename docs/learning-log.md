@@ -53,3 +53,5 @@
 - SEM-10 [Inverse planning](inverse-v10-results.md) examines why a shared budget increase cannot resolve a fixed per-group bottleneck and how to verify minimality when the forward optimum skips a target size.
 
 - SEM-11 [Joint constraints](frontier-v11-results.md) examines why independently minimized limits can be incompatible, why different locked portfolios need separate comparisons, and why fewer tool steps need not reduce latency.
+
+- SEM-12 [Candidate verification](proposal-v12-results.md) shows how a larger budget can admit portfolios outside the prior frontier. The exercise separates feasibility from minimal repairs and compares tool work at identical upstream evidence.
