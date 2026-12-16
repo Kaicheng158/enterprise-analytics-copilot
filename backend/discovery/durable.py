@@ -2,6 +2,7 @@
 from dataclasses import asdict
 from hashlib import sha256
 import json
+import re
 from typing import Literal
 
 from psycopg import sql
@@ -13,6 +14,7 @@ from backend.planning.dynamic_models import DynamicLeaseV1, DynamicLoopResultV1
 from backend.planning.dynamic_state import DynamicStateError
 from backend.product_facade.models import ProductContract
 from backend.synthesis.response_review import inspect_envelope, ReviewError
+from .receipts import EvidenceMixin
 from .core import VERSION, Stop, digest, explore, need
 
 
@@ -24,13 +26,18 @@ class Turn(ProductContract):
 
 
 class Journal(ShellSnapshotV1):
-    discovery_version: Literal["discovery-journal-v1"] = "discovery-journal-v1"
+    discovery_version: Literal["discovery-journal-v2"] = "discovery-journal-v2"
     turns: tuple[Turn, ...] = Field(default=(), max_length=4)
 
 
-class DiscoveryStore(DynamicMockStateStore):
+class DiscoveryStore(EvidenceMixin, DynamicMockStateStore):
     @staticmethod
     def _snapshot(payload):
+        version = payload["snapshot"].get("discovery_version")
+        if version != "discovery-journal-v2" and (
+            version is not None or payload["snapshot"].get("checkpoint_version") != 0
+        ):
+            raise DynamicStateError("discovery_journal_version")
         return Journal.model_validate_json(json.dumps(payload["snapshot"]))
 
     def _latest_payload(self, connection, execution_id, *, lock=False):
@@ -84,7 +91,7 @@ class LocalDiscovery:
         self.store, self.catalog, self.source, self.mock = store, catalog, source, mock
 
     def identity(self, question):
-        return dict(runtime="local-discovery-v1", protocol=VERSION, scope=self.source.identity(),
+        return dict(runtime="local-discovery-v2", protocol=VERSION, scope=self.source.identity(),
                     question=digest(question), catalog=digest(asdict(self.catalog)))
 
     def submit(self, question, key):
@@ -142,7 +149,33 @@ class LocalDiscovery:
             snap = self.store.record(lease, snap, completed)
             return response
 
-        result = explore(question, self.catalog, self.source, respond)
+        with self.store.connection_factory() as conn:
+            saved_outputs = self.store.evidence(conn, snap)
+
+        session = self
+
+        class CheckedSource:
+            def identity(self):
+                return session.source.identity()
+
+            def read(self, name, split, catalog):
+                nonlocal snap
+                session.check(question, snap)
+                matrix, receipt = session.source.read(name, split, catalog)
+                session.check(question, snap)
+                need(type(receipt) is str and re.fullmatch(r"[0-9a-f]{64}", receipt),
+                     "aggregate_receipt_invalid")
+                output = dict(aggregate=receipt, matrix=digest({
+                    key: [str(x) for x in values] for key, values in matrix.items()
+                }))
+                if index in saved_outputs:
+                    need(saved_outputs[index] == output, "evidence_changed")
+                else:
+                    need(lease is not None, "receipt_missing")
+                    snap = session.store.save_aggregate(lease, snap, index, output)
+                return matrix, receipt
+
+        result = explore(question, self.catalog, CheckedSource(), respond)
         self.check(question, snap)
         if result["status"] == "verified":
             need(index == len(snap.turns), "journal_length")
@@ -169,7 +202,7 @@ class LocalDiscovery:
         )
         return DynamicLoopResultV1(execution=final,
                                    plan_revision_hashes=(snap.active_revision_sha256,),
-                                   receipt_count=0)
+                                   receipt_count=len(final.completed_step_ids))
 
     def discovery_terminal(self, lease, question):
         # A shell completion commits a digest, never a tool output. Verify the
@@ -180,7 +213,7 @@ class LocalDiscovery:
             if snap is None:
                 return None
             self.check(question, snap)
-            if snap.completed_step_ids or snap.active_revision_number != 0:
+            if snap.active_revision_number != 0:
                 raise DynamicStateError("dynamic_completion_unknown")
             if snap.status == "completed":
                 if not snap.turns or any(t.decision is None for t in snap.turns):
@@ -189,7 +222,7 @@ class LocalDiscovery:
                     raise DynamicStateError("dynamic_completion_unknown")
             elif snap.final_output is not None:
                 raise DynamicStateError("dynamic_completion_unknown")
-            return snap, 0
+            return snap, len(self.store.evidence(conn, snap))
 
     def read(self, execution_id, question):
         snap = self.store.snapshot(execution_id)

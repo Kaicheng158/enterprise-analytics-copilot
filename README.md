@@ -369,3 +369,5 @@ PV2-05a.7 最终提交状态：**BLOCKED / 未提交**。全量数据库回归�
 [反向趋势查询](docs/contrast-v1.md)支持受限词汇澄清、限定范围内无匹配判断及多解验证，仅离线合成。
 
 [直接控制器续约](docs/review-fencing.md)复用原有过期、令牌和版本检查，保留历史故障记录。
+
+[Discovery Journal v2](docs/discovery-durable.md) 使用独立 PostgreSQL 聚合回执和仅追加的未知状态裁决。合成子进程中断验证不涉及真实模型或生产配置。
