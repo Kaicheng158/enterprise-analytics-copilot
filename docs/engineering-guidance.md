@@ -87,3 +87,7 @@
 ### 澄清与修订
 
 [Task-Oriented Dialogue as Dataflow Synthesis](https://aclanthology.org/2020.tacl-1.36/) 将引用和修订明确表达为操作。这里仅借用这种区分。待确认的百分比不进入原候选，只有绑定到同一份有效证据后才能执行。论文的对话实验没有验证本项目的权限或业务正确性。
+
+### 月报 v1 的运行边界
+
+[FastAPI Background Tasks](https://fastapi.tiangolo.com/tutorial/background-tasks/) 支持响应后执行任务。本机仅用作已入库任务的派发信号，不将进程存活视为完成证明。[PostgreSQL 17 SELECT](https://www.postgresql.org/docs/17/sql-select.html#SQL-FOR-UPDATE-SHARE) 对 SKIP LOCKED 的说明适用于队列抢占，跳过锁定行产生的视图不适合当作完整业务结果。沿用原项目队列，额外收窄到本次授权任务。发布检查独立重读修订与回执。[验收](monthly-brief.md) 用进程退出、错误金额但回执一致、撤权和漏末期分别反证派发、计算、访问与回答覆盖。

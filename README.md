@@ -435,3 +435,7 @@ PV2-05a.7 最终提交状态：**BLOCKED / 未提交**。全量数据库回归�
 [SEM-14 联合情景与简答](docs/joint-v14-results.md) 支持同时调整用时、共享与逐组工时上限，并按需复核最稳组合。运行 `analytics-agent-env/bin/python -B -m scripts.demo_frontier` 查看 18 轮演示。用同一解释器执行 `-B -m scripts.joint_eval replay` 复核三臂，`-B -m scripts.joint_review` 生成盲评包。
 
 [SEM-15 口语与澄清恢复](docs/spoken-v15-results.md) 的 25 轮演示可通过 `analytics-agent-env/bin/python -B -m scripts.demo_frontier` 复现。最后七轮演示成数、耗时与效率、取消和回查。使用同一解释器执行 `-B -m scripts.spoken_eval replay` 或 `-B -m scripts.spoken_review` 核对历史输出或生成盲评材料。
+
+### Local monthly sales brief · off by default
+
+For synthetic data only, see the [monthly brief walkthrough and acceptance record](docs/monthly-brief.md). Run `analytics-agent-env/bin/python -B -m scripts.demo_monthly_brief --serve-synthetic` against an isolated loopback test PostgreSQL instance. Register locally, open `/dataset-upload/` in the same tab and upload one of the generated files. Ask “销售额环比” or select the limited scope for a broader question. This path uses the project queue, checks both receipts and reopens the latest task. The normal Workspace import flow, whole-period anomaly detection, regional follow-ups, live models and production release remain on hold.

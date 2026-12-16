@@ -12,3 +12,20 @@ button { border:0; border-radius:10px; padding:11px 16px; background:#3769d8; co
 button[disabled] { opacity:.55; cursor:wait; }
 output,pre { display:block; margin-top:14px; padding:12px; border-radius:10px; background:#f6f8fc; white-space:pre-wrap; overflow-wrap:anywhere; min-height:44px; }
 @media (max-width:520px) { main{width:min(100% - 20px,880px);padding-top:20px} header,section{padding:18px;border-radius:14px} }
+
+[hidden] { display:none !important; }
+#brief { line-height:1.6; overflow-wrap:anywhere; }
+.quiet { color:#264985; background:#edf3ff; }
+#brief button { margin:0 4px 6px 0; }
+#brief-status { margin:12px 0 0; color:#254b76; }
+#report { margin-top:18px; padding-top:12px; border-top:1px solid #dce5f2; }
+#report h3 { margin:6px 0; color:#164778; font-size:1.25rem; }
+#report table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+#report caption { font-weight:650; text-align:left; padding-bottom:8px; }
+#report th,#report td { padding:10px 8px; border-bottom:1px solid #dce5f2; text-align:right; }
+#report th { background:#f4f8ff; }
+#report :is(td,th):first-child { text-align:left; white-space:nowrap; }
+#report td:last-child { max-width:12rem; }
+#formula { margin:12px 0; }
+#source,#basis,#proof { color:#43556e; font-size:.9rem; }
+#report summary { color:#264985; cursor:pointer; }

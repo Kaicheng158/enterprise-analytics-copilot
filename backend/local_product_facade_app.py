@@ -2,8 +2,8 @@
 
 The app reuses the PV2-03a authentication routes and static Workspace. PV2-04a
 keeps its metadata/analysis-contract path; the separately gated PV2-04b path
-adds bounded private Dataset upload and redacted preview. Neither path creates
-an analysis execution or exposes SQL, Tool or model authority.
+adds bounded private Dataset upload and redacted preview. The additional monthly flag mounts
+a bounded, authenticated queue adapter without exposing tool or model choices.
 """
 
 from __future__ import annotations
@@ -139,6 +139,7 @@ def _service_error(error: Exception) -> HTTPException:
 
 def create_local_product_facade_app(
     *,
+    brief_enabled: bool | None = None,
     product_settings: ProductFacadeSettings | None = None,
     dataset_settings: ProductDatasetSettings | None = None,
     auth_settings: LocalAuthSettings | None = None,
@@ -257,6 +258,18 @@ def create_local_product_facade_app(
         except AuthServiceError as error:
             raise _service_error(error) from None
 
+    from backend.product_facade.settings import _boolean
+
+    monthly = _boolean("PRODUCT_MONTHLY_BRIEF_ENABLED") if brief_enabled is None else brief_enabled
+    if monthly:
+        if not (monthly is True and facade_settings.enabled and local_auth_settings.enabled
+                and local_dataset_settings.enabled and local_dataset_service is not None
+                and local_dataset_service._authorization._settings.enabled):
+            raise ValueError("Monthly briefs require local authentication, project access and upload")
+        from backend.product_facade.brief_routes import mount_briefs
+
+        mount_briefs(app, local_dataset_service, local_auth_settings.cookie_name, read_principal, write_principal)
+
     @app.get("/product-api/config")
     def product_config():
         return {
@@ -265,7 +278,8 @@ def create_local_product_facade_app(
             "policy_version": facade_settings.policy_version,
             "allowed_operations": ALLOWED_OPERATIONS,
             "dataset_upload": local_dataset_settings.enabled,
-            "analysis_execution": False,
+            "analysis_execution": monthly,
+            **({"monthly_brief": True} if monthly else {}),
             "public_access": False,
         }
 
@@ -496,7 +510,7 @@ def create_local_product_facade_app(
     app.state.product_facade_enabled = facade_settings.enabled
     app.state.product_facade_policy_version = facade_settings.policy_version
     app.state.product_service = local_product_service
-    app.state.analysis_execution_enabled = False
+    app.state.analysis_execution_enabled = monthly
     app.state.product_dataset_service = local_dataset_service
     app.state.dataset_upload_enabled = local_dataset_settings.enabled
     if local_dataset_settings.enabled:

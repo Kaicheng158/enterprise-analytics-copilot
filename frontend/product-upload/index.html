@@ -32,8 +32,43 @@
       <output id="upload-result" aria-live="polite"></output>
     </section>
 
+    <section id="brief" hidden lang="zh-CN" aria-labelledby="brief-heading">
+      <p class="eyebrow">本地核算 · 仅限合成文件</p>
+      <h2 id="brief-heading">3. 销售额月报</h2>
+      <p id="selected"></p>
+      <p>按月初日期标记整月合计，每个地区每月一行。仅比较文件最后两个已结束月份，不覆盖全期异常。</p>
+      <form id="ask">
+        <label>你想核对什么？
+          <input id="question" required maxlength="400" autocomplete="off" placeholder="例如，最近完整月销售额环比怎么样？">
+        </label>
+        <button id="submit-brief">提交问题</button>
+        <button type="button" class="quiet" id="reopen">重开此修订最近一份简报</button>
+      </form>
+      <p id="brief-status" role="status" aria-live="polite"></p>
+      <div id="choice" hidden>
+        <button id="accept" type="button">仅比较这两个月</button>
+        <button id="cancel" class="quiet" type="button">取消</button>
+      </div>
+      <article id="report" hidden>
+        <h3 id="finding"></h3>
+        <p id="coverage"></p>
+        <table>
+          <caption>全部地区销售额 · <span id="currency"></span></caption>
+          <thead><tr><th scope="col">月份</th><th scope="col">合计</th><th scope="col">来源行</th></tr></thead>
+          <tbody id="amounts"></tbody>
+        </table>
+        <p id="formula"></p>
+        <p id="source"></p>
+        <details>
+          <summary>核对口径与回执</summary>
+          <p id="basis"></p>
+          <pre id="proof"></pre>
+        </details>
+      </article>
+    </section>
+
     <section aria-labelledby="preview-heading">
-      <h2 id="preview-heading">3. Redacted preview</h2>
+      <h2 id="preview-heading">Redacted preview</h2>
       <button id="load-preview" type="button">Load last stored preview</button>
       <pre id="preview-result" aria-live="polite"></pre>
     </section>
