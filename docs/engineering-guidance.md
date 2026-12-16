@@ -59,3 +59,7 @@
 ### 资源约束与目标
 
 参考 [OR-Tools 背包问题](https://developers.google.com/optimization/pack/knapsack) 对资源消耗与目标价值的区分。此处每个新增达标组只在统计组数时记一份，不能作为财务价值。最多八组，直接验证所有并列方案即可，无需新求解器。
+
+### 资源量纲与核验
+
+参考 [Python 3.12 Fraction](https://docs.python.org/3.12/library/fractions.html) 与 [OR-Tools CP-SAT](https://developers.google.com/optimization/cp/cp_solver)。当前规模的工时比率可用有理数与小规模子集枚举，避免浮点舍入和引入额外求解器。将来扩展约束时须验证整数缩放和最优性状态。
