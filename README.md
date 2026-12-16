@@ -383,3 +383,5 @@ PV2-05a.7 最终提交状态：**BLOCKED / 未提交**。全量数据库回归�
 [时间比较](docs/time-comparison.md) 按提问方向先回答是非和差额，再给时间线及引用。比例差用百分点。analytics-agent-env/bin/python -B -m scripts.time_eval replay 可在本地复核新分母。
 
 运行 analytics-agent-env/bin/python -B -m scripts.time_review 可另行生成时间比较匿名评审材料。第一个路径为问题和回答，第二个为独立保管的映射。
+
+[多轮调查](docs/business-trail.md) 支持在同一个 InvestigationDialogue 实例用 start 继续提问、换时间或分母、追问原因。待选澄清仍使用 reply 和原票据。仅限合成验证。

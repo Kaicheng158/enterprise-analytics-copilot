@@ -1,122 +1,156 @@
-"""Short-lived, server-owned clarification for one read-only investigation."""
+"""Authenticated, per-conversation investigation with explicit corrections."""
 from copy import deepcopy
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
-from secrets import token_hex
-from threading import Lock
+from threading import RLock
 from time import monotonic
 
-from .answer import answer
-from .comparison import Comparison, prepare, present
+from .business import compact, continuation, explain, language, relative
+from .comparison import Comparison, present
 from .core import Stop, need
-from .intent import matches, normalize, resolve
+from .dialogue_v3 import InvestigationDialogue as SingleQuestion
+from .intent import month, normalize, resolve
 from .utterance import bind_utterance
 
 
+class Totals:
+    """Keep only the two verified monthly totals needed for a later split."""
+
+    def __init__(self, source):
+        self.source = source
+        self.values = {}
+
+    def identity(self):
+        return self.source.identity()
+
+    def read(self, name, split, catalog):
+        matrix, receipt = self.source.read(name, split, catalog)
+        if not split and "" in matrix:
+            self.values[name] = dict(zip(catalog.periods,matrix[""]))
+        return matrix,receipt
+
+
 @dataclass(frozen=True)
-class Pending:
-    ticket: str
-    question: str
-    options: tuple[str, ...]
-    reasons: tuple[str, ...]
+class Evidence:
+    report: dict
+    totals: dict
     scope: str
-    as_of: date
+    date: date
     deadline: float
-    preference: str | None
-    comparison: Comparison | None
+    policy: str
+    plan: Comparison | None
+    relative: bool
+    drill: dict | None = None
 
 
-class InvestigationDialogue:
-    """One instance per authenticated conversation. Never accept a client snapshot."""
+class InvestigationDialogue(SingleQuestion):
+    """A new question supersedes prior context; a fragment may only narrow it."""
 
     def __init__(self, catalog, terms, source, business_date, *, policy="segment", clock=monotonic):
-        self._catalog = deepcopy(catalog)
-        self._terms = deepcopy(terms)
-        self._source = source
-        self._date = business_date
-        self._policy = policy
-        self._clock = clock
-        self._lock = Lock()
-        self._pending = None
+        super().__init__(catalog,terms,Totals(source),business_date,policy=policy,clock=clock)
+        self._lock = RLock()
+        self._saved = None
+        self._relative = False
+
+    def _guard(self, saved):
+        need(self._date()==saved.date and self._clock()<saved.deadline, "context_expired")
+        need(self._source.identity()==saved.scope, "authorization_changed")
 
     def start(self, question):
         with self._lock:
+            saved, self._saved = self._saved, None
             self._pending = None
+            self._relative = False
             try:
-                scope = self._source.identity()
-                question, comparison = prepare(question, self._terms)
-                question, preference = bind_utterance(question, self._terms, self._catalog)
-                need(not preference or self._policy in ("segment", "composition"),
-                     "priority", "clarify")
-                return self._ask(question, (), scope, self._date(), self._clock() + 300,
-                                 preference, comparison)
+                text = compact(question)
+                fragment = continuation(text)
+                if fragment:
+                    need(saved is not None, "missing_context", "clarify")
+                    self._guard(saved)
+                    return self._continue(saved,*fragment)
+                query, self._relative = language(text)
+                return super().start(query)
             except Stop as exc:
-                if exc.code == "comparison_time":
-                    return dict(status="clarify", reason=exc.code, restate=True, options=[],
-                                question="请指定两个不同的完整月份，并说明要用哪个月与哪个月比较。")
-                if exc.code in ("direction", "priority"):
-                    prompt = ("请明确哪个事件作分子、哪个群体作分母，并使用已授权的比例口径。"
-                              if exc.code == "direction" else "请指定可用的分组或构成分析。")
-                    return dict(status="clarify", reason=exc.code, restate=True, options=[],
-                                question=prompt)
-                if exc.code == "unsupported":
-                    return dict(status="clarify", reason=exc.code, restate=True, options=[],
-                                question="有条件无法确认。请用目录中的事件、次数或比例及完整月比较期重新提问。")
-                return dict(status=exc.level, reason=exc.code)
+                if exc.level == "clarify":
+                    return dict(status="clarify",reason=exc.code,options=[],restate=True,
+                                question="请确认完整指标、获准的统计群体和比较月份。")
+                return dict(status=exc.level,reason=exc.code)
 
     def _ask(self, question, prior, scope, today, deadline, preference, comparison):
-        if preference == "composition" or (comparison and comparison.unit):
-            try:
-                goal = resolve(question, self._catalog, self._terms, today)
-            except Stop as exc:
-                if exc.level != "clarify":
-                    raise
-            else:
-                if comparison and comparison.unit and (
-                        (comparison.unit == "次") != (goal.population is None)):
-                    return dict(status="clarify", reason="comparison_unit", restate=True,
-                                options=[], question="请确认是比较次数，还是比较比例相差的百分点。")
-                if preference == "composition" and goal.population is None:
-                    return dict(status="clarify", reason="priority", restate=True, options=[],
-                                question="构成分解需要比例口径，请明确统计群体。")
-        report = answer(question, self._catalog, self._terms, today, self._source,
-                        policy=preference or self._policy)
-        report = present(report, comparison, self._terms)
-        need(self._source.identity() == scope, "authorization_changed")
-        need(self._date() == today and self._clock() < deadline, "context_expired")
-        if report["status"] != "clarify":
+        self._source.values.clear()
+        try:
+            report = super()._ask(question,prior,scope,today,deadline,preference,comparison)
+            if report["status"]!="verified":
+                return report
+            if self._relative:
+                need(comparison is not None, "relative_intent")
+                relative(report)
+                if comparison.asks_why:
+                    report["lines"][0]["text"] += "这些数据不足以判断原因。"
+            totals = {field:tuple(entries[p] for p in report["periods"])
+                      for field,entries in self._source.values.items()}
+            saved = Evidence(deepcopy(report),totals,scope,today,deadline,
+                             preference or self._policy,comparison,self._relative)
+            if comparison and comparison.asks_why:
+                expected = {"gt":1, "lt":-1}.get(comparison.operator,0)
+                if comparison.earlier_first:
+                    expected = -expected
+                evidence = explain(self._source,self._catalog,saved,expected)
+                if evidence["explanation"]["kind"] != "false_premise":
+                    saved = replace(saved, drill=deepcopy(evidence))
+                report["explanation"] = evidence["explanation"]
+                if evidence["finding"] and not report["finding"]:
+                    report["finding"] = evidence["finding"]
+                    report["lines"].append(evidence["lines"][0])
+            self._guard(saved)
+            self._saved = saved
             return report
-        reason = report["reason"]
-        # A choice adds one missing constraint. Never silently discard an
-        # explicit conflicting condition, change the goal or rerun a data gap.
-        options = {"definition": ("次数", "占比"),
-                   "time": ("上月环比", "上月同比"),
-                   "population": tuple(report.get("options", ()))}.get(reason, ())
-        if reason == "population":
-            bases = set(self._terms) - {a for a, _ in self._catalog.ratios}
-            if matches(normalize(question), self._terms, bases):
-                return dict(report, options=[], restate=True,
-                            question="已有统计群体与口径冲突，请重述次数或明确比例的分子和分母。")
-        if reason in prior or not options or len(prior) >= 3:
-            return dict(report, options=[], restate=True)
-        pending = Pending(token_hex(16), question, options, prior + (reason,), scope, today,
-                          deadline, preference, comparison)
-        self._pending = pending
-        return dict(report, ticket=pending.ticket, options=list(options))
+        finally:
+            self._source.values.clear()
 
-    def reply(self, ticket, choice):
-        with self._lock:
-            p = self._pending
-            if p is None or type(ticket) is not str or p.ticket != ticket:
-                return dict(status="abort", reason="stale_clarification")
-            self._pending = None
-            try:
-                need(self._date() == p.as_of and self._clock() < p.deadline, "context_expired")
-                need(self._source.identity() == p.scope, "authorization_changed")
-                need(type(choice) is str and 0 < len(choice) <= 64, "invalid_choice")
-                matched = [x for x in p.options if normalize(x) == normalize(choice)]
-                need(len(matched) == 1, "invalid_choice")
-                return self._ask(p.question+"，"+matched[0], p.reasons, p.scope, p.as_of,
-                                 p.deadline, p.preference, p.comparison)
-            except Stop as exc:
-                return dict(status=exc.level, reason=exc.code)
+    def _continue(self, saved, action, value):
+        if action=="why":
+            report = explain(self._source,self._catalog,saved,value)
+            self._guard(saved)
+            if report["explanation"]["kind"] != "false_premise":
+                saved = replace(saved, drill=report)
+            self._saved = saved
+            return deepcopy(report)
+        fact = saved.report["measure"]
+        event,*bases = fact["fields"]
+        base = bases[0] if bases else None
+        if action=="population":
+            need(base is not None, "not_a_ratio","clarify")
+            matches = {b for a,b in self._catalog.ratios if a==event and
+                       value in map(normalize,self._terms[b])}
+            need(len(matches)==1, "population","clarify")
+            base, = matches
+        if action=="unit":
+            need(value or base is not None, "comparison_unit","clarify")
+            earlier = bool(saved.plan and saved.plan.earlier_first)
+            plan = Comparison(earlier,"gap",None,False,None)
+            raw = deepcopy(saved.report)
+            raw["lines"] = [line for line in raw["lines"] if "comparison" not in line]
+            raw.pop("explanation",None)
+            report = present(raw,plan,self._terms)
+            if value:
+                relative(report)
+            drill = saved.drill
+            if drill:
+                drill = dict(drill,lines=[drill["lines"][0],*report["lines"]])
+            self._guard(saved)
+            self._saved = replace(saved,report=deepcopy(report),relative=value,plan=plan,drill=drill)
+            return report
+        yearly = saved.report["periods"][0]==month(saved.date,13)
+        if action=="window":
+            yearly = value=="同比"
+        metric = self._terms[event][0]+"次数"
+        if base:
+            metric = self._terms[base][0]+"中"+self._terms[event][0]+"比例"
+        query = ("上月同比" if yearly else "上月环比")+metric
+        query,_ = bind_utterance(query,self._terms,self._catalog)
+        goal = resolve(query,self._catalog,self._terms,saved.date)
+        need((goal.event,goal.population)==(event,base), "correction_scope")
+        self._relative = saved.relative
+        plan = saved.plan or Comparison(False,"gap",None,False,None)
+        return self._ask(query,(),saved.scope,saved.date,saved.deadline,saved.policy,plan)

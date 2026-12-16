@@ -47,10 +47,10 @@ def validate(folder):
 
 
 def replay():
-    from scripts.time_eval import CURRENT, ROOT as current_root, hashes
+    from scripts.time_eval import verify_versions
 
     data = validate(ROOT)
-    check(read(current_root/"new-runtime.json") == hashes(CURRENT))
+    verify_versions()
     for arm in ("segment","composition"):
         payload = "".join(json.dumps(dict(data=data["cases"][i],policy=arm))+"\n"
                           for i,_ in data["order"])

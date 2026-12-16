@@ -1,13 +1,10 @@
-"""Exclusive baseline and candidate runs, followed by detached assessment."""
-from collections import Counter
+"""Verify historical time-v3 bytes and replay with the currently sealed implementation."""
 import json
 from pathlib import Path
-import runpy
-from statistics import median
 import subprocess
 import sys
 
-from scripts.time_sample import ROOT, DESIGN, hashes, fingerprint, put
+from scripts.time_sample import ROOT, DESIGN, hashes, fingerprint
 
 BASE = [Path("backend/discovery")/(k+".py") for k in
         ("core","mix","intent","investigation","answer","utterance","dialogue")]
@@ -26,7 +23,9 @@ def check(ok):
 
 def bundle(folder):
     seal = read(ROOT/"seal.json")
-    check(read(ROOT/"design.json") == hashes(DESIGN))
+    design = hashes(DESIGN)
+    design["scripts/time_eval.py"] = fingerprint(ROOT/"archive/time_eval.py")
+    check(read(ROOT/"design.json") == design)
     check(seal["design"] == fingerprint(ROOT/"design.json"))
     check(seal["inputs.json"] == fingerprint(folder/"inputs.json"))
     data = read(folder/"inputs.json")
@@ -45,18 +44,12 @@ def predict(data, policy):
     return records
 
 
-def run(folder, stage):
-    sources = BASE if stage=="old" else CURRENT
-    lock = ROOT/(stage+"-runtime.json")
-    put(lock, hashes(sources))
-    data = bundle(folder)
-    paths = [lock]
-    for arm in (["old"] if stage=="old" else ["segment","composition"]):
-        path = ROOT/(arm+".json")
-        put(path, predict(data, "segment" if arm=="old" else arm))
-        paths.append(path)
-    check(read(lock)==hashes(sources))
-    put(ROOT/(stage+"-commit.json"), hashes(paths))
+def verify_versions():
+    from scripts.trail_eval import CURRENT as active, ROOT as current_root
+    sources = hashes(CURRENT)
+    sources["backend/discovery/dialogue.py"] = fingerprint(Path("backend/discovery/dialogue_v3.py"))
+    check(read(ROOT/"new-runtime.json")==sources)
+    check(read(current_root/"new-runtime.json")==hashes(active))
 
 
 def validate(folder):
@@ -64,7 +57,7 @@ def validate(folder):
     for stage in ("old","new"):
         commit = read(ROOT/(stage+"-commit.json"))
         check(commit==hashes(map(Path,commit)))
-    check(read(ROOT/"new-runtime.json")==hashes(CURRENT))
+    verify_versions()
     return data
 
 
@@ -76,44 +69,7 @@ def replay():
         print(arm, len(saved), "identical except timing")
 
 
-def grade(folder):
-    data = validate(folder)
-    path = folder/"labels.json"
-    check(fingerprint(path)==read(ROOT/"seal.json")["labels.json"])
-    labels = read(path)
-    check(len(labels)==120 and sum(k["op"]=="block" for k in labels)==36)
-    judge = runpy.run_path(str(ROOT/"judge.py"))["grade"]
-    scores = {}
-    for arm in ("old","segment","composition"):
-        first, unstable, pairs, rows = {}, set(), {}, []
-        outputs = read(ROOT/(arm+".json"))
-        for (i,k), result in zip(data["order"],outputs,strict=True):
-            case, label = data["cases"][i], labels[i]
-            score = judge(case,label,result)
-            rows.append(score)
-            if first.setdefault(i,result.get("turns")) != result.get("turns"):
-                unstable.add(i)
-            if label["kind"] in ("earlier","later") and score["passed"]:
-                report = result["turns"][0]["answer"].copy()
-                report["lines"] = [x for x in report["lines"] if "comparison" not in x]
-                pairs.setdefault((k,str(case["terms"])),[]).append(report)
-        paired = sum(len(v)==2 and v[0]==v[1] for v in pairs.values())
-        scores[arm] = rows
-        totals = {key:sum(r[key] for r in rows) for key in
-                  ("facts","directed","passed","first","misexecution","excess","reads")}
-        print(arm, totals, "paired",paired,"stable",len(first)-len(unstable),"us",
-              median(x.get("us",0) for x in outputs),"turns",sum(len(x.get("turns",[])) for x in outputs))
-        print(dict(Counter(r.get("error") for r in rows if not r["passed"])))
-    put(ROOT/"results.json",scores)
-
-
 if __name__ == "__main__":
-    action = sys.argv[1]
-    if action in ("old","new"):
-        run(Path(sys.argv[2]),action)
-    elif action=="grade":
-        grade(Path(sys.argv[2]))
-    elif action=="replay":
-        replay()
-    else:
-        raise ValueError(action)
+    if sys.argv[1:] != ["replay"]:
+        raise ValueError("sealed evaluation; use replay")
+    replay()
