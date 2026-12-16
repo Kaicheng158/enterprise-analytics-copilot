@@ -1,5 +1,5 @@
 """Synthetic, reproducible decision dialogue with three different leaders."""
-from scripts.targets_runner import session
+from scripts.resources_runner import session
 
 
 def example():
@@ -16,7 +16,8 @@ if __name__=="__main__":
     chat, source = session(example())
     for question in ("上月环比接单中修复比例","优先查哪个组","按总体贡献看呢",
                      "谁的改善空间最大","能保证收益吗","反过来呢","组内变化最大的是谁",
-                     "按时间顺序看","哪个组离目标最远","哪一组最容易达标","要补几次，净收益呢"):
+                     "按时间顺序看","哪个组离目标最远","哪一组最容易达标","要补几次，净收益呢",
+                     "如果只能多修复10单，哪个组能达标","哪个组最值得投入资源"):
         before = len(source.log)
         answer = chat.start(question)
         print(f"\n问　{question}（新增读取 {len(source.log)-before}）")

@@ -329,3 +329,5 @@ LocalDiscovery 在已核实的调用与聚合边界复用 progress_heartbeat。W
 [TargetDialogue](targets-v7-results.md) 复用有向目标差、鉴权与分组工具。容量是服务端另行授权的调整上限，不能据其宣称可行或盈利。
 
 TargetDialogue 的排序依据由独立目标和显式方向决定。复合问题不会将易达性替代距离；受限单位追问在读数据前确认范围。历史重放由独立子进程载入冻结版本，当前入口不访问判据或历史答案。
+
+[ResourceDialogue](resources-v8-results.md) 在授权目标会话内独立维护资源假设。先查缺口，再按需核验容量。可达性与净收益证据不足时只发布条件性数量结论。共享额度下每个分组最多计入一次，不执行真实资源调度。
