@@ -325,3 +325,5 @@ acquire_lease 在锁定执行和检查点后取时。renew_lease 先锁定执行
 LocalDiscovery 在已核实的调用与聚合边界复用 progress_heartbeat。Worker 的后台续约、终态验证和过期拒绝独立生效。纯读回放不续租。详见 [Discovery 持久化](discovery-durable.md)。
 
 [DecisionDialogue](decision-v6-results.md) 复用 InvestigationDialogue 的服务端短会话、授权源、组内汇总核对与有向差额分解。Target 绑定数据身份、分子、分母、月份和目标方向。模拟策略只选择证据面板，不接受客户端事实、目标数值或回执。缺少干预证据时停止。
+
+[TargetDialogue](targets-v7-results.md) 复用有向目标差、鉴权与分组工具。容量是服务端另行授权的调整上限，不能据其宣称可行或盈利。
