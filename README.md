@@ -397,3 +397,5 @@ PV2-05a.7 最终提交状态：**BLOCKED / 未提交**。全量数据库回归�
 [Discovery 租约回归](docs/discovery-durable.md) 补充受控时钟、真实接管与只读重放检查。
 
 [SEM-06 七轮决策调查与验收](docs/decision-v6-results.md) 可用 `analytics-agent-env/bin/python -B -m scripts.demo_decision` 演示。使用同一解释器执行 -B -m scripts.decision_eval replay 重放冻结结果，-B -m scripts.decision_review 生成本机盲评材料，第二个路径为单独保管的映射。
+
+[SEM-07 追问评估](docs/targets-v7.md) 已冻结跨域抽样规则、证据判据和错误分母。

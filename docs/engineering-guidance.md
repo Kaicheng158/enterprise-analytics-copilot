@@ -51,3 +51,7 @@
 ### 决策证据
 
 参考 [HM Treasury Green Book 2026](https://www.gov.uk/government/publications/the-green-book--2/the-green-book-2026) 对备选方案、成本收益和不确定性的区分。项目只借用评估思路。固定分母的达标情景是描述性算术，资源投入决策还需干预可行性、成本和反事实证据。
+
+### 目标澄清
+
+参考 [CIGAsk](https://aclanthology.org/2026.findings-emnlp.314/) 对澄清时机与澄清内容的区分。这里仅借用问题拆分，明确分报可答时多问与确有歧义时问错。没有训练或调用模型。
