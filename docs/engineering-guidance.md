@@ -79,3 +79,7 @@
 ### 方案敏感性
 
 参考 [Gurobi 多情景分析](https://docs.gurobi.com/projects/optimizer/en/current/features/multiscenario.html) 以共同基准描述情景差异。这里将单位用时和上限分开建模，保留原案，利用有理数独立判定边界。最坏情景是给定区间的条件判断，不作概率预测。
+
+### 联合情景与解释层次
+
+参考 [NN/g 渐进披露](https://www.nngroup.com/articles/progressive-disclosure/) 将关键结论和复核详情分开呈现。两者共用同一份已核验结果，避免简答重新计算或省略关键限制。字符数仅为紧凑程度的观察项，易用性要独立评审。
