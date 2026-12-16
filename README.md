@@ -393,3 +393,5 @@ PV2-05a.7 最终提交状态：**BLOCKED / 未提交**。全量数据库回归�
 -B -m scripts.reference_review 可生成两套匿名业务评审材料，每套第二个路径是独立保管的本地映射。
 
 [SEM-06 跨域决策调查](docs/decision-v6.md) 已预注册，固定全表和按需调查采用同一套事实判据。
+
+[Discovery 租约回归](docs/discovery-durable.md) 补充受控时钟、真实接管与只读重放检查。

@@ -104,10 +104,15 @@ class LocalDiscovery:
 
     def _execute(self, question, snap, lease=None):
         index = 0
+        # Journal writes can repeatedly win the background heartbeat CAS.
+        # Cooperate at verified boundaries using the controller's current
+        # version. Read-only replay must never renew an execution.
+        pulse = self.store.progress_heartbeat(lease) if lease else lambda snapshot: None
 
         def respond(raw):
             nonlocal snap, index
             self.check(question, snap)
+            pulse(snap)
             key = sha256(raw).hexdigest()
             index += 1
             if index <= len(snap.turns):
@@ -118,6 +123,7 @@ class LocalDiscovery:
             need(lease is not None, "replay_incomplete")
             snap = self.store.record(lease, snap, Turn(request=key))
             self.check(question, snap)
+            pulse(snap)
             response = self.mock(raw)
             self.check(question, snap)
             try:
@@ -146,6 +152,7 @@ class LocalDiscovery:
             completed = Turn(request=key, decision=decision,
                              input_tokens=usage["prompt_tokens"],
                              output_tokens=usage["completion_tokens"])
+            pulse(snap)
             snap = self.store.record(lease, snap, completed)
             return response
 
@@ -161,6 +168,7 @@ class LocalDiscovery:
             def read(self, name, split, catalog):
                 nonlocal snap
                 session.check(question, snap)
+                pulse(snap)
                 matrix, receipt = session.source.read(name, split, catalog)
                 session.check(question, snap)
                 need(type(receipt) is str and re.fullmatch(r"[0-9a-f]{64}", receipt),
@@ -172,6 +180,7 @@ class LocalDiscovery:
                     need(saved_outputs[index] == output, "evidence_changed")
                 else:
                     need(lease is not None, "receipt_missing")
+                    pulse(snap)
                     snap = session.store.save_aggregate(lease, snap, index, output)
                 return matrix, receipt
 
@@ -179,6 +188,7 @@ class LocalDiscovery:
         self.check(question, snap)
         if result["status"] == "verified":
             need(index == len(snap.turns), "journal_length")
+        pulse(snap)
         return snap, result
 
     def run(self, execution_id, *, question, worker_id, force_takeover=False):
