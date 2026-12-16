@@ -1,0 +1,75 @@
+"""Isolated PostgreSQL checks using actual synthetic authorization and aggregation."""
+from datetime import date
+from unittest.mock import patch
+
+from backend.datasets.analysis_models import DatasetAnalysisSettings
+from backend.discovery.answer import answer
+from backend.discovery.core import Catalog
+from backend.discovery.source import AuthorizedSeries
+from backend.tools.dataset_analysis import AuthorizedDatasetAnalysisRuntime
+from tests.db.test_dataset_analysis_tools import DatasetAnalysisDatabaseTests as Fixture
+
+
+def verify(h):
+    project = h.create_project()
+    data = (b"period,region,events,exposure,all_items\n"
+            b"2025-12-01,E,10,100,200\n2025-12-01,W,300,1000,2000\n"
+            b"2026-01-01,E,150,1000,2000\n2026-01-01,W,35,100,200\n")
+    names = ("events","exposure","all_items")
+    meta = h.metadata("intent.csv","Intent",[
+        dict(name="period",kind="date",required=True),
+        dict(name="region",kind="text",required=True),
+        *(dict(name=k,kind="decimal",required=True) for k in names)])
+    binding = h.binding(h.upload(project.project_id,key="semantic-check-000001",source=data,metadata=meta))
+    runtime = AuthorizedDatasetAnalysisRuntime(h.connections,h.authorization,h.persistence,
+        principal=h.owner,project_id=project.project_id,settings=DatasetAnalysisSettings(enabled=True))
+    source = AuthorizedSeries(runtime,binding,"period","region")
+    catalog = Catalog(("2025-12-01","2026-01-01"), tuple((n,"number") for n in names),
+                      (("events","exposure"),("events","all_items")), allow_mix=True)
+    terms = {"events":["交付","交到"],"exposure":["受理件"],"all_items":["全部件"]}
+
+    def ask(q):
+        return answer(q, catalog, terms, date(2026,2,17), source)
+
+    question = "上月环比，受理件里交到的机会变小了吗？"
+    with patch.object(runtime,"aggregate",wraps=runtime.aggregate) as reads:
+        h.assertEqual(ask("交付比例上月环比")["reason"],"population")
+        h.assertEqual(ask("交付次数上月")["reason"],"time")
+        h.assertEqual(reads.call_count,0)
+        report = ask(question)
+        h.assertEqual(reads.call_count,4)
+        h.assertTrue(report["finding"]["reversal"])
+        h.assertEqual(report["finding"]["within"],"1/20")
+        h.assertEqual(report["finding"]["shift"],"-9/55")
+        h.assertEqual(len({r for line in report["lines"] for r in line["sources"]}),4)
+        h.assertNotIn("g_",report["lines"][1]["text"])
+        h.assertEqual(ask(question), report)
+    original = runtime.aggregate
+    count = 0
+
+    def revoked(req):
+        nonlocal count
+        result = original(req)
+        count += 1
+        if count == 4:
+            h.authorization.revoke_project(h.owner,project.project_id)
+        return result
+
+    with patch.object(runtime,"aggregate",revoked):
+        stopped = ask(question)
+        h.assertEqual(count,4)
+        h.assertEqual(stopped["status"],"abort")
+        h.assertNotIn("lines", stopped)
+        h.assertNotIn("measure", stopped)
+    print("PASS: zero ambiguity probes, four aggregate receipts, exact reversal, repeat, real revocation")
+
+
+if __name__ == "__main__":
+    Fixture.setUpClass()
+    case = Fixture("runTest")
+    try:
+        case.setUp()
+        verify(case)
+    finally:
+        case.doCleanups()
+        Fixture.doClassCleanups()

@@ -309,3 +309,5 @@ acquire_lease 在锁定执行和检查点后取时。renew_lease 先锁定执行
 [直接控制器](review-fencing.md) 在授权进度边界调用现有租约续约逻辑。回执起止使用同一 Store 时钟，后台心跳与硬过期检查保持启用。
 
 [Journal v2](discovery-durable.md) 在 step_receipts 中独立绑定聚合来源与结果摘要，随检查点原子提交。未知调用终态单独留存 ambiguous 回执，人工复核写 reconciliation_events，不重启执行。旧 v1 快照不自动升级。
+
+[语义调查入口](intent-v1.md) 使用服务器词汇和目录生成目标、统计群体及时间窗口，按实际聚合结果决定是否读取分组。分子分母分别核验授权、回执和覆盖，再按基期权重分解。无网络或写入工具。
