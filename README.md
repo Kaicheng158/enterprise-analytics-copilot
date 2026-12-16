@@ -409,3 +409,5 @@ PV2-05a.7 最终提交状态：**BLOCKED / 未提交**。全量数据库回归�
 [SEM-08 共享资源调查与验收](docs/resources-v8-results.md) 使用 `analytics-agent-env/bin/python -B -m scripts.demo_decision` 演示。-B -m scripts.resources_eval replay 复放两臂，-B -m scripts.resources_review 生成盲评材料及另存的映射。
 
 [SEM-09 合成换算对照](docs/conversion-v9.md) 先冻结来源、组合解、时间与次数边界。
+
+[SEM-09 工时换算与双上限演示](docs/conversion-v9-results.md) 运行 `analytics-agent-env/bin/python -B -m scripts.demo_conversion`。同一解释器使用 -B -m scripts.conversion_eval replay 复核结果，-B -m scripts.conversion_review 生成盲评材料和单独的映射。
