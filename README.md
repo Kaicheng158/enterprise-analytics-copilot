@@ -391,3 +391,5 @@ PV2-05a.7 最终提交状态：**BLOCKED / 未提交**。全量数据库回归�
 [多轮比较参照](docs/reference-v5.md) 支持在同一会话继续“为什么高”“反过来呢”“按时间顺序看呢”“哪个组贡献最大”。离线复核使用 analytics-agent-env/bin/python -B -m scripts.reference_eval replay reference 或 replay contribution。
 
 -B -m scripts.reference_review 可生成两套匿名业务评审材料，每套第二个路径是独立保管的本地映射。
+
+[SEM-06 跨域决策调查](docs/decision-v6.md) 已预注册，固定全表和按需调查采用同一套事实判据。

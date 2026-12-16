@@ -47,3 +47,7 @@
 参考 [Eurostat 的百分比变化与百分点说明](https://ec.europa.eu/eurostat/statistics-explained/index.php?title=Glossary%3APercentage_change)。本项目比较两个比例时取百分点差，保留精确有理数直到展示。问句主语相对参照期的差与按时间先后的变化分别表示，不从四舍五入的展示值倒推判断。
 
 本机 Python 3.12.7。对照 [Python 3.12 进程通信](https://docs.python.org/3.12/library/multiprocessing.html#multiprocessing.connection.Connection.recv_bytes) 和 [子进程超时](https://docs.python.org/3.12/library/subprocess.html#subprocess.TimeoutExpired)，将父进程读取失败与内存查询超时分别诊断。故障注入仅证明归类路径，不能追溯无底层记录的历史异常。
+
+### 决策证据
+
+参考 [HM Treasury Green Book 2026](https://www.gov.uk/government/publications/the-green-book--2/the-green-book-2026) 对备选方案、成本收益和不确定性的区分。项目只借用评估思路。固定分母的达标情景是描述性算术，资源投入决策还需干预可行性、成本和反事实证据。
