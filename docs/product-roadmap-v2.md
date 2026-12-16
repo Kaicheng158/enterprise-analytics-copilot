@@ -299,3 +299,5 @@ PV2-05a.7 最终提交状态：**BLOCKED / 未提交**。全量数据库回归�
 - [EAC-SEM-05](reference-v5.md) 参照方向错误否定已复现。多轮继承与贡献核验两组判据、修复前对照已冻结。历史 HOLD 不变。
 
 - [SEM-05 解析诊断](reference-v5.md) 原版及诊断后 verify_intent 共三次通过，历史 worker_failure 未定位，保留记录。
+
+- [EAC-SEM-05](reference-v5.md) 两种策略各通过参照 216/216、贡献 72/72，定向 PostgreSQL 28/28。旧 v4 HOLD、worker_failure 原因待追踪及独立人评保留。

@@ -90,6 +90,16 @@ def verify(h):
         other = InvestigationDialogue(catalog, terms, source, lambda: date(2026, 2, 17))
         h.assertEqual(other.start("上月环比交付总量上升还是下降")["status"], "verified")
         h.assertEqual(reads.call_count, 34)
+        scoped = InvestigationDialogue(catalog, terms, source, lambda: date(2026, 2, 17))
+        earlier = scoped.start("前一个月受理件中交付比例比上月高吗")
+        h.assertTrue(earlier["lines"][0]["comparison"]["matches"])
+        h.assertEqual(scoped.start("为什么高")["explanation"]["kind"],"composition")
+        h.assertEqual(scoped.start("为什么低")["explanation"]["kind"],"false_premise")
+        parts = scoped.start("哪个组贡献最大")["contribution"]
+        h.assertEqual(parts["total"],"125/11")
+        h.assertEqual(scoped.start("反过来呢")["lines"][0]["comparison"]["difference"],"-125/11")
+        h.assertEqual(scoped.start("各组贡献多少")["contribution"]["total"],"-125/11")
+        h.assertEqual(reads.call_count, 38)
         pending = dialogue.start("上月环比交付比例")
     original = runtime.aggregate
     count = 0
@@ -108,6 +118,9 @@ def verify(h):
         h.assertEqual(stopped["status"],"abort")
         h.assertNotIn("lines", stopped)
         h.assertNotIn("measure", stopped)
+        denied_parts = scoped.start("各组贡献多少")
+        h.assertEqual(denied_parts["status"],"abort")
+        h.assertNotIn("contribution",denied_parts)
         lost = other.start("为什么")
         h.assertEqual(lost["status"], "abort")
         h.assertNotIn("lines", lost)

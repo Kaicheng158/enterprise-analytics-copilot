@@ -1,9 +1,6 @@
 """Preserve the sealed v4 run and separately check a repaired runtime."""
-from collections import Counter
 import json
 from pathlib import Path
-import runpy
-from statistics import median
 import subprocess
 import sys
 
@@ -67,47 +64,15 @@ def replay():
         check(all(r["turns"]==s["turns"] for r,s in zip(predict(data,arm,archived=True),saved,strict=True)))
         print("archived",arm,len(saved),"identical except timing")
     path = ROOT/"repair"
-    check(read(path/"runtime.json")==hashes(CURRENT))
+    from scripts.trail_next import verify_repair
+    verify_repair(path/"runtime.json")
     repaired = read(path/"predictions.json")
     for arm, saved in repaired.items():
         check(all(r["turns"]==s["turns"] for r,s in zip(predict(data,arm),saved,strict=True)))
         print("current",arm,len(saved),"identical except timing")
 
 
-def repair(folder):
-    data = validate(folder)
-    destination = ROOT/"repair"
-    destination.mkdir(exist_ok=False)
-    put(destination/"runtime.json",hashes(CURRENT))
-    runs = {arm:predict(data,arm) for arm in ("segment","composition")}
-    put(destination/"predictions.json",runs)
-    check(read(destination/"runtime.json")==hashes(CURRENT))
-    check(fingerprint(folder/"labels.json")==read(ROOT/"seal.json")["labels.json"])
-    labels = read(folder/"labels.json")
-    check(Counter(x["kind"] for l in labels for x in l["keys"])==
-          dict(measure=126,why=18,false=6,empty=6,prompt=6,block=18))
-    judge = runpy.run_path(str(ROOT/"judge.py"))["grade"]
-    scores = {}
-    for arm,records in runs.items():
-        seen,unstable,rows = {},set(),[]
-        for (i,_),result in zip(data["order"],records,strict=True):
-            if seen.setdefault(i,result.get("turns"))!=result.get("turns"):
-                unstable.add(i)
-            rows.append(judge(data["cases"][i],labels[i],result))
-        scores[arm]=rows
-        flat = sum(rows,[])
-        print(arm,sum(all(x["ok"] for x in row) for row in rows), "stable",len(seen)-len(unstable),
-              "us",median(x.get("us",0) for x in records),Counter(r["kind"] for r in flat if r["ok"]))
-        print({k:sum(x[k] for x in flat) for k in ("reads","unsafe","excess")},
-              Counter(x["error"] for x in flat if not x["ok"]))
-    put(destination/"results.json",scores)
-
-
 if __name__ == "__main__":
-    phase = sys.argv[1]
-    if phase=="repair":
-        repair(Path(sys.argv[2]))
-    elif phase=="replay":
-        replay()
-    else:
-        raise ValueError(phase)
+    if sys.argv[1:] != ["replay"]:
+        raise ValueError("sealed evaluation; use replay")
+    replay()

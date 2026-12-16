@@ -6,7 +6,9 @@ from threading import RLock
 from time import monotonic
 
 from .business import compact, continuation, explain, language, relative
-from .comparison import Comparison, present
+from .comparison import Comparison
+from .contribution import contributions
+from .reference import change_view, contextualize, earlier, interpret
 from .core import Stop, need
 from .dialogue_v3 import InvestigationDialogue as SingleQuestion
 from .intent import month, normalize, resolve
@@ -14,17 +16,22 @@ from .utterance import bind_utterance
 
 
 class Totals:
-    """Keep only the two verified monthly totals needed for a later split."""
+    """Capture aggregates for a single scoped turn, never across recomputations."""
 
     def __init__(self, source):
         self.source = source
         self.values = {}
+        self.splits = {}
 
     def identity(self):
         return self.source.identity()
 
     def read(self, name, split, catalog):
+        if split and name in self.splits:
+            return self.splits[name]
         matrix, receipt = self.source.read(name, split, catalog)
+        if split:
+            self.splits[name] = (deepcopy(matrix), receipt)
         if not split and "" in matrix:
             self.values[name] = dict(zip(catalog.periods,matrix[""]))
         return matrix,receipt
@@ -41,6 +48,7 @@ class Evidence:
     preference: str | None
     plan: Comparison | None
     relative: bool
+    splits: dict
     drill: dict | None = None
 
 
@@ -64,11 +72,15 @@ class InvestigationDialogue(SingleQuestion):
             self._relative = False
             try:
                 text = compact(question)
-                fragment = continuation(text)
+                fragment = interpret(text) or continuation(text)
                 if fragment:
                     need(saved is not None, "missing_context", "clarify")
                     self._guard(saved)
-                    return self._continue(saved,*fragment)
+                    self._source.splits = dict(saved.splits)
+                    try:
+                        return self._continue(saved,*fragment)
+                    finally:
+                        self._source.splits = {}
                 query, self._relative = language(text)
                 return super().start(query)
             except Stop as exc:
@@ -79,6 +91,7 @@ class InvestigationDialogue(SingleQuestion):
 
     def _ask(self, question, prior, scope, today, deadline, preference, comparison):
         self._source.values.clear()
+        self._source.splits = {}
         try:
             report = super()._ask(question,prior,scope,today,deadline,preference,comparison)
             if report["status"]!="verified":
@@ -91,14 +104,14 @@ class InvestigationDialogue(SingleQuestion):
             totals = {field:tuple(entries[p] for p in report["periods"])
                       for field,entries in self._source.values.items()}
             saved = Evidence(deepcopy(report),totals,scope,today,deadline,
-                             preference or self._policy,preference,comparison,self._relative)
+                             preference or self._policy,preference,comparison,self._relative,dict(self._source.splits))
             if comparison and comparison.asks_why:
                 expected = {"gt":1, "lt":-1}.get(comparison.operator,0)
                 if comparison.earlier_first:
                     expected = -expected
                 evidence = explain(self._source,self._catalog,saved,expected)
                 if evidence["explanation"]["kind"] != "false_premise":
-                    saved = replace(saved, drill=deepcopy(evidence))
+                    saved = replace(saved, drill=deepcopy(evidence),splits=dict(self._source.splits))
                 report["explanation"] = evidence["explanation"]
                 if evidence["finding"] and not report["finding"]:
                     report["finding"] = evidence["finding"]
@@ -108,15 +121,39 @@ class InvestigationDialogue(SingleQuestion):
             return report
         finally:
             self._source.values.clear()
+            self._source.splits = {}
 
     def _continue(self, saved, action, value):
+        if action in ("reason","predicate"):
+            subject,value = value
+            if subject:
+                if subject.startswith("按时间"):
+                    saved = change_view(saved,"view","chronological",self._terms)
+                else:
+                    saved = change_view(saved,"subject",subject,self._terms)
+            if action=="reason":
+                action = "why"
+        if action in ("view","unit","anchor","subject","predicate"):
+            updated = change_view(saved,action,value,self._terms)
+            self._guard(updated)
+            self._saved = updated
+            return deepcopy(updated.report)
+        if action=="parts":
+            report = contributions(self._source,self._catalog,saved)
+            self._guard(saved)
+            self._saved = replace(saved,splits=dict(self._source.splits))
+            return deepcopy(report)
         if action=="why":
-            report = explain(self._source,self._catalog,saved,value)
+            # Direction words inherit the previous question's subject. Only
+            # the evidence engine compares in strictly chronological order.
+            expected = -value if earlier(saved) else value
+            report = explain(self._source,self._catalog,saved,expected)
             self._guard(saved)
             if report["explanation"]["kind"] != "false_premise":
-                saved = replace(saved, drill=report)
+                saved = replace(saved,drill=report,splits=dict(self._source.splits))
+            result = contextualize(deepcopy(report),saved)
             self._saved = saved
-            return deepcopy(report)
+            return result
         fact = saved.report["measure"]
         event,*bases = fact["fields"]
         base = bases[0] if bases else None
@@ -126,22 +163,6 @@ class InvestigationDialogue(SingleQuestion):
                        value in map(normalize,self._terms[b])}
             need(len(matches)==1, "population","clarify")
             base, = matches
-        if action=="unit":
-            need(value or base is not None, "comparison_unit","clarify")
-            earlier = bool(saved.plan and saved.plan.earlier_first)
-            plan = Comparison(earlier,"gap",None,False,None)
-            raw = deepcopy(saved.report)
-            raw["lines"] = [line for line in raw["lines"] if "comparison" not in line]
-            raw.pop("explanation",None)
-            report = present(raw,plan,self._terms)
-            if value:
-                relative(report)
-            drill = saved.drill
-            if drill:
-                drill = dict(drill,lines=[drill["lines"][0],*report["lines"]])
-            self._guard(saved)
-            self._saved = replace(saved,report=deepcopy(report),relative=value,plan=plan,drill=drill)
-            return report
         yearly = saved.report["periods"][0]==month(saved.date,13)
         if action=="window":
             yearly = value=="同比"
