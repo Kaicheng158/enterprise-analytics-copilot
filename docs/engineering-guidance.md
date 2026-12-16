@@ -33,3 +33,7 @@
 ### 2026-12-16 · 探索式分析
 
 [ReAct](https://arxiv.org/abs/2210.03629) 和 [LangGraph workflows/agents](https://docs.langchain.com/oss/python/langgraph/workflows-agents) 启发按观测决定下一步，采用短有界循环，避免引入额外框架。参照 [Anthropic 评估指南](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents) 区分最终结果与合法轨迹，[Databricks Genie](https://docs.databricks.com/aws/en/genie/set-up) 提示先明确可用业务语义。参考 [NIST 异常值检测](https://www.itl.nist.gov/div898/handbook/eda/section3/eda35h.htm) 修正 Z 分数。用历史窗口而非全样本、最低七期是本项目筛查约定，未验证统计功效。多指标搜索需要留出验证和多重比较控制。指标目录不足时先澄清。
+
+### 语义边界与多解
+
+[dbt 比率指标](https://docs.getdbt.com/docs/build/ratio)提供显式分子、分母和过滤口径的设计参照。仅采纳语义约束，不引入 dbt 执行依赖。[AmbiQT](https://aclanthology.org/2023.emnlp-main.436/) 关注词义和关系路径多解。本地将必须澄清的业务定义和允许多解的调查解释分开，合成中文结果不与该基准的 SQL 成绩比较。
