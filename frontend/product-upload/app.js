@@ -1,10 +1,15 @@
-(() => {
-  "use strict";
-  const $ = (id) => document.getElementById(id);
-  const state = {
-    csrf: null,
-    projectId: sessionStorage.getItem("pv2_project_id"),
-    revisionId: sessionStorage.getItem("pv2_dataset_revision_id"),
+// Shared by the standalone page and the authenticated, default-off Workspace.
+export function mountUpload(panel, session, onExpired) {
+  const $ = id => panel.querySelector("#"+id);
+  const embedded = Boolean(session);
+  const state = {csrf:null, projectId:null, revisionId:null};
+  const projects = "/product-api/v2/projects";
+  const projectKey = "pv2_project_id";
+  const revisionKey = "pv2_dataset_revision_id";
+  let generation = 0, identity = session, disposed = false;
+  const live = ticket => !disposed && panel.isConnected && ticket === generation;
+  const guard = ticket => {
+    if (!live(ticket)) throw new DOMException("Selection changed","AbortError");
   };
   const show = (target, value) => { target.textContent = typeof value === "string" ? value : JSON.stringify(value, null, 2); };
   const encodeMetadata = (value) => {
@@ -13,21 +18,46 @@
     bytes.forEach((byte) => { binary += String.fromCharCode(byte); });
     return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
   };
+  function invalidate(message) {
+    resetProject();
+    $("project-picker").replaceChildren();
+    for (const id of ["project-picker","create-project","dataset-file","upload-dataset"]) $(id).disabled = true;
+    show($("project-result"),message);
+  }
+  function expired() {
+    invalidate("登录已失效，请重新登录。");
+    state.csrf = null;
+    if (!embedded) show($("upload-result"),{state:"unauthorized"});
+    onExpired?.();
+  }
+  async function checkIdentity(ticket) {
+    const response = await fetch("/auth-api/my-workspace",{credentials:"same-origin",cache:"no-store"});
+    const body = response.ok ? await response.json() : null;
+    guard(ticket);
+    if (!body || body.principal.session_id !== identity.session_id ||
+        body.principal.user_id !== identity.user.user_id) {
+      expired();
+      throw new Error("Session changed");
+    }
+  }
   const request = async (path, options = {}) => {
+    const ticket = generation;
+    guard(ticket);
     const response = await fetch(path, { credentials:"same-origin", cache:"no-store", ...options });
-    const payload = await response.json().catch(() => ({ detail:{ code:"invalid_response", message:"Invalid local response" } }));
-    if (response.status===401) {
-      state.csrf = state.projectId = state.revisionId = null;
-      for (const key of ["pv2_project_id","pv2_dataset_revision_id","pv2_project_idempotency_key"]) sessionStorage.removeItem(key);
-      selectRevision(null);
-      for (const id of ["preview-result","upload-result"]) show($(id),"");
-      show($("project-result"),"登录已失效，请重新登录并选择修订。");
+    const payload = await response.json().catch(() => null);
+    guard(ticket);
+    if (response.status===401 || response.status===403) expired();
+    if (response.status===404) invalidate("授权或修订已失效，请刷新重新选择。");
+    if (!response.ok || !payload) throw new Error("Request failed");
+    if (identity && path.startsWith("/product-api/")) await checkIdentity(ticket);
+    guard(ticket);
+    if (state.revisionId && path.startsWith(revisionPath()+"/briefs") && payload.report) {
+      const current = await request(revisionPath());
+      guard(ticket);
+      if (current.dataset_revision_id!==payload.report.revision_id ||
+          current.normalized_sha256!==payload.report.normalized) throw new Error("Stale evidence");
     }
-    if (!response.ok) {
-      const error = new Error(`${payload.detail?.code || "request_failed"}: ${payload.detail?.message || "Request failed"}`);
-      error.payload = payload;
-      throw error;
-    }
+    guard(ticket);
     return payload;
   };
   let epoch = 0, choice = null, attempt = null;
@@ -90,6 +120,7 @@
     while (turn===epoch && Date.now()<until) {
       const result = await request(path);
       if (turn!==epoch) return;
+      if (result.task_id!==id) throw new Error("Task changed");
       if (result.status==="completed") return render(result);
       if (!["queued","running"].includes(result.status)) {
         return status(result.status,"未完成核验，请联系本地管理员检查任务。");
@@ -150,76 +181,210 @@
   $("cancel").onclick = () => { reset(); attempt=null; status("cancelled","已取消，未创建任务。"); };
   $("question").oninput = () => { reset(); attempt=null; };
   $("reopen").onclick = reopen;
-  $("dataset-file").addEventListener("change",() => selectRevision(null));
-  window.addEventListener("pageshow",event => { if (event.persisted) location.reload(); });
-  window.addEventListener("pagehide",reset);
-  const initialize = async () => {
-    try {
-      const session = await request("/auth-api/session");
-      state.csrf = session.csrf_token;
-      state.monthly = (await request("/product-api/config")).monthly_brief === true;
-      if (state.monthly && state.projectId && state.revisionId) {
-        const revision = await request(revisionPath()).catch(() => null);
-        if (revision?.dataset_revision_id===state.revisionId) selectRevision(revision,true);
+  function resetRevision() {
+    generation++;
+    state.revisionId = null;
+    sessionStorage.removeItem(revisionKey);
+    $("revision-picker").value = "";
+    $("load-preview").disabled = true;
+    $("upload-dataset").disabled = !state.projectId;
+    $("preview-result").replaceChildren();
+    $("upload-result").replaceChildren();
+    selectRevision(null);
+    return generation;
+  }
+  function resetProject() {
+    state.projectId = null;
+    sessionStorage.removeItem(projectKey);
+    $("dataset-file").value = "";
+    $("dataset-file").disabled = true;
+    $("revision-picker").replaceChildren();
+    $("revision-picker").disabled = true;
+    $("project-result").replaceChildren();
+    return resetRevision();
+  }
+  function fill(select, label, entries, selected) {
+    select.replaceChildren(new Option(label,""), ...entries.map(([id,name]) => new Option(name,id)));
+    select.value = selected || "";
+    select.disabled = !entries.length;
+  }
+  function preview(r, data) {
+    if (!data.values_redacted || data.project_id!==state.projectId ||
+      data.dataset_revision_id!==r.dataset_revision_id || data.asset_id!==r.asset_id ||
+      data.asset_revision_id!==r.asset_revision_id) throw new Error("Invalid preview");
+    const host = $("preview-result");
+    host.replaceChildren();
+    for (const source of data.tables) {
+      const table = document.createElement("table");
+      show(table.createCaption(),`${r.original_filename} · 修订 ${r.revision_number} · ${source.total_rows} 行 · 已脱敏`);
+      const head = table.createTHead().insertRow();
+      for (const col of source.columns) {
+        const th = document.createElement("th");
+        th.scope = "col";
+        show(th,col.name+(col.unit ? " · "+col.unit : ""));
+        head.append(th);
       }
-      if (state.projectId) show($("project-result"), { project_id: state.projectId, resumed_from_session: true });
+      const tbody = table.createTBody();
+      for (const row of source.rows) {
+        const tr = tbody.insertRow();
+        for (const cell of row) show(tr.insertCell(),cell.value===null ? "空" : "•••");
+      }
+      host.append(table);
+    }
+    host.firstElementChild.dataset.revision = r.dataset_revision_id;
+  }
+  async function openRevision(id, restore, uploaded=null) {
+    const ticket = resetRevision();
+    if (!id) return;
+    $("revision-picker").value = id;
+    show($("preview-result"),"正在核对修订…");
+    try {
+      const path = projects+"/"+state.projectId+"/datasets/"+id;
+      const r = await request(path);
+      guard(ticket);
+      if (r.state!=="ready" || r.project_id!==state.projectId || r.dataset_revision_id!==id ||
+          (uploaded && r.normalized_sha256!==uploaded.normalized_sha256)) throw new Error("Revision mismatch");
+      const data = await request(path+"/preview");
+      guard(ticket);
+      const current = await request(path);
+      guard(ticket);
+      if (current.dataset_revision_id!==id || current.normalized_sha256!==r.normalized_sha256) throw new Error("Changed revision");
+      preview(r,data);
+      state.revisionId = id;
+      sessionStorage.setItem(revisionKey,id);
+      $("load-preview").disabled = false;
+      if (uploaded) show($("upload-result"), embedded ? "已保存并核验 "+r.original_filename : r);
+      await selectRevision(r,restore);
     } catch (_) {
-      show($("project-result"), "Sign in through the local Workspace first, then return to /dataset-upload/.");
+      if (live(ticket)) {
+        resetRevision();
+        show($("preview-result"),"无法核对修订，请重新选择。");
+        if (uploaded) show($("upload-result"),"未能核对已上传的修订。");
+      }
+    }
+  }
+  async function listRevisions(ticket, selected, uploaded=null) {
+    const list = await request(projects+"/"+state.projectId+"/datasets");
+    guard(ticket);
+    if (list.project_id!==state.projectId) throw new Error("Project changed");
+    const rows = list.revisions.filter(r => r.state==="ready" && r.project_id===state.projectId);
+    if (uploaded && !rows.some(r => r.dataset_revision_id===selected)) rows.push(uploaded);
+    fill($("revision-picker"),"选择一个已保存的修订",rows.map(r => [
+      r.dataset_revision_id, `${r.dataset_name} · ${r.original_filename} · 修订 ${r.revision_number}`
+    ]),null);
+    if (selected && rows.some(r => r.dataset_revision_id===selected)) {
+      await openRevision(selected,!uploaded,uploaded);
+    }
+  }
+  async function openProject(id, revision=null) {
+    const ticket = resetProject();
+    $("project-picker").value = id || "";
+    if (!id) return;
+    state.projectId = id;
+    sessionStorage.setItem(projectKey,id);
+    try {
+      await listRevisions(ticket,revision);
+    } catch (_) {
+      if (live(ticket)) invalidate("无法载入修订，请刷新。");
+    }
+  }
+  async function listProjects(ticket,id,revision) {
+    const workspace = await request("/product-api/v2/workspace");
+    guard(ticket);
+    const entries = workspace.projects.map(p => [p.project_id,p.name]);
+    fill($("project-picker"),"选择项目",entries,null);
+    $("create-project").disabled = false;
+    if (id && entries.some(([key]) => id===key)) await openProject(id,revision);
+  }
+  function updateControls() {
+    $("dataset-file").disabled = !state.projectId;
+    $("upload-dataset").disabled = !state.projectId;
+  }
+  $("project-picker").onchange = async () => {
+    const id = $("project-picker").value;
+    await openProject(id);
+    if (!disposed && id===state.projectId) updateControls();
+  };
+  $("revision-picker").onchange = () => {
+    $("dataset-file").value = "";
+    openRevision($("revision-picker").value,true);
+  };
+  $("load-preview").onclick = () => openRevision(state.revisionId,true);
+  $("dataset-file").onchange = () => resetRevision();
+  $("dataset-schema").oninput = $("dataset-name").oninput = () => resetRevision();
+  let creation=null;
+  $("create-project").onclick = async () => {
+    const name = $("project-name").value;
+    if (!creation || creation.name!==name) creation={name,key:crypto.randomUUID()};
+    const ticket = resetProject();
+    $("project-picker").disabled = $("create-project").disabled = true;
+    try {
+      const result = await request(projects,post({ contract_version:"create-private-project-v2", name },creation.key));
+      guard(ticket);
+      await listProjects(ticket,result.project_id,null);
+      if (!disposed && result.project_id===state.projectId) {
+        updateControls();
+        show($("project-result"), embedded ? "已选择 "+result.name : result);
+      }
+    } catch (_) {
+      if (live(ticket)) {
+        $("create-project").disabled = $("project-picker").disabled = false;
+        show($("project-result"),"无法创建项目，请核对名称。");
+      }
     }
   };
-  $("create-project").addEventListener("click", async () => {
-    const button = $("create-project"); button.disabled = true;
-    const keyName = "pv2_project_idempotency_key";
-    const key = sessionStorage.getItem(keyName) || crypto.randomUUID();
-    sessionStorage.setItem(keyName, key);
+  $("upload-dataset").onclick = async () => {
+    const ticket = resetRevision();
+    const file = $("dataset-file").files[0];
+    if (!state.projectId || !file) return show($("upload-result"),"请先选择项目和文件。");
+    $("upload-dataset").disabled = true;
     try {
-      const result = await request("/product-api/v2/projects", {
-        method:"POST",
-        headers:{ "Content-Type":"application/json", "X-CSRF-Token":state.csrf, "Idempotency-Key":key },
-        body:JSON.stringify({ contract_version:"create-private-project-v2", name:$("project-name").value }),
-      });
-      if (result.project_id!==state.projectId) {
-        state.revisionId = null;
-        sessionStorage.removeItem("pv2_dataset_revision_id");
-        selectRevision(null);
-      }
-      state.projectId = result.project_id;
-      sessionStorage.setItem("pv2_project_id", state.projectId);
-      show($("project-result"), result);
-    } catch (error) { show($("project-result"), error.payload || error.message); }
-    finally { button.disabled = false; }
-  });
-  $("upload-dataset").addEventListener("click", async () => {
-    const button = $("upload-dataset"); button.disabled = true;
-    try {
-      if (!state.projectId) throw new Error("Create or resume a Project first.");
-      const file = $("dataset-file").files[0];
-      if (!file) throw new Error("Choose one synthetic CSV or XLSX file.");
-      selectRevision(null);
-      const columns = JSON.parse($("dataset-schema").value);
+      const metadata = encodeMetadata({contract_version:"dataset-upload-v1",dataset_name:$("dataset-name").value,
+        filename:file.name,columns:JSON.parse($("dataset-schema").value)});
       const bytes = await file.arrayBuffer();
-      const digest = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), (byte) => byte.toString(16).padStart(2,"0")).join("");
-      const keyName = `pv2_upload_key_${state.projectId}_${digest}`;
-      const key = sessionStorage.getItem(keyName) || crypto.randomUUID();
-      sessionStorage.setItem(keyName, key);
-      const metadata = encodeMetadata({ contract_version:"dataset-upload-v1", dataset_name:$("dataset-name").value, filename:file.name, columns });
-      const result = await request(`/product-api/v2/projects/${state.projectId}/datasets`, {
-        method:"POST",
-        headers:{ "Content-Type":file.type || "application/octet-stream", "X-CSRF-Token":state.csrf, "Idempotency-Key":key, "X-Dataset-Metadata":metadata },
-        body:file,
+      const raw = await crypto.subtle.digest("SHA-256",await new Blob([metadata,"\0",bytes]).arrayBuffer());
+      const digest = Array.from(new Uint8Array(raw),b => b.toString(16).padStart(2,"0")).join("");
+      guard(ticket);
+      const result = await request(projects+"/"+state.projectId+"/datasets",{
+        method:"POST",headers:{"Content-Type":file.type || "application/octet-stream",
+          "X-CSRF-Token":state.csrf,"Idempotency-Key":"upload_"+digest,"X-Dataset-Metadata":metadata},body:file,
       });
-      state.revisionId = result.dataset_revision_id;
-      sessionStorage.setItem("pv2_dataset_revision_id", state.revisionId);
-      show($("upload-result"), result);
-      selectRevision(result,false);
-    } catch (error) { show($("upload-result"), error.payload || error.message); }
-    finally { button.disabled = false; }
-  });
-  $("load-preview").addEventListener("click", async () => {
+      guard(ticket);
+      if (result.project_id!==state.projectId || result.state!=="ready") throw new Error("Invalid upload");
+      await listRevisions(ticket,result.dataset_revision_id,result);
+    } catch (_) {
+      if (live(ticket)) show($("upload-result"),"上传未完成，请检查文件和列定义后重选。");
+    } finally {
+      if (live(ticket)) $("upload-dataset").disabled = false;
+    }
+  };
+  async function initialize() {
+    const project = sessionStorage.getItem(projectKey);
+    const revision = sessionStorage.getItem(revisionKey);
+    const ticket = resetProject();
     try {
-      if (!state.projectId || !state.revisionId) throw new Error("Store a validated Dataset first.");
-      show($("preview-result"), await request(`/product-api/v2/projects/${state.projectId}/datasets/${state.revisionId}/preview`));
-    } catch (error) { show($("preview-result"), error.payload || error.message); }
-  });
+      identity = identity || await request("/auth-api/session");
+      guard(ticket);
+      state.csrf = identity.csrf_token;
+      state.monthly = (await request("/product-api/config")).monthly_brief === true;
+      guard(ticket);
+      await listProjects(ticket,project,revision);
+      if (!disposed) updateControls();
+    } catch (_) {
+      if (live(ticket)) invalidate("请登录后刷新以载入项目。");
+    }
+  }
   initialize();
-})();
+  return () => { disposed=true; generation++; reset(); panel.replaceChildren(); };
+}
+
+const standalone = document.querySelector("main#dataset-panel");
+if (standalone) {
+  const dispose = mountUpload(standalone,null,null);
+  if ("BroadcastChannel" in window) {
+    const changes = new BroadcastChannel("eac-session-change");
+    changes.onmessage = () => { dispose(); location.reload(); };
+  }
+  window.addEventListener("pagehide",dispose);
+  window.addEventListener("pageshow",event => { if (event.persisted) location.reload(); });
+}

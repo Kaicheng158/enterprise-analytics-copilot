@@ -29,3 +29,7 @@ output,pre { display:block; margin-top:14px; padding:12px; border-radius:10px; b
 #formula { margin:12px 0; }
 #source,#basis,#proof { color:#43556e; font-size:.9rem; }
 #report summary { color:#264985; cursor:pointer; }
+
+select { max-width:100%; }
+#preview-result {overflow:auto;}
+#preview-result :is(td,th) { padding:6px; }

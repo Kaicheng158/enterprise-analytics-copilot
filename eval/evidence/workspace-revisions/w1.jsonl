@@ -1,0 +1,18 @@
+{"lock": "a64a7739763f4b43797840d394590b8c1025bb3556fd7c43f9dbaa685068e822"}
+{"error": "DriverFailure", "fmt": "csv", "ok": false, "step": 1}
+{"error": "blocked", "fmt": "csv", "ok": false, "step": 2}
+{"error": "blocked", "fmt": "csv", "ok": false, "step": 3}
+{"error": "blocked", "fmt": "csv", "ok": false, "step": 4}
+{"error": "blocked", "fmt": "csv", "ok": false, "step": 5}
+{"error": "blocked", "fmt": "csv", "ok": false, "step": 6}
+{"error": "blocked", "fmt": "csv", "ok": false, "step": 7}
+{"error": "blocked", "fmt": "csv", "ok": false, "step": 8}
+{"error": "DriverFailure", "fmt": "xlsx", "ok": false, "step": 1}
+{"error": "blocked", "fmt": "xlsx", "ok": false, "step": 2}
+{"error": "blocked", "fmt": "xlsx", "ok": false, "step": 3}
+{"error": "blocked", "fmt": "xlsx", "ok": false, "step": 4}
+{"error": "blocked", "fmt": "xlsx", "ok": false, "step": 5}
+{"error": "blocked", "fmt": "xlsx", "ok": false, "step": 6}
+{"error": "blocked", "fmt": "xlsx", "ok": false, "step": 7}
+{"error": "blocked", "fmt": "xlsx", "ok": false, "step": 8}
+{"passed": 0, "total": 16}

@@ -75,7 +75,7 @@ def main():
             flush=True,
         )
         print(
-            "Then open http://127.0.0.1:8775/dataset-upload/ in the same tab.",
+            "Choose the upload and revision link on the Workspace overview.",
             flush=True,
         )
         uvicorn.run(

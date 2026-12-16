@@ -10,6 +10,10 @@ let bindings = [];
 const root = document.querySelector('#app');
 let agentClient;
 let authClient;
+const monthly = document.getElementById('monthly-template');
+const dataNavigation = ['overview','analysis','library','account'];
+let disposeSource;
+const sessions = monthly && 'BroadcastChannel' in window ? new BroadcastChannel('eac-session-change') : null;
 const t = (key, values) => translate(state.locale, key, values);
 function el(tag, className = '', text) {
   const node = document.createElement(tag);
@@ -170,7 +174,7 @@ function auth(main, page) {
     }
     const accepted = await authClient.authenticate(page, payload);
     payload.password = '';
-    if (accepted) go('overview');
+    if (accepted) { sessions?.postMessage('changed'); go('overview'); }
   });
   enter.classList.add('wide'); enter.disabled = Boolean(authClient?.snapshot.busy); pane.append(enter);
   if (realAuth) fields.addEventListener('keydown', event => {
@@ -187,6 +191,10 @@ function auth(main, page) {
     : (page === 'register' ? 'ui.already' : 'ui.newHere');
   foot.append(text('span', footKey), switcher);
   pane.append(foot, text('p', realAuth ? 'auth.localNotice' : 'auth.notice', 'auth-safety-note'));
+  if (monthly) {
+    art.replaceChildren(el('p','kicker','LOCAL WORKSPACE'), el('h2','','销售数据工作区'),
+      el('p','','仅使用本机合成数据。登录后可上传表格、核对版本并生成带回执的月报。'));
+  }
   layout.append(pane); main.append(header, layout);
 }
 function shell(page) {
@@ -195,7 +203,8 @@ function shell(page) {
   sidebar.append(brand());
   const nav = el('nav'); attr(nav, 'aria-label', 'common.workspace');
   const owner = ['source', 'preview'].includes(page) ? 'analysis' : page === 'report' ? 'visualizations' : page;
-  for (const item of navigation) {
+  const items = monthly ? dataNavigation : navigation;
+  for (const item of items) {
     if (item === 'overview' || item === 'settings') nav.append(text('p', item === 'overview' ? 'ui.workspace' : 'ui.preferences', 'nav-group'));
     const anchor = el('a', 'nav-link'); anchor.href = `#${item}`;
     anchor.append(icon(({overview:'◫', analysis:'✧', visualizations:'▥', library:'▤', tasks:'◷', settings:'⚙', account:'♙'})[item]), text('span', `nav.${item}`));
@@ -208,8 +217,10 @@ function shell(page) {
   profile.append(icon('D', 'avatar'), profileText);
   const exit = button(authClient?.session ? 'auth.signOut' : 'common.exit', async () => {
     if (authClient?.session && !await authClient.logout()) return;
+    sessions?.postMessage('changed');
     go('login');
   }, true);
+  if (monthly) exit.id='sign-out';
   bottom.append(profile, text('p', authClient?.session ? 'common.localAuthBoundary' : 'common.boundary', 'sidebar-note'), exit);
   sidebar.append(nav, bottom);
   const backdrop = el('button', 'backdrop'); backdrop.type = 'button'; attr(backdrop, 'aria-label', 'common.close');
@@ -240,12 +251,12 @@ function shell(page) {
   });
   const breadcrumb = el('div', 'breadcrumb'); breadcrumb.append(text('span', 'common.workspace', 'workspace-label'), icon('/', 'crumb-divider'), text('strong', `nav.${page}`));
   const ask = link('ui.ask', 'analysis'); ask.classList.add('header-ask');
-  top.append(menu, breadcrumb, localeSelect('workspace-locale'), text('span', 'ui.demoShort', 'badge'), ask);
+  top.append(menu, breadcrumb, localeSelect('workspace-locale'), monthly ? el('span','badge','本机合成') : text('span', 'ui.demoShort', 'badge'), ask);
   const main = el('main', 'main'); main.id = 'main';
   const mobileNav = el('nav', 'mobile-primary'); attr(mobileNav, 'aria-label', 'ui.coreNavigation');
-  for (const item of ['overview', 'analysis', 'visualizations', 'library']) {
+  for (const item of (monthly ? items : ['overview', 'analysis', 'visualizations', 'library'])) {
     const anchor = el('a'); anchor.href = `#${item}`; attr(anchor, 'aria-label', `nav.${item}`);
-    anchor.append(icon(({overview:'◫',analysis:'✧',visualizations:'▥',library:'▤'})[item]), text('span', `ui.short.${item}`));
+    anchor.append(icon(({overview:'◫',analysis:'✧',visualizations:'▥',library:'▤'})[item]), text('span', monthly ? `nav.${item}` : `ui.short.${item}`));
     if (owner === item) anchor.setAttribute('aria-current', 'page');
     mobileNav.append(anchor);
   }
@@ -435,7 +446,44 @@ function renderPage(main, page) {
     wrapper.append(grid, later, text('p', 'settings.policy', 'warning')); main.append(wrapper);
   } else { heading(main, 'account.title', 'account.description'); main.append(link('auth.switchLogin', 'login')); }
 }
+function renderMonthly(main, page) {
+  if (page === 'overview' || page === 'account') {
+    const hero = el('section','card');
+    const title = el('h1','','核对销售额月度变化');
+    title.id = 'page-title';
+    title.tabIndex = -1;
+    const start = el('a','button','上传文件或选择已有修订');
+    start.href = '#source';
+    start.id = 'open-datasets';
+    hero.append(el('p','kicker','本机工作区 · 合成数据'),title,
+      el('p','description','上传 CSV 或 XLSX，对照文件末两个月的合计、差额和变化率，逐行核对来源。'),start);
+    main.append(hero);
+    return;
+  }
+  const panel = el('div');
+  panel.id = 'dataset-panel';
+  panel.lang = 'zh-CN';
+  panel.append(monthly.content.cloneNode(true));
+  main.append(panel);
+  const session = authClient.session;
+  import('/dataset-upload/app.js').then(({mountUpload}) => {
+    if (panel.isConnected && session === authClient.session) {
+      disposeSource = mountUpload(panel,session,() => location.reload());
+    }
+  }).catch(() => panel.replaceChildren(el('p','warning','数据面板不可用，请刷新。')));
+}
+
 function render(focus = true) {
+  disposeSource?.();
+  disposeSource = null;
+  if (monthly && (!authClient.snapshot.ready || authClient.snapshot.busy)) {
+    root.replaceChildren(el('p','notice','正在核对会话…'));
+    return;
+  }
+  if (monthly && !authClient.enabled) {
+    root.replaceChildren(el('p','warning','无法核验本机会话，请刷新。'));
+    return;
+  }
   document.body.classList.remove('drawer-open');
   bindings = []; root.replaceChildren(); const page = route();
   if (authClient?.enabled && !authClient.session && !['login', 'register'].includes(page)) {
@@ -446,7 +494,9 @@ function render(focus = true) {
   else {
     const skip = text('a', 'common.skip', 'skip'); skip.href = '#main';
     skip.addEventListener('click', event => { event.preventDefault(); document.querySelector('#page-title').focus(); }); root.append(skip);
-    const main = shell(page); renderPage(main, page); main.append(text('p', 'common.boundary', 'footer'));
+    const main = shell(page);
+    if (monthly) renderMonthly(main, page);
+    else { renderPage(main, page); main.append(text('p', 'common.boundary', 'footer')); }
   }
   const notice = el('div', 'notice'); notice.id = 'notice'; notice.setAttribute('role', 'status'); root.append(notice);
   localize(); if (focus) document.querySelector('#page-title')?.focus();
@@ -462,8 +512,14 @@ agentClient = createAgentClient({storage:taskStorage, onChange:snapshot => {
   if (root.dataset.page) render(false);
 }});
 authClient = createAuthClient({onChange:() => {
-  if (root.dataset.page) render(false);
+  if (monthly || root.dataset.page) render(false);
 }});
 render(false);
-agentClient.hydrate();
+if (!monthly) agentClient.hydrate();
+if (monthly) {
+  const invalidate = () => { disposeSource?.(); root.replaceChildren(); location.reload(); };
+  if (sessions) sessions.onmessage = invalidate;
+  window.addEventListener('pagehide',() => { disposeSource?.(); root.replaceChildren(); });
+  window.addEventListener('pageshow',event => { if (event.persisted) invalidate(); });
+}
 void authClient.bootstrap();

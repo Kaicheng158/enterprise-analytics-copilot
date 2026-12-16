@@ -7,34 +7,42 @@
   <link rel="stylesheet" href="/dataset-upload/styles.css">
 </head>
 <body>
-  <main>
-    <header>
-      <p class="eyebrow">LOCAL SYNTHETIC HARNESS · DEFAULT OFF</p>
-      <h1>Private Dataset upload</h1>
-      <p>This page shows only responses returned by the authenticated local Product Facade. Do not use customer files.</p>
+  <main id="dataset-panel" lang="zh-CN">
+    <!-- BEGIN DATASET PANEL -->
+    <header class="panel-intro">
+      <p class="eyebrow">LOCAL SYNTHETIC HARNESS · 仅限本机合成数据</p>
+      <h1 id="page-title" tabindex="-1">销售数据与简报</h1>
+      <p>在项目内上传 CSV 或 XLSX，或选择已有修订。请勿使用客户文件。</p>
     </header>
-
-    <section aria-labelledby="project-heading">
-      <h2 id="project-heading">1. Private Project</h2>
-      <label>Project name <input id="project-name" value="Synthetic Upload Review" maxlength="120"></label>
-      <button id="create-project" type="button">Create or resume Project</button>
-      <output id="project-result" aria-live="polite"></output>
+    <div class="source-grid">
+      <section class="card" aria-labelledby="project-heading">
+        <h2 id="project-heading">1. 选择项目</h2>
+        <label>我的项目<select id="project-picker" disabled></select></label>
+        <label>新项目名称<input id="project-name" value="月度销售分析" maxlength="120"></label>
+        <button id="create-project" type="button" disabled>创建项目</button>
+        <output id="project-result" aria-live="polite"></output>
+      </section>
+      <section class="card" aria-labelledby="upload-heading">
+        <h2 id="upload-heading">2. 上传新修订</h2>
+        <label>数据集名称<input id="dataset-name" value="月度销售" maxlength="120"></label>
+        <label>选择合成文件<input id="dataset-file" type="file" accept=".csv,.xlsx" disabled></label>
+        <details><summary>核对列定义 · region / revenue (USD) / date</summary>
+          <label>显式列定义 JSON <textarea id="dataset-schema" rows="8">[{"name":"region","kind":"text","required":true},{"name":"revenue","kind":"money","required":true,"unit":"USD"},{"name":"date","kind":"date","required":true}]</textarea></label>
+        </details>
+        <button id="upload-dataset" type="button" disabled>校验并保存</button>
+        <output id="upload-result" aria-live="polite"></output>
+      </section>
+    </div>
+    <section class="card" aria-labelledby="preview-heading">
+      <h2 id="preview-heading">3. 核对数据</h2>
+      <label>可用修订<select id="revision-picker" disabled></select></label>
+      <button id="load-preview" type="button" class="quiet" disabled>重新核对预览</button>
+      <div id="preview-result" aria-live="polite"></div>
     </section>
 
-    <section aria-labelledby="upload-heading">
-      <h2 id="upload-heading">2. Validated CSV/XLSX</h2>
-      <label>Dataset name <input id="dataset-name" value="Synthetic quarterly sales" maxlength="120"></label>
-      <label>File <input id="dataset-file" type="file" accept=".csv,.xlsx"></label>
-      <label>Explicit schema JSON
-        <textarea id="dataset-schema" rows="8">[{"name":"region","kind":"text","required":true},{"name":"revenue","kind":"money","required":true,"unit":"USD"},{"name":"date","kind":"date","required":true}]</textarea>
-      </label>
-      <button id="upload-dataset" type="button">Validate and store</button>
-      <output id="upload-result" aria-live="polite"></output>
-    </section>
-
-    <section id="brief" hidden lang="zh-CN" aria-labelledby="brief-heading">
+    <section id="brief" class="card" hidden lang="zh-CN" aria-labelledby="brief-heading">
       <p class="eyebrow">本地核算 · 仅限合成文件</p>
-      <h2 id="brief-heading">3. 销售额月报</h2>
+      <h2 id="brief-heading">4. 销售额月报</h2>
       <p id="selected"></p>
       <p>按月初日期标记整月合计，每个地区每月一行。仅比较文件最后两个已结束月份，不覆盖全期异常。</p>
       <form id="ask">
@@ -67,12 +75,8 @@
       </article>
     </section>
 
-    <section aria-labelledby="preview-heading">
-      <h2 id="preview-heading">Redacted preview</h2>
-      <button id="load-preview" type="button">Load last stored preview</button>
-      <pre id="preview-result" aria-live="polite"></pre>
-    </section>
+    <!-- END DATASET PANEL -->
   </main>
-  <script src="/dataset-upload/app.js" defer></script>
+  <script src="/dataset-upload/app.js" type="module"></script>
 </body>
 </html>

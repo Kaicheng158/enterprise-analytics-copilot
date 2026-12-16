@@ -36,6 +36,7 @@ def read_frame(stream):
             "answer",
             "confirm",
             "reopen",
+            "workspace",
             "driver",
             "watchdog",
         )

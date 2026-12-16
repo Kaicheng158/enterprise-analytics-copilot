@@ -120,3 +120,28 @@ label{font-size:12px;color:#405572}input:focus,select:focus,textarea:focus{borde
 .password-toggle:hover{background:#e3ebff}
 .password-icon{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 .auth-safety-note{border-top:1px solid var(--line);padding-top:12px;margin:8px 0 0;color:var(--warning-text);font-size:11px;line-height:1.65}
+
+
+/* Shared authenticated data panel. */
+#dataset-panel { min-width:0; line-height:1.55; overflow-wrap:anywhere; }
+#dataset-panel [hidden] { display:none !important; }
+#dataset-panel .source-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+#dataset-panel .card { margin-bottom:16px; min-width:0; }
+#dataset-panel h2 { font-size:17px; margin:0 0 14px; }
+#dataset-panel .eyebrow { color:#365aba; font-weight:700; font-size:12px; }
+#dataset-panel :is(label,summary,output) { display:block; font-size:14px; margin:10px 0; }
+#dataset-panel summary { color:#264985; cursor:pointer; }
+#dataset-panel :is(input,select,textarea) { display:block; min-width:0; width:100%; margin:6px 0; padding:10px; border:1px solid #bbc9df; border-radius:9px; background:white; color:#172033; font:inherit; }
+#dataset-panel button { min-height:44px; background:#3156bc; color:white; border:0; padding:10px 14px; margin:4px 6px 4px 0; border-radius:10px; cursor:pointer; font:inherit; font-size:14px; font-weight:650; }
+#dataset-panel .quiet { color:#244780; background:#edf3ff; }
+#dataset-panel button:disabled { color:#59677e; background:#edf1f7; cursor:default; }
+#dataset-panel output:empty { display:none; }
+#dataset-panel #preview-result { overflow:auto; }
+#dataset-panel table { width:100%; border-collapse:collapse; font-size:14px; font-variant-numeric:tabular-nums; }
+#dataset-panel caption { font-weight:650; text-align:left; padding:12px 0; }
+#dataset-panel :is(th,td) { padding:8px; border-bottom:1px solid #dce5f2; text-align:right; }
+#dataset-panel th { background:#f4f8ff; }
+#dataset-panel :is(td,th):first-child { text-align:left; }
+#dataset-panel #finding { color:#194e78; }
+#dataset-panel #proof { white-space:pre-wrap; overflow-wrap:anywhere; font-size:13px; }
+@media (max-width:1000px) { #dataset-panel .source-grid { grid-template-columns:minmax(0,1fr); } }

@@ -7,11 +7,13 @@ const chrome=spawn(process.env.EAC_CHROME || '/Applications/Google Chrome.app/Co
  '--headless=new','--disable-background-networking','--disable-component-update','--disable-default-apps','--disable-sync','--no-first-run','--no-default-browser-check','--disable-extensions','--no-proxy-server',
  '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1','--user-data-dir='+path.join(folder,'fresh'), '--remote-debugging-pipe','about:blank'
 ],{stdio:['ignore','ignore','ignore','pipe','pipe']});
+let listener=()=>{};
 let id=0,stash='',pending=new Map(),sid;
 chrome.stdio[4].setEncoding('utf8');
 chrome.stdio[4].on('data',buf=>{stash+=buf;
  while(stash.includes('\0')){
  const n=stash.indexOf('\0'),msg=JSON.parse(stash.slice(0,n));stash=stash.slice(n+1);
+ if(msg.method)listener(msg);
  if(pending.has(msg.id)){pending.get(msg.id)(msg);pending.delete(msg.id);}
  }});
 function send(method,params={},sessionId=sid){
@@ -34,6 +36,10 @@ async function run(){
  const {pwd,question,file}=JSON.parse((await input.next()).value);
  const {targetId}=await send('Target.createTarget',{url:'about:blank'});
  sid=(await send('Target.attachToTarget',{targetId,flatten:true})).sessionId;
+ if(scenario==="workspace"){
+   stage="workspace";
+   return require("./workspace_browser.cjs")({send,dom,wait,delay,input,folder,origin,pwd,file,listen:fn=>{listener=fn}});
+ }
  stage="login";
  await send("Page.navigate",{url:origin+"/#login"});
  await wait('document.querySelector("#demo-password")?.autocomplete==="current-password"',"local-login")
@@ -43,7 +49,7 @@ async function run(){
  stage="project";
  await send("Page.navigate",{url:origin+"/dataset-upload/"})
  await wait('document.querySelector("#create-project") && performance.getEntriesByType("resource").some(e=>e.name.endsWith("/product-api/config"))',"harness")
- await delay(200)
+ await wait('document.querySelector("#create-project")?.disabled===false',"projects ready")
  await dom('document.querySelector("#create-project").click()')
  await wait('document.querySelector("#project-result").textContent.includes("project_id")',"project")
  stage='upload';
@@ -111,5 +117,7 @@ async function run(){
  console.log(JSON.stringify(result))
 }
 let watchdog=setTimeout(()=>{console.log(JSON.stringify({failure:"watchdog"}));chrome.kill();process.exit(1)},119000);
-run().catch(()=>{console.log(JSON.stringify({failure:stage}));process.exitCode=1})
+run().catch(error=>{
+ if(scenario==="workspace" && /^(timeout )?[a-z_]{2,32}$/.test(error.message))console.error(error.message);
+ console.log(JSON.stringify({failure:stage}));process.exitCode=1})
  .finally(()=>{clearTimeout(watchdog);chrome.kill();process.stdin.destroy()})

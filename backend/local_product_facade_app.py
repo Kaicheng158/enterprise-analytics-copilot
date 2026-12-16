@@ -19,7 +19,7 @@ from uuid import UUID
 
 from fastapi import Cookie, FastAPI, Header, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 import psycopg
 
@@ -269,6 +269,23 @@ def create_local_product_facade_app(
         from backend.product_facade.brief_routes import mount_briefs
 
         mount_briefs(app, local_dataset_service, local_auth_settings.cookie_name, read_principal, write_principal)
+
+        # Only trusted, packaged markup. The feature flag is known before the first
+        # render, so a slow or failed session lookup cannot fall back to sample data.
+        workspace = (WORKSPACE_DIR / "index.html").read_text(encoding="utf-8")
+        upload = (PRODUCT_UPLOAD_DIR / "index.html").read_text(encoding="utf-8")
+        _, opening, body = upload.partition("<!-- BEGIN DATASET PANEL -->")
+        body, closing, _ = body.partition("<!-- END DATASET PANEL -->")
+        if not opening or not closing or "</body>" not in workspace:
+            raise ValueError("Missing monthly workspace template")
+        document = workspace.replace(
+            "</body>", f'<template id="monthly-template">{body}</template></body>'
+        )
+
+        @app.get("/", include_in_schema=False)
+        @app.get("/index.html", include_in_schema=False)
+        def monthly_workspace():
+            return HTMLResponse(document)
 
     @app.get("/product-api/config")
     def product_config():

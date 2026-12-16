@@ -21,6 +21,13 @@ class BriefPolicyTests(unittest.TestCase):
             },
         ):
             app = create_local_product_facade_app()
+            from tests.db.test_local_auth import AsgiClient
+
+            client = AsgiClient(app)
+            for path in ("/", "/index.html"):
+                response = client.get(path)
+                self.assertEqual(response.status_code, 200)
+                self.assertNotIn("monthly-template", response.text)
             self.assertFalse(app.state.analysis_execution_enabled)
             self.assertFalse(any("/briefs" in route.path for route in app.routes))
             with self.assertRaises(ValueError):
