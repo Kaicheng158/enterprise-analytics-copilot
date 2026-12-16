@@ -1,0 +1,5 @@
+{
+ "parent":"5d438cf",
+ "design":"Additional evaluation, no replacement of v4. Preserve the original judge, all numeric, evidence, permission, zero, stale context, trace and intervention constraints, 360/360 sessions and 120/120 repeat stability for both candidate arms. Six further glossaries and fresh draws. Require a directed comparison on every single measurement including both directions of why chains, with explicit requests. No inference about direction from future prompts. Same 20 strata, three shuffled repeats. No relabeling or replacement of previous outcomes. Evaluate prior composition as a control before fixes. No retries or dropping failures.",
+ "reports":"540 turns per arm. 378 measures, 54 why, 18 rejected premises, 54 blocked, 18 prompts, 18 zero populations. Report hard errors separately from over-clarification, read load and latency. Human usefulness unevaluated. Same author, shared generator and judge, new random data, no external blind claim."
+}
