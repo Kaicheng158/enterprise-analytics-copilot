@@ -63,3 +63,7 @@
 ### 资源量纲与核验
 
 参考 [Python 3.12 Fraction](https://docs.python.org/3.12/library/fractions.html) 与 [OR-Tools CP-SAT](https://developers.google.com/optimization/cp/cp_solver)。当前规模的工时比率可用有理数与小规模子集枚举，避免浮点舍入和引入额外求解器。将来扩展约束时须验证整数缩放和最优性状态。
+
+### 逆向资源调查
+
+参考 [Gurobi 不可行性分析](https://docs.gurobi.com/projects/optimizer/en/current/features/infeasibility.html) 区分诊断限制与有选择的约束放宽。当前规模可逐个检查子集和剩余阻断条件，仅读取原计划，不修改原模型，也不把违反条件的并集称为最小冲突集。
