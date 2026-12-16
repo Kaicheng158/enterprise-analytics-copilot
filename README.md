@@ -429,3 +429,5 @@ PV2-05a.7 最终提交状态：**BLOCKED / 未提交**。全量数据库回归�
 [SEM-13 敏感性与稳健性](docs/sensitivity-v13-results.md) 运行 `analytics-agent-env/bin/python -B -m scripts.demo_frontier` 查看 13 轮演示。使用同一解释器运行 `-B -m scripts.sensitivity_eval replay` 复核三臂，`-B -m scripts.sensitivity_review` 生成盲评包。
 
 [SEM-14 预注册](docs/joint-v14.md) 以独立开关组合核验多项变化下的翻转条件与简答。
+
+[SEM-14 联合情景与简答](docs/joint-v14-results.md) 支持同时调整用时、共享与逐组工时上限，并按需复核最稳组合。运行 `analytics-agent-env/bin/python -B -m scripts.demo_frontier` 查看 18 轮演示。用同一解释器执行 `-B -m scripts.joint_eval replay` 复核三臂，`-B -m scripts.joint_review` 生成盲评包。

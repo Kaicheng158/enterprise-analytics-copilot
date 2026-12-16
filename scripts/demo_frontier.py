@@ -1,5 +1,5 @@
 """Synthetic joint limits with two incomparable portfolios and an event budget."""
-from scripts.sensitivity_runner import session
+from scripts.joint_runner import session
 
 QUESTIONS = (
     "上月环比接单中修复比例",
@@ -27,7 +27,9 @@ if __name__=="__main__":
     dialogue,source = session(example())
     for text in (*QUESTIONS,"能不能把两个方案里最小的增量合在一起",
                  "在刚才基础上，共享再加1分钟呢","共享加8分钟，每组加6分钟，够吗",
-                 "如果各组用时都增加10%，哪些组合仍能达标","那30%呢","再核验原候选"):
+                 "如果各组用时都增加10%，哪些组合仍能达标","那30%呢","再核验原候选",
+                 "各组用时增加10%，同时共享工时减少10%","只说最稳的方案和原因",
+                 "展开复核","更正，共享工时改为增加5%","再核验原候选"):
         before = len(source.log)
         answer = dialogue.start(text)
         print(f"\n问　{text}（新增读取 {len(source.log)-before}）")

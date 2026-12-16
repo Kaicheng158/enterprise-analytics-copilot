@@ -57,3 +57,5 @@
 - SEM-12 [Candidate verification](proposal-v12-results.md) shows how a larger budget can admit portfolios outside the prior frontier. The exercise separates feasibility from minimal repairs and compares tool work at identical upstream evidence.
 
 - SEM-13 [Sensitivity and robustness](sensitivity-v13-results.md) compares changes in demand with changes in capacity. The exercise tests when a complete witness set can be reused, how equality affects feasibility, and why a worst-case scenario does not predict success probability.
+
+- SEM-14 [联合情景](joint-v14-results.md) 用资源与需求倍率之比判断可行集能否扩大，用变化子集解释翻转。学习检查要求说明共享上限降低时为何仍可能新增组合，以及为何检查量下降不足以证明用户更快做出决策。

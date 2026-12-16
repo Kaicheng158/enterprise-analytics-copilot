@@ -1,5 +1,5 @@
 """Synthetic, reproducible decision dialogue with three different leaders."""
-from scripts.sensitivity_runner import session
+from scripts.joint_runner import session
 
 
 def example():

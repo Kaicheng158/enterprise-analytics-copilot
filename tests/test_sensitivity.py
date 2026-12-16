@@ -8,15 +8,15 @@ from unittest.mock import patch
 
 from backend.discovery.sensitivity import tools
 from scripts.demo_frontier import QUESTIONS,example,session
-from scripts.sensitivity_runner import run
+from scripts.sensitivity_runner import run,session as single_axis_session
 
 WIDE = "共享加8分钟，每组加6分钟，够吗"
 ASK = "如果各组用时都增加10%，哪些组合仍能达标"
 RESTORE = "再核验原候选"
 
 
-def ready(*,data=None,initial=QUESTIONS[1],inverse=QUESTIONS[2],proposal=WIDE,mode="candidate",clock=lambda:0):
-    chat,source = session(data or example(),mode,clock=clock)
+def ready(*,data=None,initial=QUESTIONS[1],inverse=QUESTIONS[2],proposal=WIDE,mode="candidate",clock=lambda:0,builder=session):
+    chat,source = builder(data or example(),mode,clock=clock)
     for text in (QUESTIONS[0],initial,inverse,*QUESTIONS[3:],proposal):
         prior = chat.start(text)
     return chat,source,prior
@@ -122,7 +122,9 @@ class SensitivityTests(TestCase):
         self.assertTrue(chat.start(RESTORE)["target"])
 
     def test_clarifications_retain_candidate(self):
-        chat,_,prior = ready()
+        # The frozen v13 parser accepts only one percentage. v14 verifies
+        # both coordinates and independently retains the ambiguous controls.
+        chat,_,prior = ready(builder=single_axis_session)
         for q,code in [("如果增加10%会怎样","axis"),("各组耗时增加一点","amount"),
                        ("成功概率是多少","probability"),("每组用时10%","direction"),
                        ("各组用时减少110%","amount"),("每组耗时增加10%并取消次数限制","axis"),
