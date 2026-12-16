@@ -415,3 +415,5 @@ PV2-05a.7 最终提交状态：**BLOCKED / 未提交**。全量数据库回归�
 [SEM-10 逆向规划预注册](docs/inverse-v10.md) 以独立的前向搜索核验最小增量。
 
 [SEM-10 逆向规划与瓶颈解释](docs/inverse-v10-results.md) 运行 `analytics-agent-env/bin/python -B -m scripts.demo_conversion` 查看 119 分钟的追问。同一解释器使用 `-B -m scripts.inverse_eval replay` 复核预测，`-B -m scripts.inverse_review` 生成本地盲评材料。
+
+[SEM-11 预注册](docs/frontier-v11.md) 用二维正向网格核验多约束最小方案。

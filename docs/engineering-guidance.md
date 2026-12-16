@@ -67,3 +67,7 @@
 ### 逆向资源调查
 
 参考 [Gurobi 不可行性分析](https://docs.gurobi.com/projects/optimizer/en/current/features/infeasibility.html) 区分诊断限制与有选择的约束放宽。当前规模可逐个检查子集和剩余阻断条件，仅读取原计划，不修改原模型，也不把违反条件的并集称为最小冲突集。
+
+### 多约束取舍
+
+[Gurobi 多目标文档](https://docs.gurobi.com/projects/optimizer/en/current/features/multiobjective.html) 说明加权和分优先级求解各需给定权重或次序。本场景未必有此偏好，采用分量比较保留全部非支配点，并单列同一点的并列组合。初次开发预检发现并列夹具存在严格更省的组合，正式冻结前修改该夹具的共享次数上限，保留原预检失败。
