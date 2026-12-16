@@ -62,6 +62,16 @@ def verify(h):
         h.assertEqual(reads.call_count, 12)
         h.assertEqual(dialogue.start("请帮我看看上个月交付占受理件的比例环比怎么样"), report)
         h.assertEqual(reads.call_count, 16)
+        conflict = dialogue.start("上月和前一个月受理件中交付比例高吗")
+        h.assertEqual(conflict["status"], "clarify")
+        h.assertEqual(reads.call_count, 16)
+        for left, right, verdict in (("前一个月", "上月", True), ("上月", "前一个月", False)):
+            directed = dialogue.start(f"{left}受理件中交付比例比{right}高吗")
+            h.assertEqual(directed["lines"][1:], report["lines"])
+            h.assertEqual(directed["lines"][0]["sources"], report["measure"]["citations"])
+            h.assertIs(directed["lines"][0]["comparison"]["matches"], verdict)
+            h.assertEqual(directed["measure"], report["measure"])
+        h.assertEqual(reads.call_count, 24)
         pending = dialogue.start("上月环比交付比例")
     original = runtime.aggregate
     count = 0
@@ -75,7 +85,7 @@ def verify(h):
         return result
 
     with patch.object(runtime,"aggregate",revoked):
-        stopped = ask(question)
+        stopped = dialogue.start("前一个月受理件中交付比例比上月高吗")
         h.assertEqual(count,4)
         h.assertEqual(stopped["status"],"abort")
         h.assertNotIn("lines", stopped)
@@ -85,7 +95,7 @@ def verify(h):
         h.assertNotIn("measure", denied)
         h.assertEqual(dialogue.reply(pending["ticket"], "受理件")["reason"], "stale_clarification")
         h.assertEqual(count, 4)
-    print("PASS: role direction, single-use clarification, cross-turn revocation, zero ambiguity probes, four aggregate receipts, exact reversal, repeat, real revocation")
+    print("PASS: directed time, role direction, single-use clarification, cross-turn revocation, zero ambiguity probes, four aggregate receipts, exact reversal, repeat, real revocation")
 
 
 if __name__ == "__main__":

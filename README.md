@@ -379,3 +379,7 @@ PV2-05a.7 最终提交状态：**BLOCKED / 未提交**。全量数据库回归�
 [口径方向与改口](docs/semantic-roles.md) 使用 InvestigationDialogue.start 发起完整新问题，reply 只接受给定选项。反向和含混比例要求重述。执行 analytics-agent-env/bin/python -B -m scripts.roles_eval replay 可离线核对两组新版对话。
 
 运行 analytics-agent-env/bin/python -B -m scripts.roles_review 可生成[本地人评材料](docs/semantic-roles.md#独立人评材料)。仅第一个路径供评审，映射单独保管。
+
+[时间比较](docs/time-comparison.md) 按提问方向先回答是非和差额，再给时间线及引用。比例差用百分点。analytics-agent-env/bin/python -B -m scripts.time_eval replay 可在本地复核新分母。
+
+运行 analytics-agent-env/bin/python -B -m scripts.time_review 可另行生成时间比较匿名评审材料。第一个路径为问题和回答，第二个为独立保管的映射。

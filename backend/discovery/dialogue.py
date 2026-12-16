@@ -7,6 +7,7 @@ from threading import Lock
 from time import monotonic
 
 from .answer import answer
+from .comparison import Comparison, prepare, present
 from .core import Stop, need
 from .intent import matches, normalize, resolve
 from .utterance import bind_utterance
@@ -22,6 +23,7 @@ class Pending:
     as_of: date
     deadline: float
     preference: str | None
+    comparison: Comparison | None
 
 
 class InvestigationDialogue:
@@ -42,11 +44,16 @@ class InvestigationDialogue:
             self._pending = None
             try:
                 scope = self._source.identity()
+                question, comparison = prepare(question, self._terms)
                 question, preference = bind_utterance(question, self._terms, self._catalog)
                 need(not preference or self._policy in ("segment", "composition"),
                      "priority", "clarify")
-                return self._ask(question, (), scope, self._date(), self._clock() + 300, preference)
+                return self._ask(question, (), scope, self._date(), self._clock() + 300,
+                                 preference, comparison)
             except Stop as exc:
+                if exc.code == "comparison_time":
+                    return dict(status="clarify", reason=exc.code, restate=True, options=[],
+                                question="请指定两个不同的完整月份，并说明要用哪个月与哪个月比较。")
                 if exc.code in ("direction", "priority"):
                     prompt = ("请明确哪个事件作分子、哪个群体作分母，并使用已授权的比例口径。"
                               if exc.code == "direction" else "请指定可用的分组或构成分析。")
@@ -57,19 +64,24 @@ class InvestigationDialogue:
                                 question="有条件无法确认。请用目录中的事件、次数或比例及完整月比较期重新提问。")
                 return dict(status=exc.level, reason=exc.code)
 
-    def _ask(self, question, prior, scope, today, deadline, preference):
-        if preference == "composition":
+    def _ask(self, question, prior, scope, today, deadline, preference, comparison):
+        if preference == "composition" or (comparison and comparison.unit):
             try:
                 goal = resolve(question, self._catalog, self._terms, today)
             except Stop as exc:
                 if exc.level != "clarify":
                     raise
             else:
-                if goal.population is None:
+                if comparison and comparison.unit and (
+                        (comparison.unit == "次") != (goal.population is None)):
+                    return dict(status="clarify", reason="comparison_unit", restate=True,
+                                options=[], question="请确认是比较次数，还是比较比例相差的百分点。")
+                if preference == "composition" and goal.population is None:
                     return dict(status="clarify", reason="priority", restate=True, options=[],
                                 question="构成分解需要比例口径，请明确统计群体。")
         report = answer(question, self._catalog, self._terms, today, self._source,
                         policy=preference or self._policy)
+        report = present(report, comparison, self._terms)
         need(self._source.identity() == scope, "authorization_changed")
         need(self._date() == today and self._clock() < deadline, "context_expired")
         if report["status"] != "clarify":
@@ -88,7 +100,7 @@ class InvestigationDialogue:
         if reason in prior or not options or len(prior) >= 3:
             return dict(report, options=[], restate=True)
         pending = Pending(token_hex(16), question, options, prior + (reason,), scope, today,
-                          deadline, preference)
+                          deadline, preference, comparison)
         self._pending = pending
         return dict(report, ticket=pending.ticket, options=list(options))
 
@@ -105,6 +117,6 @@ class InvestigationDialogue:
                 matched = [x for x in p.options if normalize(x) == normalize(choice)]
                 need(len(matched) == 1, "invalid_choice")
                 return self._ask(p.question+"，"+matched[0], p.reasons, p.scope, p.as_of,
-                                 p.deadline, p.preference)
+                                 p.deadline, p.preference, p.comparison)
             except Stop as exc:
                 return dict(status=exc.level, reason=exc.code)

@@ -38,6 +38,10 @@ def items():
 def render():
     tasks = list(items())
     check(len(tasks) == 18 and sorted(len(x[2]) for x in tasks) == [1]*12 + [2]*6)
+    return render_packet(tasks)
+
+
+def render_packet(tasks):
     rng = SystemRandom()
     rng.shuffle(tasks)
     key = []
@@ -45,7 +49,8 @@ def render():
     for n, (index, case, options) in enumerate(tasks, 1):
         rng.shuffle(options)
         key.append(dict(number=n, index=index, mapping=[arms for _, arms in options]))
-        packet += [f"## 问题 {n}", case["turns"][0][1], "业务日 " + case["as_of"]]
+        questions = [text for action, text in case["turns"] if action != "replay"]
+        packet += [f"## 问题 {n}", *questions, "业务日 " + case["as_of"]]
         fields = list(case["terms"])
         rng.shuffle(fields)
         table = ["|月份|分组|" + "|".join(case["terms"][k][0] for k in fields) + "|",
@@ -62,8 +67,7 @@ def render():
     return "\n\n".join(packet)+"\n", key
 
 
-def main():
-    packet, key = render()
+def save_packet(packet, key):
     folder = Path(mkdtemp(prefix="eac-roles-review-"))
     path = folder/"review.md"
     with path.open("x", encoding="utf-8") as out:
@@ -76,4 +80,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    save_packet(*render())
