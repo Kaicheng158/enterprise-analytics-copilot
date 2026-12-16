@@ -311,3 +311,5 @@ acquire_lease 在锁定执行和检查点后取时。renew_lease 先锁定执行
 [Journal v2](discovery-durable.md) 在 step_receipts 中独立绑定聚合来源与结果摘要，随检查点原子提交。未知调用终态单独留存 ambiguous 回执，人工复核写 reconciliation_events，不重启执行。旧 v1 快照不自动升级。
 
 [语义调查入口](intent-v1.md) 使用服务器词汇和目录生成目标、统计群体及时间窗口，按实际聚合结果决定是否读取分组。分子分母分别核验授权、回执和覆盖，再按基期权重分解。无网络或写入工具。
+
+[交互澄清](intent-v1.md#澄清后继续调查) 在冻结单轮逻辑之前校验完整词汇。InvestigationDialogue 按认证会话隔离，服务端持有一次性选项、来源身份、日期和截止时间。锁只保护单实例。业务澄清不进入持久化未知调用裁决，不能授权重发。

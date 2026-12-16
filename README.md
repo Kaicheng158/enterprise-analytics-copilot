@@ -373,3 +373,5 @@ PV2-05a.7 最终提交状态：**BLOCKED / 未提交**。全量数据库回归�
 [Discovery Journal v2](docs/discovery-durable.md) 使用独立 PostgreSQL 聚合回执和仅追加的未知状态裁决。合成子进程中断验证不涉及真实模型或生产配置。
 
 [业务语义与自主调查](docs/intent-v1.md)支持受限事件总量、条件比例与完整月比较。按数据决定停止还是继续查分组，结果带引用。仅限本地合成验证。
+
+本地交互使用 [InvestigationDialogue](docs/intent-v1.md#澄清后继续调查) 的 start 与 reply，未知限定词要求重述，澄清后重新核对权限。可用 analytics-agent-env/bin/python -m scripts.replay_intent 只读重放冻结结果，无需私有答案。

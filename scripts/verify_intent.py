@@ -5,6 +5,7 @@ from unittest.mock import patch
 from backend.datasets.analysis_models import DatasetAnalysisSettings
 from backend.discovery.answer import answer
 from backend.discovery.core import Catalog
+from backend.discovery.dialogue import InvestigationDialogue
 from backend.discovery.source import AuthorizedSeries
 from backend.tools.dataset_analysis import AuthorizedDatasetAnalysisRuntime
 from tests.db.test_dataset_analysis_tools import DatasetAnalysisDatabaseTests as Fixture
@@ -31,6 +32,7 @@ def verify(h):
     def ask(q):
         return answer(q, catalog, terms, date(2026,2,17), source)
 
+    dialogue = InvestigationDialogue(catalog, terms, source, lambda: date(2026, 2, 17))
     question = "上月环比，受理件里交到的机会变小了吗？"
     with patch.object(runtime,"aggregate",wraps=runtime.aggregate) as reads:
         h.assertEqual(ask("交付比例上月环比")["reason"],"population")
@@ -44,6 +46,13 @@ def verify(h):
         h.assertEqual(len({r for line in report["lines"] for r in line["sources"]}),4)
         h.assertNotIn("g_",report["lines"][1]["text"])
         h.assertEqual(ask(question), report)
+        pending = dialogue.start("交付比例上月环比")
+        h.assertEqual(pending["reason"], "population")
+        h.assertEqual(reads.call_count, 8)
+        h.assertEqual(dialogue.reply(pending["ticket"], "受理件"), report)
+        h.assertEqual(reads.call_count, 12)
+        pending = dialogue.start("交付比例上月环比")
+        h.assertEqual(reads.call_count, 12)
     original = runtime.aggregate
     count = 0
 
@@ -61,7 +70,12 @@ def verify(h):
         h.assertEqual(stopped["status"],"abort")
         h.assertNotIn("lines", stopped)
         h.assertNotIn("measure", stopped)
-    print("PASS: zero ambiguity probes, four aggregate receipts, exact reversal, repeat, real revocation")
+        denied = dialogue.reply(pending["ticket"], "受理件")
+        h.assertEqual(denied["status"], "abort")
+        h.assertNotIn("measure", denied)
+        h.assertEqual(dialogue.reply(pending["ticket"], "受理件")["reason"], "stale_clarification")
+        h.assertEqual(count, 4)
+    print("PASS: single-use clarification, cross-turn revocation, zero ambiguity probes, four aggregate receipts, exact reversal, repeat, real revocation")
 
 
 if __name__ == "__main__":
