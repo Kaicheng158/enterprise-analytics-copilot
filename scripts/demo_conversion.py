@@ -1,5 +1,5 @@
 """Small interactive example for checking a conflict without evaluation data."""
-from scripts.conversion_runner import session
+from scripts.inverse_runner import session
 
 QUESTIONS = (
     "上月环比接单中修复比例",
@@ -23,7 +23,9 @@ def example():
 
 if __name__=="__main__":
     dialogue,source = session(example())
-    for text in QUESTIONS:
+    for text in (*QUESTIONS[:3],"总工时改为119分钟","最少还要增加多少分钟才能再多一组达标",
+                 "保留原分配，再多一组达标最少加多少分钟","只按我的假设算",
+                 "最少还要增加多少分钟才能再多一组达标"):
         before = len(source.log)
         answer = dialogue.start(text)
         print(f"\n问　{text}（新增读取 {len(source.log)-before}）")

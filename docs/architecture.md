@@ -333,3 +333,5 @@ TargetDialogue 的排序依据由独立目标和显式方向决定。复合问�
 [ResourceDialogue](resources-v8-results.md) 在授权目标会话内独立维护资源假设。先查缺口，再按需核验容量。可达性与净收益证据不足时只发布条件性数量结论。共享额度下每个分组最多计入一次，不执行真实资源调度。
 
 [ConversionDialogue](conversion-v9-results.md) 用明确量纲的 Plan 保留时间和次数上限。核准分组效率来自同一授权目标下的总分钟和调整次数。用户假设独立计算，来源冲突等待明确选择，不自动合并。求解只读已验证的数量和约束，不执行资源调度。
+
+[InverseDialogue](inverse-v10-results.md) 在已授权的 ConversionDialogue 上保存私有方案副本。Goal 只指定目标、要改变的一个上限和保留要求。求解器枚举目标组合，返回最低增量、并列解或固定约束的阻断项。会话返回前复核权限，推演不改变原分配。
