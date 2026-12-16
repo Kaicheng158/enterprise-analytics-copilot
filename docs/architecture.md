@@ -1,5 +1,7 @@
 # Architecture
 
+2026-12-16 · [产品链路审查](product-readiness-audit.md) 与[隔离复核](product-readiness-evidence.md)。Workspace 模板、上传 Facade、项目任务队列和 Discovery 执行目前有不同入口与身份契约。建议先沿用项目授权队列验证一份金额简报。设计待实施，当前仍未接通。
+
 2026-12-16 · 受控指标目录 → 观察驱动探查 → 证据选择 → 发布前复验。 [自主洞察研究](discovery-v1.md)
 
 2026-12-16 · 业务硬约束由独立规则复核，生成解释单独隔离。双账本继承，私有响应与公开摘要分离。 [复盘与学习检查](decision-live-v2.md)

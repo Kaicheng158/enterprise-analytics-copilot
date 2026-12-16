@@ -1,5 +1,7 @@
 # Enterprise Analytics Copilot
 
+2026-12-16 · [架构与产品就绪度审查](docs/product-readiness-audit.md) · [两年销售数据实测](docs/product-readiness-evidence.md)。SEM-15 已收尾。Workspace 选文件后仍是样例，独立本机上传页只到预览。用户自助调查、报告和追问尚未贯通。
+
 2026-12-16 · 新增只读自主探查实验，支持多条证据路径，保留历史真实失败。 [自主洞察研究](docs/discovery-v1.md)
 
 2026-12-16 · 真实决策 v2 结构通过 8/9，首错停，未运行 63。确定性默认，未发布模型散文。 [复盘与学习检查](docs/decision-live-v2.md)
