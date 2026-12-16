@@ -1,5 +1,7 @@
 # Enterprise Analytics Copilot 开发规范
 
+产品管理变更确认后及时同步 [Product Backlog](docs/product-backlog.md) 和受影响的[管理知识与学习检查](docs/product-management.md)。按故事 ID 追踪 UAT、优先级、状态与证据，随本步骤提交推送并核对远端。仅产品变更可独立提交。私人学习背景、原始反馈和未公开评估答案不入库。
+
 ## 工作环境与目标
 
 - AI Agent Engineering 优先，其次是 Analytics Copilot 的可操作产品闭环。优先复用已有 Runtime，按实际价值引入框架。
