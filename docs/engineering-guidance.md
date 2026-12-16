@@ -83,3 +83,7 @@
 ### 联合情景与解释层次
 
 参考 [NN/g 渐进披露](https://www.nngroup.com/articles/progressive-disclosure/) 将关键结论和复核详情分开呈现。两者共用同一份已核验结果，避免简答重新计算或省略关键限制。字符数仅为紧凑程度的观察项，易用性要独立评审。
+
+### 澄清与修订
+
+[Task-Oriented Dialogue as Dataflow Synthesis](https://aclanthology.org/2020.tacl-1.36/) 将引用和修订明确表达为操作。这里仅借用这种区分。待确认的百分比不进入原候选，只有绑定到同一份有效证据后才能执行。论文的对话实验没有验证本项目的权限或业务正确性。
