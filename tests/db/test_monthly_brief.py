@@ -5,6 +5,7 @@ from unittest.mock import patch
 from uuid import uuid4
 from scripts import verify_monthly_brief as runner
 from backend.product_facade.brief import BriefService
+from scripts.monthly_diagnostics import check
 from backend.tools.dataset_analysis import AuthorizedDatasetAnalysisRuntime
 
 
@@ -22,6 +23,13 @@ class MonthlyControls(unittest.TestCase):
         self.h = runner.H("runTest")
         self.addCleanup(self.h.doCleanups)
         runner.setup(self.h)
+
+    def tearDown(self):
+        import json
+
+        print(
+            "monthly_trace", self._testMethodName, json.dumps(self.h.events), flush=True
+        )
 
     def prepare(self):
         self.rows = runner.data["sample"]("extra", 1, 0)
@@ -49,8 +57,10 @@ class MonthlyControls(unittest.TestCase):
                     _, rev, self.path, self.headers = runner.endpoint(
                         self.h, rows, fmt, columns
                     )
-                    task = self.post().json()["task_id"]
-                    report = self.h.client.get(self.path + "/" + task).json()["report"]
+                    task = check(self.post(), (200,), "submit")["task_id"]
+                    report = check(
+                        self.h.client.get(self.path + "/" + task), (200,), "status"
+                    )["report"]
                     self.assertEqual(report["coverage"], n)
                     self.assertEqual(report["revision_id"], rev)
                     self.assertEqual(report["amounts"], [f"{n-2}.00", f"{n-1}.00"])

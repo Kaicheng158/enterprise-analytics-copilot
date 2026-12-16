@@ -16,6 +16,13 @@
   const request = async (path, options = {}) => {
     const response = await fetch(path, { credentials:"same-origin", cache:"no-store", ...options });
     const payload = await response.json().catch(() => ({ detail:{ code:"invalid_response", message:"Invalid local response" } }));
+    if (response.status===401) {
+      state.csrf = state.projectId = state.revisionId = null;
+      for (const key of ["pv2_project_id","pv2_dataset_revision_id","pv2_project_idempotency_key"]) sessionStorage.removeItem(key);
+      selectRevision(null);
+      for (const id of ["preview-result","upload-result"]) show($(id),"");
+      show($("project-result"),"登录已失效，请重新登录并选择修订。");
+    }
     if (!response.ok) {
       const error = new Error(`${payload.detail?.code || "request_failed"}: ${payload.detail?.message || "Request failed"}`);
       error.payload = payload;

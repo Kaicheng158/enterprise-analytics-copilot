@@ -1,0 +1,1148 @@
+{
+ "gate": "8a571d9de58fb1b0393c9dcc36f07a5bb01f16b69f70856f5b4f3ffd4e87fc36",
+ "lock": "f81a1b6791ac4a5f0997de15c4061f0c7e505b22f61a7617a5a2639b57d60bdf",
+ "raw_sha256": "2a7e57b157cf22985e55e435b2329ace5b2fc411fb8e361aa78f475072483c37",
+ "controls": [
+  {
+   "case": "expired_upload",
+   "ok": true,
+   "trace": [
+    {
+     "phase": "session",
+     "http": 401,
+     "seconds": 3.539,
+     "calendar": 3.539,
+     "auth_offset": 0
+    },
+    {
+     "phase": "login",
+     "http": 200,
+     "seconds": 4.2754,
+     "calendar": 4.2755,
+     "auth_offset": 0
+    },
+    {
+     "phase": "session",
+     "http": 200,
+     "seconds": 4.5551,
+     "calendar": 4.5552,
+     "auth_offset": 0
+    },
+    {
+     "phase": "metadata",
+     "http": 200,
+     "seconds": 4.5613,
+     "calendar": 4.5613,
+     "auth_offset": 0
+    },
+    {
+     "phase": "projects",
+     "http": 201,
+     "seconds": 4.9761,
+     "calendar": 4.9762,
+     "auth_offset": 0
+    },
+    {
+     "phase": "datasets",
+     "http": 401,
+     "seconds": 5.1234,
+     "calendar": 5.1234,
+     "auth_offset": 4015
+    }
+   ]
+  },
+  {
+   "case": "expired_submit",
+   "ok": true,
+   "trace": [
+    {
+     "phase": "projects",
+     "http": 201,
+     "seconds": 0.1586,
+     "calendar": 0.1586,
+     "auth_offset": 0
+    },
+    {
+     "phase": "validate",
+     "parse": "ok",
+     "seconds": 1.7756,
+     "calendar": 1.7756,
+     "auth_offset": 0
+    },
+    {
+     "phase": "persist",
+     "parse": "ok",
+     "seconds": 3.2094,
+     "calendar": 3.2094,
+     "auth_offset": 0
+    },
+    {
+     "phase": "datasets",
+     "http": 201,
+     "seconds": 3.4103,
+     "calendar": 3.4103,
+     "auth_offset": 0
+    },
+    {
+     "phase": "briefs",
+     "http": 401,
+     "seconds": 3.435,
+     "calendar": 3.435,
+     "auth_offset": 4015
+    },
+    {
+     "phase": "projects",
+     "http": 401,
+     "seconds": 3.456,
+     "calendar": 3.4561,
+     "auth_offset": 4015
+    },
+    {
+     "phase": "projects",
+     "http": 401,
+     "seconds": 3.4774,
+     "calendar": 3.4774,
+     "auth_offset": 4015
+    }
+   ]
+  },
+  {
+   "case": "probe_denied",
+   "ok": true,
+   "trace": [
+    {
+     "phase": "projects",
+     "http": 201,
+     "seconds": 0.1347,
+     "calendar": 0.1347,
+     "auth_offset": 0
+    },
+    {
+     "phase": "validate",
+     "parse": "ok",
+     "seconds": 1.732,
+     "calendar": 1.732,
+     "auth_offset": 0
+    },
+    {
+     "phase": "persist",
+     "parse": "worker_failure",
+     "stage": "memory_probe",
+     "reason": "os",
+     "seconds": 1.841,
+     "calendar": 1.841,
+     "auth_offset": 0
+    },
+    {
+     "phase": "datasets",
+     "http": 422,
+     "seconds": 1.8475,
+     "calendar": 1.8475,
+     "auth_offset": 0
+    }
+   ]
+  },
+  {
+   "case": "parallel1",
+   "ok": true,
+   "trace": [
+    {
+     "phase": "session",
+     "http": 401,
+     "seconds": 1.2444,
+     "calendar": 1.2444,
+     "auth_offset": 0
+    },
+    {
+     "phase": "login",
+     "http": 200,
+     "seconds": 1.7381,
+     "calendar": 1.7381,
+     "auth_offset": 0
+    },
+    {
+     "phase": "session",
+     "http": 200,
+     "seconds": 1.9193,
+     "calendar": 1.9193,
+     "auth_offset": 0
+    },
+    {
+     "phase": "metadata",
+     "http": 200,
+     "seconds": 1.9237,
+     "calendar": 1.9237,
+     "auth_offset": 0
+    },
+    {
+     "phase": "projects",
+     "http": 201,
+     "seconds": 2.3169,
+     "calendar": 2.3169,
+     "auth_offset": 0
+    },
+    {
+     "phase": "validate",
+     "parse": "ok",
+     "seconds": 3.9012,
+     "calendar": 3.9012,
+     "auth_offset": 0
+    },
+    {
+     "phase": "persist",
+     "parse": "ok",
+     "seconds": 5.5941,
+     "calendar": 5.5942,
+     "auth_offset": 0
+    },
+    {
+     "phase": "datasets",
+     "http": 201,
+     "seconds": 5.7807,
+     "calendar": 5.7808,
+     "auth_offset": 0
+    },
+    {
+     "phase": "briefs",
+     "http": 200,
+     "seconds": 6.6005,
+     "calendar": 6.6005,
+     "auth_offset": 0
+    },
+    {
+     "phase": "status",
+     "http": 200,
+     "seconds": 7.1675,
+     "calendar": 7.1676,
+     "auth_offset": 0
+    },
+    {
+     "phase": "status",
+     "http": 200,
+     "seconds": 8.6214,
+     "calendar": 8.6215,
+     "auth_offset": 0
+    },
+    {
+     "phase": "session",
+     "http": 200,
+     "seconds": 8.8153,
+     "calendar": 8.8154,
+     "auth_offset": 0
+    },
+    {
+     "phase": "metadata",
+     "http": 200,
+     "seconds": 8.8186,
+     "calendar": 8.8187,
+     "auth_offset": 0
+    },
+    {
+     "phase": "metadata",
+     "http": 200,
+     "seconds": 8.9324,
+     "calendar": 8.9325,
+     "auth_offset": 0
+    },
+    {
+     "phase": "briefs",
+     "http": 200,
+     "seconds": 9.2177,
+     "calendar": 9.2178,
+     "auth_offset": 0
+    },
+    {
+     "phase": "status",
+     "http": 200,
+     "seconds": 9.904,
+     "calendar": 9.9041,
+     "auth_offset": 0
+    }
+   ]
+  },
+  {
+   "case": "parallel2",
+   "ok": true,
+   "trace": [
+    {
+     "phase": "session",
+     "http": 401,
+     "seconds": 1.6028,
+     "calendar": 1.6028,
+     "auth_offset": 0
+    },
+    {
+     "phase": "login",
+     "http": 200,
+     "seconds": 2.0585,
+     "calendar": 2.0585,
+     "auth_offset": 0
+    },
+    {
+     "phase": "session",
+     "http": 200,
+     "seconds": 2.2592,
+     "calendar": 2.2593,
+     "auth_offset": 0
+    },
+    {
+     "phase": "metadata",
+     "http": 200,
+     "seconds": 2.2633,
+     "calendar": 2.2633,
+     "auth_offset": 0
+    },
+    {
+     "phase": "projects",
+     "http": 201,
+     "seconds": 2.6733,
+     "calendar": 2.6733,
+     "auth_offset": 0
+    },
+    {
+     "phase": "validate",
+     "parse": "ok",
+     "seconds": 4.5621,
+     "calendar": 4.5622,
+     "auth_offset": 0
+    },
+    {
+     "phase": "persist",
+     "parse": "ok",
+     "seconds": 6.076,
+     "calendar": 6.0761,
+     "auth_offset": 0
+    },
+    {
+     "phase": "datasets",
+     "http": 201,
+     "seconds": 6.2685,
+     "calendar": 6.2685,
+     "auth_offset": 0
+    },
+    {
+     "phase": "briefs",
+     "http": 200,
+     "seconds": 7.025,
+     "calendar": 7.0251,
+     "auth_offset": 0
+    },
+    {
+     "phase": "status",
+     "http": 200,
+     "seconds": 7.6761,
+     "calendar": 7.6762,
+     "auth_offset": 0
+    },
+    {
+     "phase": "status",
+     "http": 200,
+     "seconds": 9.0621,
+     "calendar": 9.0622,
+     "auth_offset": 0
+    },
+    {
+     "phase": "session",
+     "http": 200,
+     "seconds": 9.2651,
+     "calendar": 9.2652,
+     "auth_offset": 0
+    },
+    {
+     "phase": "metadata",
+     "http": 200,
+     "seconds": 9.2691,
+     "calendar": 9.2692,
+     "auth_offset": 0
+    },
+    {
+     "phase": "metadata",
+     "http": 200,
+     "seconds": 9.4139,
+     "calendar": 9.414,
+     "auth_offset": 0
+    },
+    {
+     "phase": "briefs",
+     "http": 200,
+     "seconds": 9.7514,
+     "calendar": 9.7515,
+     "auth_offset": 0
+    },
+    {
+     "phase": "status",
+     "http": 200,
+     "seconds": 10.5164,
+     "calendar": 10.5165,
+     "auth_offset": 0
+    }
+   ]
+  },
+  {
+   "case": "parallel3",
+   "ok": true,
+   "trace": [
+    {
+     "phase": "session",
+     "http": 401,
+     "seconds": 1.6198,
+     "calendar": 1.6198,
+     "auth_offset": 0
+    },
+    {
+     "phase": "login",
+     "http": 200,
+     "seconds": 2.1254,
+     "calendar": 2.1254,
+     "auth_offset": 0
+    },
+    {
+     "phase": "session",
+     "http": 200,
+     "seconds": 2.3163,
+     "calendar": 2.3163,
+     "auth_offset": 0
+    },
+    {
+     "phase": "metadata",
+     "http": 200,
+     "seconds": 2.3212,
+     "calendar": 2.3213,
+     "auth_offset": 0
+    },
+    {
+     "phase": "projects",
+     "http": 201,
+     "seconds": 2.7767,
+     "calendar": 2.7767,
+     "auth_offset": 0
+    },
+    {
+     "phase": "validate",
+     "parse": "ok",
+     "seconds": 4.799,
+     "calendar": 4.7991,
+     "auth_offset": 0
+    },
+    {
+     "phase": "persist",
+     "parse": "ok",
+     "seconds": 6.3426,
+     "calendar": 6.3427,
+     "auth_offset": 0
+    },
+    {
+     "phase": "datasets",
+     "http": 201,
+     "seconds": 6.5338,
+     "calendar": 6.5339,
+     "auth_offset": 0
+    },
+    {
+     "phase": "briefs",
+     "http": 200,
+     "seconds": 7.2494,
+     "calendar": 7.2495,
+     "auth_offset": 0
+    },
+    {
+     "phase": "status",
+     "http": 200,
+     "seconds": 7.8546,
+     "calendar": 7.8547,
+     "auth_offset": 0
+    },
+    {
+     "phase": "status",
+     "http": 200,
+     "seconds": 9.2715,
+     "calendar": 9.2716,
+     "auth_offset": 0
+    },
+    {
+     "phase": "session",
+     "http": 200,
+     "seconds": 9.383,
+     "calendar": 9.3831,
+     "auth_offset": 0
+    },
+    {
+     "phase": "metadata",
+     "http": 200,
+     "seconds": 9.3871,
+     "calendar": 9.3872,
+     "auth_offset": 0
+    },
+    {
+     "phase": "metadata",
+     "http": 200,
+     "seconds": 9.5239,
+     "calendar": 9.524,
+     "auth_offset": 0
+    },
+    {
+     "phase": "briefs",
+     "http": 200,
+     "seconds": 9.8624,
+     "calendar": 9.8625,
+     "auth_offset": 0
+    },
+    {
+     "phase": "status",
+     "http": 200,
+     "seconds": 10.5492,
+     "calendar": 10.5493,
+     "auth_offset": 0
+    }
+   ]
+  }
+ ],
+ "concurrent": {
+  "seconds": 45.069,
+  "passed": 6,
+  "boundary_requests": 8,
+  "trace": [
+   "projects.201",
+   "validate.ok",
+   "persist.ok",
+   "datasets.201",
+   "briefs.200",
+   "status.200",
+   "projects.201",
+   "validate.ok",
+   "persist.ok",
+   "datasets.201",
+   "briefs.200",
+   "status.200",
+   "projects.201",
+   "validate.ok",
+   "persist.ok",
+   "datasets.201",
+   "briefs.200",
+   "status.200",
+   "projects.201",
+   "validate.ok",
+   "persist.ok",
+   "datasets.201",
+   "briefs.200",
+   "status.200",
+   "projects.201",
+   "validate.ok",
+   "persist.ok",
+   "datasets.201",
+   "briefs.200",
+   "status.200",
+   "projects.201",
+   "validate.ok",
+   "persist.ok",
+   "datasets.201",
+   "briefs.200",
+   "status.200",
+   "projects.201",
+   "validate.ok",
+   "persist.ok",
+   "datasets.201",
+   "briefs.200",
+   "status.200",
+   "projects.201",
+   "validate.ok",
+   "persist.ok",
+   "datasets.201",
+   "briefs.200",
+   "status.200"
+  ]
+ },
+ "serial": {
+  "seconds": 34.855,
+  "passed": 6,
+  "boundary_requests": 8,
+  "trace": [
+   "projects.201",
+   "validate.ok",
+   "persist.ok",
+   "datasets.201",
+   "briefs.200",
+   "status.200",
+   "projects.201",
+   "validate.ok",
+   "persist.ok",
+   "datasets.201",
+   "briefs.200",
+   "status.200",
+   "projects.201",
+   "validate.ok",
+   "persist.ok",
+   "datasets.201",
+   "briefs.200",
+   "status.200",
+   "projects.201",
+   "validate.ok",
+   "persist.ok",
+   "datasets.201",
+   "briefs.200",
+   "status.200",
+   "projects.201",
+   "validate.ok",
+   "persist.ok",
+   "datasets.201",
+   "briefs.200",
+   "status.200",
+   "projects.201",
+   "validate.ok",
+   "persist.ok",
+   "datasets.201",
+   "briefs.200",
+   "status.200",
+   "projects.201",
+   "validate.ok",
+   "persist.ok",
+   "datasets.201",
+   "briefs.200",
+   "status.200",
+   "projects.201",
+   "validate.ok",
+   "persist.ok",
+   "datasets.201",
+   "briefs.200",
+   "status.200"
+  ]
+ },
+ "columns": [
+  "case",
+  "ok",
+  "seconds",
+  "calendar",
+  "jobs",
+  "tools",
+  "receipts",
+  "trace"
+ ],
+ "rows": [
+  [
+   "csv-0-0",
+   true,
+   8.6857,
+   8.6858,
+   1,
+   1,
+   2,
+   "session.401 login.200 session.200 metadata.200 projects.201 validate.ok persist.ok datasets.201 briefs.200 status.200 status.200 session.200 metadata.200 metadata.200 briefs.200 status.200"
+  ],
+  [
+   "csv-0-1",
+   true,
+   9.2176,
+   9.2177,
+   1,
+   1,
+   2,
+   "session.401 login.200 session.200 metadata.200 projects.201 validate.ok persist.ok datasets.201 briefs.200 status.200 status.200 session.200 metadata.200 metadata.200 briefs.200 status.200"
+  ],
+  [
+   "csv-0-2",
+   true,
+   11.1634,
+   11.1635,
+   1,
+   1,
+   2,
+   "session.401 login.200 session.200 metadata.200 projects.201 validate.ok persist.ok datasets.201 briefs.200 status.200 status.200 session.200 metadata.200 metadata.200 briefs.200 status.200"
+  ],
+  [
+   "csv-1-0",
+   true,
+   10.3589,
+   10.359,
+   1,
+   1,
+   2,
+   "session.401 login.200 session.200 metadata.200 projects.201 validate.ok persist.ok datasets.201 briefs.200 status.200 status.200 session.200 metadata.200 metadata.200 briefs.200 status.200"
+  ],
+  [
+   "csv-1-1",
+   true,
+   8.8136,
+   8.8137,
+   1,
+   1,
+   2,
+   "session.401 login.200 session.200 metadata.200 projects.201 validate.ok persist.ok datasets.201 briefs.200 status.200 status.200 session.200 metadata.200 metadata.200 briefs.200 status.200"
+  ],
+  [
+   "csv-1-2",
+   true,
+   8.3702,
+   8.3703,
+   1,
+   1,
+   2,
+   "session.401 login.200 session.200 metadata.200 projects.201 validate.ok persist.ok datasets.201 briefs.200 status.200 status.200 session.200 metadata.200 metadata.200 briefs.200 status.200"
+  ],
+  [
+   "csv-2-0",
+   true,
+   9.6378,
+   9.6379,
+   1,
+   1,
+   2,
+   "session.401 login.200 session.200 metadata.200 projects.201 validate.ok persist.ok datasets.201 briefs.200 briefs.200 status.200 status.200 session.200 metadata.200 metadata.200 briefs.200 status.200"
+  ],
+  [
+   "csv-2-1",
+   true,
+   9.4657,
+   9.4658,
+   1,
+   1,
+   2,
+   "session.401 login.200 session.200 metadata.200 projects.201 validate.ok persist.ok datasets.201 briefs.200 briefs.200 status.200 status.200 session.200 metadata.200 metadata.200 briefs.200 status.200"
+  ],
+  [
+   "csv-2-2",
+   true,
+   8.8959,
+   8.896,
+   1,
+   1,
+   2,
+   "session.401 login.200 session.200 metadata.200 projects.201 validate.ok persist.ok datasets.201 briefs.200 briefs.200 status.200 status.200 session.200 metadata.200 metadata.200 briefs.200 status.200"
+  ],
+  [
+   "csv-3-0",
+   true,
+   5.5314,
+   5.5315,
+   0,
+   0,
+   0,
+   "session.401 login.200 session.200 metadata.200 projects.201 validate.ok persist.ok datasets.201 briefs.200"
+  ],
+  [
+   "csv-3-1",
+   true,
+   5.4549,
+   5.4549,
+   0,
+   0,
+   0,
+   "session.401 login.200 session.200 metadata.200 projects.201 validate.ok persist.ok datasets.201 briefs.200"
+  ],
+  [
+   "csv-3-2",
+   true,
+   5.6966,
+   5.6967,
+   0,
+   0,
+   0,
+   "session.401 login.200 session.200 metadata.200 projects.201 validate.ok persist.ok datasets.201 briefs.200"
+  ],
+  [
+   "csv-4-0",
+   true,
+   5.4084,
+   5.4085,
+   0,
+   0,
+   0,
+   "session.401 login.200 session.200 metadata.200 projects.201 validate.ok persist.ok datasets.201 briefs.200"
+  ],
+  [
+   "csv-4-1",
+   true,
+   5.6522,
+   5.6523,
+   0,
+   0,
+   0,
+   "session.401 login.200 session.200 metadata.200 projects.201 validate.ok persist.ok datasets.201 briefs.200"
+  ],
+  [
+   "csv-4-2",
+   true,
+   5.3663,
+   5.3664,
+   0,
+   0,
+   0,
+   "session.401 login.200 session.200 metadata.200 projects.201 validate.ok persist.ok datasets.201 briefs.200"
+  ],
+  [
+   "csv-5-0",
+   true,
+   5.5521,
+   5.5521,
+   0,
+   0,
+   0,
+   "session.401 login.200 session.200 metadata.200 projects.201 validate.ok persist.ok datasets.201 briefs.200"
+  ],
+  [
+   "csv-5-1",
+   true,
+   6.0375,
+   6.0376,
+   0,
+   0,
+   0,
+   "session.401 login.200 session.200 metadata.200 projects.201 validate.ok persist.ok datasets.201 briefs.200"
+  ],
+  [
+   "csv-5-2",
+   true,
+   5.425,
+   5.4251,
+   0,
+   0,
+   0,
+   "session.401 login.200 session.200 metadata.200 projects.201 validate.ok persist.ok datasets.201 briefs.200"
+  ],
+  [
+   "xlsx-0-0",
+   true,
+   8.6921,
+   8.6922,
+   1,
+   1,
+   2,
+   "session.401 login.200 session.200 metadata.200 projects.201 validate.ok persist.ok datasets.201 briefs.200 status.200 status.200 session.200 metadata.200 metadata.200 briefs.200 status.200"
+  ],
+  [
+   "xlsx-0-1",
+   true,
+   8.4875,
+   8.4876,
+   1,
+   1,
+   2,
+   "session.401 login.200 session.200 metadata.200 projects.201 validate.ok persist.ok datasets.201 briefs.200 status.200 status.200 session.200 metadata.200 metadata.200 briefs.200 status.200"
+  ],
+  [
+   "xlsx-0-2",
+   true,
+   8.8908,
+   8.8909,
+   1,
+   1,
+   2,
+   "session.401 login.200 session.200 metadata.200 projects.201 validate.ok persist.ok datasets.201 briefs.200 status.200 status.200 session.200 metadata.200 metadata.200 briefs.200 status.200"
+  ],
+  [
+   "xlsx-1-0",
+   true,
+   8.81,
+   8.8101,
+   1,
+   1,
+   2,
+   "session.401 login.200 session.200 metadata.200 projects.201 validate.ok persist.ok datasets.201 briefs.200 status.200 status.200 session.200 metadata.200 metadata.200 briefs.200 status.200"
+  ],
+  [
+   "xlsx-1-1",
+   true,
+   8.6324,
+   8.6325,
+   1,
+   1,
+   2,
+   "session.401 login.200 session.200 metadata.200 projects.201 validate.ok persist.ok datasets.201 briefs.200 status.200 status.200 session.200 metadata.200 metadata.200 briefs.200 status.200"
+  ],
+  [
+   "xlsx-1-2",
+   true,
+   9.0224,
+   9.0225,
+   1,
+   1,
+   2,
+   "session.401 login.200 session.200 metadata.200 projects.201 validate.ok persist.ok datasets.201 briefs.200 status.200 status.200 session.200 metadata.200 metadata.200 briefs.200 status.200"
+  ],
+  [
+   "xlsx-2-0",
+   true,
+   8.8479,
+   8.848,
+   1,
+   1,
+   2,
+   "session.401 login.200 session.200 metadata.200 projects.201 validate.ok persist.ok datasets.201 briefs.200 briefs.200 status.200 status.200 session.200 metadata.200 metadata.200 briefs.200 status.200"
+  ],
+  [
+   "xlsx-2-1",
+   true,
+   9.0351,
+   9.0352,
+   1,
+   1,
+   2,
+   "session.401 login.200 session.200 metadata.200 projects.201 validate.ok persist.ok datasets.201 briefs.200 briefs.200 status.200 status.200 session.200 metadata.200 metadata.200 briefs.200 status.200"
+  ],
+  [
+   "xlsx-2-2",
+   true,
+   8.7595,
+   8.7596,
+   1,
+   1,
+   2,
+   "session.401 login.200 session.200 metadata.200 projects.201 validate.ok persist.ok datasets.201 briefs.200 briefs.200 status.200 status.200 session.200 metadata.200 metadata.200 briefs.200 status.200"
+  ],
+  [
+   "xlsx-3-0",
+   true,
+   5.3787,
+   5.3788,
+   0,
+   0,
+   0,
+   "session.401 login.200 session.200 metadata.200 projects.201 validate.ok persist.ok datasets.201 briefs.200"
+  ],
+  [
+   "xlsx-3-1",
+   true,
+   5.3971,
+   5.3971,
+   0,
+   0,
+   0,
+   "session.401 login.200 session.200 metadata.200 projects.201 validate.ok persist.ok datasets.201 briefs.200"
+  ],
+  [
+   "xlsx-3-2",
+   true,
+   5.5343,
+   5.5344,
+   0,
+   0,
+   0,
+   "session.401 login.200 session.200 metadata.200 projects.201 validate.ok persist.ok datasets.201 briefs.200"
+  ],
+  [
+   "xlsx-4-0",
+   true,
+   5.7652,
+   5.7653,
+   0,
+   0,
+   0,
+   "session.401 login.200 session.200 metadata.200 projects.201 validate.ok persist.ok datasets.201 briefs.200"
+  ],
+  [
+   "xlsx-4-1",
+   true,
+   6.0309,
+   6.031,
+   0,
+   0,
+   0,
+   "session.401 login.200 session.200 metadata.200 projects.201 validate.ok persist.ok datasets.201 briefs.200"
+  ],
+  [
+   "xlsx-4-2",
+   true,
+   5.7082,
+   5.7082,
+   0,
+   0,
+   0,
+   "session.401 login.200 session.200 metadata.200 projects.201 validate.ok persist.ok datasets.201 briefs.200"
+  ],
+  [
+   "xlsx-5-0",
+   true,
+   5.7648,
+   5.7648,
+   0,
+   0,
+   0,
+   "session.401 login.200 session.200 metadata.200 projects.201 validate.ok persist.ok datasets.201 briefs.200"
+  ],
+  [
+   "xlsx-5-1",
+   true,
+   5.5259,
+   5.5259,
+   0,
+   0,
+   0,
+   "session.401 login.200 session.200 metadata.200 projects.201 validate.ok persist.ok datasets.201 briefs.200"
+  ],
+  [
+   "xlsx-5-2",
+   true,
+   5.6018,
+   5.6019,
+   0,
+   0,
+   0,
+   "session.401 login.200 session.200 metadata.200 projects.201 validate.ok persist.ok datasets.201 briefs.200"
+  ],
+  [
+   "csv-concurrent-0",
+   true,
+   4.5134,
+   4.5135,
+   1,
+   1,
+   2,
+   "projects.201 validate.ok persist.ok datasets.201 briefs.200 briefs.200 status.200"
+  ],
+  [
+   "csv-changed-0",
+   true,
+   4.6749,
+   4.675,
+   1,
+   1,
+   2,
+   "projects.201 validate.ok persist.ok datasets.201 briefs.200 status.200 briefs.409"
+  ],
+  [
+   "csv-revision-0",
+   true,
+   7.0422,
+   7.0423,
+   1,
+   1,
+   2,
+   "projects.201 validate.ok persist.ok datasets.201 briefs.200 status.200 validate.ok persist.ok datasets.201 status.409"
+  ],
+  [
+   "csv-foreign-0",
+   true,
+   4.4541,
+   4.4542,
+   1,
+   1,
+   2,
+   "projects.201 validate.ok persist.ok datasets.201 briefs.200 status.200 register.201 status.404"
+  ],
+  [
+   "csv-inflight-0",
+   true,
+   3.5929,
+   3.593,
+   1,
+   1,
+   0,
+   "projects.201 validate.ok persist.ok datasets.201 briefs.200 status.404"
+  ],
+  [
+   "csv-revoked-0",
+   true,
+   4.531,
+   4.5308,
+   1,
+   1,
+   2,
+   "projects.201 validate.ok persist.ok datasets.201 briefs.200 status.200 status.404"
+  ],
+  [
+   "csv-exit-0",
+   true,
+   15.8724,
+   15.8592,
+   1,
+   1,
+   2,
+   "projects.201 validate.ok persist.ok datasets.201 briefs.200 resume.200 status.200"
+  ],
+  [
+   "csv-tamper-0",
+   true,
+   4.759,
+   4.7571,
+   1,
+   1,
+   2,
+   "projects.201 validate.ok persist.ok datasets.201 briefs.200 status.200 status.409"
+  ],
+  [
+   "xlsx-concurrent-0",
+   true,
+   4.4091,
+   4.4078,
+   1,
+   1,
+   2,
+   "projects.201 validate.ok persist.ok datasets.201 briefs.200 briefs.200 status.200"
+  ],
+  [
+   "xlsx-changed-0",
+   true,
+   4.8025,
+   4.8015,
+   1,
+   1,
+   2,
+   "projects.201 validate.ok persist.ok datasets.201 briefs.200 status.200 briefs.409"
+  ],
+  [
+   "xlsx-revision-0",
+   true,
+   7.3057,
+   7.3046,
+   1,
+   1,
+   2,
+   "projects.201 validate.ok persist.ok datasets.201 briefs.200 status.200 validate.ok persist.ok datasets.201 status.409"
+  ],
+  [
+   "xlsx-foreign-0",
+   true,
+   4.4313,
+   4.4309,
+   1,
+   1,
+   2,
+   "projects.201 validate.ok persist.ok datasets.201 briefs.200 status.200 register.201 status.404"
+  ],
+  [
+   "xlsx-inflight-0",
+   true,
+   3.5858,
+   3.5856,
+   1,
+   1,
+   0,
+   "projects.201 validate.ok persist.ok datasets.201 briefs.200 status.404"
+  ],
+  [
+   "xlsx-revoked-0",
+   true,
+   4.3679,
+   4.3677,
+   1,
+   1,
+   2,
+   "projects.201 validate.ok persist.ok datasets.201 briefs.200 status.200 status.404"
+  ],
+  [
+   "xlsx-exit-0",
+   true,
+   16.5873,
+   16.5869,
+   1,
+   1,
+   2,
+   "projects.201 validate.ok persist.ok datasets.201 briefs.200 resume.200 status.200"
+  ],
+  [
+   "xlsx-tamper-0",
+   true,
+   5.3216,
+   5.3216,
+   1,
+   1,
+   2,
+   "projects.201 validate.ok persist.ok datasets.201 briefs.200 status.200 status.409"
+  ]
+ ],
+ "totals": {
+  "calendar": 376.7476,
+  "passed": 52,
+  "total": 52,
+  "wall": 376.7647
+ }
+}

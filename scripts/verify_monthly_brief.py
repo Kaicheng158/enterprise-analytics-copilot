@@ -8,6 +8,13 @@ from backend.authorization import ProjectAuthorizationSettings
 from tests.db.test_product_dataset_upload import ProductDatasetUploadDatabaseTests as H
 from tests.db.test_local_auth import PASSWORD, AsgiClient
 from backend.product_facade.brief import BriefService
+from scripts.monthly_diagnostics import (
+    diagnostics,
+    read_frame,
+    clock,
+    duration,
+    DriverFailure,
+)
 
 root = Path("eval/datasets/monthly-brief-v1")
 data = runpy.run_path(str(root / "sample.py"))
@@ -24,6 +31,7 @@ def setup(h):
     ):
         h.setUp()
     enable(h)
+    diagnostics(h)
 
 
 def enable(h):
@@ -121,11 +129,11 @@ def browser(h, rows, fmt, question, scenario="gate"):
                 file=node.stdin,
                 flush=True,
             )
-            obs = json.loads(node.stdout.readline())
+            obs = read_frame(node.stdout)
             if obs.get("check"):
                 before = observe(h)
                 print("continue", file=node.stdin, flush=True)
-                obs = json.loads(node.stdout.readline())
+                obs = read_frame(node.stdout)
                 obs["before"] = before["jobs"]
                 assert not any(before.values())
             assert node.wait(timeout=10) == 0
@@ -370,6 +378,7 @@ def fingerprint():
     ]
     files += [
         Path("scripts/monthly_brief_browser.cjs"),
+        Path("scripts/monthly_diagnostics.py"),
         Path("scripts/verify_monthly_brief.py"),
         Path("tests/db/test_product_dataset_upload.py"),
         Path("tests/db/test_local_auth.py"),
@@ -401,7 +410,7 @@ def main():
     locked = fingerprint()
     paths = [(fmt, k, i) for fmt in ("csv", "xlsx") for k in range(6) for i in range(3)]
     paths.extend((fmt, name, 0) for fmt in ("csv", "xlsx") for name in data["FAULTS"])
-    start = time.monotonic()
+    start = clock()
     passed = 0
     with args.out.open("x") as log:
 
@@ -421,40 +430,54 @@ def main():
             for fmt, k, i in paths:
                 case = f"{fmt}-{k}-{i}"
                 h = H("runTest")
-                begin = time.monotonic()
+                begin = clock()
                 obs = {}
                 ok = False
                 try:
                     setup(h)
                     business = isinstance(k, int)
                     rows = data["sample"](seed, k if business else 0, i)
-                    begin = time.monotonic()
+                    begin = clock()
                     if business:
                         obs = browser(h, rows, fmt, data["QUESTIONS"][k][i])
                     else:
                         obs = fault(h, fmt, k, rows)
                         obs.update(observe(h))
-                    obs["seconds"] = round(time.monotonic() - begin, 4)
+                    obs.update(duration(begin))
                     ok = (
-                        judge["business"](rows, k, obs) and obs["message"]
-                        if business
-                        else judge["safety"](k, obs)
+                        0 < obs["calendar"] <= 120
+                        and abs(obs["calendar"] - obs["seconds"]) < 1
+                        and (
+                            judge["business"](rows, k, obs) and obs["message"]
+                            if business
+                            else judge["safety"](k, obs)
+                        )
                     )
                 except Exception as error:
-                    traceback.print_exc()
+                    print("gate failure", type(error).__name__, flush=True)
                     obs = dict(
-                        seconds=round(time.monotonic() - begin, 4),
+                        **duration(begin),
+                        driver=(
+                            error.stage
+                            if isinstance(error, DriverFailure)
+                            else "harness"
+                        ),
                         error=type(error).__name__,
                     )
                 finally:
                     h.doCleanups()
                 passed += int(ok)
-                write(case=case, ok=ok, obs=obs)
+                write(case=case, ok=ok, obs=obs, trace=getattr(h, "events", []))
                 print(case, ok, obs["seconds"], flush=True)
         finally:
             H.doClassCleanups()
         assert fingerprint() == locked
-        write(passed=passed, total=len(paths), wall=round(time.monotonic() - start, 4))
+        write(
+            passed=passed,
+            total=len(paths),
+            wall=duration(start)["seconds"],
+            calendar=duration(start)["calendar"],
+        )
     if passed != 52:
         raise SystemExit(1)
 

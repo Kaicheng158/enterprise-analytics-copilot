@@ -304,6 +304,8 @@ class AuthorizedDatasetProductService:
                         asset_key=asset_key,
                         trusted_local=True,
                     )
+                except ParseFailure as error:
+                    raise ProductFacadeFailure("product_file_invalid") from error
                 except PersistenceFailure as error:
                     raise self._persistence_failure(error) from None
                 self._authorization.require_asset(
