@@ -425,3 +425,5 @@ PV2-05a.7 最终提交状态：**BLOCKED / 未提交**。全量数据库回归�
 [SEM-12 候选核验与最小补救](docs/proposal-v12-results.md) 运行 `analytics-agent-env/bin/python -B -m scripts.demo_frontier` 查看十轮演示。使用同一解释器运行 `-B -m scripts.proposal_eval replay` 核对三臂，`-B -m scripts.proposal_review` 生成盲评包。
 
 [SEM-13 预注册](docs/sensitivity-v13.md) 以候选为参照核对敏感性、边界与最坏情景。
+
+[SEM-13 敏感性与稳健性](docs/sensitivity-v13-results.md) 运行 `analytics-agent-env/bin/python -B -m scripts.demo_frontier` 查看 13 轮演示。使用同一解释器运行 `-B -m scripts.sensitivity_eval replay` 复核三臂，`-B -m scripts.sensitivity_review` 生成盲评包。

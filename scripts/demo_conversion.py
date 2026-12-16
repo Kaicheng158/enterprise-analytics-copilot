@@ -1,5 +1,5 @@
 """Small interactive example for checking a conflict without evaluation data."""
-from scripts.proposal_runner import session
+from scripts.sensitivity_runner import session
 
 QUESTIONS = (
     "上月环比接单中修复比例",
