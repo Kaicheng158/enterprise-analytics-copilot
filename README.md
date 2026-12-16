@@ -377,3 +377,5 @@ PV2-05a.7 最终提交状态：**BLOCKED / 未提交**。全量数据库回归�
 本地交互使用 [InvestigationDialogue](docs/intent-v1.md#澄清后继续调查) 的 start 与 reply，未知限定词要求重述，澄清后重新核对权限。可用 analytics-agent-env/bin/python -m scripts.replay_intent 只读重放冻结结果，无需私有答案。
 
 [口径方向与改口](docs/semantic-roles.md) 使用 InvestigationDialogue.start 发起完整新问题，reply 只接受给定选项。反向和含混比例要求重述。执行 analytics-agent-env/bin/python -B -m scripts.roles_eval replay 可离线核对两组新版对话。
+
+运行 analytics-agent-env/bin/python -B -m scripts.roles_review 可生成[本地人评材料](docs/semantic-roles.md#独立人评材料)。仅第一个路径供评审，映射单独保管。

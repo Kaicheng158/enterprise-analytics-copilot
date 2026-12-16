@@ -43,3 +43,11 @@ InvestigationDialogue.start 是完整提问或改口，会清除未决票据。r
 - -B -m scripts.verify_intent 隔离 PostgreSQL 反向和含混读前拒绝、旧答复无效、正向四份证据与原口径一致、跨轮与发布前撤权通过。
 - -m unittest tests.db.test_discovery tests.db.test_discovery_durable tests.db.test_discovery_recovery tests.db.test_dynamic_worker_runtime 定向串行 27/27，66.665 秒。无持久化改动，未重跑全库。
 - -m unittest discover -s tests 全部离线 701/701，17.160 秒。
+
+## 独立人评材料
+
+analytics-agent-env/bin/python -B -m scripts.roles_review 从冻结的三个质量分层各取全部六个独立问题，固定取重复编号 0。按展示原文去重，12 份定向问题各一份回答，6 份开放问题各两份，共 24 份。随机打乱问题、列和回答次序。仅第一个本地临时路径为评审材料，第二个目录的策略映射和原材料摘要单独留存。临时文件可能被系统清理，重新生成会重新随机化，不混用映射。未对外发送。
+
+评审者只看问题、合成原始表和中文回答，独立记录决策相关性、可执行性、清晰度和核验便利性，每项 0 至 2 或 NA。回答偏好可并列或全部不选。先保存原始评分再解开映射，分维度保留分布、分歧和缺评，事实错误单列阻断。该评审量表用于后续人评，没有改动已封存的机器判据。题型可推测分析方法，隐藏策略名不能保证完全盲评。无人工结果，业务价值待验收。
+
+-m unittest tests.test_roles_review 1/1 检查未暴露策略字段、每题覆盖及原文一致。-m scripts.roles_eval replay 两组各 396/396，-m unittest discover -s tests 702/702，17.473 秒。仅新增本地评审工具。学习题：相同回答重复评分会怎样影响对用户偏好的判断？
