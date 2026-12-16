@@ -75,3 +75,7 @@
 ### 候选与补救
 
 参考 [Gurobi 的不可行性分析](https://docs.gurobi.com/projects/optimizer/en/current/features/infeasibility.html) 区分检查当前约束与寻找补救。先独立重算候选，保留固定条件。只有当前分配不足且允许继续测算时才需要评估增量，补救不改变原计划。
+
+### 方案敏感性
+
+参考 [Gurobi 多情景分析](https://docs.gurobi.com/projects/optimizer/en/current/features/multiscenario.html) 以共同基准描述情景差异。这里将单位用时和上限分开建模，保留原案，利用有理数独立判定边界。最坏情景是给定区间的条件判断，不作概率预测。
