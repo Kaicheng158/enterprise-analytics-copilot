@@ -395,3 +395,5 @@ PV2-05a.7 最终提交状态：**BLOCKED / 未提交**。全量数据库回归�
 [SEM-06 跨域决策调查](docs/decision-v6.md) 已预注册，固定全表和按需调查采用同一套事实判据。
 
 [Discovery 租约回归](docs/discovery-durable.md) 补充受控时钟、真实接管与只读重放检查。
+
+[SEM-06 七轮决策调查与验收](docs/decision-v6-results.md) 可用 `analytics-agent-env/bin/python -B -m scripts.demo_decision` 演示。使用同一解释器执行 -B -m scripts.decision_eval replay 重放冻结结果，-B -m scripts.decision_review 生成本机盲评材料，第二个路径为单独保管的映射。

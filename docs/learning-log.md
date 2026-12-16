@@ -47,3 +47,5 @@
 - Phase 2.10: unified 15-case suite referencing existing uncertainty/injection sources plus three positives. Added checkpointed collection, hashes/runtime metadata, evidence-bound semantic review and non-passing exit behavior. 63 offline tests pass. One full real run: 15/15 schema-valid, 14 semantic passes/1 failure (contradictory missing-volume claim); preserved as a blocked release gate without changing analytics-v1 or rubrics. Stop before 2.11.
 
 - Phase 2.11: 66 offline tests passed, including full factory/route/provider integration. Docker rebuild/force-recreation and one real synthetic /chat call succeeded; response, logs, OpenAPI and historical eval identity agree. All five client overrides returned 422. analytics-v1 and 14/15 blocked regression evidence unchanged; stop before 2.12.
+
+- SEM-06 [Decision evidence](decision-v6-results.md) compares within-group rate changes, contributions to the aggregate and event gaps under an approved target. The exercise examines why each ranking can have a different leader and why a gap cannot establish a return on investment.

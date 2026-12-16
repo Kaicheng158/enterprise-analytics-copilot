@@ -1,0 +1,23 @@
+"""Synthetic, reproducible decision dialogue with three different leaders."""
+from scripts.decision_runner import session
+
+
+def example():
+    periods = ["2026-02-01","2026-03-01"]
+    rows = []
+    for g,old,new,base in [("g_a",9,3,10),("g_b",190,165,200),("g_c",120,120,400)]:
+        for p,x in zip(periods,(old,new)):
+            rows.append(dict(period=p,group=g,done=x,work=base))
+    return dict(terms={"done":["修复"],"work":["接单"]},periods=periods,as_of="2026-04-18",
+                pair=["done","work"],rows=rows,target=["higher",80])
+
+
+if __name__=="__main__":
+    chat, source = session(example())
+    for question in ("上月环比接单中修复比例","优先查哪个组","按总体贡献看呢",
+                     "谁的改善空间最大","能保证收益吗","反过来呢","组内变化最大的是谁"):
+        before = len(source.log)
+        answer = chat.start(question)
+        print(f"\n问　{question}（新增读取 {len(source.log)-before}）")
+        for line in answer["lines"]:
+            print(line["text"])
