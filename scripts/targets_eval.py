@@ -27,6 +27,8 @@ def inputs():
 
 def load():
     gate,files = inputs()
+    for path in ("backend/discovery/targets/language.py","scripts/targets_eval.py"):
+        files[path] = fingerprint(ROOT/"archive"/Path(path).name)
     check(files==read(ROOT/"seal.json"))
     check(fingerprint(ROOT/"input.json")==gate["inputs"])
     data = read(ROOT/"input.json")
@@ -35,12 +37,13 @@ def load():
     return data
 
 
-def predict(data):
+def predict(data, *, archived=False):
     tasks = [(mode,data["cases"][i]) for index,(i,_) in enumerate(data["order"])
              for mode in (ARMS if index%2 else ARMS[::-1])]
     payload = "".join(json.dumps(dict(mode=m,data=d))+"\n" for m,d in tasks)
+    module = "scripts.targets_archive" if archived else "scripts.targets_runner"
     try:
-        proc = subprocess.run([sys.executable,"-B","-m","scripts.targets_runner"],
+        proc = subprocess.run([sys.executable,"-B","-m",module],
                               text=True,input=payload,capture_output=True,timeout=120,
                               env={"PYTHONUTF8":"1"})
         lines = proc.stdout.splitlines()
@@ -98,38 +101,18 @@ def score(data,predictions,keys):
     return results
 
 
-def main(command,folder=None):
-    if command=="seal":
-        gate,files = inputs()
-        put(ROOT/"seal.json",files)
-        path = Path(folder)/"input.json"
-        check(fingerprint(path)==gate["inputs"])
-        put(ROOT/"input.json",read(path))
-        for arm,output in predict(load()).items():
-            put(ROOT/(arm+".json"),output)
-        put(ROOT/"predictions.json",hashes([ROOT/(m+".json") for m in ARMS]+[ROOT/"seal.json"]))
-        return
+def replay():
     data,pred = archive()
-    if command=="grade":
-        path = Path(folder)/"key.json"
-        check(fingerprint(path)==read(ROOT/"gate.json")["key"])
-        results = score(data,pred,read(path))
-        put(ROOT/"results.json",results)
-        put(ROOT/"results-seal.json",hashes([ROOT/"predictions.json",ROOT/"results.json"]))
-        stats = results["candidate"]["stats"]
-        if (stats["hard"],stats["stable"],stats["wrong"],stats["over"])!=(3*N,N,0,0):
-            raise SystemExit("HOLD")
-    elif command=="replay":
-        check(read(ROOT/"results-seal.json")==hashes([ROOT/"predictions.json",ROOT/"results.json"]))
-        for mode,current in predict(data).items():
-            old = pred[mode]
-            same = sum(a==b and current["pool"][a]==old["pool"][b]
-                       for (a,_),(b,_) in zip(current["order"],old["order"],strict=True))
-            print(mode,same,"/",3*N)
-            check(same==3*N)
-    else:
-        raise ValueError("command")
+    check(read(ROOT/"results-seal.json")==hashes([ROOT/"predictions.json",ROOT/"results.json"]))
+    for mode,current in predict(data,archived=True).items():
+        old = pred[mode]
+        same = sum(a==b and current["pool"][a]==old["pool"][b]
+                   for (a,_),(b,_) in zip(current["order"],old["order"],strict=True))
+        print("original",mode,same,"/",3*N)
+        check(same==3*N)
 
 
 if __name__=="__main__":
-    main(*sys.argv[1:])
+    if sys.argv[1:]!=["replay"]:
+        raise ValueError("sealed run, use replay")
+    replay()

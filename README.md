@@ -401,3 +401,5 @@ PV2-05a.7 最终提交状态：**BLOCKED / 未提交**。全量数据库回归�
 [SEM-07 追问评估](docs/targets-v7.md) 已冻结跨域抽样规则、证据判据和错误分母。
 
 [SEM-07 追问演示与首轮 HOLD](docs/targets-v7-results.md) 涵盖算术距离、次数、可行性和收益边界。
+
+[SEM-07 修复与新样本结果](docs/targets-v7-results.md) 使用 -B -m scripts.targets_eval replay 复核历史 HOLD，-B -m scripts.targets_next replay 复核修复与补充集，-B -m scripts.targets_review next 生成两套独立评审材料。

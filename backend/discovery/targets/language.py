@@ -46,8 +46,13 @@ def parse(text, active=False):
     # Give full new comparisons and ordinary v5 unit changes back to their owner.
     if not CUES.search(text) and re.search(r"环比|同比|比上|比前|上月|上个月|前一个月|相差|高了|低了",text):
         return None
-    unit_fragment = re.search("次数|百分比|百分点",text) and re.search(
-        "不|别|按|只|差|和|给我|不要",text)
+    tokens = TOKEN.findall(text)
+    roles = {WORDS.get(token) for token in tokens}
+    # Route constrained unit requests before a generic re-statement. The
+    # parser below must still consume every modifier before any probe.
+    constrained = re.search("限定|排除|剔除|筛选|忽略|只|仅|不含|按|用|查|算|给我",text)
+    unit_fragment = (roles & {"pp","events","unclear"} and
+                     (constrained or roles & {"reset","negative","distance","join"}))
     if not (unit_fragment or CUES.search(text)) and not (active and re.search(
             "百分点|百分比|次数|几次|多少次|缺口|远|近|把握|几件|几单|差多少|继续查|追查",text)):
         return None
@@ -55,7 +60,7 @@ def parse(text, active=False):
         return Request(frozenset({"events"}),ease=True)
     selected,excluded = set(),set()
     negate = False
-    for token in TOKEN.findall(text):
+    for token in tokens:
         role = WORDS.get(token)
         if negate and token in ("和","与","以及","、"):
             continue
@@ -80,6 +85,10 @@ def parse(text, active=False):
     if "unclear" in selected:
         return Request(issue="unit")
     order = next(iter(selected & {"near","far"}),None)
+    # A request for distance is its own ranking objective. Ease alone may
+    # suggest a nearest-gap proxy, but cannot reverse another objective.
+    if not order and {"ease","distance"} <= selected:
+        order = "far"
     movement = next(iter(selected & {"higher","lower"}),None)
     units = selected & {"pp","events"}
     ease,value = "ease" in selected,"value" in selected

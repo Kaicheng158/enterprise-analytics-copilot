@@ -221,3 +221,28 @@ class FollowUps(TestCase):
         self.assertEqual(chat.start("不要看达标次数和百分点")["reason"],"cancel")
         self.assertEqual(chat.start("达标难度最高的是谁")["status"],"clarify")
         self.assertEqual(len(source.log),4)
+
+    def test_unrecognized_restriction_clarifies_scope_only(self):
+        for q in ("排除北边后用百分点","限定新用户，看看次数","剔除异常组再查百分点"):
+            chat,source = started()
+            response = chat.start(q)
+            self.assertEqual(response["reason"],"scope")
+            self.assertNotIn("restate",response)
+            self.assertEqual(chat.start("达标还差几次")["status"],"verified")
+            self.assertEqual(len(source.log),4)
+
+    def test_feasibility_has_no_authority_over_gap_order(self):
+        for text in ("达标难度以及距离","达标差距和可行性","达标难度和目标差距"):
+            chat,source = started(limited())
+            result = chat.start(text)
+            self.assertEqual(result["order"],"far")
+            self.assertIsNone(result["feasible"])
+            self.assertEqual(result["panels"]["events"]["leaders"],["g_c"])
+            self.assertEqual(chat.start("换成次数")["order"],"far")
+            self.assertEqual(len(source.log),6)
+
+    def test_explicit_nearest_overrides_default(self):
+        chat,_ = started()
+        self.assertEqual(chat.start("达标距离最近的是谁，能达标吗")["order"],"near")
+        self.assertEqual(chat.start("改按百分比")["reason"],"unit")
+        self.assertEqual(chat.start("用次数算")["order"],"near")

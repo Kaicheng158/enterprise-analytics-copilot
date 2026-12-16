@@ -5,8 +5,8 @@ from scripts.targets_eval import ARMS, archive, check
 from scripts.roles_review import render_packet, save_packet
 
 
-def tasks():
-    data, predictions = archive()
+def tasks(batch=None):
+    data, predictions = batch or archive()
     for pos,(index,repeat) in enumerate(data["order"]):
         if repeat:
             continue
@@ -39,13 +39,20 @@ def tasks():
         yield index,case,list(options.items())
 
 
-def render():
-    items = list(tasks())
-    check(len(items)==96 and len({i for i,_,_ in items})==96)
+def render(batch=None):
+    size = len(batch[0]["cases"]) if batch else 96
+    items = list(tasks(batch))
+    check(len(items)==size and len({i for i,_,_ in items})==size)
     return render_packet(items)
 
 
 if __name__=="__main__":
-    packet,key = render()
-    print(len(key),"cases",sum(len(entry["mapping"]) for entry in key),"responses")
-    save_packet(packet,key)
+    import sys
+    if sys.argv[1:]==["next"]:
+        from scripts.targets_next import sealed
+        for path,_,data,pred in sealed():
+            packet,key = render((data,pred))
+            print(path.name,len(key),"cases",sum(len(entry["mapping"]) for entry in key),"responses")
+            save_packet(packet,key)
+    else:
+        save_packet(*render())

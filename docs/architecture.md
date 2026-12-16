@@ -327,3 +327,5 @@ LocalDiscovery 在已核实的调用与聚合边界复用 progress_heartbeat。W
 [DecisionDialogue](decision-v6-results.md) 复用 InvestigationDialogue 的服务端短会话、授权源、组内汇总核对与有向差额分解。Target 绑定数据身份、分子、分母、月份和目标方向。模拟策略只选择证据面板，不接受客户端事实、目标数值或回执。缺少干预证据时停止。
 
 [TargetDialogue](targets-v7-results.md) 复用有向目标差、鉴权与分组工具。容量是服务端另行授权的调整上限，不能据其宣称可行或盈利。
+
+TargetDialogue 的排序依据由独立目标和显式方向决定。复合问题不会将易达性替代距离；受限单位追问在读数据前确认范围。历史重放由独立子进程载入冻结版本，当前入口不访问判据或历史答案。

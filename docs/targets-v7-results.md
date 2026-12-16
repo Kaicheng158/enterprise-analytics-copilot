@@ -27,3 +27,30 @@ TargetDialogue 延续服务端短会话。语义词元分解目标、单位、�
 开发夹具首次 36 项中两项失败，分别为开放式收益措辞识别和容量不足以证明收益时未附此前回执。修复并补充原演示连续性后，-m unittest tests.test_targets tests.test_decision tests.test_decision_judge 为 37/37。完整离线 -m unittest discover -s tests 为 779/779，26.411 秒。v1 至 v6 原冻结重放全部一致。scripts.verify_targets、verify_decision、verify_intent 在隔离库通过。-m unittest tests.db.test_discovery tests.db.test_discovery_durable tests.db.test_discovery_recovery tests.db.test_dynamic_worker_runtime tests.db.test_discovery_progress tests.db.test_review_fencing 为 40/40，83.796 秒。没有重跑全库。
 
 学习检查：当目标距离和实施难度同问时，谁决定距离的排序方向？为何不能以减少澄清来抵消误答？历史实验 FAIL、v4 HOLD、解析异常跟踪、05c 长链待办和累计 USD 0.245 预留保留。未付费、未外发客户数据、未上线。
+
+## 修复与补充验证
+
+[补充预注册](targets-v7-transfer.md) 在修复前另冻 32 题。原失败的语言模块和评分入口按原字节存入 archive。scripts.targets_eval replay 在独立进程载入原语言模块，按原散列逐次复核首轮。scripts.targets_next seal 同时封存修复和新增两套预测，grade 分别读取私有键，replay 独立复核。所有旧门槛和输出不变。
+
+修复前 tests.test_targets 新增控制后 21 项有两处失败。受限单位追问回落到整题重填，另一处同问难度与距离时错误选择最小值。现按词元角色识别范围限制并要求完整消费输入。难度可单独引出最近的算术缺口，不能覆盖另一个明确的距离问题。复合追问中未明确远近的距离列出两种口径和各组数值，默认展示最大缺口；指定最近优先。切换单位沿用距离方向。该约定需继续人评。
+
+|指标|修复，已见 96 题|新 32 题对照 v6|新 32 题候选|
+|---|---:|---:|---:|
+|硬约束|288/288|0/96|96/96|
+|三次一致|96/96|32/32|32/32|
+|误答|0/576|12/192|0/192|
+|可答未答|0|108|0|
+|无效澄清|0/486|120/144|0/144|
+|精准澄清|54/54|0/24|24/24|
+|正确部分回答|126|0|36|
+|读取总量|1170|288|390|
+|总读取 / 合格会话|4.0625|无定义|4.0625|
+|中位 / P95 ms|1.5385 / 2.665|1.153 / 1.746|1.5705 / 2.289|
+
+新领域为申请认证、启动中断、签约履约、入库破损。开发者知道结构和生成规则，抽样实例在实现锁定前隔离，独立性仅限于数据与算术判据。对照不支持新契约，误答指标包括缺少指定证据或字段的断言，不等同于算错数字。增加工具读取换取完整回答，不能据此证明净用户收益。未进行真人评审、真实模型、客户环境或干预效果验证。任意汉语、复杂排除范围和新政策配置均未保证。净收益不做外推。
+
+- 两个版本在原分母和补充集分别重放各 288、96 次，均逐项一致，忽略计时。首轮历史两臂各 288 次亦完整复放。原始结果仍 HOLD。
+- analytics-agent-env/bin/python -B -m unittest tests.test_targets tests.test_decision tests.test_decision_judge 修复后 40/40。scripts.verify_targets 在真实隔离库再次通过。-m unittest discover -s tests 为 782/782，18.015 秒。原语义链与数据库实现未变，上述数据库联合验证及旧版重放保持单列。
+- scripts.targets_review next 分组生成不含映射的盲评材料，已见题 96 题 192 份，新题 32 题 64 份。每组第二个路径为另行保管的映射。待独立评审人比较部分回答、澄清精度、可行动性与核验负担。历史预留与实验状态不变。
+
+学习检查：为什么一次范围澄清可以保留先前指标，却不能默认执行不支持的筛选？
