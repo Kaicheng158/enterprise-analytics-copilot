@@ -55,3 +55,7 @@
 ### 目标澄清
 
 参考 [CIGAsk](https://aclanthology.org/2026.findings-emnlp.314/) 对澄清时机与澄清内容的区分。这里仅借用问题拆分，明确分报可答时多问与确有歧义时问错。没有训练或调用模型。
+
+### 资源约束与目标
+
+参考 [OR-Tools 背包问题](https://developers.google.com/optimization/pack/knapsack) 对资源消耗与目标价值的区分。此处每个新增达标组只在统计组数时记一份，不能作为财务价值。最多八组，直接验证所有并列方案即可，无需新求解器。
