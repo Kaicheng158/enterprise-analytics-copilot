@@ -71,3 +71,7 @@
 ### 多约束取舍
 
 [Gurobi 多目标文档](https://docs.gurobi.com/projects/optimizer/en/current/features/multiobjective.html) 说明加权和分优先级求解各需给定权重或次序。本场景未必有此偏好，采用分量比较保留全部非支配点，并单列同一点的并列组合。初次开发预检发现并列夹具存在严格更省的组合，正式冻结前修改该夹具的共享次数上限，保留原预检失败。
+
+### 候选与补救
+
+参考 [Gurobi 的不可行性分析](https://docs.gurobi.com/projects/optimizer/en/current/features/infeasibility.html) 区分检查当前约束与寻找补救。先独立重算候选，保留固定条件。只有当前分配不足且允许继续测算时才需要评估增量，补救不改变原计划。
