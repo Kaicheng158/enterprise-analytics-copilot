@@ -1,0 +1,18 @@
+{"lock": "69189074d1f9d4ee7d3a207bb5513c9e34d228409906d712530caa7e7db946e3"}
+{"bindings": 1, "calendar": 10.0812, "fmt": "csv", "jobs": 1, "ok": true, "receipts": 2, "seconds": 10.0809, "step": 1, "tools": 1}
+{"bindings": 1, "calendar": 2.6304, "fmt": "csv", "jobs": 1, "ok": true, "receipts": 2, "seconds": 2.6304, "step": 2, "tools": 1}
+{"bindings": 2, "calendar": 10.4072, "fmt": "csv", "jobs": 2, "ok": true, "receipts": 4, "seconds": 10.4069, "step": 3, "tools": 2}
+{"bindings": 2, "calendar": 2.5651, "fmt": "csv", "jobs": 2, "ok": true, "receipts": 4, "seconds": 2.5651, "step": 4, "tools": 2}
+{"bindings": 2, "calendar": 2.355, "fmt": "csv", "jobs": 2, "ok": true, "receipts": 4, "seconds": 2.3549, "step": 5, "tools": 2}
+{"bindings": 2, "calendar": 3.0351, "fmt": "csv", "jobs": 2, "ok": true, "receipts": 4, "seconds": 3.035, "step": 6, "tools": 2}
+{"bindings": 2, "calendar": 5.5792, "fmt": "csv", "jobs": 2, "ok": true, "receipts": 4, "seconds": 5.579, "step": 7, "tools": 2}
+{"bindings": 2, "calendar": 0.5403, "fmt": "csv", "jobs": 2, "ok": true, "receipts": 4, "seconds": 0.5402, "step": 8, "tools": 2}
+{"bindings": 1, "calendar": 10.3731, "fmt": "xlsx", "jobs": 1, "ok": true, "receipts": 2, "seconds": 10.3728, "step": 1, "tools": 1}
+{"bindings": 1, "calendar": 2.3082, "fmt": "xlsx", "jobs": 1, "ok": true, "receipts": 2, "seconds": 2.3081, "step": 2, "tools": 1}
+{"bindings": 2, "calendar": 10.0716, "fmt": "xlsx", "jobs": 2, "ok": true, "receipts": 4, "seconds": 10.0713, "step": 3, "tools": 2}
+{"bindings": 2, "calendar": 2.6624, "fmt": "xlsx", "jobs": 2, "ok": true, "receipts": 4, "seconds": 2.6623, "step": 4, "tools": 2}
+{"bindings": 2, "calendar": 2.3498, "fmt": "xlsx", "jobs": 2, "ok": true, "receipts": 4, "seconds": 2.3498, "step": 5, "tools": 2}
+{"bindings": 2, "calendar": 3.14, "fmt": "xlsx", "jobs": 2, "ok": true, "receipts": 4, "seconds": 3.1399, "step": 6, "tools": 2}
+{"bindings": 2, "calendar": 5.0764, "fmt": "xlsx", "jobs": 2, "ok": true, "receipts": 4, "seconds": 5.0763, "step": 7, "tools": 2}
+{"bindings": 2, "calendar": 0.5446, "fmt": "xlsx", "jobs": 2, "ok": true, "receipts": 4, "seconds": 0.5446, "step": 8, "tools": 2}
+{"passed": 16, "total": 16}

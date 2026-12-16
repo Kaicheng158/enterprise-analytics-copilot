@@ -32,7 +32,8 @@ def disposable(grant=None):
         with TemporaryDirectory(prefix="regional-private-") as storage:
             h.app = create_local_product_facade_app(
                 auth_settings=LocalAuthSettings(
-                    enabled=True, allowed_origin=ORIGIN, rate_limit_secret=SecretStr(secrets.token_hex(32))
+                    enabled=True, allowed_origin=ORIGIN, cookie_name="eac_workspace_uat",
+                    rate_limit_secret=SecretStr(secrets.token_hex(32)),
                 ),
                 authorization_settings=ProjectAuthorizationSettings(enabled=True),
                 product_settings=ProductFacadeSettings(enabled=True, allowed_origin=ORIGIN),
@@ -65,7 +66,7 @@ def main():
             flush=True,
         )
         print(
-            "Choose the upload and revision link on the Workspace overview.",
+            "Open Data Library, select a version, then choose Analyze this version.",
             flush=True,
         )
         uvicorn.run(

@@ -8,7 +8,9 @@ import subprocess
 import tempfile
 
 from scripts import verify_monthly_brief as gate
-from scripts.demo_monthly_brief import disposable, sample
+from scripts.demo_monthly_brief import sample
+from scripts.region_demo import disposable
+from scripts.verify_regions import Client, live
 from scripts.monthly_diagnostics import clock, duration, read_frame
 
 
@@ -57,19 +59,18 @@ def journey(fmt, write):
     first, second = fixture(False), fixture(True)
     name = "first." + fmt
     other = "next." + ("xlsx" if fmt == "csv" else "csv")
-    with disposable() as h, tempfile.TemporaryDirectory() as directory:
+    with disposable() as h, live(h), tempfile.TemporaryDirectory() as directory:
         for file, rows in ((name, first), (other, second)):
             (Path(directory) / file).write_bytes(
                 gate.data["encode"](rows, file.split(".")[1])
             )
         (Path(directory) / "invalid.csv").write_bytes(b"wrong,column\ninvalid,data\n")
-        client = gate.AsgiClient(h.app)
-        h.register(client, "owner@example.com")
-        h.register(gate.AsgiClient(h.app), "other@example.com")
+        client = Client(h)
+        Client(h, "other@example.com")
         principal = h.app.state.auth_service.require_principal(
             client.cookie.split("=", 1)[1]
         )[0]
-        with gate.local_server(h), subprocess.Popen(
+        with subprocess.Popen(
             ["node", "scripts/monthly_brief_browser.cjs", directory, "workspace"],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,

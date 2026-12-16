@@ -11,10 +11,31 @@ const root = document.querySelector('#app');
 let agentClient;
 let authClient;
 const monthly = document.getElementById('monthly-template');
-const dataNavigation = ['overview','analysis','library','account'];
-let disposeSource;
+const dataNavigation = ['overview','library','analysis','settings'];
+let disposeSource, liveView;
 const sessions = monthly && 'BroadcastChannel' in window ? new BroadcastChannel('eac-session-change') : null;
-const t = (key, values) => translate(state.locale, key, values);
+const localCopy = {
+  badge:["Synthetic data only","仅限合成数据"],
+  safety:["Use synthetic files only. Never upload customer data.","仅限合成文件，请勿上传客户数据。"],
+  intro:["Your sales workspace","销售数据工作区"],
+  lead:["Upload synthetic data, compare monthly sales and check the source rows behind each result.",
+    "上传合成数据，比较月度销售额，核对每个结果的来源行。"],
+  "help.overview":["Start or continue","开始或继续分析"],
+  "help.library":["Upload, preview and select","上传、预览和选择版本"],
+  "help.analysis":["Ask and check results","提问、查报告和追问"],
+  "help.settings":["Language and account","语言和账号"],
+  "nav.library":["Data Library","资料库"],
+  "nav.analysis":["Analysis & Chat","分析与对话"],
+  "nav.settings":["Settings","设置"],
+  "nav.overview":["Overview","概览"],
+  loading:["Checking your session…","正在核对会话…"],
+  unavailable:["Cannot verify this session. Refresh to retry.","无法核验本机会话，请刷新。"],
+  panelError:["Data tools unavailable. Refresh to retry.","数据面板不可用，请刷新。"],
+  "auth.localNotice":["Local accounts and synthetic data only. Never use customer credentials or files.",
+    "仅限本地账号和合成数据，请勿使用客户凭据或文件。"]
+};
+const t = (key, values) => monthly && Object.hasOwn(localCopy,key)
+  ? localCopy[key][state.locale==="en" ? 0 : 1] : translate(state.locale, key, values);
 function el(tag, className = '', text) {
   const node = document.createElement(tag);
   node.className = className;
@@ -66,7 +87,14 @@ function changeLocale(locale) {
   const saved = saveLocale(storage, state.locale); localize();
   if (!saved) announce('errors.storage');
 }
-const route = () => routes.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'login';
+function route() {
+  const hash = location.hash.slice(1);
+  if (!monthly) return routes.includes(hash) ? hash : "login";
+  if (["source","preview"].includes(hash)) return "library";
+  if (["report","visualizations","tasks"].includes(hash)) return "analysis";
+  return [...dataNavigation,"account","register","login"].includes(hash) ? hash :
+    authClient?.session ? "overview" : "login";
+}
 function go(page) { location.hash = page; }
 function localeSelect(id) {
   const select = el('select'); select.id = id; attr(select, 'aria-label', 'settings.ui');
@@ -81,6 +109,7 @@ function localeSelect(id) {
 function localize() {
   document.documentElement.lang = state.locale; document.title = t('app.title');
   bindings.forEach(update => update());
+  liveView?.localize(state.locale);
 }
 function announce(key) {
   const node = document.querySelector('#notice');
@@ -118,7 +147,8 @@ function field(id, key, type = 'text') {
 }
 function auth(main, page) {
   const realAuth = Boolean(authClient?.enabled);
-  const header = el('header', 'auth-header'); header.append(brand(), localeSelect('auth-locale'));
+  const header = el('header', 'auth-header'); header.append(brand());
+  if (!monthly) header.append(localeSelect('auth-locale'));
   const layout = el('div', 'auth-layout');
   const art = card(); art.classList.add('auth-art');
   // Separate text bindings preserve styled emphasis without HTML strings.
@@ -192,8 +222,7 @@ function auth(main, page) {
   foot.append(text('span', footKey), switcher);
   pane.append(foot, text('p', realAuth ? 'auth.localNotice' : 'auth.notice', 'auth-safety-note'));
   if (monthly) {
-    art.replaceChildren(el('p','kicker','LOCAL WORKSPACE'), el('h2','','销售数据工作区'),
-      el('p','','仅使用本机合成数据。登录后可上传表格、核对版本并生成带回执的月报。'));
+    art.replaceChildren(text('p','badge','kicker'),text('h2','intro'),text('p','lead'));
   }
   layout.append(pane); main.append(header, layout);
 }
@@ -208,6 +237,11 @@ function shell(page) {
     if (item === 'overview' || item === 'settings') nav.append(text('p', item === 'overview' ? 'ui.workspace' : 'ui.preferences', 'nav-group'));
     const anchor = el('a', 'nav-link'); anchor.href = `#${item}`;
     anchor.append(icon(({overview:'◫', analysis:'✧', visualizations:'▥', library:'▤', tasks:'◷', settings:'⚙', account:'♙'})[item]), text('span', `nav.${item}`));
+    if (monthly) {
+      const labels = el("span","nav-label");
+      labels.append(anchor.lastChild,text("small","help."+item));
+      anchor.append(labels);
+    }
     if (owner === item) anchor.setAttribute('aria-current', 'page');
     nav.append(anchor);
   }
@@ -221,7 +255,7 @@ function shell(page) {
     go('login');
   }, true);
   if (monthly) exit.id='sign-out';
-  bottom.append(profile, text('p', authClient?.session ? 'common.localAuthBoundary' : 'common.boundary', 'sidebar-note'), exit);
+  bottom.append(profile, text('p', monthly ? 'safety' : authClient?.session ? 'common.localAuthBoundary' : 'common.boundary', 'sidebar-note'), exit);
   sidebar.append(nav, bottom);
   const backdrop = el('button', 'backdrop'); backdrop.type = 'button'; attr(backdrop, 'aria-label', 'common.close');
   const content = el('div', 'content'); const top = el('header', 'topbar');
@@ -251,12 +285,15 @@ function shell(page) {
   });
   const breadcrumb = el('div', 'breadcrumb'); breadcrumb.append(text('span', 'common.workspace', 'workspace-label'), icon('/', 'crumb-divider'), text('strong', `nav.${page}`));
   const ask = link('ui.ask', 'analysis'); ask.classList.add('header-ask');
-  top.append(menu, breadcrumb, localeSelect('workspace-locale'), monthly ? el('span','badge','本机合成') : text('span', 'ui.demoShort', 'badge'), ask);
+  top.append(menu,breadcrumb);
+  if (monthly) top.append(text("span","badge","badge"));
+  else top.append(localeSelect("workspace-locale"),text("span","ui.demoShort","badge"),ask);
   const main = el('main', 'main'); main.id = 'main';
   const mobileNav = el('nav', 'mobile-primary'); attr(mobileNav, 'aria-label', 'ui.coreNavigation');
   for (const item of (monthly ? items : ['overview', 'analysis', 'visualizations', 'library'])) {
     const anchor = el('a'); anchor.href = `#${item}`; attr(anchor, 'aria-label', `nav.${item}`);
-    anchor.append(icon(({overview:'◫',analysis:'✧',visualizations:'▥',library:'▤'})[item]), text('span', monthly ? `nav.${item}` : `ui.short.${item}`));
+    anchor.append(icon(({overview:'◫',analysis:'✧',visualizations:'▥',library:'▤',settings:'⚙'})[item]), text('span', monthly ? `nav.${item}` : `ui.short.${item}`));
+    if (monthly) attr(anchor,"title","help."+item);
     if (owner === item) anchor.setAttribute('aria-current', 'page');
     mobileNav.append(anchor);
   }
@@ -446,42 +483,43 @@ function renderPage(main, page) {
     wrapper.append(grid, later, text('p', 'settings.policy', 'warning')); main.append(wrapper);
   } else { heading(main, 'account.title', 'account.description'); main.append(link('auth.switchLogin', 'login')); }
 }
-function renderMonthly(main, page) {
-  if (page === 'overview' || page === 'account') {
-    const hero = el('section','card');
-    const title = el('h1','','核对销售额月度变化');
-    title.id = 'page-title';
-    title.tabIndex = -1;
-    const start = el('a','button','上传文件或选择已有修订');
-    start.href = '#source';
-    start.id = 'open-datasets';
-    hero.append(el('p','kicker','本机工作区 · 合成数据'),title,
-      el('p','description','上传 CSV 或 XLSX，对照文件末两个月的合计、差额和变化率，逐行核对来源。'),start);
-    main.append(hero);
-    return;
-  }
-  const panel = el('div');
-  panel.id = 'dataset-panel';
-  panel.lang = 'zh-CN';
-  panel.append(monthly.content.cloneNode(true));
-  main.append(panel);
+function renderMonthly(main) {
+  const title = el("h1");
+  title.id = "page-title";
+  title.tabIndex = -1;
+  const description = el("p","description");
+  main.append(title,description);
   const session = authClient.session;
-  import('/dataset-upload/app.js').then(({mountUpload}) => {
-    if (panel.isConnected && session === authClient.session) {
-      disposeSource = mountUpload(panel,session,() => location.reload());
+  let active = "overview";
+  const update = () => {
+    title.textContent = t("nav."+active);
+    description.textContent = t("help."+active);
+    root.querySelector(".breadcrumb strong").textContent = title.textContent;
+    for (const a of root.querySelectorAll("nav a")) {
+      if (a.hash==="#"+active) a.setAttribute("aria-current","page");
+      else a.removeAttribute("aria-current");
     }
-  }).catch(() => panel.replaceChildren(el('p','warning','数据面板不可用，请刷新。')));
+  };
+  bindings.push(update);
+  const language = localeSelect("settings-locale");
+  const logout = button("auth.signOut",()=>root.querySelector("#sign-out").click(),true);
+  import("./monthly.js").then(({mountMonthly}) => {
+    if (!main.isConnected || session !== authClient.session) return;
+    liveView = mountMonthly({main,template:monthly,session,page:route(),locale:state.locale,
+      language,logout,expired:()=>location.reload(),title:id=>{active=id; update();}});
+    disposeSource = liveView.dispose;
+  }).catch(() => main.replaceChildren(text("p","panelError","warning")));
 }
 
 function render(focus = true) {
   disposeSource?.();
-  disposeSource = null;
+  disposeSource = liveView = null;
   if (monthly && (!authClient.snapshot.ready || authClient.snapshot.busy)) {
-    root.replaceChildren(el('p','notice','正在核对会话…'));
+    root.replaceChildren(el('p','notice',t('loading')));
     return;
   }
   if (monthly && !authClient.enabled) {
-    root.replaceChildren(el('p','warning','无法核验本机会话，请刷新。'));
+    root.replaceChildren(el('p','warning',t('unavailable')));
     return;
   }
   document.body.classList.remove('drawer-open');
@@ -494,17 +532,29 @@ function render(focus = true) {
   else {
     const skip = text('a', 'common.skip', 'skip'); skip.href = '#main';
     skip.addEventListener('click', event => { event.preventDefault(); document.querySelector('#page-title').focus(); }); root.append(skip);
-    const main = shell(page);
-    if (monthly) renderMonthly(main, page);
+    const main = shell(monthly && page==='account' ? 'settings' : page);
+    if (monthly) renderMonthly(main);
     else { renderPage(main, page); main.append(text('p', 'common.boundary', 'footer')); }
   }
   const notice = el('div', 'notice'); notice.id = 'notice'; notice.setAttribute('role', 'status'); root.append(notice);
   localize(); if (focus) document.querySelector('#page-title')?.focus();
   root.dataset.page = page;
 }
-window.addEventListener('hashchange', () => render());
+function navigate() {
+  const page = route();
+  if (!liveView || !authClient.session || ["login","register"].includes(page)) return render();
+  if (document.body.classList.contains("drawer-open")) root.querySelector(".mobile-close").click();
+  root.dataset.page = page;
+  liveView.navigate(page);
+  window.scrollTo(0,0);
+}
+window.addEventListener("hashchange",navigate);
 // Rebuild navigation accessibility when crossing the mobile breakpoint, preserving draft state.
-matchMedia('(max-width: 760px)').addEventListener('change', () => render(false));
+matchMedia('(max-width: 760px)').addEventListener('change', media => {
+  if (!liveView) return render(false);
+  if (document.body.classList.contains("drawer-open")) root.querySelector(".mobile-close").click();
+  root.querySelector("#navigation").inert = media.matches;
+});
 let taskStorage;
 try { taskStorage = window.sessionStorage; } catch { taskStorage = {getItem:()=>null,setItem:()=>{},removeItem:()=>{}}; }
 agentClient = createAgentClient({storage:taskStorage, onChange:snapshot => {
@@ -514,6 +564,8 @@ agentClient = createAgentClient({storage:taskStorage, onChange:snapshot => {
 authClient = createAuthClient({onChange:() => {
   if (monthly || root.dataset.page) render(false);
 }});
+document.documentElement.lang = state.locale;
+if (monthly) document.body.classList.add("monthly");
 render(false);
 if (!monthly) agentClient.hydrate();
 if (monthly) {

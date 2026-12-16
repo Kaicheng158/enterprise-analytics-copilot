@@ -1,0 +1,12 @@
+{"fmt": "csv", "case": 0, "passed": false, "error": "AssertionError", "seconds": 59.978}
+{"fmt": "csv", "case": 1, "passed": false, "error": "AssertionError", "seconds": 59.599}
+{"fmt": "csv", "case": 2, "passed": false, "error": "AssertionError", "seconds": 59.731}
+{"fmt": "csv", "case": 3, "passed": false, "error": "AssertionError", "seconds": 23.511}
+{"fmt": "csv", "case": 4, "passed": false, "error": "AssertionError", "seconds": 23.59}
+{"fmt": "csv", "case": 5, "passed": true, "jobs": 1, "bindings": 1, "tools": 1, "receipts": 2, "seconds": 10.872}
+{"fmt": "xlsx", "case": 0, "passed": false, "error": "AssertionError", "seconds": 23.159}
+{"fmt": "xlsx", "case": 1, "passed": false, "error": "AssertionError", "seconds": 24.045}
+{"fmt": "xlsx", "case": 2, "passed": false, "error": "AssertionError", "seconds": 24.326}
+{"fmt": "xlsx", "case": 3, "passed": false, "error": "AssertionError", "seconds": 23.471}
+{"fmt": "xlsx", "case": 4, "passed": false, "error": "AssertionError", "seconds": 23.702}
+{"fmt": "xlsx", "case": 5, "passed": true, "jobs": 1, "bindings": 1, "tools": 1, "receipts": 2, "seconds": 10.122}

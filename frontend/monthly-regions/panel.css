@@ -13,3 +13,8 @@
 #dataset-panel #region-table { white-space:nowrap; }
 #dataset-panel .largest-drop { background:#fff3e9; color:#84380a; font-weight:650; }
 #dataset-panel #region-proof { white-space:pre-wrap; overflow-wrap:anywhere; font-size:13px; }
+
+/* The question examples should fit the narrow card without shrinking typed text. */
+@media (max-width: 480px) {
+  #dataset-panel #brief input::placeholder {font-size:13px; font-weight:400}
+}

@@ -59,16 +59,30 @@ module.exports = async function journey({send, dom, wait, delay, input, folder, 
     await dom('document.getElementById("demo-email").value='+JSON.stringify(account)+';document.getElementById("demo-password").value='+JSON.stringify(pwd)+';document.querySelector(".auth-pane .wide").click()');
     await wait(shown("open-datasets"),"overview");
     await checkSurface();
+    await dom('location.hash="settings"');
+    await wait(active("settings-locale"),"settings");
+    await select("settings-locale","zh-CN");
+    await dom('location.hash="overview"');
+    await wait(shown("open-datasets"),"start");
     await click("open-datasets");
     await wait(active("create-project"),"source");
   }
+  async function library() {
+    await dom('location.hash="library"');
+    await wait(active("dataset-file"),"library");
+  }
   async function choose(filename) {
+    await library();
     const {root}=await send("DOM.getDocument");
     const {nodeId}=await send("DOM.querySelector",{nodeId:root.nodeId,selector:"#dataset-file"});
     await send("DOM.setFileInputFiles",{files:[path.join(folder,filename)],nodeId});
     ensure(await dom(empty+" && !document.getElementById('revision-picker').value"),"old_content");
   }
   async function ask(text) {
+    if (await dom(shown("dataset-file"))) {
+      await wait(active("analyze-version"),"selected");
+      await click("analyze-version");
+    }
     await wait(active("question"),"question");
     await dom('document.getElementById("question").value='+JSON.stringify(text));
     await click("submit-brief");
@@ -76,7 +90,7 @@ module.exports = async function journey({send, dom, wait, delay, input, folder, 
   async function reload() {
     const previous=await dom("performance.timeOrigin");
     await send("Page.reload",{ignoreCache:true});
-    await wait("performance.timeOrigin!=="+previous+" && "+active("create-project"),"reload");
+    await wait("performance.timeOrigin!=="+previous+' && document.getElementById("create-project")?.disabled===false',"reload");
   }
   async function snapshot() {
     return dom(`(()=>{
@@ -96,7 +110,12 @@ module.exports = async function journey({send, dom, wait, delay, input, folder, 
     await click("sign-out");
     await wait(active("demo-password"),"logout");
   }
-  const pick = choice => select("revision-picker",choice);
+  const pick = async choice => {
+    await library();
+    await select("revision-picker",choice);
+    await dom('location.hash="analysis"');
+    await wait('location.hash==="#analysis" && !document.getElementById("analysis-page").hidden',"analysis");
+  };
   const second=file.endsWith(".csv")?"next.xlsx":"next.csv";
   await send("Page.navigate",{url:origin+"/#login"});
   await login("owner@example.com");
@@ -170,7 +189,8 @@ module.exports = async function journey({send, dom, wait, delay, input, folder, 
   await answer(a);
   await frame(7,await snapshot());
   await click("reopen");
-  await wait('document.getElementById("project-result").innerText.includes("失效")',"revoke");
+  await wait('document.getElementById("session-error").innerText.includes("失效")',"revoke");
+  await dom('location.hash="library"');
   ensure(await dom(empty),"revoked");
   await reload();
   ensure(await dom(empty+' && document.getElementById("project-picker").options.length===1'),"revoked_reload");

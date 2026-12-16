@@ -1,3 +1,4 @@
+import {pair} from "/dataset-upload/copy.js";
 // Installed only on the opt-in regional instance. The existing shell owns revision selection.
 import {mountUpload as mountBase} from "/monthly-regions/base.js";
 
@@ -8,21 +9,29 @@ function node(tag, id, text) {
   return el;
 }
 
-function render(target, task, report) {
+function render(target, task, report, show) {
   const r = report;
   const leaders = r.leaders.length
     ? r.leaders.join("、") + (r.leaders.length > 1 ? "并列" : "") +
       "负贡献最大" + (r.leaders.length > 1 ? "，各" : "，") + r.rows[0][3] + " " + r.currency
     : "没有地区产生负贡献";
   const direction = r.delta === "0.00" ? "持平" : r.delta.startsWith("-") ? "下降" : "上升";
-  const summary = node("h4", "region-finding", "销售额整体" + direction + "。" + leaders + "。");
+  const summary = node("h4", "region-finding");
+  const enDirection = {"下降":"fell","上升":"rose","持平":"were flat"}[direction];
+  const enLeaders = r.leaders.length
+    ? r.leaders.join(", ") + (r.leaders.length > 1 ? " tied for the largest drag at " : " had the largest drag at ") +
+      r.rows[0][3] + " " + r.currency + (r.leaders.length > 1 ? " each." : ".")
+    : "No region made a negative contribution.";
+  show(summary, pair("Total sales " + enDirection + ". " + enLeaders,
+    "销售额整体" + direction + "。" + leaders + "。"));
   const formula = node("p", "region-equation", r.equation + " " + r.currency);
   const scroll = node("div", "region-scroll");
   const table = node("table", "region-table");
-  table.createCaption().textContent = "销售额 · " + r.currency + " · 后期减前期";
+  show(table.createCaption(), pair("Sales · " + r.currency + " · Later minus earlier",
+    "销售额 · " + r.currency + " · 后期减前期"));
   const head = table.createTHead().insertRow();
-  for (const title of ["地区", ...r.months, "差额", "来源行（前 / 后）"]) {
-    const th = node("th", null, title);
+  for (const title of [pair("Region","地区"), ...r.months, pair("Change","差额"), pair("Rows (earlier / later)","来源行（前 / 后）")]) {
+    const th = node("th"); show(th, title);
     th.scope = "col";
     head.append(th);
   }
@@ -34,19 +43,28 @@ function render(target, task, report) {
   }
   scroll.append(table);
   const citations = node("details");
-  citations.append(node("summary", null, "核对地区口径与回执"),
-    node("pre", "region-proof", [
-      "沿用上方修订与两期，按 " + r.region_field + " 拆分 " + r.measure + "，行号含表头。",
-      "修订 " + r.revision_id, "数据摘要 " + r.normalized, "月报 " + r.parent_id,
-      ...r.parent_receipts, "追问 " + task, ...r.receipts
-    ].join("\n")));
-  target.replaceChildren(summary, formula, scroll,
-    node("p", "region-limit", "负值表示对总差额的负贡献。金额已与两期合计核对，不能推断因果。"), citations);
+  const title = node("summary"), proof = node("pre", "region-proof");
+  show(title, pair("Check regional calculation and receipts","核对地区口径与回执"));
+  const details = (basis,version,digest,brief,question) => [
+    basis, version+" "+r.revision_id, digest+" "+r.normalized, brief+" "+r.parent_id,
+    ...r.parent_receipts, question+" "+task, ...r.receipts
+  ].join("\n");
+  show(proof, pair(
+    details(`Same version and months. Grouped ${r.measure} by ${r.region_field}. Row numbers include the header.`,
+      "Version","Data digest","Monthly brief","Follow-up"),
+    details(`沿用上方修订与两期，按 ${r.region_field} 拆分 ${r.measure}，行号含表头。`,
+      "修订","数据摘要","月报","追问")));
+  citations.append(title, proof);
+  const limit = node("p", "region-limit");
+  show(limit, pair("Negative changes reduce the total. Both monthly totals reconcile. Contributions do not establish cause.",
+    "负值表示对总差额的负贡献。金额已与两期合计核对，不能推断因果。"));
+  target.replaceChildren(summary, formula, scroll, limit, citations);
   target.dataset.task = task;
 }
 
-export function mountUpload(panel, session, onExpired) {
-  const dispose = mountBase(panel, session, onExpired);
+export function mountUpload(panel, session, onExpired, options) {
+  const dispose = mountBase(panel, session, onExpired, options);
+  const {show} = options.copy;
   const get = id => panel.querySelector("#" + id);
   const report = get("report");
   let clear = () => {};
@@ -60,14 +78,19 @@ export function mountUpload(panel, session, onExpired) {
     const root = base + "/briefs/" + parent + "/regions";
     const box = node("section", "regions");
     const form = node("form");
-    const label = node("label", null, "追问这两个月的地区贡献");
+    form.noValidate = true;
+    const label = node("label");
+    const caption = node("span");
+    show(caption,pair("Ask about regional contributions for these months","追问这两个月的地区贡献"));
+    label.append(caption);
     const field = node("input", "region-question");
     field.required = true;
     field.maxLength = 400;
     field.autocomplete = "off";
-    field.placeholder = "例如，哪个地区拖累了销售？";
+    show(field,pair("Which region dragged down sales?","例如，哪个地区拖累了销售？"), "placeholder");
     label.append(field);
-    const submit = node("button", "region-submit", "核对地区");
+    const submit = node("button", "region-submit");
+    show(submit,pair("Check regions","核对地区"));
     form.append(label, submit);
     const status = node("p", "region-status");
     status.setAttribute("role", "status");
@@ -91,7 +114,8 @@ export function mountUpload(panel, session, onExpired) {
       if ([401,403].includes(response.status)) onExpired();
       if ([404,409].includes(response.status)) {
         report.hidden = true;
-        get("brief-status").textContent = "无法核验授权或回执，请重开已授权的月报。";
+        show(get("brief-status"),pair("Cannot verify access or receipts. Reopen an authorized brief.","无法核验授权或回执，请重开已授权的月报。"));
+        options.check();
       }
       if (!response.ok) throw Error("unavailable");
       const result = await response.json();
@@ -111,13 +135,16 @@ export function mountUpload(panel, session, onExpired) {
       field.disabled = submit.disabled = true;
       answer.replaceChildren();
       delete answer.dataset.task;
-      status.textContent = question ? "正在核对全部地区…" : "正在检查已有追问…";
+      show(status, question ? pair("Checking all regions…","正在核对全部地区…") : pair("Looking for a previous follow-up…","正在检查已有追问…"));
       try {
         await identity();
         const start = question ? await request(root, {question}, crypto.randomUUID()) : await request(root);
         if (!current()) return;
         if (!start.task_id) {
-          status.textContent = start.message || "";
+          const message = start.reason==="no_region" ? "No region column. Upload monthly totals by region." :
+            start.reason==="too_many" ? "More than 100 regions. A complete check is unavailable." :
+            "Ask about sales changes across all regions in this brief. Causes cannot be inferred.";
+          show(status, start.message ? pair(message,start.message) : "");
           return;
         }
         const path = root + "/" + start.task_id;
@@ -133,12 +160,12 @@ export function mountUpload(panel, session, onExpired) {
             if (!current() || source.dataset_revision_id !== revision || r.revision_id !== revision ||
                 r.normalized !== source.normalized_sha256 || r.parent_id !== parent ||
                 !r.parent_receipts.every(hash => get("proof").textContent.includes(hash))) throw Error("changed");
-            render(answer, view.task_id, r);
-            status.textContent = "";
+            render(answer, view.task_id, r, show);
+            show(status,"");
             return;
           }
           if (!["queued","running","pending"].includes(view.status)) {
-            status.textContent = "追问未完成，请人工核验任务状态。";
+            show(status,pair("Follow-up incomplete. Check task status manually.","追问未完成，请人工核验任务状态。"));
             return;
           }
           if (Date.now() >= resume) {
@@ -149,7 +176,7 @@ export function mountUpload(panel, session, onExpired) {
         }
         throw Error("timeout");
       } catch {
-        if (current()) status.textContent = "追问状态未确认，请重开月报检查已有任务。";
+        if (current()) show(status,pair("Status unknown. Reopen the brief to check the existing task.","追问状态未确认，请重开月报检查已有任务。"));
       } finally {
         if (current()) field.disabled = submit.disabled = false;
       }
@@ -157,6 +184,7 @@ export function mountUpload(panel, session, onExpired) {
     form.onsubmit = event => {
       event.preventDefault();
       if (field.value.trim()) lookup(field.value.trim());
+      else show(status,pair("Enter a regional question.","请输入地区问题。"));
     };
     lookup();
   }

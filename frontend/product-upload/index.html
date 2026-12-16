@@ -10,65 +10,69 @@
   <main id="dataset-panel" lang="zh-CN">
     <!-- BEGIN DATASET PANEL -->
     <header class="panel-intro">
-      <p class="eyebrow">LOCAL SYNTHETIC HARNESS · 仅限本机合成数据</p>
-      <h1 id="page-title" tabindex="-1">销售数据与简报</h1>
-      <p>在项目内上传 CSV 或 XLSX，或选择已有修订。请勿使用客户文件。</p>
+      <p class="eyebrow"><span data-en="Local workspace · Synthetic files only">LOCAL SYNTHETIC HARNESS · 仅限本机合成数据</span></p>
+      <h1 id="page-title" tabindex="-1"><span data-en="Sales data and briefs">销售数据与简报</span></h1>
+      <p><span data-en="Upload a CSV or XLSX, or choose a saved version. Never use customer data.">在项目内上传 CSV 或 XLSX，或选择已有修订。请勿使用客户文件。</span></p>
     </header>
     <div class="source-grid">
       <section class="card" aria-labelledby="project-heading">
-        <h2 id="project-heading">1. 选择项目</h2>
-        <label>我的项目<select id="project-picker" disabled></select></label>
-        <label>新项目名称<input id="project-name" value="月度销售分析" maxlength="120"></label>
-        <button id="create-project" type="button" disabled>创建项目</button>
+        <h2 id="project-heading"><span data-en="1. Choose a project">1. 选择项目</span></h2>
+        <label><span data-en="My projects">我的项目</span><select id="project-picker" disabled></select></label>
+        <label><span data-en="New project name">新项目名称</span><input id="project-name" value="月度销售分析" maxlength="120"></label>
+        <button id="create-project" type="button" disabled><span data-en="Create project">创建项目</span></button>
         <output id="project-result" aria-live="polite"></output>
       </section>
       <section class="card" aria-labelledby="upload-heading">
-        <h2 id="upload-heading">2. 上传新修订</h2>
-        <label>数据集名称<input id="dataset-name" value="月度销售" maxlength="120"></label>
-        <label>选择合成文件<input id="dataset-file" type="file" accept=".csv,.xlsx" disabled></label>
-        <details><summary>核对列定义 · region / revenue (USD) / date</summary>
-          <label>显式列定义 JSON <textarea id="dataset-schema" rows="8">[{"name":"region","kind":"text","required":true},{"name":"revenue","kind":"money","required":true,"unit":"USD"},{"name":"date","kind":"date","required":true}]</textarea></label>
+        <h2 id="upload-heading"><span data-en="2. Upload a version">2. 上传新修订</span></h2>
+        <label><span data-en="Dataset name">数据集名称</span><input id="dataset-name" value="月度销售" maxlength="120"></label>
+        <label class="file-control">
+          <span data-en="Choose a synthetic file">选择合成文件</span>
+          <input id="dataset-file" type="file" accept=".csv,.xlsx" aria-describedby="file-name" disabled>
+        </label>
+        <output id="file-name" aria-live="polite"></output>
+        <details><summary><span data-en="Review columns · region / revenue (USD) / date">核对列定义 · region / revenue (USD) / date</span></summary>
+          <label><span data-en="Column definitions (JSON)">显式列定义 JSON </span><textarea id="dataset-schema" rows="8">[{"name":"region","kind":"text","required":true},{"name":"revenue","kind":"money","required":true,"unit":"USD"},{"name":"date","kind":"date","required":true}]</textarea></label>
         </details>
-        <button id="upload-dataset" type="button" disabled>校验并保存</button>
+        <button id="upload-dataset" type="button" disabled><span data-en="Validate and save">校验并保存</span></button>
         <output id="upload-result" aria-live="polite"></output>
       </section>
     </div>
     <section class="card" aria-labelledby="preview-heading">
-      <h2 id="preview-heading">3. 核对数据</h2>
-      <label>可用修订<select id="revision-picker" disabled></select></label>
-      <button id="load-preview" type="button" class="quiet" disabled>重新核对预览</button>
+      <h2 id="preview-heading"><span data-en="3. Preview and select">3. 核对数据</span></h2>
+      <label><span data-en="Saved versions">可用修订</span><select id="revision-picker" disabled></select></label>
+      <button id="load-preview" type="button" class="quiet" disabled><span data-en="Refresh preview">重新核对预览</span></button>
       <div id="preview-result" aria-live="polite"></div>
     </section>
 
-    <section id="brief" class="card" hidden lang="zh-CN" aria-labelledby="brief-heading">
-      <p class="eyebrow">本地核算 · 仅限合成文件</p>
-      <h2 id="brief-heading">4. 销售额月报</h2>
+    <section id="brief" class="card" hidden aria-labelledby="brief-heading">
+      <p class="eyebrow"><span data-en="Local calculation · Synthetic files only">本地核算 · 仅限合成文件</span></p>
+      <h2 id="brief-heading"><span data-en="Monthly sales">4. 销售额月报</span></h2>
       <p id="selected"></p>
-      <p>按月初日期标记整月合计，每个地区每月一行。仅比较文件最后两个已结束月份，不覆盖全期异常。</p>
-      <form id="ask">
-        <label>你想核对什么？
+      <p><span data-en="Use one monthly total per region, dated on the first. Only the last two closed months are compared.">按月初日期标记整月合计，每个地区每月一行。仅比较文件最后两个已结束月份，不覆盖全期异常。</span></p>
+      <form id="ask" novalidate>
+        <label><span data-en="What would you like to check?">你想核对什么？</span>
           <input id="question" required maxlength="400" autocomplete="off" placeholder="例如，最近完整月销售额环比怎么样？">
         </label>
-        <button id="submit-brief">提交问题</button>
-        <button type="button" class="quiet" id="reopen">重开此修订最近一份简报</button>
+        <button id="submit-brief"><span data-en="Ask">提交问题</span></button>
+        <button type="button" class="quiet" id="reopen"><span data-en="Reopen latest brief">重开此修订最近一份简报</span></button>
       </form>
       <p id="brief-status" role="status" aria-live="polite"></p>
       <div id="choice" hidden>
-        <button id="accept" type="button">仅比较这两个月</button>
-        <button id="cancel" class="quiet" type="button">取消</button>
+        <button id="accept" type="button"><span data-en="Compare just these two months">仅比较这两个月</span></button>
+        <button id="cancel" class="quiet" type="button"><span data-en="Cancel">取消</span></button>
       </div>
       <article id="report" hidden>
         <h3 id="finding"></h3>
         <p id="coverage"></p>
         <table>
-          <caption>全部地区销售额 · <span id="currency"></span></caption>
-          <thead><tr><th scope="col">月份</th><th scope="col">合计</th><th scope="col">来源行</th></tr></thead>
+          <caption><span data-en="Sales across all regions · ">全部地区销售额 · </span><span id="currency"></span></caption>
+          <thead><tr><th scope="col"><span data-en="Month">月份</span></th><th scope="col"><span data-en="Total">合计</span></th><th scope="col"><span data-en="Source rows">来源行</span></th></tr></thead>
           <tbody id="amounts"></tbody>
         </table>
         <p id="formula"></p>
         <p id="source"></p>
         <details>
-          <summary>核对口径与回执</summary>
+          <summary><span data-en="Check calculation and receipts">核对口径与回执</span></summary>
           <p id="basis"></p>
           <pre id="proof"></pre>
         </details>

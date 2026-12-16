@@ -1,0 +1,109 @@
+{
+  "nav1": {
+    "lines": 4,
+    "pass": 22,
+    "seconds": 133.312,
+    "max": 61.049,
+    "end": {},
+    "failed": []
+  },
+  "nav2": {
+    "lines": 4,
+    "pass": 32,
+    "seconds": 182.316,
+    "max": 62.884,
+    "end": {},
+    "failed": []
+  },
+  "nav3": {
+    "lines": 4,
+    "pass": 32,
+    "seconds": 119.209,
+    "max": 30.662,
+    "end": {},
+    "failed": []
+  },
+  "month1": {
+    "lines": 54,
+    "pass": 52,
+    "seconds": 429.727,
+    "max": 16.1642,
+    "end": {
+      "calendar": 442.4516,
+      "passed": 52,
+      "total": 52,
+      "wall": 442.423
+    },
+    "failed": []
+  },
+  "month2": {
+    "lines": 54,
+    "pass": 52,
+    "seconds": 491.288,
+    "max": 27.1076,
+    "end": {
+      "calendar": 506.6155,
+      "passed": 52,
+      "total": 52,
+      "wall": 506.6011
+    },
+    "failed": []
+  },
+  "w1": {
+    "lines": 18,
+    "pass": 16,
+    "seconds": 73.133,
+    "max": 12.0113,
+    "end": {
+      "passed": 16,
+      "total": 16
+    },
+    "failed": []
+  },
+  "w2": {
+    "lines": 18,
+    "pass": 16,
+    "seconds": 73.718,
+    "max": 10.4069,
+    "end": {
+      "passed": 16,
+      "total": 16
+    },
+    "failed": []
+  },
+  "regions-db": {
+    "lines": 16,
+    "pass": 16,
+    "seconds": 280.258,
+    "max": 30.366,
+    "end": {},
+    "failed": []
+  },
+  "chrome": {
+    "lines": 12,
+    "pass": 2,
+    "seconds": 366.106,
+    "max": 59.978,
+    "end": {},
+    "failed": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      0,
+      1,
+      2,
+      3,
+      4
+    ]
+  },
+  "chrome2": {
+    "lines": 12,
+    "pass": 12,
+    "seconds": 318.448,
+    "max": 31.997,
+    "end": {},
+    "failed": []
+  }
+}

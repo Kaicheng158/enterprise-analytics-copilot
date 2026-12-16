@@ -1,17 +1,23 @@
+import {createCopy, pair, refusal} from "/dataset-upload/copy.js";
 // Shared by the standalone page and the authenticated, default-off Workspace.
-export function mountUpload(panel, session, onExpired) {
+export function mountUpload(panel, session, onExpired, options={}) {
   const $ = id => panel.querySelector("#"+id);
   const embedded = Boolean(session);
   const state = {csrf:null, projectId:null, revisionId:null};
   const projects = "/product-api/v2/projects";
-  const projectKey = "pv2_project_id";
-  const revisionKey = "pv2_dataset_revision_id";
+  const owner = session ? ":" + session.user.user_id : "";
+  const projectKey = "pv2_project_id" + owner;
+  const revisionKey = "pv2_revision_id" + owner;
   let generation = 0, identity = session, disposed = false;
   const live = ticket => !disposed && panel.isConnected && ticket === generation;
   const guard = ticket => {
     if (!live(ticket)) throw new DOMException("Selection changed","AbortError");
   };
-  const show = (target, value) => { target.textContent = typeof value === "string" ? value : JSON.stringify(value, null, 2); };
+  const copy = options.copy || createCopy(panel, panel.lang || "zh-CN");
+  const {show} = copy;
+  const fileLabel = () => show($("file-name"), $("dataset-file").files[0]?.name ||
+    pair("No file selected", "未选择文件"));
+  fileLabel();
   const encodeMetadata = (value) => {
     const bytes = new TextEncoder().encode(JSON.stringify(value));
     let binary = "";
@@ -23,9 +29,10 @@ export function mountUpload(panel, session, onExpired) {
     $("project-picker").replaceChildren();
     for (const id of ["project-picker","create-project","dataset-file","upload-dataset"]) $(id).disabled = true;
     show($("project-result"),message);
+    options.onError?.(message);
   }
   function expired() {
-    invalidate("登录已失效，请重新登录。");
+    invalidate(pair("Session expired. Sign in again.","登录已失效，请重新登录。"));
     state.csrf = null;
     if (!embedded) show($("upload-result"),{state:"unauthorized"});
     onExpired?.();
@@ -47,7 +54,7 @@ export function mountUpload(panel, session, onExpired) {
     const payload = await response.json().catch(() => null);
     guard(ticket);
     if (response.status===401 || response.status===403) expired();
-    if (response.status===404) invalidate("授权或修订已失效，请刷新重新选择。");
+    if (response.status===404) invalidate(pair("Access or version no longer valid. Refresh and select again.","授权或修订已失效，请刷新重新选择。"));
     if (!response.ok || !payload) throw new Error("Request failed");
     if (identity && path.startsWith("/product-api/")) await checkIdentity(ticket);
     guard(ticket);
@@ -91,23 +98,32 @@ export function mountUpload(panel, session, onExpired) {
   function render({report:r,task_id:task}) {
     if (r.revision_id !== state.revisionId) throw new Error("Revision changed");
     const [a,b] = r.months;
-    $("finding").replaceChildren(b," 较 ",a," 销售额",value("direction",r.direction),
-      " · 环比 ",value("rate",r.rate));
-    show($("coverage"),"全期未覆盖。只比较文件末两个月，不能判断其他月份有无异常或变化原因。");
+    const label = (en,zh) => { const span=document.createElement("span"); show(span,pair(en,zh)); return span; };
+    const direction = {"上升":"increased","下降":"decreased","持平":"were unchanged"}[r.direction];
+    $("finding").replaceChildren(b,label(" vs "," 较 "),a,label(" · Sales "," 销售额"),
+      value("direction",pair(direction,r.direction)),label(" · Monthly change "," · 环比 "),
+      value("rate",r.rate==="不适用" ? pair("N/A",r.rate) : r.rate));
+    show($("coverage"),pair("Only the last two months are covered. This cannot identify causes or anomalies in other months.","全期未覆盖。只比较文件末两个月，不能判断其他月份有无异常或变化原因。"));
     show($("currency"),r.currency);
     $("amounts").replaceChildren(...r.months.map((month,i) => {
       const row = document.createElement("tr");
-      for (const text of [month,r.amounts[i],r.source_rows[i].join("、")]) show(row.insertCell(),text);
+      for (const text of [month,r.amounts[i],pair(r.source_rows[i].join(", "),r.source_rows[i].join("、"))]) show(row.insertCell(),text);
       return row;
     }));
     $("formula").replaceChildren(r.amounts[1]," − ",r.amounts[0]," = ",value("delta",r.delta),
-      " ",r.currency,"。",r.rate==="不适用" ? "前月金额非正，不计算相对变化。" : "环比 = 差额 ÷ 前月合计 × 100%。");
-    show($("source"),`${r.filename} · 修订 ${r.revision}${r.sheet ? " · "+r.sheet : ""} · 行号含表头`);
-    show($("basis"),`按 ${r.period_field} 汇总 ${r.measure}，核对 ${r.coverage} 个月后只取末两期。金额与变化率保留两位小数。`);
-    show($("proof"),`修订标识 ${r.revision_id}\n数据摘要 ${r.normalized}\n聚合回执 ${r.receipts[0]}\n汇总回执 ${r.receipts[1]}`);
+      " ",r.currency,r.rate==="不适用" ?
+      label(". No relative change for a nonpositive baseline.","。前月金额非正，不计算相对变化。") :
+      label(". Change = difference ÷ previous total × 100%.","。环比 = 差额 ÷ 前月合计 × 100%。"));
+    const sheet = r.sheet ? " · "+r.sheet : "";
+    show($("source"),pair(`${r.filename} · Version ${r.revision}${sheet} · Row numbers include the header`,
+      `${r.filename} · 修订 ${r.revision}${sheet} · 行号含表头`));
+    show($("basis"),pair(`Summed ${r.measure} by ${r.period_field}. Checked ${r.coverage} months and compared the last two. Amounts and rates use two decimals.`,
+      `按 ${r.period_field} 汇总 ${r.measure}，核对 ${r.coverage} 个月后只取末两期。金额与变化率保留两位小数。`));
+    show($("proof"),pair(`Version ID ${r.revision_id}\nData digest ${r.normalized}\nAggregate receipt ${r.receipts[0]}\nSummary receipt ${r.receipts[1]}`,
+      `修订标识 ${r.revision_id}\n数据摘要 ${r.normalized}\n聚合回执 ${r.receipts[0]}\n汇总回执 ${r.receipts[1]}`));
     $("report").dataset.task = task;
     $("report").hidden = false;
-    status("completed",r.confirmed ? "已按确认范围核验末两个月" : "已核验此修订的末两个月");
+    status("completed",r.confirmed ? pair("Verified the two months you confirmed.","已按确认范围核验末两个月") : pair("Verified the last two months of this version.","已核验此修订的末两个月"));
   }
   const post = (body, key) => ({
     method:"POST", headers:{"X-CSRF-Token":state.csrf, "Content-Type":"application/json",
@@ -123,16 +139,16 @@ export function mountUpload(panel, session, onExpired) {
       if (result.task_id!==id) throw new Error("Task changed");
       if (result.status==="completed") return render(result);
       if (!["queued","running"].includes(result.status)) {
-        return status(result.status,"未完成核验，请联系本地管理员检查任务。");
+        return status(result.status,pair("Verification incomplete. Ask the local administrator to check this task.","未完成核验，请联系本地管理员检查任务。"));
       }
-      status(result.status,result.status==="queued" ? "已入队，等待核算…" : "正在核对数据和回执…");
+      status(result.status,result.status==="queued" ? pair("Queued for calculation…","已入队，等待核算…") : pair("Checking data and receipts…","正在核对数据和回执…"));
       if (Date.now()>=next) {
         await request(path+"/resume",post({}));
         next = Date.now()+11000;
       }
       await new Promise(resolve => setTimeout(resolve,700));
     }
-    if (turn===epoch) status("pending","仍未完成，请稍后重开查看。");
+    if (turn===epoch) status("pending",pair("Still pending. Reopen the brief later.","仍未完成，请稍后重开查看。"));
   }
   async function perform(fn) {
     reset();
@@ -140,7 +156,7 @@ export function mountUpload(panel, session, onExpired) {
     busy(true);
     try { await fn(turn); }
     catch (_) {
-      if (turn===epoch) status("error","未能核验，请检查登录、权限和修订，或重开查看。");
+      if (turn===epoch) status("error",pair("Unable to verify. Check access and version, or reopen the brief.","未能核验，请检查登录、权限和修订，或重开查看。"));
     } finally { if (turn===epoch) busy(false); }
   }
   function reopen() {
@@ -148,7 +164,7 @@ export function mountUpload(panel, session, onExpired) {
       const latest = await request(base());
       if (turn!==epoch) return;
       if (latest.task_id) return follow(latest.task_id,turn,true);
-      status("empty","此修订还没有简报。");
+      status("empty",pair("No brief yet for this version.","此修订还没有简报。"));
     });
   }
   function selectRevision(r, restore) {
@@ -156,29 +172,34 @@ export function mountUpload(panel, session, onExpired) {
     attempt = null;
     $("question").value = "";
     $("brief").hidden = !(state.monthly && r?.state==="ready");
-    show($("selected"),$("brief").hidden ? "" : `已选择 ${r.original_filename} · 修订 ${r.revision_number}`);
+    options.onSelection?.($("brief").hidden ? null : r);
+    show($("selected"),$("brief").hidden ? "" : pair(
+      `${r.original_filename} · Version ${r.revision_number}`,
+      `已选择 ${r.original_filename} · 修订 ${r.revision_number}`));
     if (!$("brief").hidden && restore) return reopen();
   }
   function submit(confirmation) {
     const question = $("question").value;
+    if (!question.trim()) return status("empty",pair("Enter a sales question.","请输入销售额问题。"));
     if (!attempt || attempt.question!==question) attempt = {question,key:crypto.randomUUID()};
     const {key} = attempt;
     return perform(async turn => {
-      status("checking","正在核对问题和数据…");
+      status("checking",pair("Checking the question and data…","正在核对问题和数据…"));
       const reply = await request(base(),post({question,confirmation},key));
       if (turn!==epoch) return;
       if (reply.status==="confirm") {
         choice = reply.confirmation;
         $("choice").hidden = false;
-        return status("confirm",reply.message);
+        const [a,b] = reply.months;
+        return status("confirm",pair(`The full period is not covered. Compare total sales across all regions for ${b} and ${a} only? Other months will not be checked.`,reply.message));
       }
-      if (reply.status==="unsupported") return status(reply.status,reply.message,reply.reason);
+      if (reply.status==="unsupported") return status(reply.status,refusal(reply),reply.reason);
       return follow(reply.task_id,turn,false);
     });
   }
   $("ask").addEventListener("submit",e => { e.preventDefault(); if (!choice) submit(); });
   $("accept").onclick = () => submit(choice);
-  $("cancel").onclick = () => { reset(); attempt=null; status("cancelled","已取消，未创建任务。"); };
+  $("cancel").onclick = () => { reset(); attempt=null; status("cancelled",pair("Cancelled. No task was created.","已取消，未创建任务。")); };
   $("question").oninput = () => { reset(); attempt=null; };
   $("reopen").onclick = reopen;
   function resetRevision() {
@@ -188,23 +209,24 @@ export function mountUpload(panel, session, onExpired) {
     $("revision-picker").value = "";
     $("load-preview").disabled = true;
     $("upload-dataset").disabled = !state.projectId;
-    $("preview-result").replaceChildren();
-    $("upload-result").replaceChildren();
+    show($("preview-result"),"");
+    show($("upload-result"),"");
     selectRevision(null);
     return generation;
   }
   function resetProject() {
     state.projectId = null;
     sessionStorage.removeItem(projectKey);
-    $("dataset-file").value = "";
+    $("dataset-file").value = ""; fileLabel();
     $("dataset-file").disabled = true;
     $("revision-picker").replaceChildren();
     $("revision-picker").disabled = true;
-    $("project-result").replaceChildren();
+    show($("project-result"),"");
     return resetRevision();
   }
   function fill(select, label, entries, selected) {
-    select.replaceChildren(new Option(label,""), ...entries.map(([id,name]) => new Option(name,id)));
+    const option = (name,id) => { const item=new Option("",id); show(item,name); return item; };
+    select.replaceChildren(option(label,""), ...entries.map(([id,name]) => option(name,id)));
     select.value = selected || "";
     select.disabled = !entries.length;
   }
@@ -213,10 +235,10 @@ export function mountUpload(panel, session, onExpired) {
       data.dataset_revision_id!==r.dataset_revision_id || data.asset_id!==r.asset_id ||
       data.asset_revision_id!==r.asset_revision_id) throw new Error("Invalid preview");
     const host = $("preview-result");
-    host.replaceChildren();
+    show(host,"");
     for (const source of data.tables) {
       const table = document.createElement("table");
-      show(table.createCaption(),`${r.original_filename} · 修订 ${r.revision_number} · ${source.total_rows} 行 · 已脱敏`);
+      show(table.createCaption(),pair(`${r.original_filename} · Version ${r.revision_number} · ${source.total_rows} rows · Redacted`, `${r.original_filename} · 修订 ${r.revision_number} · ${source.total_rows} 行 · 已脱敏`));
       const head = table.createTHead().insertRow();
       for (const col of source.columns) {
         const th = document.createElement("th");
@@ -227,7 +249,7 @@ export function mountUpload(panel, session, onExpired) {
       const tbody = table.createTBody();
       for (const row of source.rows) {
         const tr = tbody.insertRow();
-        for (const cell of row) show(tr.insertCell(),cell.value===null ? "空" : "•••");
+        for (const cell of row) show(tr.insertCell(),cell.value===null ? pair("Empty","空") : "•••");
       }
       host.append(table);
     }
@@ -237,7 +259,7 @@ export function mountUpload(panel, session, onExpired) {
     const ticket = resetRevision();
     if (!id) return;
     $("revision-picker").value = id;
-    show($("preview-result"),"正在核对修订…");
+    show($("preview-result"),pair("Checking version…","正在核对修订…"));
     try {
       const path = projects+"/"+state.projectId+"/datasets/"+id;
       const r = await request(path);
@@ -253,13 +275,13 @@ export function mountUpload(panel, session, onExpired) {
       state.revisionId = id;
       sessionStorage.setItem(revisionKey,id);
       $("load-preview").disabled = false;
-      if (uploaded) show($("upload-result"), embedded ? "已保存并核验 "+r.original_filename : r);
+      if (uploaded) show($("upload-result"), embedded ? pair("Saved and verified "+r.original_filename,"已保存并核验 "+r.original_filename) : r);
       await selectRevision(r,restore);
     } catch (_) {
       if (live(ticket)) {
         resetRevision();
-        show($("preview-result"),"无法核对修订，请重新选择。");
-        if (uploaded) show($("upload-result"),"未能核对已上传的修订。");
+        show($("preview-result"),pair("Unable to verify this version. Select it again.","无法核对修订，请重新选择。"));
+        if (uploaded) show($("upload-result"),pair("Could not verify the uploaded version.","未能核对已上传的修订。"));
       }
     }
   }
@@ -269,8 +291,8 @@ export function mountUpload(panel, session, onExpired) {
     if (list.project_id!==state.projectId) throw new Error("Project changed");
     const rows = list.revisions.filter(r => r.state==="ready" && r.project_id===state.projectId);
     if (uploaded && !rows.some(r => r.dataset_revision_id===selected)) rows.push(uploaded);
-    fill($("revision-picker"),"选择一个已保存的修订",rows.map(r => [
-      r.dataset_revision_id, `${r.dataset_name} · ${r.original_filename} · 修订 ${r.revision_number}`
+    fill($("revision-picker"),pair("Choose a saved version","选择一个已保存的修订"),rows.map(r => [
+      r.dataset_revision_id, pair(`${r.dataset_name} · ${r.original_filename} · Version ${r.revision_number}`, `${r.dataset_name} · ${r.original_filename} · 修订 ${r.revision_number}`)
     ]),null);
     if (selected && rows.some(r => r.dataset_revision_id===selected)) {
       await openRevision(selected,!uploaded,uploaded);
@@ -285,14 +307,14 @@ export function mountUpload(panel, session, onExpired) {
     try {
       await listRevisions(ticket,revision);
     } catch (_) {
-      if (live(ticket)) invalidate("无法载入修订，请刷新。");
+      if (live(ticket)) invalidate(pair("Could not load versions. Refresh to retry.","无法载入修订，请刷新。"));
     }
   }
   async function listProjects(ticket,id,revision) {
     const workspace = await request("/product-api/v2/workspace");
     guard(ticket);
     const entries = workspace.projects.map(p => [p.project_id,p.name]);
-    fill($("project-picker"),"选择项目",entries,null);
+    fill($("project-picker"),pair("Choose a project","选择项目"),entries,null);
     $("create-project").disabled = false;
     if (id && entries.some(([key]) => id===key)) await openProject(id,revision);
   }
@@ -306,12 +328,15 @@ export function mountUpload(panel, session, onExpired) {
     if (!disposed && id===state.projectId) updateControls();
   };
   $("revision-picker").onchange = () => {
-    $("dataset-file").value = "";
+    $("dataset-file").value = ""; fileLabel();
     openRevision($("revision-picker").value,true);
   };
   $("load-preview").onclick = () => openRevision(state.revisionId,true);
-  $("dataset-file").onchange = () => resetRevision();
-  $("dataset-schema").oninput = $("dataset-name").oninput = () => resetRevision();
+  $("dataset-file").onchange = () => { fileLabel(); resetRevision(); };
+  $("dataset-schema").oninput = $("dataset-name").oninput = () => {
+    // Draft edits cannot invalidate the outstanding list of authorized projects.
+    if (state.projectId && !$("dataset-file").disabled) resetRevision();
+  };
   let creation=null;
   $("create-project").onclick = async () => {
     const name = $("project-name").value;
@@ -324,19 +349,19 @@ export function mountUpload(panel, session, onExpired) {
       await listProjects(ticket,result.project_id,null);
       if (!disposed && result.project_id===state.projectId) {
         updateControls();
-        show($("project-result"), embedded ? "已选择 "+result.name : result);
+        show($("project-result"), embedded ? pair("Selected "+result.name,"已选择 "+result.name) : result);
       }
     } catch (_) {
       if (live(ticket)) {
         $("create-project").disabled = $("project-picker").disabled = false;
-        show($("project-result"),"无法创建项目，请核对名称。");
+        show($("project-result"),pair("Could not create project. Check its name.","无法创建项目，请核对名称。"));
       }
     }
   };
   $("upload-dataset").onclick = async () => {
     const ticket = resetRevision();
     const file = $("dataset-file").files[0];
-    if (!state.projectId || !file) return show($("upload-result"),"请先选择项目和文件。");
+    if (!state.projectId || !file) return show($("upload-result"),pair("Choose a project and file first.","请先选择项目和文件。"));
     $("upload-dataset").disabled = true;
     try {
       const metadata = encodeMetadata({contract_version:"dataset-upload-v1",dataset_name:$("dataset-name").value,
@@ -353,7 +378,7 @@ export function mountUpload(panel, session, onExpired) {
       if (result.project_id!==state.projectId || result.state!=="ready") throw new Error("Invalid upload");
       await listRevisions(ticket,result.dataset_revision_id,result);
     } catch (_) {
-      if (live(ticket)) show($("upload-result"),"上传未完成，请检查文件和列定义后重选。");
+      if (live(ticket)) show($("upload-result"),pair("Upload failed. Check the file and column definitions, then choose it again.","上传未完成，请检查文件和列定义后重选。"));
     } finally {
       if (live(ticket)) $("upload-dataset").disabled = false;
     }
@@ -371,9 +396,22 @@ export function mountUpload(panel, session, onExpired) {
       await listProjects(ticket,project,revision);
       if (!disposed) updateControls();
     } catch (_) {
-      if (live(ticket)) invalidate("请登录后刷新以载入项目。");
+      if (live(ticket)) invalidate(pair("Sign in and refresh to load projects.","请登录后刷新以载入项目。"));
     }
   }
+  options.check = async () => {
+    const ticket = generation;
+    try {
+      await checkIdentity(ticket);
+      if (state.revisionId) {
+        const current = await request(revisionPath());
+        guard(ticket);
+        if (current.dataset_revision_id !== state.revisionId || current.state !== "ready") throw Error("Changed");
+      }
+    } catch {
+      if (live(ticket)) invalidate(pair("Access could not be verified. Refresh to retry.","授权或修订已失效，请刷新重新选择。"));
+    }
+  };
   initialize();
   return () => { disposed=true; generation++; reset(); panel.replaceChildren(); };
 }

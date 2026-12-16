@@ -55,9 +55,9 @@ def live(h):
 class Client:
     cookie = csrf = ""
 
-    def __init__(self, h):
+    def __init__(self, h, account="owner@example.com"):
         self.h = h
-        self.csrf = self.call("/auth-api/register", h.registration("owner@example.com"),
+        self.csrf = self.call("/auth-api/register", h.registration(account),
                               expected=(201,))["csrf_token"]
 
     def call(self, path, body=None, *, key=None, headers=None, expected=(200,)):

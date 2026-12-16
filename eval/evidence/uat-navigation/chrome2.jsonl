@@ -1,0 +1,12 @@
+{"fmt": "csv", "case": 0, "passed": true, "jobs": 2, "bindings": 2, "tools": 2, "receipts": 4, "seconds": 30.768}
+{"fmt": "csv", "case": 1, "passed": true, "jobs": 2, "bindings": 2, "tools": 2, "receipts": 4, "seconds": 29.186}
+{"fmt": "csv", "case": 2, "passed": true, "jobs": 2, "bindings": 2, "tools": 2, "receipts": 4, "seconds": 29.196}
+{"fmt": "csv", "case": 3, "passed": true, "jobs": 2, "bindings": 2, "tools": 2, "receipts": 4, "seconds": 30.134}
+{"fmt": "csv", "case": 4, "passed": true, "jobs": 2, "bindings": 2, "tools": 2, "receipts": 4, "seconds": 29.972}
+{"fmt": "csv", "case": 5, "passed": true, "jobs": 1, "bindings": 1, "tools": 1, "receipts": 2, "seconds": 10.235}
+{"fmt": "xlsx", "case": 0, "passed": true, "jobs": 2, "bindings": 2, "tools": 2, "receipts": 4, "seconds": 29.24}
+{"fmt": "xlsx", "case": 1, "passed": true, "jobs": 2, "bindings": 2, "tools": 2, "receipts": 4, "seconds": 29.589}
+{"fmt": "xlsx", "case": 2, "passed": true, "jobs": 2, "bindings": 2, "tools": 2, "receipts": 4, "seconds": 31.997}
+{"fmt": "xlsx", "case": 3, "passed": true, "jobs": 2, "bindings": 2, "tools": 2, "receipts": 4, "seconds": 29.163}
+{"fmt": "xlsx", "case": 4, "passed": true, "jobs": 2, "bindings": 2, "tools": 2, "receipts": 4, "seconds": 28.804}
+{"fmt": "xlsx", "case": 5, "passed": true, "jobs": 1, "bindings": 1, "tools": 1, "receipts": 2, "seconds": 10.164}

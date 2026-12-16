@@ -145,3 +145,55 @@ label{font-size:12px;color:#405572}input:focus,select:focus,textarea:focus{borde
 #dataset-panel #finding { color:#194e78; }
 #dataset-panel #proof { white-space:pre-wrap; overflow-wrap:anywhere; font-size:13px; }
 @media (max-width:1000px) { #dataset-panel .source-grid { grid-template-columns:minmax(0,1fr); } }
+
+/* Keep the native input in the accessibility tree and localize its visible label. */
+#dataset-panel label.file-control {
+  position:relative; display:flex; align-items:center; justify-content:center;
+  min-height:48px; padding:10px; color:#224a93; background:#f2f6ff;
+  border:1px dashed #728fc5; border-radius:10px; overflow:hidden;
+}
+#dataset-panel #dataset-file {
+  position:absolute; inset:0; width:100%; height:100%; margin:0; padding:0;
+  opacity:0; cursor:pointer;
+}
+#dataset-panel .file-control:focus-within {outline:3px solid #3568db;outline-offset:3px}
+#dataset-panel .file-control:has(:disabled) {color:#59677e; background:#edf1f7}
+#dataset-panel #file-name {font-size:13px; color:#445a76; overflow-wrap:anywhere}
+
+.monthly .nav-label {display:grid; gap:3px; white-space:normal; font-size:14px}
+.monthly .nav-label small {color:#b4c8e7; line-height:1.45; font-size:12px; font-weight:400}
+.monthly .sidebar {overflow-y:auto}
+.monthly .topbar .badge {display:inline-flex; margin-left:auto; font-size:12px}
+.monthly #dataset-panel {max-width:1080px}
+.monthly #dataset-panel .button {display:inline-flex; align-items:center; justify-content:center; text-decoration:none}
+.monthly #overview-page {display:grid; grid-template-columns:1.5fr 1fr; gap:20px; align-items:start}
+.monthly .welcome {padding:clamp(22px,4vw,44px); background:#162f52; color:#fff; border-radius:18px}
+.monthly .welcome .kicker {color:#a0c9ff}
+.monthly #overview-page .welcome h2 {font-size:clamp(24px,3vw,36px); letter-spacing:-.025em; line-height:1.18}
+.monthly .welcome p {color:#d7e7ff; max-width:46ch; margin-bottom:20px}
+.monthly .welcome .button {background:white; color:#173f89; box-shadow:none}
+.monthly #resume-hint {padding:24px;border-left:2px solid #b8c9ea}
+.monthly #current-version {font-weight:600; font-size:18px}
+.monthly #settings-page {max-width:620px}
+.monthly #settings-language label {font-weight:700; font-size:17px}
+.monthly #settings-language select {max-width:320px; margin-bottom:15px}
+.monthly #session-error:not(:empty) {padding:14px; background:#fff2db; color:#823b08}
+.monthly #dataset-panel #brief table {table-layout:fixed}
+.monthly #dataset-panel #brief #region-table {table-layout:auto}
+.monthly #dataset-panel #selected {font-weight:600; color:#214885}
+.monthly #dataset-panel #brief-status:not(:empty) {margin:14px 0; padding:12px; background:#eff4ff; border-radius:10px}
+.monthly #dataset-panel #region-finding {margin-top:16px}
+@media(max-width:760px){
+ .monthly #overview-page {grid-template-columns:minmax(0,1fr)}
+ .monthly .mobile-primary a {font-size:11px;line-height:1.2;text-align:center;min-height:64px}
+ .monthly .mobile-primary span {white-space:normal}
+ .monthly #dataset-panel .card {padding:16px}
+ .monthly .topbar {display:flex; min-height:62px; flex-wrap:wrap; gap:6px}
+ .monthly .breadcrumb {display:none}
+ .monthly #dataset-panel input,.monthly #dataset-panel select {font-size:16px}
+ .monthly .main {padding-inline:16px}
+}
+
+.monthly #analysis-context {display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:15px}
+.monthly #analysis-context .kicker {margin:0;letter-spacing:.4px;min-width:0;font-size:13px}
+.monthly #dataset-panel #change-version {color:#254d9e;background:#edf3ff;box-shadow:none;min-height:44px}

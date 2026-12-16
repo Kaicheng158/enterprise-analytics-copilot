@@ -24,12 +24,16 @@ from datetime import datetime, UTC
 from unittest.mock import patch
 
 
-def setup(h):
+def setup(h, *, isolated=False):
     with patch(
         "tests.db.test_product_dataset_upload.MutableClock",
         return_value=lambda: datetime.now(UTC),
     ):
         h.setUp()
+    if isolated:
+        origin = {"allowed_origin": "http://127.0.0.1:8797"}
+        h.auth_settings = h.auth_settings.model_copy(update=origin)
+        h.facade_settings = h.facade_settings.model_copy(update=origin)
     enable(h)
     diagnostics(h)
 
@@ -89,10 +93,10 @@ def observe(h):
 
 
 @contextmanager
-def local_server(h):
+def local_server(h, port=8775):
     server = uvicorn.Server(
         uvicorn.Config(
-            h.app, host="127.0.0.1", port=8775, access_log=False, log_level="error"
+            h.app, host="127.0.0.1", port=port, proxy_headers=False, access_log=False, log_level="error"
         )
     )
     thread = threading.Thread(target=server.run, daemon=True)
@@ -115,7 +119,7 @@ def local_server(h):
 
 
 def browser(h, rows, fmt, question, scenario="gate"):
-    with tempfile.TemporaryDirectory() as folder, local_server(h):
+    with tempfile.TemporaryDirectory() as folder, local_server(h, 8797 if scenario == "isolated" else 8775):
         file = "sales." + fmt
         (Path(folder) / file).write_bytes(data["encode"](rows, fmt))
         with subprocess.Popen(
@@ -438,12 +442,12 @@ def main():
                 obs = {}
                 ok = False
                 try:
-                    setup(h)
                     business = isinstance(k, int)
+                    setup(h, isolated=business)
                     rows = data["sample"](seed, k if business else 0, i)
                     begin = clock()
                     if business:
-                        obs = browser(h, rows, fmt, data["QUESTIONS"][k][i])
+                        obs = browser(h, rows, fmt, data["QUESTIONS"][k][i], "isolated")
                     else:
                         obs = fault(h, fmt, k, rows)
                         obs.update(observe(h))
