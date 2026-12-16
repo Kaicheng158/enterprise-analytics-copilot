@@ -389,3 +389,5 @@ PV2-05a.7 最终提交状态：**BLOCKED / 未提交**。全量数据库回归�
 运行 analytics-agent-env/bin/python -B -m scripts.trail_eval replay 复核首轮和修复后的旧分母，scripts.trail_next replay 复核补充组。scripts.trail_review 生成匿名人评材料，第二个路径保存映射。首轮门槛仍 HOLD。
 
 [多轮比较参照](docs/reference-v5.md) 支持在同一会话继续“为什么高”“反过来呢”“按时间顺序看呢”“哪个组贡献最大”。离线复核使用 analytics-agent-env/bin/python -B -m scripts.reference_eval replay reference 或 replay contribution。
+
+-B -m scripts.reference_review 可生成两套匿名业务评审材料，每套第二个路径是独立保管的本地映射。

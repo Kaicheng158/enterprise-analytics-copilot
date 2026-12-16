@@ -43,3 +43,11 @@ backend/discovery/contribution.py 支持“哪个组贡献最大”等追问。�
 - reference_eval replay reference 两组各 216/216，reference_eval replay contribution 各 72/72。旧 v4 门槛仍为 342/360 HOLD，不用新版代替。
 - 原语义及参照、贡献定向测试 62/62。扩展 verify_intent 的真实隔离 PostgreSQL 检查通过，包括正反方向、贡献 ±125/11 个百分点、重复追问零新增聚合、发布前与复用前撤权。-B -m unittest tests.db.test_discovery tests.db.test_discovery_durable tests.db.test_discovery_recovery tests.db.test_dynamic_worker_runtime 串行 28/28，65.588 秒。未重跑全数据库套件。
 - -m unittest discover -s tests 完整离线 742/742，16.927 秒，含独立评审材料检查。历史实验 FAIL、PV2-05c 真实长链待办及 USD 0.245 预留不变。
+
+## 独立评审准备
+
+-B -m scripts.reference_review 每个不同问题取预定重复编号 0。54 个前提成立的追问轮次中，旧版错误否定 36 次，两种新版均为 0 次，且各 54 次满足证据判据。此分母是追问轮次而非独立用户。6 个同时有组内比例变化和分组贡献数据的独立对照中，两种排序的第一名均不同。合成场景刻意让规模和比例异向，不能估计真实发生率。
+
+每层单独随机排序，旧版与新版默认分组配对，展示文字相同则合并，保留对话顺序、时间和合成原始表。参照 72 题 138 份回答，贡献 24 题 48 份回答。各层第一个本机临时路径用于人评，映射另存。隐藏策略名称无法保证评审者不会从格式猜出来源。独立评审者应先记录决策相关性、可执行性、清晰度、核验便利性及事实疑点，再对照映射。未收集人工评分，不宣称业务收益。
+
+-B -m unittest tests.test_reference_review 2/2，覆盖材料完整性及七种开发夹具变异，包括错误否定、方向、因果、重复读取、贡献总额、排序及引用。学习题：若小组改善率最高但体量很小，应该用什么证据回答“谁带动了总体变化”？
