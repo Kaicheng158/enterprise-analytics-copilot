@@ -38,6 +38,13 @@ def verify(h):
         h.assertEqual(ask("交付比例上月环比")["reason"],"population")
         h.assertEqual(ask("交付次数上月")["reason"],"time")
         h.assertEqual(reads.call_count,0)
+        waiting = dialogue.start("上月环比交付比例")
+        for wording in ("交付中受理件比例", "受理件占交付", "交付和受理件的比例"):
+            refusal = dialogue.start("上月环比" + wording)
+            h.assertEqual(refusal["status"], "clarify")
+            h.assertNotIn("ticket", refusal)
+        h.assertEqual(dialogue.reply(waiting["ticket"], "受理件")["reason"], "stale_clarification")
+        h.assertEqual(reads.call_count, 0)
         report = ask(question)
         h.assertEqual(reads.call_count,4)
         h.assertTrue(report["finding"]["reversal"])
@@ -53,6 +60,9 @@ def verify(h):
         h.assertEqual(reads.call_count, 12)
         pending = dialogue.start("交付比例上月环比")
         h.assertEqual(reads.call_count, 12)
+        h.assertEqual(dialogue.start("请帮我看看上个月交付占受理件的比例环比怎么样"), report)
+        h.assertEqual(reads.call_count, 16)
+        pending = dialogue.start("上月环比交付比例")
     original = runtime.aggregate
     count = 0
 
@@ -75,7 +85,7 @@ def verify(h):
         h.assertNotIn("measure", denied)
         h.assertEqual(dialogue.reply(pending["ticket"], "受理件")["reason"], "stale_clarification")
         h.assertEqual(count, 4)
-    print("PASS: single-use clarification, cross-turn revocation, zero ambiguity probes, four aggregate receipts, exact reversal, repeat, real revocation")
+    print("PASS: role direction, single-use clarification, cross-turn revocation, zero ambiguity probes, four aggregate receipts, exact reversal, repeat, real revocation")
 
 
 if __name__ == "__main__":
