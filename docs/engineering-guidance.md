@@ -37,3 +37,7 @@
 ### 语义边界与多解
 
 [dbt 比率指标](https://docs.getdbt.com/docs/build/ratio)提供显式分子、分母和过滤口径的设计参照。仅采纳语义约束，不引入 dbt 执行依赖。[AmbiQT](https://aclanthology.org/2023.emnlp-main.436/) 关注词义和关系路径多解。本地将必须澄清的业务定义和允许多解的调查解释分开，合成中文结果不与该基准的 SQL 成绩比较。
+
+### 口径方向和改口
+
+借鉴 [Contrast Sets](https://aclanthology.org/2020.findings-emnlp.117/) 用尽量小的改动检查决策边界，在相同原始行上交换业务角色。参考 [CoSQL](https://aclanthology.org/D19-1204/) 的多轮跨域设定，逐轮核查更正和历史答复。这是本地受限中文合成测试，不推断通用对话能力。
