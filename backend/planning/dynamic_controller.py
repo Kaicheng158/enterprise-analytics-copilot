@@ -181,6 +181,10 @@ class BoundedDynamicPlanningController:
 
     def run(self, execution_id: UUID, *, question: str, worker_id: str, force_takeover: bool = False, crash_after_receipts: int | None = None):
         lease = self.state.acquire_lease(execution_id, worker_id=worker_id, force_takeover=force_takeover)
+        # Direct callers have no background heartbeat. Check time only at
+        # authorized progress boundaries, never retry the underlying action.
+        factory = getattr(self.state, "progress_heartbeat", None)
+        pulse = factory(lease) if factory is not None else lambda snapshot: None
         receipts_finished = 0
         while True:
             snapshot = self.state.snapshot(execution_id)
@@ -215,6 +219,7 @@ class BoundedDynamicPlanningController:
                 )
                 if not should_execute:
                     continue
+                pulse(snapshot)
                 result = self.executor.execute(
                     ToolCall(name=step.tool_name, arguments=arguments),
                     ToolExecutionContext(principal=self.principal, correlation_id=f"dynamic-{execution_id.hex}-{step.step_id}"),
@@ -227,7 +232,9 @@ class BoundedDynamicPlanningController:
                     return self._stop(lease, revision_hash, error.code, snapshot.checkpoint_version)
                 if not self._authorization_is_current(self._current_context(execution_id, revision), revision):
                     return self._stop(lease, revision_hash, "dynamic_authorization_changed", snapshot.checkpoint_version)
-                now = datetime.now(timezone.utc)
+                # Receipt start and finish must use the same clock domain.
+                store_clock = getattr(self.state, "clock", None)
+                now = store_clock() if store_clock is not None else datetime.now(timezone.utc)
                 receipt = PersistentStepReceipt(
                     execution_id=execution_id,
                     step_id=step.step_id,
@@ -278,11 +285,13 @@ class BoundedDynamicPlanningController:
                 expected_checkpoint_version=self.state.snapshot(execution_id).checkpoint_version,
                 now_ms=self.clock_ms(),
             )
+            pulse(snapshot)
             decision = self.planner.decide(question=question, revision=revision, observation=observation, references=references)
             # A durable Planner may atomically reserve/settle a call Checkpoint.
             snapshot = self.state.snapshot(execution_id)
             if not self._authorization_is_current(self._current_context(execution_id, revision), revision):
                 return self._stop(lease, revision_hash, "dynamic_authorization_changed", snapshot.checkpoint_version)
+            pulse(snapshot)
             if decision.action == "continue":
                 next_revision = DynamicPlanRevisionV1(
                     execution_id=execution_id,

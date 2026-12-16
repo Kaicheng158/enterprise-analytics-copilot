@@ -305,3 +305,5 @@ acquire_lease 在锁定执行和检查点后取时。renew_lease 先锁定执行
 [双指标解释](discovery-pairs.md)通过 explore_brief 或 read_brief 取得服务端结果，再复核两个授权聚合，返回句级引用、方向解释和结果摘要。无新端点、模型或迁移。
 
 [反向趋势](contrast-v1.md)采用服务器词汇表、受限聚合和逐句证据，独立评分器与预测进程分离。
+
+[直接控制器](review-fencing.md) 在授权进度边界调用现有租约续约逻辑。回执起止使用同一 Store 时钟，后台心跳与硬过期检查保持启用。

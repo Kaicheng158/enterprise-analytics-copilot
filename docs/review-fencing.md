@@ -21,3 +21,13 @@ dynamic_postgres_store.py 中执行行锁保护版本和令牌，时间仍会推
 原 Worker 代码按原 SHA 归档为 runtime-v1.py.txt，原 freeze-v1.json、场景、判据与阈值保持不变。活动 Worker 在测试前另封存 freeze-v2.json，原资产哈希测试同时校验两个版本和不变字段。红测 SHA 未变。执行记录见[摘要](../eval/datasets/review-fencing-v1/green.txt)。
 
 学习检查：为何持有执行行锁时仍可能越过租约截止点？为什么控制器 done 和数据库终态分别都不足以证明当前 Worker 可以报告成功？
+
+## 直接控制器推进时续约
+
+Discovery v2 首次全套 488/489，历史兼容测试直接调用 controller.run，终态 _guard 报 dynamic_stale_fence。该入口未运行后台 Worker；堆栈未记录原始 owner、剩余时间或调度延迟，无法确认唯一原因。新增 tests/db/test_direct_progress.py 在真实库用同一秒 TTL 对比连续两次 600ms 决策、单次 1000ms 停顿和两次 10ms 决策。
+
+首轮 2/3，第二次工具回执触发 step_receipts_check。注入时钟比墙钟快时，开始时间来自 Store 而完成时间来自控制器系统时间。加入协作续约后的首轮 28/30 仍触发该约束，另一个 CAS 竞争用例 heartbeat 6、checkpoint 8、receipt 2，报告 stale。回执完成改读相同 Store 时钟，事务内到期新增脱敏日志。诊断轮 29/30，时序与 CAS 通过，但 stdin 入口不能由 macOS spawn 重载，解析子进程 worker_failure。原失败保留。CAS 这次偶发错误未获取所有权证据，不将其归为已证明根因。
+
+dynamic_controller.py 在领取租约后创建本轮 progress_heartbeat。到达工具执行前、规划前及规划后授权复核通过时，如果距上一次本地取时已过 TTL 的三分之一，调用 dynamic_postgres_store.py 原 renew_lease。选三分之一为后续处理预留时间，不能保证长阻塞期间持续存活。使用原始 Lease 和正常 CAS，不重新获取所有权，不更改 TTL、检查点、预算或重试动作。后台 Worker 仍负责阻塞中的独立心跳，可能出现额外续约。单次停顿到期拒绝，后继令牌递增。快速路径不续约。原 9 个检查点与 2 份回执断言保持。
+
+执行 -m unittest tests.db.test_direct_progress tests.db.test_dynamic_worker_runtime tests.db.test_discovery_durable tests.db.test_review_fencing 连续三轮 30/30。运行命令与保留失败见[摘要](../eval/datasets/review-fencing-v1/progress.txt)。学习检查：哪些操作有可用的协作续约点，哪些必须有独立心跳？为什么不能通过重新获取令牌恢复同一次执行权？

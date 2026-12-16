@@ -1,0 +1,19 @@
+First isolated full run, before direct progress fix
+ERROR: test_no_new_migration_and_history_remains_compatible (test_dynamic_worker_runtime.DynamicWorkerRuntimeDatabaseTests.test_no_new_migration_and_history_remains_compatible)
+backend.planning.dynamic_state.DynamicStateError: dynamic_stale_fence
+Ran 489 tests in 682.459s
+FAILED (errors=1)
+Direct progress initial: 2/3; step_receipts_check, receipt clock mismatch.
+Initial cooperative renewal candidate: 28/30; same receipt clock mismatch and CAS stale (heartbeat 6, checkpoint 8, receipts 2).
+Diagnostic from stdin: 29/30; parser child could not reload stdin; worker_failure.
+python -m unittest tests.db.test_direct_progress tests.db.test_dynamic_worker_runtime tests.db.test_discovery_durable tests.db.test_review_fencing
+Round 1
+Ran 30 tests in 21.573s
+OK
+Round 2
+Ran 30 tests in 21.418s
+OK
+Round 3
+Ran 30 tests in 21.346s
+OK
+Combined working tree with Discovery recovery v2: offline 669/669, isolated full run 492/492, 720.504s, zero skipped.

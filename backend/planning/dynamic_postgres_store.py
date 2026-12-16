@@ -204,6 +204,23 @@ class PostgresDynamicStateStore:
                 self._live_time(expires)
         return DynamicLeaseV1(execution_id=execution_id, worker_id=worker_id, fencing_token=fence)
 
+    def progress_heartbeat(self, lease):
+        """Per-run cooperative renewal. A blocked call still needs the Worker."""
+        last = self.clock()
+        interval = timedelta(seconds=self.lease_ttl_seconds / 3)
+
+        def pulse(snapshot):
+            nonlocal last
+            now = self.clock()
+            if now < last:
+                raise DynamicStateError("dynamic_clock_invalid")
+            if now - last >= interval:
+                # A concurrent checkpoint, takeover or expiry must fail closed.
+                self.renew_lease(lease, expected_checkpoint_version=snapshot.checkpoint_version)
+                last = now
+
+        return pulse
+
     def renew_lease(
         self,
         lease: DynamicLeaseV1,
@@ -455,6 +472,10 @@ class PostgresDynamicStateStore:
         # change during any later SQL statement. Raise inside the transaction.
         now = self.clock()
         if expires is None or now >= expires:
+            logging.getLogger(__name__).info(
+                "phase=transaction_expiry remaining_ms=%s",
+                None if expires is None else (expires - now).total_seconds() * 1000,
+            )
             raise DynamicStateError("dynamic_stale_fence")
         return now
 
