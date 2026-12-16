@@ -48,6 +48,7 @@ def parse_file(data: bytes, spec: FileSpec, settings: ParseSettings | None = Non
     receiver, sender = context.Pipe(duplex=False)
     process = context.Process(target=_worker, args=(sender, data, spec, settings), daemon=True)
     started = time.monotonic()
+    stage = 'spawn'
     try:
         process.start()
         sender.close()
@@ -55,16 +56,22 @@ def parse_file(data: bytes, spec: FileSpec, settings: ParseSettings | None = Non
             remaining = settings.wall_seconds - (time.monotonic()-started)
             if remaining <= 0:
                 raise ParseFailure('parse_timeout')
+            stage = 'liveness'
             if sys.platform == 'darwin' and process.is_alive():
+                stage = 'memory_probe'
                 check = subprocess.run(['/bin/ps', '-o', 'rss=', '-p', str(process.pid)], capture_output=True, timeout=min(remaining, 0.5), check=False)
+                stage = 'memory_sample'
                 if check.returncode == 0:
                     if int(check.stdout.strip()) > 512 * 1024:
                         raise ParseFailure('resource_limit')
                 elif process.is_alive():
                     raise ParseFailure('memory_guard_unavailable')
+            stage = 'poll'
             if receiver.poll(min(0.02, remaining)):
                 break
+        stage = 'receive'
         payload = receiver.recv_bytes(MAX_RESULT)
+        stage = 'decode'
         if payload.startswith(b'-'):
             raise ParseFailure(payload[1:].decode('ascii'))
         if not payload.startswith(b'+'):
@@ -72,8 +79,17 @@ def parse_file(data: bytes, spec: FileSpec, settings: ParseSettings | None = Non
         return Dataset.model_validate_json(payload[1:])
     except ParseFailure:
         raise
-    except Exception:
-        raise ParseFailure('worker_failure') from None
+    except Exception as error:
+        # Keep the stable public code. Record only closed categories locally.
+        failure = ParseFailure('worker_failure')
+        failure.worker_stage = stage
+        failure.worker_reason = (
+            'timeout' if isinstance(error, subprocess.TimeoutExpired) else
+            'eof' if isinstance(error, EOFError) else
+            'os' if isinstance(error, OSError) else
+            'value' if isinstance(error, ValueError) else 'other'
+        )
+        raise failure from None
     finally:
         receiver.close()
         sender.close()

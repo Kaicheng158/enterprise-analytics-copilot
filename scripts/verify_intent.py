@@ -2,6 +2,7 @@
 from datetime import date
 from unittest.mock import patch
 
+from backend.datasets.parser import ParseFailure
 from backend.datasets.analysis_models import DatasetAnalysisSettings
 from backend.discovery.answer import answer
 from backend.discovery.core import Catalog
@@ -125,6 +126,11 @@ if __name__ == "__main__":
     try:
         case.setUp()
         verify(case)
+    except ParseFailure as error:
+        if error.code == "worker_failure":
+            print("worker_failure", getattr(error, "worker_stage", "unknown"),
+                  getattr(error, "worker_reason", "unknown"))
+        raise
     finally:
         case.doCleanups()
         Fixture.doClassCleanups()

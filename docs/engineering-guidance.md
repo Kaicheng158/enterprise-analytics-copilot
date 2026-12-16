@@ -45,3 +45,5 @@
 ### 时间方向与比例
 
 参考 [Eurostat 的百分比变化与百分点说明](https://ec.europa.eu/eurostat/statistics-explained/index.php?title=Glossary%3APercentage_change)。本项目比较两个比例时取百分点差，保留精确有理数直到展示。问句主语相对参照期的差与按时间先后的变化分别表示，不从四舍五入的展示值倒推判断。
+
+本机 Python 3.12.7。对照 [Python 3.12 进程通信](https://docs.python.org/3.12/library/multiprocessing.html#multiprocessing.connection.Connection.recv_bytes) 和 [子进程超时](https://docs.python.org/3.12/library/subprocess.html#subprocess.TimeoutExpired)，将父进程读取失败与内存查询超时分别诊断。故障注入仅证明归类路径，不能追溯无底层记录的历史异常。

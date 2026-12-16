@@ -297,3 +297,5 @@ PV2-05a.7 最终提交状态：**BLOCKED / 未提交**。全量数据库回归�
 - [回执测试隔离](discovery-durable.md#eac-sem-04-隔离库回执诊断) 补齐发布前置检查和终态前中断对照，定向库 28/28。两次原始错误及 v4 HOLD 继续保留，跟踪未复现诱因，待独立验收。
 
 - [EAC-SEM-05](reference-v5.md) 参照方向错误否定已复现。多轮继承与贡献核验两组判据、修复前对照已冻结。历史 HOLD 不变。
+
+- [SEM-05 解析诊断](reference-v5.md) 原版及诊断后 verify_intent 共三次通过，历史 worker_failure 未定位，保留记录。

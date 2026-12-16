@@ -7,3 +7,9 @@
 候选 run 分别锁定代码和两组输出，再 grade，独占写入。每层六套合成词表、三次乱序重复。分组优先和构成优先各要求参照 216/216、贡献 72/72，分别 72、24 个不同问题链。生成规则作者可见，标签不进入预测进程，独立人工价值未验收。
 
 参照以主语期减参照期核验。显式时间线和反向比较可切换方向，改分母需重算，视角切换不重读。贡献按各组对总体差额的带符号贡献核验，必须与总体严格对账。机器结构性指标与独立用户偏好分开。学习题：为什么时间线下降可以同时支持前一个月更高？组内变化最大的组一定是总体差额贡献最大的组吗？
+
+## verify_intent 子进程复查
+
+收到原 worker_failure 报告，未找到可核实该次底层异常的日志。原版 -B -m scripts.verify_intent 隔离库合成复测 1 次通过。backend/datasets/service.py 的 worker_failure 是本地解析父进程对未分类异常的统一错误码，与分析任务 Worker 的租约状态分开。保留公开码，增加固定阶段和类别，不包含异常文本、源数据、路径、标识或凭据。scripts/verify_intent.py 仅在原码出现时补充打印这两项，仍抛出原失败。无重试，未更改时限、资源防护或授权。
+
+以 analytics-agent-env/bin/python -B -m unittest discover -s tests -p 分别运行 test_parse_worker_diagnostics.py 和 test_dataset_parsing.py。六种父进程故障注入 1/1 方法、解析套件 26/26。启动、内存查询超时、空内存样本、轮询、读管道 EOF、解码均可产生同一公开码。诊断后 -B -m scripts.verify_intent 连续两次通过。未复现原故障，不认定具体根因或解除历史 HOLD。
