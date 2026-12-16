@@ -34,7 +34,38 @@ FILL = re.compile(
 )
 
 
+def english_intent(text):
+    """Consume the whole request. A date filter or unexplained qualifier must not vanish."""
+    if not re.search(r"\b(?:sales|revenue)\b", text) or re.search(
+        r"\b(?:profit|costs?|margin|orders?|units|volume|tax)\b", text
+    ):
+        raise Reject("metric")
+    action = r"(?:(?:please )?(?:show(?: me)?|compare|check|what is|what was|how did) )?"
+    metric = r"(?:the )?(?:total )?(?:sales(?: revenue)?|revenue)"
+    window = r"(?:(?:the )?(?:last|latest|most recent) (?:two|2) (?:complete |full )?months)"
+    mom = r"(?:month[ -]over[ -]month|mom)"
+    change = r"(?:change|difference|growth|comparison)"
+    direct = (
+        rf"{metric}(?: {change})? (?:for |over |in )?{window}",
+        rf"{metric}(?: {change})? {mom}(?: {change})?",
+        rf"(?:the )?{mom} {metric}(?: {change})?",
+        rf"(?:the )?latest monthly {metric} {change}",
+        rf"{metric} (?:in )?(?:the )?latest (?:complete )?month (?:vs\.?|versus|compared to) (?:the )?previous month",
+    )
+    if any(re.fullmatch(action + pattern, text) for pattern in direct):
+        return "direct"
+    if re.fullmatch(
+        action + rf"(?:monthly )?{metric}(?: trends?| changes?| anomalies)?"
+        r"(?: (?:for|over|across|in) (?:all months|the full period|the entire file))?", text
+    ):
+        return "confirm"
+    raise Reject("scope")
+
+
 def intent(question):
+    normalized = " ".join(normalize("NFKC", question).casefold().split()).rstrip("?.!")
+    if normalized.isascii():
+        return english_intent(normalized)
     text = re.sub(r"\s+", "", normalize("NFKC", question).casefold())
     if re.search("利润|毛利|成本|订单量|销量|客单价|退款", text):
         raise Reject("metric")

@@ -10,6 +10,15 @@ from .brief import BriefService, require
 
 
 def supported(question):
+    english = " ".join(normalize("NFKC", question).casefold().split()).rstrip("?.!")
+    if english.isascii():
+        metric = r"(?:sales(?: revenue)?|revenue)"
+        impact = rf"(?:dragged down {metric}|held back {metric}|contributed (?:the )?most to the (?:drop|decline) in {metric})"
+        decline = rf"(?:had|saw) the (?:largest|biggest|steepest) (?:{metric} )?(?:drop|decline)(?: in {metric})?"
+        breakdown = rf"(?:show|break down|explain) (?:the )?(?:change in {metric}|{metric} change) by region"
+        return bool(re.fullmatch(
+            rf"(?:please )?(?:(?:which|what) regions? (?:{impact}|{decline})|{breakdown})", english
+        ))
     text = re.sub(r"\s+", "", normalize("NFKC", question).casefold())
     # Accept dimensions and arithmetic only. Unconsumed filters/time/claims stop here.
     dimension = r"地区|区域|哪个区域?|哪些区域?|各区域?|分区"
@@ -118,7 +127,9 @@ class RegionalBrief(BriefService):
                 reason = "此修订没有地区列，无法拆分。请上传带地区的月度汇总。"
             elif len(self.cells) > 200:
                 reason = "地区超过 100 个，无法完整核对，未执行。"
-            return dict(status="unsupported", message=reason)
+            return dict(status="unsupported", message=reason,
+                        reason="no_region" if not self.region else
+                        "too_many" if len(self.cells) > 200 else "scope")
         request = self.request(self.sign("regional-question", body.question)[:12])
         created = self.agent.submit(request, idempotency_key="reg1_" + self.ds._key_hash(key))
         task = created.execution.execution_id

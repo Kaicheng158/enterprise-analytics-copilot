@@ -183,6 +183,7 @@ class BriefService:
                 return dict(
                     status="confirm",
                     confirmation=token(now + 300),
+                    months=[a[:7], b[:7]],
                     message=f"全期未覆盖。仅比较文件中 {b[:7]} 与 {a[:7]} 全部地区销售额，无法判断其他月份是否异常。继续吗？",
                 )
             deadline = int(body.confirmation.split(".")[0])
