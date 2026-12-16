@@ -124,3 +124,17 @@ class BusinessTrailTests(TestCase):
         self.assertIs(report["lines"][0]["comparison"]["matches"], False)
         self.assertIn("低约10.9091个百分点",report["lines"][0]["text"])
         self.assertIn("低12次",self.ask("上月环比修复总量涨了多少")["lines"][0]["text"])
+
+    def test_default_composition_is_not_an_explicit_request_for_mix(self):
+        from backend.discovery.dialogue import InvestigationDialogue
+        session = InvestigationDialogue(self.h.h.cat,self.h.h.terms,self.h.h.source,
+                                        lambda:self.h.today,policy="composition")
+        first = session.start("上月环比修复总量上涨还是下降")
+        self.assertEqual(first["status"],"verified")
+        updated = session.start("时间改成同比")
+        self.assertEqual(updated["status"],"verified")
+        self.assertEqual(updated["measure"]["delta"],"14")
+        self.assertEqual(session.start("为啥")["finding"]["kind"],"segment")
+        refused = session.start("上月环比修复总量，如果下降先看构成")
+        self.assertEqual(refused["reason"],"priority")
+        self.assertEqual(len(self.log),4)

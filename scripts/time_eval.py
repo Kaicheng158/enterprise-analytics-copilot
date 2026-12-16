@@ -45,7 +45,7 @@ def predict(data, policy):
 
 
 def verify_versions():
-    from scripts.trail_eval import CURRENT as active, ROOT as current_root
+    from scripts.trail_next import CURRENT as active, ROOT as current_root
     sources = hashes(CURRENT)
     sources["backend/discovery/dialogue.py"] = fingerprint(Path("backend/discovery/dialogue_v3.py"))
     check(read(ROOT/"new-runtime.json")==sources)

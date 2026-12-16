@@ -38,6 +38,7 @@ class Evidence:
     date: date
     deadline: float
     policy: str
+    preference: str | None
     plan: Comparison | None
     relative: bool
     drill: dict | None = None
@@ -90,7 +91,7 @@ class InvestigationDialogue(SingleQuestion):
             totals = {field:tuple(entries[p] for p in report["periods"])
                       for field,entries in self._source.values.items()}
             saved = Evidence(deepcopy(report),totals,scope,today,deadline,
-                             preference or self._policy,comparison,self._relative)
+                             preference or self._policy,preference,comparison,self._relative)
             if comparison and comparison.asks_why:
                 expected = {"gt":1, "lt":-1}.get(comparison.operator,0)
                 if comparison.earlier_first:
@@ -153,4 +154,4 @@ class InvestigationDialogue(SingleQuestion):
         need((goal.event,goal.population)==(event,base), "correction_scope")
         self._relative = saved.relative
         plan = saved.plan or Comparison(False,"gap",None,False,None)
-        return self._ask(query,(),saved.scope,saved.date,saved.deadline,saved.policy,plan)
+        return self._ask(query,(),saved.scope,saved.date,saved.deadline,saved.preference,plan)
