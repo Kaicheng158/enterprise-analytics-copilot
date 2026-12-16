@@ -41,3 +41,7 @@
 ### 口径方向和改口
 
 借鉴 [Contrast Sets](https://aclanthology.org/2020.findings-emnlp.117/) 用尽量小的改动检查决策边界，在相同原始行上交换业务角色。参考 [CoSQL](https://aclanthology.org/D19-1204/) 的多轮跨域设定，逐轮核查更正和历史答复。这是本地受限中文合成测试，不推断通用对话能力。
+
+### 时间方向与比例
+
+参考 [Eurostat 的百分比变化与百分点说明](https://ec.europa.eu/eurostat/statistics-explained/index.php?title=Glossary%3APercentage_change)。本项目比较两个比例时取百分点差，保留精确有理数直到展示。问句主语相对参照期的差与按时间先后的变化分别表示，不从四舍五入的展示值倒推判断。
