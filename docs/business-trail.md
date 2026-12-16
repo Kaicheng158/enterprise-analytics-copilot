@@ -47,3 +47,5 @@ backend/discovery/dialogue_v3.py 保留原会话核心，dialogue.py 负责完�
 - 隔离 PostgreSQL -B -m scripts.verify_intent 新增相对变化、切换单位零新增读取、换分母重新读取、重复追查、撤权后拒绝发布。-B -m unittest tests.test_trail_review 2/2，含六种开发夹具变异。-m unittest discover -s tests 727/727，31.607 秒。
 - -B -m scripts.trail_review 从补充组每个独立问题取重复编号 0，保留各轮输入和原输出，同文去重。120 题、168 份回答。评审材料和策略映射分开保存在本机临时目录。尚无人评，实际业务价值待独立复核。
 - 原隔离库 27 项首次 93.307 秒，回执完整性测试的 corrupt、move、extra 三个子例报 not_published，单测随后 1/1。未见非授权结果发布。保留原失败及后续诊断。历史实验 FAIL、PV2-05c 长链待办、USD 0.245 累计预留不变。
+
+[回执诊断](discovery-durable.md#eac-sem-04-隔离库回执诊断) 补记第二次原套件错误、前置状态核对、独立变异及中断注入。保留原始失败，不推断首个中断的具体原因。

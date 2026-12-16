@@ -56,3 +56,15 @@ tests/db/test_discovery_recovery.py 使用单独 Python 解释器连接一次性
 首轮 3 个测试方法通过，含 18 次进程退出。补充审核期间撤权、版本冲突和来源格式约束后再次执行。合并 5 个恢复测试、原 18 项与 EAC-REVIEW-01 九项，共 32/32，59.314 秒。真实授权聚合脚本复核两份来源、重复读、撤权和 Journal 不变。见[最终执行摘要](../eval/datasets/contrast-v1/recovery.txt)。测试不覆盖数据库进程掉电、跨机器时钟偏差、真实供应商对账或人为接管操作。
 
 学习检查：为何只读聚合可重算而未知调用不能自动重发？若复核外部调用成功但无法取回原响应，为什么不能发布答案？
+
+## EAC-SEM-04 隔离库回执诊断
+
+首次执行 analytics-agent-env/bin/python -m unittest tests.db.test_discovery tests.db.test_discovery_durable tests.db.test_discovery_recovery tests.db.test_dynamic_worker_runtime，27 项用时 93.307 秒。test_independent_receipt_integrity 的 corrupt、move、extra 均在 LocalDiscovery.read 遇到 not_published。单独复测 1/1，3.822 秒。原套件不改动重跑 113.451 秒仍有两处错误，extra 出现 not_published，另有 test_bad_source 建立合成数据时触发 parse_timeout，尚未进入聚合断言。完整失败日志保存在本机。没有证据表明损坏回执获准发布。
+
+Worker 失败结果同样可能从持久化表读出两条回执。原用例仅检查数量，无法证明执行已提交终态。前一子例异常又跳过下一次创建执行的语句，可能将问题带到后续子例。原记录缺失 Worker 结果，不能把最初未完成归因为具体租约、锁等待、调度或其他错误。未复现原始底层诱因，仍需监测。
+
+tests/db/test_discovery_recovery.py 现在为删除、篡改、移植和额外回执分别创建全新执行。变异前要求两条回执、Worker 完成、快照完成、授权重算可读，失败仅附带结果、安全码、心跳计数、检查点版本、回执数和状态。变异后仍要求 discovery_receipt_invalid，外来回执来源和未修改控制均应继续可读。另在终态前注入中断，确定性证实即使有两条回执也必须拒绝发布。该注入说明存在这一状态，不能反推原故障成因。没有修改 Worker、解析时限、1 秒租约、Fencing、CAS、预算或重发规则。
+
+学习检查：为何已提交的步骤回执不能替代整个执行完成的证明？为何每个篡改用例都要先验证独立的未篡改控制？
+
+修复后使用相同解释器。-m unittest tests.db.test_discovery_recovery.Recovery.test_receipts_alone_do_not_publish_after_interrupted_finish tests.db.test_discovery_recovery.Recovery.test_independent_receipt_integrity 2/2，3.529 秒。上述四模块联合 28/28，64.106 秒。独立回执测试随后连续三次串行 3/3，8.944 秒。-m unittest discover -s tests 离线 727/727，16.878 秒。本轮隔离库仅运行相关模块，未重跑全部数据库套件。

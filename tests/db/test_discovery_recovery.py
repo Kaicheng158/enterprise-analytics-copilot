@@ -7,6 +7,7 @@ import subprocess
 import sys
 from time import sleep
 import unittest
+from unittest.mock import patch
 from uuid import UUID
 
 from backend.discovery.core import Catalog, Stop
@@ -123,35 +124,59 @@ class Recovery(unittest.TestCase):
                 with self.subTest(point=point, repeat=repeat):
                     self.exercise(point)
 
-    def test_independent_receipt_integrity(self):
+    def published(self):
         h = self.fresh()
-        second = self.fresh()
-        for item in (h, second):
-            self.assertEqual(item.execute().receipt_count, 2)
-        # Use a fresh transaction per mutation. Each case uses a separate execution.
+        outcome = h.execute()
+        snap = h.store.snapshot(h.eid)
+        diagnostics = (outcome.outcome, outcome.safe_error_code, outcome.heartbeat_count,
+                       outcome.checkpoint_version, outcome.receipt_count, snap.status)
+        self.assertEqual(outcome.receipt_count, 2, diagnostics)
+        self.assertEqual(outcome.outcome, "completed", diagnostics)
+        self.assertEqual(snap.status, "completed", diagnostics)
+        self.assertEqual(h.controller.read(h.eid, "compare")["status"], "verified")
+        return h
+
+    def test_receipts_alone_do_not_publish_after_interrupted_finish(self):
+        h = self.fresh()
+        with patch.object(h.store, "finish_execution", side_effect=RuntimeError("before terminal")):
+            outcome = h.execute()
+        self.assertEqual(outcome.receipt_count, 2)
+        self.assertEqual(outcome.outcome, "failed")
+        self.assertEqual(outcome.safe_error_code, "dynamic_worker_operation_failed")
+        self.assertNotEqual(h.store.snapshot(h.eid).status, "completed")
+        with self.assertRaisesRegex(Stop, "not_published"):
+            h.controller.read(h.eid, "compare")
+
+    def test_independent_receipt_integrity(self):
+        # The foreign receipt and unmodified control must remain readable.
+        second = self.published()
+        control = self.published()
         for change in ("delete", "corrupt", "move", "extra"):
-            with self.subTest(change=change), h.connections() as conn:
-                if change == "delete":
-                    conn.execute("DELETE FROM agent_runtime.step_receipts "
-                                 "WHERE execution_id=%s AND step_id='aggregate_1'", (h.eid,))
-                elif change == "corrupt":
-                    conn.execute("UPDATE agent_runtime.step_receipts SET output_sha256=%s "
-                                 "WHERE execution_id=%s", ("0"*64, h.eid))
-                elif change == "move":
-                    conn.execute("UPDATE agent_runtime.step_receipts SET idempotency_token="
-                                 "(SELECT idempotency_token FROM agent_runtime.step_receipts "
-                                 "WHERE execution_id=%s AND step_id='aggregate_1') "
-                                 "WHERE execution_id=%s AND step_id='aggregate_1'", (second.eid, h.eid))
-                else:
-                    conn.execute("INSERT INTO agent_runtime.step_receipts "
-                                 "(execution_id,step_id,action_name,idempotency_token,input_sha256,"
-                                 "status,started_at) VALUES (%s,'extra','bad',%s,%s,'started',now())",
-                                 (h.eid, "b"*64, "c"*64))
-                conn.commit()
-                with self.assertRaisesRegex(DynamicStateError, "discovery_receipt_invalid"):
-                    h.controller.read(h.eid, "compare")
-                h = self.fresh()
-                self.assertEqual(h.execute().receipt_count, 2)
+            with self.subTest(change=change):
+                # A prior subtest failure must never leak its execution into the next case.
+                h = self.published()
+                with h.connections() as conn:
+                    if change == "delete":
+                        conn.execute("DELETE FROM agent_runtime.step_receipts "
+                                     "WHERE execution_id=%s AND step_id='aggregate_1'", (h.eid,))
+                    elif change == "corrupt":
+                        conn.execute("UPDATE agent_runtime.step_receipts SET output_sha256=%s "
+                                     "WHERE execution_id=%s", ("0"*64, h.eid))
+                    elif change == "move":
+                        conn.execute("UPDATE agent_runtime.step_receipts SET idempotency_token="
+                                     "(SELECT idempotency_token FROM agent_runtime.step_receipts "
+                                     "WHERE execution_id=%s AND step_id='aggregate_1') "
+                                     "WHERE execution_id=%s AND step_id='aggregate_1'", (second.eid, h.eid))
+                    else:
+                        conn.execute("INSERT INTO agent_runtime.step_receipts "
+                                     "(execution_id,step_id,action_name,idempotency_token,input_sha256,"
+                                     "status,started_at) VALUES (%s,'extra','bad',%s,%s,'started',now())",
+                                     (h.eid, "b"*64, "c"*64))
+                    conn.commit()
+                    with self.assertRaisesRegex(DynamicStateError, "discovery_receipt_invalid"):
+                        h.controller.read(h.eid, "compare")
+        for item in (second, control):
+            self.assertEqual(item.controller.read(item.eid, "compare")["status"], "verified")
 
     def test_old_identity_does_not_create_a_fresh_budget(self):
         h = self.fresh()
