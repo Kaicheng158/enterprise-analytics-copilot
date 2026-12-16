@@ -1,5 +1,7 @@
 # Enterprise Analytics Copilot
 
+2026-12-17 · [Workspace 地区追问与独立复验](docs/regional-followup.md) 已在独立本机合成实例打通。月报下可继续问“哪个地区拖累了销售”，按两期原行和回执核对。默认关闭。下列旧审查结论按时间保留。
+
 2026-12-16 · [架构与产品就绪度审查](docs/product-readiness-audit.md) · [两年销售数据实测](docs/product-readiness-evidence.md)。SEM-15 已收尾。Workspace 选文件后仍是样例，独立本机上传页只到预览。用户自助调查、报告和追问尚未贯通。
 
 2026-12-16 · 新增只读自主探查实验，支持多条证据路径，保留历史真实失败。 [自主洞察研究](docs/discovery-v1.md)

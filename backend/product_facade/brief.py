@@ -199,12 +199,15 @@ class BriefService:
         return dict(status="accepted", task_id=str(task))
 
     def validate(self, task):
+        return self.validate_operation(task, r"mom1_([cd][a-f0-9]{24})_[a-f0-9]{24}")
+
+    def validate_operation(self, task, pattern):
         self.analysis.require_task_read(task)
         execution = self.store.get_execution(task)
         plan = execution.plan
         require(isinstance(plan, DatasetPlan) and plan.binding == self.binding)
         match = re.fullmatch(
-            r"mom1_([cd][a-f0-9]{24})_[a-f0-9]{24}",
+            pattern,
             plan.steps[0].request_operation_id or "",
         )
         require(match)
@@ -241,7 +244,23 @@ class BriefService:
         self.analysis.require_task_read(task)
         return response
 
-    def verify(self, execution, result):
+    def check_receipt(self, execution, step, receipt):
+        if step.kind == "tool":
+            action, args = step.tool_call.name, step.tool_call.arguments
+        else:
+            action = step.computation.operation
+            args = step.computation.model_dump(mode="json")
+        require(
+            receipt.action_name == action
+            and receipt.idempotency_token == self.store.derive_step_token(
+                execution.execution_id, execution.plan_sha256, step.step_id
+            )
+            and receipt.input_sha256 == canonical_json_sha256(args)
+        )
+        if receipt.status == "succeeded":
+            require(receipt.output_sha256 == canonical_json_sha256(receipt.output))
+
+    def verified_aggregate(self, execution, result):
         task, plan = execution.execution_id, execution.plan
         self.store.audit_execution_consistency(task)
         receipts = {r.step_id: r for r in self.store.list_receipts(task)}
@@ -260,41 +279,37 @@ class BriefService:
         hashes = []
         for step, output in zip(plan.steps, (tool, result), strict=True):
             r = receipts[step.step_id]
+            self.check_receipt(execution, step, r)
             if step.kind == "tool":
-                action, args = step.tool_call.name, step.tool_call.arguments
-                require(tool.parameters_sha256 == canonical_json_sha256(args))
-            else:
-                action, args = step.computation.operation, step.computation.model_dump(
-                    mode="json"
-                )
+                require(tool.parameters_sha256 == r.input_sha256)
             require(
                 r.status == "succeeded"
-                and r.action_name == action
-                and r.idempotency_token
-                == self.store.derive_step_token(
-                    task, execution.plan_sha256, step.step_id
-                )
-                and r.input_sha256 == canonical_json_sha256(args)
-                and r.output_sha256
-                == canonical_json_sha256(output.model_dump(mode="json"))
+                and r.output_sha256 == canonical_json_sha256(output.model_dump(mode="json"))
             )
             hashes.append(r.output_sha256)
 
         (source,) = tool.sources
-        s = self.scope
-        count = len(self.table.rows)
+
         require(
             tool.project_id == source.project_id == result.project_id == self.project
             and source.normalized_sha256 == self.ctx.normalized_sha256
             and source.table_index == 1
             and source.sheet == self.table.sheet
-            and source.columns == (s.period, s.measure)
+        )
+        for field, value in self.binding.model_dump().items():
+            require(getattr(tool, field) == getattr(source, field) == value)
+        return tool, source, hashes
+
+    def verify(self, execution, result):
+        tool, source, hashes = self.verified_aggregate(execution, result)
+        s = self.scope
+        count = len(self.table.rows)
+        require(
+            source.columns == (s.period, s.measure)
             and source.row_start == 2
             and source.row_end == count + 1
             and tool.scanned_rows == tool.matched_rows == count
         )
-        for field, value in self.binding.model_dump().items():
-            require(getattr(tool, field) == getattr(source, field) == value)
         totals = {}
         for row in tool.rows:
             (period,) = row.dimensions
@@ -318,10 +333,13 @@ class BriefService:
             revision_id=str(r.dataset_revision_id),
             normalized=r.normalized_sha256,
             receipts=hashes,
-            confirmed=plan.steps[0].request_operation_id.startswith("mom1_c"),
+            confirmed=execution.plan.steps[0].request_operation_id.startswith("mom1_c"),
         )
 
     def latest(self):
+        return self.latest_operation("mom1_")
+
+    def latest_operation(self, prefix):
         with self.ds._connections() as connection:
             row = connection.execute(
                 """
@@ -330,7 +348,7 @@ class BriefService:
                 WHERE e.scope_key=%s AND b.project_id=%s AND b.owner_user_id=%s
                   AND b.state='active' AND b.authorization_version=%s
                   AND e.plan_json->'binding'->>'dataset_revision_id'=%s
-                  AND left(e.plan_json->'steps'->0->>'request_operation_id',5)='mom1_'
+                  AND left(e.plan_json->'steps'->0->>'request_operation_id',%s)=%s
                 ORDER BY e.created_at DESC, e.execution_id DESC LIMIT 1
                 """,
                 (
@@ -339,6 +357,7 @@ class BriefService:
                     self.principal.user_id,
                     self.ctx.authorization_version,
                     str(self.binding.dataset_revision_id),
+                    len(prefix), prefix,
                 ),
             ).fetchone()
         if row:

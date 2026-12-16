@@ -140,6 +140,8 @@ def _service_error(error: Exception) -> HTTPException:
 def create_local_product_facade_app(
     *,
     brief_enabled: bool | None = None,
+    region_enabled: bool = False,
+    region_grant=None,
     product_settings: ProductFacadeSettings | None = None,
     dataset_settings: ProductDatasetSettings | None = None,
     auth_settings: LocalAuthSettings | None = None,
@@ -261,6 +263,8 @@ def create_local_product_facade_app(
     from backend.product_facade.settings import _boolean
 
     monthly = _boolean("PRODUCT_MONTHLY_BRIEF_ENABLED") if brief_enabled is None else brief_enabled
+    if region_enabled and (not monthly or region_enabled is not True):
+        raise ValueError("Regional follow-up requires monthly briefs")
     if monthly:
         if not (monthly is True and facade_settings.enabled and local_auth_settings.enabled
                 and local_dataset_settings.enabled and local_dataset_service is not None
@@ -281,6 +285,29 @@ def create_local_product_facade_app(
         document = workspace.replace(
             "</body>", f'<template id="monthly-template">{body}</template></body>'
         )
+
+        if region_enabled:
+            from fastapi.responses import FileResponse
+            from backend.product_facade.regional_routes import mount_regions
+
+            mount_regions(app, local_dataset_service, local_auth_settings.cookie_name,
+                          read_principal, write_principal, region_grant)
+            assets = PRODUCT_UPLOAD_DIR.parent / "monthly-regions"
+            document = document.replace(
+                "</head>", '<link rel="stylesheet" href="/monthly-regions/panel.css"></head>'
+            )
+
+            @app.get("/dataset-upload/app.js", include_in_schema=False)
+            def regional_upload_module():
+                return FileResponse(assets / "panel.js", headers={"Cache-Control": "no-store"})
+
+            @app.get("/monthly-regions/base.js", include_in_schema=False)
+            def original_upload_module():
+                return FileResponse(PRODUCT_UPLOAD_DIR / "app.js")
+
+            @app.get("/monthly-regions/panel.css", include_in_schema=False)
+            def regional_style():
+                return FileResponse(assets / "panel.css")
 
         @app.get("/", include_in_schema=False)
         @app.get("/index.html", include_in_schema=False)

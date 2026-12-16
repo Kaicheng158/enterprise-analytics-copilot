@@ -2,7 +2,7 @@
 const {spawn}=require('node:child_process'),path=require('node:path');
 const input=require("node:readline").createInterface({input:process.stdin})[Symbol.asyncIterator]();
 const scenario=process.argv[3];
-const folder=process.argv[2], origin="http://127.0.0.1:8775";
+const folder=process.argv[2], origin=scenario==="regions"?"http://127.0.0.1:8796":"http://127.0.0.1:8775";
 const chrome=spawn(process.env.EAC_CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',[
  '--headless=new','--disable-background-networking','--disable-component-update','--disable-default-apps','--disable-sync','--no-first-run','--no-default-browser-check','--disable-extensions','--no-proxy-server',
  '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1','--user-data-dir='+path.join(folder,'fresh'), '--remote-debugging-pipe','about:blank'
@@ -33,9 +33,13 @@ async function wait(test,label){
 }
 let stage='driver';
 async function run(){
- const {pwd,question,file}=JSON.parse((await input.next()).value);
+ const {pwd,question,file,missing}=JSON.parse((await input.next()).value);
  const {targetId}=await send('Target.createTarget',{url:'about:blank'});
  sid=(await send('Target.attachToTarget',{targetId,flatten:true})).sessionId;
+ if(scenario==="regions"){
+   stage="regions";
+   return require("./regions_browser.cjs")({send,dom,wait,delay,folder,origin,pwd,file,question,missing,listen:fn=>{listener=fn}});
+ }
  if(scenario==="workspace"){
    stage="workspace";
    return require("./workspace_browser.cjs")({send,dom,wait,delay,input,folder,origin,pwd,file,listen:fn=>{listener=fn}});
@@ -118,6 +122,6 @@ async function run(){
 }
 let watchdog=setTimeout(()=>{console.log(JSON.stringify({failure:"watchdog"}));chrome.kill();process.exit(1)},119000);
 run().catch(error=>{
- if(scenario==="workspace" && /^(timeout )?[a-z_]{2,32}$/.test(error.message))console.error(error.message);
+ if(["workspace","regions"].includes(scenario) && /^(timeout )?[a-z_]{2,32}$/.test(error.message))console.error(error.message);
  console.log(JSON.stringify({failure:stage}));process.exitCode=1})
  .finally(()=>{clearTimeout(watchdog);chrome.kill();process.stdin.destroy()})

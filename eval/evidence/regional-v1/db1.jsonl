@@ -1,0 +1,16 @@
+{"fmt": "csv", "case": "revision", "passed": true, "jobs": 2, "bindings": 2, "tools": 2, "receipts": 4, "seconds": 18.635}
+{"fmt": "csv", "case": "parent", "passed": true, "jobs": 3, "bindings": 3, "tools": 3, "receipts": 6, "seconds": 16.579}
+{"fmt": "csv", "case": "revoked", "passed": true, "jobs": 2, "bindings": 2, "tools": 2, "receipts": 4, "seconds": 14.595}
+{"fmt": "csv", "case": "partial", "passed": true, "jobs": 2, "bindings": 2, "tools": 2, "receipts": 4, "seconds": 19.2}
+{"fmt": "csv", "case": "parent_hash", "passed": true, "jobs": 2, "bindings": 2, "tools": 2, "receipts": 4, "seconds": 16.098}
+{"fmt": "csv", "case": "child_hash", "passed": false, "error": "AssertionError", "seconds": 18.434}
+{"fmt": "csv", "case": "race", "passed": true, "jobs": 3, "bindings": 3, "tools": 3, "receipts": 6, "seconds": 17.073}
+{"fmt": "csv", "case": "exit", "passed": true, "jobs": 2, "bindings": 2, "tools": 2, "receipts": 4, "seconds": 31.291}
+{"fmt": "xlsx", "case": "revision", "passed": true, "jobs": 2, "bindings": 2, "tools": 2, "receipts": 4, "seconds": 23.022}
+{"fmt": "xlsx", "case": "parent", "passed": true, "jobs": 3, "bindings": 3, "tools": 3, "receipts": 6, "seconds": 20.026}
+{"fmt": "xlsx", "case": "revoked", "passed": true, "jobs": 2, "bindings": 2, "tools": 2, "receipts": 4, "seconds": 21.716}
+{"fmt": "xlsx", "case": "partial", "passed": true, "jobs": 2, "bindings": 2, "tools": 2, "receipts": 4, "seconds": 28.054}
+{"fmt": "xlsx", "case": "parent_hash", "passed": true, "jobs": 2, "bindings": 2, "tools": 2, "receipts": 4, "seconds": 16.175}
+{"fmt": "xlsx", "case": "child_hash", "passed": false, "error": "AssertionError", "seconds": 15.628}
+{"fmt": "xlsx", "case": "race", "passed": true, "jobs": 3, "bindings": 3, "tools": 3, "receipts": 6, "seconds": 17.885}
+{"fmt": "xlsx", "case": "exit", "passed": true, "jobs": 2, "bindings": 2, "tools": 2, "receipts": 4, "seconds": 27.278}

@@ -1,0 +1,15 @@
+#dataset-panel #regions {
+  border-top: 1px solid #ccd8ec;
+  padding-top: 1.25rem;
+  margin-top: 1.25rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#dataset-panel #regions form { display:flex; gap:.75rem; align-items:end; flex-wrap:wrap; }
+#dataset-panel #regions label { flex:1 1 17rem; min-width:0; }
+#dataset-panel #region-finding { color:#194e78; margin:1em 0 .5em; font-size:1.1rem; }
+#dataset-panel #region-equation { font-variant-numeric:tabular-nums; }
+#dataset-panel #region-scroll { overflow:auto; }
+#dataset-panel #region-table { white-space:nowrap; }
+#dataset-panel .largest-drop { background:#fff3e9; color:#84380a; font-weight:650; }
+#dataset-panel #region-proof { white-space:pre-wrap; overflow-wrap:anywhere; font-size:13px; }

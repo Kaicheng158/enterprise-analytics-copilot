@@ -183,7 +183,7 @@ def browser(h, rows, fmt, question, scenario="gate"):
         return obs
 
 
-def interrupt(database, settings, facade, principal, pid, rev, task):
+def interrupt(database, settings, facade, principal, pid, rev, task, parent=None):
     """Exit after the tool transaction commits, before assembly or lease release."""
     from backend.authorization import ProjectAuthorizationService
     from backend.datasets import (
@@ -215,7 +215,11 @@ def interrupt(database, settings, facade, principal, pid, rev, task):
         os._exit(73)
 
     with patch.object(PostgresCheckpointStore, "complete_step", stop):
-        BriefService(ds, principal, UUID(pid), UUID(rev)).run(UUID(task))
+        if parent is not None:
+            from backend.product_facade.regional import RegionalBrief
+            RegionalBrief(ds, principal, UUID(pid), UUID(rev), UUID(parent)).run(UUID(task))
+        else:
+            BriefService(ds, principal, UUID(pid), UUID(rev)).run(UUID(task))
 
 
 def endpoint(h, rows, fmt, columns=None):
