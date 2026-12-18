@@ -1,5 +1,7 @@
 # Product Roadmap v2 — 阶段、依赖与验收
 
+2026-12-19 · [工程交接、五项风险与 main 差距](round-two-review.md)。体验版本 fbff15e，等 UX-01 用户反馈和 PM-01 独立决定。[EN-01 / EV-01](investigation-trial-draft.md) 仅盘点与试验草案，未封存样本、未评分。保留历史 FAIL/HOLD、05c 和预算。
+
 2026-12-19 · [第二轮体验](uat-round-two.md) 专用隔离入口和四份样表预检通过。用户走查和 PM-01 持续待验。
 
 2026-12-19 · [L2](retention-recheck.md) 2/12 → 12/12。修复第二标签轮换 CSRF 后第一标签无法写入。L1、竞态、导航和三视图回归通过。H1 有界一轮未复现上传 422，继续跟踪。
