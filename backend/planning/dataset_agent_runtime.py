@@ -190,10 +190,19 @@ class DurableDatasetPlanner:
             raise DatasetAgentError("dataset_agent_not_authorized") from None
         return output
 
+    def _require_live_revision(self, plan):
+        if plan.project_id != self._analysis.project_id:
+            raise DatasetAgentError("dataset_agent_not_authorized")
+        try:
+            self._analysis.require_current_revision(plan.binding, plan.normalized_sha256)
+        except AuthorizationFailure:
+            raise DatasetAgentError("dataset_agent_not_authorized") from None
+
     def _assemble(self, execution_id: UUID, step) -> dict:
         execution = self._store.get_execution(execution_id)
         if not isinstance(execution.plan, DatasetPlan):
             raise DatasetAgentError("dataset_plan_invalid")
+        self._require_live_revision(execution.plan)
         checkpoint = self._store.get_latest_checkpoint(execution_id)
         states = {item.step_id: item for item in checkpoint.agent_state.step_states}
         results = []
@@ -241,7 +250,12 @@ class DurableDatasetPlanner:
         execution = self._store.get_execution(execution_id)
         if execution.status != "completed" or not isinstance(execution.plan, DatasetPlan):
             return None
+        try:
+            self._analysis.require_task_read(execution_id)
+        except AuthorizationFailure:
+            raise DatasetAgentError("dataset_agent_not_authorized") from None
         checkpoint = self._store.get_latest_checkpoint(execution_id)
+        self._require_live_revision(execution.plan)
         return DatasetAgentFinalResult.model_validate_json(
             json.dumps(
                 checkpoint.agent_state.step_states[-1].output,
@@ -256,8 +270,9 @@ class DurableDatasetPlanner:
         except AuthorizationFailure:
             raise DatasetAgentError("dataset_agent_not_authorized") from None
         execution = self._store.get_execution(execution_id)
-        if not isinstance(execution.plan, DatasetPlan) or execution.plan.project_id != self._analysis.project_id:
+        if not isinstance(execution.plan, DatasetPlan):
             raise DatasetAgentError("dataset_agent_not_authorized")
+        self._require_live_revision(execution.plan)
         checkpoint = self._store.get_latest_checkpoint(execution_id)
         operations = []
         for step in execution.plan.steps:

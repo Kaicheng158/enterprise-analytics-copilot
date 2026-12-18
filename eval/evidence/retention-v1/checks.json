@@ -1,0 +1,52 @@
+{
+  "db1": {
+    "tests": 75,
+    "seconds": 128.167,
+    "status": "OK"
+  },
+  "red1": {
+    "tests": 3,
+    "seconds": 10.881,
+    "status": "FAILED (failures=3)"
+  },
+  "green1": {
+    "tests": 3,
+    "seconds": 4.738,
+    "status": "OK"
+  },
+  "race1": {
+    "tests": 1,
+    "seconds": 5.341,
+    "status": "OK"
+  },
+  "db2": {
+    "tests": 83,
+    "seconds": 108.618,
+    "status": "OK"
+  },
+  "offline1": {
+    "tests": 970,
+    "seconds": 21.765,
+    "status": "OK"
+  },
+  "front1": {
+    "tests": 26,
+    "passed": 26,
+    "skipped": 0
+  },
+  "gate": "02079e1",
+  "base": "0b8afaf",
+  "chrome1": [
+    "redacted_preview_expected_raw_values",
+    "redacted_preview_expected_raw_values"
+  ],
+  "historyc1": [
+    "watchdog_then_profile_cleanup_errno_66",
+    "upload_http_422_unknown_subcode"
+  ],
+  "red1_failures": [
+    "deadline_extension",
+    "completed_get",
+    "completed_final_output"
+  ]
+}

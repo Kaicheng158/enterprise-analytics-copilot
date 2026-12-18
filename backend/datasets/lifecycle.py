@@ -23,11 +23,13 @@ class PrivateDatasetLifecycleService:
         blob_store: PrivateLocalBlobStore,
         *,
         settings: DatasetLifecycleSettings | None = None,
+        on_invalidate: Callable | None = None,
         after_first_blob_delete: Callable[[], None] | None = None,
     ):
         self._connections = connection_factory
         self._blobs = blob_store
         self._settings = settings or DatasetLifecycleSettings()
+        self._on_invalidate = on_invalidate
         self._after_first_blob_delete = after_first_blob_delete
         self._persistence = PrivateDatasetPersistenceService(
             connection_factory,
@@ -103,6 +105,7 @@ class PrivateDatasetLifecycleService:
             row = connection.execute(
                 """UPDATE dataset_store.asset_revisions SET retention_until=%s
                    WHERE project_id=%s AND revision_id=%s AND state='ready'
+                     AND (retention_until IS NULL OR retention_until>clock_timestamp())
                    RETURNING revision_id""",
                 (retention_until, project_id, revision_id),
             ).fetchone()
@@ -133,11 +136,60 @@ class PrivateDatasetLifecycleService:
                    JOIN dataset_store.assets s
                      ON (s.project_id,s.asset_id)=(a.project_id,a.asset_id)
                    WHERE a.project_id=%s AND a.revision_id=%s
-                     AND a.state='ready' AND d.state='ready' AND s.state='active'""",
+                     AND a.state='ready' AND d.state='ready' AND s.state='active'
+                     AND (a.retention_until IS NULL OR a.retention_until>clock_timestamp())""",
                 (project_id, revision_id),
             ).fetchone()
         if not row:
             raise PersistenceFailure("revision_unavailable")
+
+    def expire_now(self, project_id, revision_id, *, trusted_local=False):
+        """Invalidate one revision without scheduling any physical cleanup."""
+        self._authorize(trusted_local)
+        self._validate_ids(project_id, revision_id)
+        with self._connection() as connection, self._maintenance_lock(
+            connection, exclusive=False, wait=True
+        ), self._project_lock(connection, project_id), connection.transaction():
+            row = connection.execute(
+                """SELECT asset_id,state FROM dataset_store.asset_revisions
+                   WHERE project_id=%s AND revision_id=%s FOR UPDATE""",
+                (project_id, revision_id),
+            ).fetchone()
+            if not row or row[1] not in {"expired", "ready"}:
+                raise PersistenceFailure("revision_unavailable")
+            if row[1] == "ready":
+                self._expire(connection, project_id, revision_id, row[0])
+
+    def _expire(self, connection, project_id, revision_id, asset_id, run_id=None):
+        if self._on_invalidate:
+            self._on_invalidate(connection, project_id, revision_id)
+        connection.execute(
+            """UPDATE dataset_store.asset_revisions SET state='expired',ready_at=NULL
+               WHERE project_id=%s AND revision_id=%s AND state='ready'""",
+            (project_id, revision_id),
+        )
+        connection.execute(
+            """UPDATE dataset_store.dataset_revisions SET state='expired',ready_at=NULL
+               WHERE project_id=%s AND asset_revision_id=%s AND state='ready'""",
+            (project_id, revision_id),
+        )
+        connection.execute(
+            """UPDATE dataset_store.assets SET state=
+                 CASE WHEN EXISTS (
+                   SELECT 1 FROM dataset_store.asset_revisions r
+                   WHERE r.project_id=%s AND r.asset_id=%s AND r.state='ready'
+                 ) THEN 'active' ELSE 'expired' END
+               WHERE project_id=%s AND asset_id=%s""",
+            (project_id, asset_id, project_id, asset_id),
+        )
+        self._audit(
+            connection,
+            run_id=run_id,
+            event_type="revision_expired",
+            result="completed",
+            project_id=project_id,
+            revision_id=revision_id,
+        )
 
     def mark_for_deletion(
         self,
@@ -172,6 +224,8 @@ class PrivateDatasetLifecycleService:
                 raise PersistenceFailure("revision_not_found")
             if revision[1] not in {"ready", "expired"} or revision[3] not in {"ready", "expired"}:
                 raise PersistenceFailure("revision_not_deletable")
+            if self._on_invalidate:
+                self._on_invalidate(connection, project_id, revision_id)
             operation_id = uuid.uuid4()
             logical_bytes = revision[2] + revision[4]
             connection.execute(
@@ -302,33 +356,7 @@ class PrivateDatasetLifecycleService:
                     (now, limit - processed),
                 ).fetchall()
                 for project_id, revision_id, asset_id in due:
-                    connection.execute(
-                        """UPDATE dataset_store.asset_revisions SET state='expired',ready_at=NULL
-                           WHERE project_id=%s AND revision_id=%s AND state='ready'""",
-                        (project_id, revision_id),
-                    )
-                    connection.execute(
-                        """UPDATE dataset_store.dataset_revisions SET state='expired',ready_at=NULL
-                           WHERE project_id=%s AND asset_revision_id=%s AND state='ready'""",
-                        (project_id, revision_id),
-                    )
-                    connection.execute(
-                        """UPDATE dataset_store.assets SET state=
-                             CASE WHEN EXISTS (
-                               SELECT 1 FROM dataset_store.asset_revisions r
-                               WHERE r.project_id=%s AND r.asset_id=%s AND r.state='ready'
-                             ) THEN 'active' ELSE 'expired' END
-                           WHERE project_id=%s AND asset_id=%s""",
-                        (project_id, asset_id, project_id, asset_id),
-                    )
-                    self._audit(
-                        connection,
-                        run_id=run_id,
-                        event_type="revision_expired",
-                        result="completed",
-                        project_id=project_id,
-                        revision_id=revision_id,
-                    )
+                    self._expire(connection, project_id, revision_id, asset_id, run_id)
                     expired += 1
                 processed += len(due)
             remaining = limit - processed

@@ -56,6 +56,19 @@ class TargetStore(PostgresCheckpointStore):
 
     target = None
 
+    def _ensure_atomic_project_binding(self, connection, execution_id, scope_key, binding, now):
+        # Serialize submission with revision invalidation, including idempotent retries.
+        require(connection.execute(
+            """WITH locked AS MATERIALIZED (
+                   SELECT retention_until FROM dataset_store.asset_revisions
+                   WHERE project_id=%s AND revision_id=%s AND state='ready' FOR SHARE
+               )
+               SELECT 1 FROM locked
+               WHERE retention_until IS NULL OR retention_until>clock_timestamp()""",
+            self.revision_scope,
+        ).fetchone())
+        super()._ensure_atomic_project_binding(connection, execution_id, scope_key, binding, now)
+
     def _task_authorization_predicate(self, execution_alias):
         predicate = super()._task_authorization_predicate(execution_alias)
         require(self.target is not None)
@@ -102,6 +115,7 @@ class BriefService:
             max_active_executions=20,
             project_authorization_enabled=True,
         )
+        self.store.revision_scope = (project, r.asset_revision_id)
         self.provider = DeterministicDatasetPlanProvider()
         settings = DatasetAgentSettings(enabled=True)
         planner = DurableDatasetPlanner(

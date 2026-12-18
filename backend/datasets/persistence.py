@@ -245,7 +245,8 @@ class PrivateDatasetPersistenceService:
                    JOIN dataset_store.projects project ON project.project_id=asset.project_id
                    WHERE dataset.project_id=%s AND dataset.dataset_revision_id=%s
                      AND project.state='active' AND asset.state='active'
-                     AND revision.state='ready' AND dataset.state='ready'""",
+                     AND revision.state='ready' AND dataset.state='ready'
+                     AND (revision.retention_until IS NULL OR revision.retention_until>clock_timestamp())""",
                 (project_id, dataset_revision_id),
             ).fetchone()
         if row is None:
@@ -487,7 +488,8 @@ class PrivateDatasetPersistenceService:
         asset_row = connection.execute("SELECT project_id,asset_id,asset_key,state FROM dataset_store.assets WHERE project_id=%s AND asset_id=%s", (project_id, asset_id)).fetchone()
         revision_row = connection.execute("""SELECT project_id,asset_id,revision_id,revision_number,source_sha256,normalized_sha256,
             parse_contract_sha256,source_format,source_bytes,state,parser_policy_version,lifecycle_policy_version,retention_until
-            FROM dataset_store.asset_revisions WHERE project_id=%s AND revision_id=%s AND state='ready'""", (project_id, revision_id)).fetchone()
+            FROM dataset_store.asset_revisions WHERE project_id=%s AND revision_id=%s AND state='ready'
+            AND (retention_until IS NULL OR retention_until>clock_timestamp())""", (project_id, revision_id)).fetchone()
         dataset_row = connection.execute("""SELECT project_id,dataset_revision_id,asset_revision_id,normalized_sha256,
             dataset_contract_version,parser_policy_version,dataset_bytes,state FROM dataset_store.dataset_revisions
             WHERE project_id=%s AND asset_revision_id=%s AND state='ready'""", (project_id, revision_id)).fetchone()
@@ -503,7 +505,8 @@ class PrivateDatasetPersistenceService:
             """SELECT a.storage_ref,a.source_bytes,a.source_sha256,d.storage_ref,d.dataset_bytes,d.blob_sha256
                FROM dataset_store.asset_revisions a JOIN dataset_store.dataset_revisions d
                  ON (d.project_id,d.asset_revision_id)=(a.project_id,a.revision_id)
-               WHERE a.project_id=%s AND a.revision_id=%s AND a.state='ready' AND d.state='ready'""",
+               WHERE a.project_id=%s AND a.revision_id=%s AND a.state='ready' AND d.state='ready'
+                     AND (a.retention_until IS NULL OR a.retention_until>clock_timestamp())""",
             (project_id, revision_id),
         ).fetchone()
         return bool(row) and self._blobs.verify(row[0], row[1], row[2]) and self._blobs.verify(

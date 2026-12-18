@@ -190,6 +190,21 @@ class ProductFacadeDatabaseTests(unittest.TestCase):
             headers={"X-CSRF-Token": csrf or self.csrf},
         )
 
+    def test_deadline_denies_legacy_context_before_maintenance(self):
+        project = self.create_project()
+        ids = self.seed_ready_revision(project)
+        self.assertEqual(self.validate(project, ids).status_code, 200)
+        with self.connections() as connection, connection.transaction():
+            connection.execute(
+                """UPDATE dataset_store.asset_revisions SET retention_until=clock_timestamp()
+                   WHERE project_id=%s AND revision_id=%s""", (project, ids[1]),
+            )
+        result = self.validate(project, ids)
+        self.assertEqual(result.status_code, 404)
+        self.assertNotIn("context", result.json())
+        self.assertNotIn("retention", self.client.get("/product-api/config").json())
+        self.assertEqual(self.client.get(f"/product-api/v2/projects/{project}/retention").status_code, 404)
+
     def test_authenticated_project_workspace_and_contract_validation(self):
         project_id = self.create_project()
         ids = self.seed_ready_revision(project_id)

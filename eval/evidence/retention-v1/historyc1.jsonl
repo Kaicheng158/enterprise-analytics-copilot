@@ -1,0 +1,2 @@
+{"fmt": "csv", "suite": "chrome", "passed": [1, 2], "error": "OSError", "seconds": 51.279}
+{"fmt": "xlsx", "suite": "chrome", "passed": [], "error": "AssertionError", "seconds": 10.424}

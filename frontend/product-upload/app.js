@@ -1,3 +1,4 @@
+import {mountRetention} from "/dataset-upload/retention.js";
 import {mountViews} from "/dataset-upload/views.js";
 import {historyPicker, validTask} from "/dataset-upload/history.js";
 import {createCopy, pair, refusal} from "/dataset-upload/copy.js";
@@ -10,6 +11,7 @@ export function mountUpload(panel, session, onExpired, options={}) {
   const owner = session ? ":" + session.user.user_id : "";
   const projectKey = "pv2_project_id" + owner;
   const revisionKey = "pv2_revision_id" + owner;
+  let retention, channel;
   let generation = 0, identity = session, disposed = false;
   const live = ticket => !disposed && panel.isConnected && ticket === generation;
   const guard = ticket => {
@@ -27,6 +29,7 @@ export function mountUpload(panel, session, onExpired, options={}) {
     return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
   };
   function invalidate(message) {
+    sessionStorage.removeItem(pinKey);
     resetProject();
     $("project-picker").replaceChildren();
     for (const id of ["project-picker","create-project","dataset-file","upload-dataset"]) $(id).disabled = true;
@@ -228,6 +231,7 @@ export function mountUpload(panel, session, onExpired, options={}) {
     });
   }
   function selectRevision(r, restore) {
+    retention?.select(r);
     reset();
     attempt = null;
     $("question").value = "";
@@ -283,6 +287,7 @@ export function mountUpload(panel, session, onExpired, options={}) {
     return generation;
   }
   function resetProject() {
+    retention?.list([]);
     state.projectId = null;
     sessionStorage.removeItem(projectKey);
     $("dataset-file").value = ""; fileLabel();
@@ -353,7 +358,42 @@ export function mountUpload(panel, session, onExpired, options={}) {
       }
     }
   }
+  const retentionPath = () => projects+"/"+state.projectId+"/retention";
+  function forgetSelection() {
+    sessionStorage.removeItem(pinKey);
+    $("dataset-file").value = ""; fileLabel();
+    $("revision-picker").replaceChildren();
+    $("revision-picker").disabled = true;
+    return resetRevision();
+  }
+  async function retire(id,action) {
+    const project = state.projectId;
+    const ticket = forgetSelection();
+    retention.notice(pair("Checking cleanup status…","正在核对清理状态…"));
+    for (const key of ["project-picker","create-project","dataset-file","upload-dataset"]) $(key).disabled=true;
+    try {
+      await request(retentionPath()+"/"+id,post({action,confirm_revision:id}));
+      guard(ticket);
+      await listRevisions(ticket,null);
+    } catch {
+      if (live(ticket)) retention.notice(pair("Status unconfirmed. Refresh before retrying.",
+        "尚未确认状态，请刷新后再操作。"));
+    } finally {
+      // Other tabs only receive an invalidation hint, never data or an instruction to delete.
+      if (!disposed) channel?.postMessage({project,id});
+      if (live(ticket)) {
+        $("project-picker").disabled=$("create-project").disabled=false;
+        updateControls();
+      }
+    }
+  }
   async function listRevisions(ticket, selected, uploaded=null) {
+    if (retention) {
+      const {items} = await request(retentionPath());
+      guard(ticket);
+      retention.list(items);
+      if (items.some(row => row.id===selected)) sessionStorage.removeItem(pinKey);
+    }
     const list = await request(projects+"/"+state.projectId+"/datasets");
     guard(ticket);
     if (list.project_id!==state.projectId) throw new Error("Project changed");
@@ -459,7 +499,23 @@ export function mountUpload(panel, session, onExpired, options={}) {
       identity = identity || await request("/auth-api/session");
       guard(ticket);
       state.csrf = identity.csrf_token;
-      state.monthly = (await request("/product-api/config")).monthly_brief === true;
+      const config = await request("/product-api/config");
+      guard(ticket);
+      state.monthly = config.monthly_brief === true;
+      if (embedded && config.retention===true) {
+        retention = mountRetention($("preview-result").parentElement,show,retire);
+        channel = new BroadcastChannel("workspace-retention-v1"+owner);
+        channel.onmessage = ({data}) => {
+          if (!state.projectId || data?.project!==state.projectId) return;
+          if (data.id===state.revisionId || data.id===$("revision-picker").value) forgetSelection();
+          const ticket = generation;
+          listRevisions(ticket,null).then(()=>{
+            if (live(ticket)) $("revision-picker").value=state.revisionId || "";
+          }).catch(()=>{
+            if (live(ticket)) invalidate(pair("Refresh to verify access.","请刷新核对授权。"));
+          });
+        };
+      }
       guard(ticket);
       await listProjects(ticket,project,revision);
       if (!disposed) updateControls();
@@ -481,7 +537,7 @@ export function mountUpload(panel, session, onExpired, options={}) {
     }
   };
   initialize();
-  return () => { disposed=true; generation++; reset(); panel.replaceChildren(); };
+  return () => { disposed=true; channel?.close(); generation++; reset(); panel.replaceChildren(); };
 }
 
 const standalone = document.querySelector("main#dataset-panel");

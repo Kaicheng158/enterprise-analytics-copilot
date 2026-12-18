@@ -7,6 +7,8 @@ from decimal import Decimal
 from http.client import HTTPConnection
 import json
 import multiprocessing
+import os
+import sys
 from pathlib import Path
 import runpy
 import subprocess
@@ -31,6 +33,11 @@ data = runpy.run_path(str(ROOT / "sample.py"))
 
 @contextmanager
 def live(h):
+    trace = os.getenv("EAC_LOCAL_TRACE") == "1"
+    if trace:
+        from scripts.monthly_diagnostics import diagnostics
+        h.auth = h.app.state.auth_service
+        diagnostics(h)
     server = uvicorn.Server(uvicorn.Config(
         h.app, host="127.0.0.1", port=8796, proxy_headers=False,
         access_log=False, log_level="error",
@@ -49,6 +56,12 @@ def live(h):
     finally:
         server.should_exit = True
         thread.join(15)
+        if trace:
+            h.doCleanups()
+            failures = [event for event in h.events if event.get("http", 200) == 422
+                        or event.get("parse", "ok") != "ok"]
+            print("local_trace", json.dumps(dict(events=len(h.events), failures=failures)),
+                  file=sys.stderr, flush=True)
         assert not thread.is_alive()
 
 

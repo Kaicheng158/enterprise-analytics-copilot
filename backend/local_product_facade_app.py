@@ -150,6 +150,7 @@ def create_local_product_facade_app(
     authorization_service: ProjectAuthorizationService | None = None,
     product_service: LocalProductFacadeService | None = None,
     dataset_service: AuthorizedDatasetProductService | None = None,
+    retention_enabled: bool = False,
     connection_factory=None,
 ) -> FastAPI:
     facade_settings = validate_product_facade_settings(
@@ -265,6 +266,12 @@ def create_local_product_facade_app(
     monthly = _boolean("PRODUCT_MONTHLY_BRIEF_ENABLED") if brief_enabled is None else brief_enabled
     if region_enabled and (not monthly or region_enabled is not True):
         raise ValueError("Regional follow-up requires monthly briefs")
+    if retention_enabled:
+        if not (retention_enabled is True and monthly and connection_factory and dataset_service is None):
+            raise ValueError("Disposable monthly Workspace required")
+        from backend.product_facade.retention import mount_retention
+        mount_retention(app, local_dataset_service, local_auth_settings.cookie_name,
+                        read_principal, write_principal)
     if monthly:
         if not (monthly is True and facade_settings.enabled and local_auth_settings.enabled
                 and local_dataset_settings.enabled and local_dataset_service is not None
@@ -324,6 +331,7 @@ def create_local_product_facade_app(
             "dataset_upload": local_dataset_settings.enabled,
             "analysis_execution": monthly,
             **({"monthly_brief": True} if monthly else {}),
+            **({"retention": True} if retention_enabled else {}),
             "public_access": False,
         }
 

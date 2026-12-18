@@ -312,6 +312,24 @@ class DatasetAgentDatabaseTests(unittest.TestCase):
             ),
         )
 
+    def test_completed_checkpoint_is_not_a_deadline_bypass(self):
+        revision = self.finance()
+        agent, planner, _, _, _, queue = self.stack()
+        task = agent.submit(
+            self.finance_request(revision), idempotency_key="dataset-agent-deadline-0001"
+        ).execution.execution_id
+        self.assertEqual(queue.run_once(worker_id="deadline-check").outcome, "completed")
+        self.assertIsNotNone(agent.get(task).result)
+        with self.connections() as connection, connection.transaction():
+            connection.execute(
+                """UPDATE dataset_store.asset_revisions SET retention_until=clock_timestamp()
+                   WHERE project_id=%s AND revision_id=%s""",
+                (self.project.project_id, revision.asset_revision_id),
+            )
+        for read in (agent.get, planner.final_output):
+            with self.subTest(reader=read.__name__), self.assertRaises(DatasetAgentError):
+                read(task)
+
     def test_submit_queue_execute_status_and_atomic_binding(self):
         revision = self.finance()
         request = self.finance_request(revision)

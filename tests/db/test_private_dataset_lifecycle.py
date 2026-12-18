@@ -137,6 +137,24 @@ class PrivateDatasetLifecycleTests(unittest.TestCase):
             ).fetchone()
         self.assertEqual((applied, tables, columns, privileges), (1, 7, 2, (False, False)))
 
+    def test_elapsed_deadline_cannot_be_extended_or_read_before_maintenance(self):
+        stored = self.persist()
+        args = (self.project_id, stored.asset_revision.revision_id)
+        future = datetime.now(timezone.utc) + timedelta(days=1)
+        self.lifecycle.set_retention(*args, future, trusted_local=True)
+        self.lifecycle.require_readable(*args, trusted_local=True)
+        self.lifecycle.set_retention(*args, future - timedelta(days=2), trusted_local=True)
+        with self.assertRaisesRegex(PersistenceFailure, "revision_not_ready"):
+            self.lifecycle.set_retention(*args, future, trusted_local=True)
+        with self.assertRaisesRegex(PersistenceFailure, "revision_unavailable"):
+            self.lifecycle.require_readable(*args, trusted_local=True)
+        with self.assertRaisesRegex(PersistenceFailure, "dataset_revision_unavailable"):
+            self.persistence.load_dataset(
+                project_id=self.project_id, dataset_revision_id=stored.dataset_revision.dataset_revision_id,
+                trusted_local=True,
+            )
+        self.assertEqual(self.store.object_count(), 2)
+
     def test_expiration_blocks_reads_without_releasing_quota(self):
         stored = self.persist()
         used_before = self.quota()[0]

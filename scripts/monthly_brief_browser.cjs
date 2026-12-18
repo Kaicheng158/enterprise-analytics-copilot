@@ -2,7 +2,7 @@
 const {spawn}=require('node:child_process'),path=require('node:path');
 const input=require("node:readline").createInterface({input:process.stdin})[Symbol.asyncIterator]();
 const scenario=process.argv[3];
-const folder=process.argv[2], origin=["regions","workspace","navigation","history","views"].includes(scenario)
+const folder=process.argv[2], origin=["regions","workspace","navigation","history","views","retention"].includes(scenario)
   ? "http://127.0.0.1:8796" : scenario==="isolated" ? "http://127.0.0.1:8797" : "http://127.0.0.1:8775";
 const chrome=spawn(process.env.EAC_CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',[
  '--headless=new','--disable-background-networking','--disable-component-update','--disable-default-apps','--disable-sync','--no-first-run','--no-default-browser-check','--disable-extensions','--no-proxy-server',
@@ -34,9 +34,13 @@ async function wait(test,label){
 }
 let stage='driver';
 async function run(){
- const {pwd,question,file,missing,narrow,locale,history,views}=JSON.parse((await input.next()).value);
+ const {pwd,question,file,missing,narrow,locale,history,views,retention}=JSON.parse((await input.next()).value);
  const {targetId}=await send('Target.createTarget',{url:'about:blank'});
  sid=(await send('Target.attachToTarget',{targetId,flatten:true})).sessionId;
+ if(scenario==="retention"){
+   stage="retention";
+   return require("./retention_browser.cjs")({send,dom,wait,delay,origin,pwd,retention,listen:fn=>{listener=fn}});
+ }
  if(scenario==="views"){
    stage="views";
    return require("./views_browser.cjs")({send,dom,wait,delay,input,origin,pwd,views,listen:fn=>{listener=fn}});
@@ -133,8 +137,14 @@ async function run(){
  }
  console.log(JSON.stringify(result))
 }
-let watchdog=setTimeout(()=>{console.log(JSON.stringify({failure:"watchdog"}));chrome.kill();process.exit(1)},["history","views"].includes(scenario)?239000:scenario==="navigation"?179000:119000);
+let watchdog=setTimeout(()=>{
+  console.log(JSON.stringify({failure:"watchdog"}));
+  // Preserve the failure while allowing the disposable Chrome profile to close.
+  chrome.once("close",()=>process.exit(1));
+  if (!chrome.kill()) process.exit(1);
+  setTimeout(()=>process.exit(1),3000).unref();
+},["history","views","retention"].includes(scenario)?239000:scenario==="navigation"?179000:119000);
 run().catch(error=>{
- if(["workspace","regions","navigation","views"].includes(scenario) && /^(timeout )?[a-z_]{2,32}$/.test(error.message))console.error(error.message);
+ if(["workspace","regions","navigation","views","retention"].includes(scenario) && /^(timeout )?[a-z_]{2,32}$/.test(error.message))console.error(error.message);
  console.log(JSON.stringify({failure:stage}));process.exitCode=1})
  .finally(()=>{clearTimeout(watchdog);chrome.kill();process.stdin.destroy()})

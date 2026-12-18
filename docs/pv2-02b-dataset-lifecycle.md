@@ -1,5 +1,7 @@
 # PV2-02b — Private Dataset Lifecycle, Deletion and Garbage Collection
 
+2026-12-19 · [US-10](retention.md) 新增隔离合成资料库入口与单修订立即过期。到期未维护同样拒读，不能延长已过期的期限。复用原清理状态机，原操作员门槛保留。
+
 ## Feature Value Gate v1 — preregistered 2026-11-15
 
 Decision: **Approve for a default-off trusted-local synthetic foundation**. Public/customer lifecycle, automatic scheduling and user-facing restore remain **Hold**.

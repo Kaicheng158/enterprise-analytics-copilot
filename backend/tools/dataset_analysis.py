@@ -193,6 +193,14 @@ class AuthorizedDatasetAnalysisRuntime:
             action="task_read",
         )
 
+    def require_current_revision(self, binding, digest):
+        """A successful receipt is not permission to reuse a retired result."""
+        try:
+            if not self._settings.enabled or self._ready_revision_sha(binding) != digest:
+                raise AuthorizationFailure()
+        except ToolRegistryError:
+            raise AuthorizationFailure() from None
+
     def _ready_revision_sha(self, binding) -> str:
         with self._connection() as connection:
             row = connection.execute(
@@ -208,7 +216,8 @@ class AuthorizedDatasetAnalysisRuntime:
                    WHERE dataset.project_id=%s AND dataset.dataset_revision_id=%s
                      AND revision.revision_id=%s AND revision.asset_id=%s
                      AND project.state='active' AND asset.state='active'
-                     AND revision.state='ready' AND dataset.state='ready'""",
+                     AND revision.state='ready' AND dataset.state='ready'
+                     AND (revision.retention_until IS NULL OR revision.retention_until>clock_timestamp())""",
                 (
                     self._project_id,
                     binding.dataset_revision_id,

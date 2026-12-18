@@ -22,7 +22,7 @@ ORIGIN = "http://127.0.0.1:8796"
 
 
 @contextmanager
-def disposable(grant=None):
+def disposable(grant=None, *, retention=False):
     if connect_kwargs()["host"] not in {"localhost", "127.0.0.1", "::1"}:
         raise ValueError("Use an isolated loopback PostgreSQL instance")
     fixture = ProductDatasetUploadDatabaseTests
@@ -43,6 +43,7 @@ def disposable(grant=None):
                     idempotency_secret=SecretStr(secrets.token_hex(32)),
                 ),
                 connection_factory=h.connections,
+                retention_enabled=retention,
                 brief_enabled=True, region_enabled=True, region_grant=grant,
             )
             yield h
@@ -53,8 +54,9 @@ def disposable(grant=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--serve-synthetic", action="store_true", required=True)
-    parser.parse_args()
-    with disposable() as h, TemporaryDirectory(prefix="regional-samples-") as samples:
+    parser.add_argument("--with-retention", action="store_true")
+    args = parser.parse_args()
+    with disposable(retention=args.with_retention) as h, TemporaryDirectory(prefix="regional-samples-") as samples:
         rows = sample()
         (Path(samples) / "sales.csv").write_text(
             "\n".join(",".join(row) for row in rows) + "\n", encoding="utf8"

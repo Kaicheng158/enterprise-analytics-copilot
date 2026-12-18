@@ -161,6 +161,7 @@ class LocalProductFacadeService:
                         (revision.project_id,revision.revision_id)
                    WHERE asset.project_id=%s AND asset.asset_id=%s AND asset.state='active'
                      AND revision.revision_id=%s AND revision.state='ready'
+                     AND (revision.retention_until IS NULL OR revision.retention_until>clock_timestamp())
                      AND dataset.dataset_revision_id=%s AND dataset.state='ready'""",
                 (
                     project_id,

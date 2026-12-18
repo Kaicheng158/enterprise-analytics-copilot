@@ -378,6 +378,7 @@ class AuthorizedDatasetProductService:
                         (revision.project_id,revision.revision_id)
                    WHERE revision.project_id=%s AND asset.state='active'
                      AND revision.state='ready' AND dataset.state='ready'
+                     AND (revision.retention_until IS NULL OR revision.retention_until>clock_timestamp())
                    ORDER BY profile.created_at,revision.revision_number,revision.revision_id
                    LIMIT 100""",
                 (project_id,),
@@ -412,6 +413,7 @@ class AuthorizedDatasetProductService:
             principal, project_id, row[1], action="asset_read"
         )
         dataset = known_dataset or self._load(project_id, dataset_revision_id)
+        self._revision_row(project_id, dataset_revision_id)
         final = self._authorization.require_asset(
             principal, project_id, row[1], action="asset_read"
         )
@@ -435,6 +437,7 @@ class AuthorizedDatasetProductService:
             principal, project_id, row[1], action="asset_read"
         )
         dataset = self._load(project_id, dataset_revision_id)
+        self._revision_row(project_id, dataset_revision_id)
         final = self._authorization.require_asset(
             principal, project_id, row[1], action="asset_read"
         )
@@ -510,7 +513,8 @@ class AuthorizedDatasetProductService:
                      ON (revision_profile.project_id,revision_profile.asset_revision_id)=
                         (revision.project_id,revision.revision_id)
                    WHERE revision.project_id=%s AND dataset.dataset_revision_id=%s
-                     AND asset.state='active' AND revision.state='ready' AND dataset.state='ready'""",
+                     AND asset.state='active' AND revision.state='ready' AND dataset.state='ready'
+                     AND (revision.retention_until IS NULL OR revision.retention_until>clock_timestamp())""",
                 (project_id, dataset_revision_id),
             ).fetchone()
         if row is None:
