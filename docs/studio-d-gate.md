@@ -23,3 +23,19 @@
 - `studio_focus` 将中英限定问题解析为视图、期次和地区。不支持的首问拒绝，后续不支持问题只记拒答，不能覆盖上一个可用焦点。明确年月优先，跨年同月须消歧。每会话上限 100 轮、100 个固定项。问题留在临时库，金额不进会话表。过期或删除后不能取回原结果，任务、会话元数据和问题文本可能保留至临时库销毁。禁止输入敏感信息。
 - 以 `analytics-agent-env/bin/python -B -m scripts.verify_studio db <新路径>` 复测。历次 [脱敏记录](../eval/evidence/studio-d/) 每格式八项。db1 各 1 项后遇两期专用校验，抽出共同地区授权。db2 各 4 项后拒绝「各地区排名」，修正分词。db3 16/16。收紧已失效任务的索引后 db4 各 6 项后丢失正常历史，SQL 对 NULL 期限处理错误。恢复与资料库相同的期限谓词并增加真实并发写冲突验证，db5 CSV 8/8、XLSX 8/8。额外验证伪造焦点、回执字段、错误签名、地区撤权、同项目同一版和跨项目对照失败。
 - `-m unittest tests.test_studio_focus` 5/5，隔离库 `-m unittest tests.db.test_product_dataset_upload tests.db.test_project_authorization tests.db.test_monthly_brief tests.db.test_retention tests.db.test_round_two_uat` 26/26。浏览器、独立复验和用户签收分开。
+
+## D1 页面与回归记录
+
+- 首次 Chrome 英文桌面 CSV 8/8、中文窄屏 XLSX 0/8。第二份文件后没有进入目标页，超时截图只见 V1。未采集该次 POST 状态，不能回填原因。db6 双格式各 0/8，上传 422。随后接入历史 `monthly_diagnostics`，只记阶段、耗时与封闭错误类别。chrome2 各 8/8，未出现上传错误。选择双版时初次请求 422 表示缺少对照版本，登录前与退出后 session 401 为预期。
+- db7 CSV 0/8，XLSX 8/8。CSV 约 3.90 秒在 validate 阶段出现 worker_failure / receive / eof，随后 datasets 422。父进程未取得完整消息。没有该子进程退出信号记录，不能直接判为内存错误或 CPU 终止。
+- macOS 解析用 spawn，会重入主模块。两次 `analytics-agent-env/bin/python -B -c 'import time,sys; import scripts.verify_studio,backend.datasets.service; print(len(sys.modules),time.process_time())'` 原为 657 模块、3.330 / 3.333 秒 CPU。与解析进程 3 秒 CPU 上限冲突。将驱动放入 [studio_checks](../scripts/studio_checks.py)，验证与体验入口仅在主程序导入重依赖。相同探针变为 255 模块、0.355 / 0.315 秒。测的是入口依赖开销，不能据此归因所有旧 422。解析超时、CPU、内存、守卫、Worker 租约及验收分母均未放宽。后续仍跟踪旧 H1/L1。
+- `analytics-agent-env/bin/python -B -m unittest discover -s tests` 首次 974/975，公共校验在非法标签拒绝前访问了原反例未构造的 principal。先验证标签，再按需读取授权信息，原反例不改，复跑 975/975。原前端 `node --test frontend/workspace/tests/*.test.js` 30/30、导航 `-m scripts.verify_navigation <新文件>` 32/32、保留区 `-m scripts.verify_retention chrome <新文件>` 16/16。以上是开发过程中的旧入口回归，独立复验另计。
+
+## D1 最终集成
+
+- [新版启动、停止和独立复验步骤](studio-d.md)。脚本 `bash scripts/studio-local.sh verify` 在独立新库串行通过。口径 5/5，Studio 前端 6/6，HTTP/PG [db8](../eval/evidence/studio-d/db8.jsonl) CSV 8/8（81.887 秒）、XLSX 8/8（62.387 秒），真实 Chrome [chrome3](../eval/evidence/studio-d/chrome3.jsonl) 英文 1410×910 CSV 8/8（71.116 秒）、简中 390×844 XLSX 8/8（72.042 秒）。两种格式都校验会话中只有两个任务、四份回执，后续查证、报告和历史不加任务。
+- 新增的初始固定与从洞察重新选点只影响对应轮次。人工检查工程截图时发现上一轮窄屏输入区需额外滚动，调整嵌入布局并在最终 Chrome 运行中断言输入框位于底栏上方。另验证了 Enter 选点、CDP 暂扣证据响应到切页后才释放、页面生成的原版 CSV 实际上传 72 行，以及退出后清空。金额独立核对包括跨年、原行金额、−715.00 变化和 +300.15 版本差。没有把额外断言扩充进冻结分母。
+- 脚本 `bash scripts/studio-local.sh serve` 前台启动，入口、模块、认证配置均 200，未登录历史 401，Ctrl+C 退出。默认不开启 Studio，旧实例继续使用各自原始入口与数据。没有提交截图、账号凭据或测试文件。
+- 风险及退出条件：工程负责人继续跟踪跨入口的解析子进程异常，复发须保留阶段和关键信号再归因。独立复验方在新临时库复跑 D1，用户在真实设备验证交互和输入法后另行决定 UX-01/PM-01。仅限当前合成销售口径，人工价值、真实模型、生产规模与长时运行均未验证。历史 FAIL/HOLD、PV2-05c 及 USD 0.245 预留不变，不同步 main。
+
+- 收尾回归再次核对离线 975/975，合并前端测试集 36/36，原保留区与第二轮 UAT 相关隔离库 2/2（属于上述 26 项的子集）。8816 已释放，本轮临时容器已回收。

@@ -1,0 +1,6 @@
+// Visual primitives from the approved Studio D design.
+const range=n=>Array.from({length:n},(_,i)=>i+1);
+export const brand='<svg width="32" height="36" viewBox="0 0 32 36"><path d="M5 26V17M15 26V6M25 26V12" stroke="#9bbaff" stroke-width="6" stroke-linecap="round"/><circle cx="25" cy="5" r="3" fill="#61e3cb"/></svg>';
+const icons={plus:'M12 4v16M4 12h16',spark:'M10 3Q10 12 1 13Q10 14 10 23Q11 14 20 13Q11 12 10 3ZM19 1v6M16 4h6',close:'M5 5l14 14M19 5L5 19',clock:'M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l4 2',chart:'M4 20V10M12 20V4M20 20V8',data:'M3 6c0-5 18-5 18 0s-18 5-18 0v12c0 5 18 5 18 0V6M3 12c0 5 18 5 18 0',up:'M12 20V4M5 11l7-7 7 7',expand:'M4 10V4h6M14 20h6v-6M20 4l-7 7M15 4h5v5M4 20l6-6',file:'M5 3h9l5 5v13H5zM14 3v6h5M8 13h8M8 17h5'}
+export function icon(k,n=18){return '<svg width="'+n+'" height="'+n+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[k]+'"/></svg>'}
+export function wave(){return '<svg viewBox="0 0 550 180" preserveAspectRatio="none">'+range(33).map(i=>'<path d="M0 '+(175+i)+' C160 '+(170-i*5)+' 150 '+(30+i*6)+' 294 '+(95+i*2)+' S450 '+(2+i*4)+' 568 '+(18+i*2)+'" fill="none" stroke="'+(i<13?'#66efdf':'#89a5ff')+'" opacity="'+(.18+i*.013)+'"/>').join('')+'</svg>'}

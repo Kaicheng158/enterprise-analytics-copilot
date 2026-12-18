@@ -39,7 +39,7 @@ class Series(BriefService):
     def authorize(self):
         if self.region:
             require(len(self.names)*len(self.scope.months) == len(self.cells))
-            check_regions(self.names, self.principal, self.ctx, self.grant)
+            check_regions(self.names, self)
 
     def request(self, tag):
         base = super().request(tag)
@@ -111,7 +111,7 @@ class Start(ProductContract):
 
 class Edit(ProductContract):
     version: int = Field(ge=1)
-    action: Literal["ask", "jump", "pin", "unpin", "select", "restore"]
+    action: Literal["ask", "jump", "pin", "unpin", "select", "restore", "initial", "explore"]
     question: str | None = Field(None, min_length=1, max_length=400)
     peer: str | None = Field(None, min_length=36, max_length=36)
     index: int | None = Field(None, ge=0)
@@ -143,15 +143,18 @@ def edit(doc, body, sources, peer):
     if action == "ask":
         require(body.question)
         question(doc, body.question, sources, peer)
-    elif action == "select":
+    elif action in {"select", "explore"}:
+        if action == "explore":
+            doc.update(cursor=0, focus=logs[0]["focus"])
         require(body.m is not None and body.m < len(sources[0]["months"])
                 and body.r is not None and body.r < len(sources[0]["regions"]))
         doc["focus"] = dict(doc["focus"], m=body.m, r=body.r)
     elif action == "jump":
         require(i is not None and i < len(logs) and "focus" in logs[i])
         doc.update(cursor=i, focus=logs[i]["focus"])
-    elif action == "pin":
-        pin = dict(index=doc["cursor"], focus=doc["focus"])
+    elif action in {"pin", "initial"}:
+        pin = (dict(index=0, focus=logs[0]["focus"]) if action == "initial"
+               else dict(index=doc["cursor"], focus=doc["focus"]))
         if pin not in pins:
             require(len(pins) < 100)
             pins.append(pin)
@@ -228,6 +231,8 @@ def mount_studio(app, ds, cookie, reader, writer, grant):
             return other.compute()
 
         if body:
+            if body.peer and (len(sources)>1 or not creating and body.action!="ask"):
+                raise HTTPException(422, "alignment")
             peer = compare if body.peer else None
             if creating:
                 question(doc, body.question, sources, peer)

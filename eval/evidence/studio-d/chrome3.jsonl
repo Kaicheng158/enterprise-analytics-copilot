@@ -1,0 +1,2 @@
+{"fmt": "csv", "steps": ["upload", "insights", "linked", "rounds", "report", "compare", "history", "isolation"], "error": null, "seconds": 71.116}
+{"fmt": "xlsx", "steps": ["upload", "insights", "linked", "rounds", "report", "compare", "history", "isolation"], "error": null, "seconds": 72.042}

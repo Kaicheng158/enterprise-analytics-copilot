@@ -1,6 +1,6 @@
 # Enterprise Analytics Copilot
 
-2026-12-19 · [Analysis Studio D1](docs/studio-d-gate.md) 使用独立、默认关闭的临时库配置。授权修订 → 完整序列聚合 → 逐格对账与双回执 → 签名会话与版本化焦点。禁止接入真实数据或模型。
+2026-12-19 · [Analysis Studio D1 · 启动与复验](docs/studio-d.md) · `bash scripts/studio-local.sh serve` → http://127.0.0.1:8816/studio/ 。[D1 判据](docs/studio-d-gate.md) 使用独立、默认关闭的临时库配置。授权修订 → 完整序列聚合 → 逐格对账与双回执 → 签名会话与版本化焦点。禁止接入真实数据或模型。
 
 2026-12-19 · [第二轮隔离体验](docs/uat-round-two.md) 复用已有 Workspace。仅允许本机合成样表，独立端口、Cookie 和测试库。
 

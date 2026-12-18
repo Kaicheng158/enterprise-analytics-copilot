@@ -579,6 +579,8 @@ def create_local_product_facade_app(
         from backend.product_facade.studio import mount_studio
         mount_studio(app, local_dataset_service, local_auth_settings.cookie_name,
                      read_principal, write_principal, region_grant)
+        app.mount("/studio", StaticFiles(directory=PRODUCT_UPLOAD_DIR.parent / "studio",
+                                          html=True), name="studio")
     app.mount("/", StaticFiles(directory=WORKSPACE_DIR, html=True), name="workspace")
     return app
 
