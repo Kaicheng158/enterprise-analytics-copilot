@@ -197,3 +197,10 @@ label{font-size:12px;color:#405572}input:focus,select:focus,textarea:focus{borde
 .monthly #analysis-context {display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:15px}
 .monthly #analysis-context .kicker {margin:0;letter-spacing:.4px;min-width:0;font-size:13px}
 .monthly #dataset-panel #change-version {color:#254d9e;background:#edf3ff;box-shadow:none;min-height:44px}
+
+.monthly .history {margin:12px 0; padding:12px 0; border-block:1px solid #dbe4f0}
+.monthly .history :is(ol,p):empty {display:none}
+.monthly .history ol {list-style:none; margin:10px 0; padding:0; display:grid; gap:6px}
+.monthly #dataset-panel .history button {max-width:100%; white-space:normal; overflow-wrap:anywhere; text-align:start; min-height:44px}
+.monthly #dataset-panel .history li button {width:100%; background:#f0f5fb; color:#224d84; font-variant-numeric:tabular-nums}
+.monthly .history p {font-size:.88rem; color:#495d76}

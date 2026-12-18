@@ -39,6 +39,15 @@ def mount_regions(app, ds, cookie_name, read_principal, write_principal, grant):
             return RegionalBrief(ds, read_principal(token), project_id,
                                  revision_id, parent_id, grant).latest()
 
+    @app.get(base + "/history")
+    def history(
+        project_id: UUID, revision_id: UUID, parent_id: UUID,
+        before: UUID | None = None, token: str | None = session,
+    ):
+        with boundary():
+            service = RegionalBrief(ds, read_principal(token), project_id, revision_id, parent_id, grant)
+            return service.history(before)
+
     @app.get(base + "/{task_id}")
     def status(project_id: UUID, revision_id: UUID, parent_id: UUID, task_id: UUID,
                token: str | None = session):

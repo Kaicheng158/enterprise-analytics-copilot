@@ -75,6 +75,15 @@ def mount_briefs(app, ds, cookie_name, read_principal, write_principal):
                 ds, read_principal(token), project_id, revision_id
             ).latest()
 
+    @app.get(base + "/history")
+    def history(
+        project_id: UUID, revision_id: UUID,
+        before: UUID | None = None, token: str | None = session,
+    ):
+        with boundary():
+            service = BriefService(ds, read_principal(token), project_id, revision_id)
+            return service.history(before)
+
     @app.get(base + "/{task_id}")
     def status(
         project_id: UUID, revision_id: UUID, task_id: UUID, token: str | None = session

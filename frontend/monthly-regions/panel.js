@@ -1,3 +1,4 @@
+import {historyPicker} from "/dataset-upload/history.js";
 import {pair} from "/dataset-upload/copy.js";
 // Installed only on the opt-in regional instance. The existing shell owns revision selection.
 import {mountUpload as mountBase} from "/monthly-regions/base.js";
@@ -105,15 +106,15 @@ export function mountUpload(panel, session, onExpired, options) {
 
     async function request(url, body, key) {
       if (!current()) throw Error("changed");
-      const options = {signal:abort.signal, credentials:"same-origin", cache:"no-store"};
-      if (body) Object.assign(options, {method:"POST", body:JSON.stringify(body),
+      const init = {signal:abort.signal, credentials:"same-origin", cache:"no-store"};
+      if (body) Object.assign(init, {method:"POST", body:JSON.stringify(body),
         headers:{"Content-Type":"application/json","X-CSRF-Token":session.csrf_token,
           ...(key ? {"Idempotency-Key":key} : {})}});
-      const response = await fetch(url, options);
+      const response = await fetch(url, init);
       if (!current()) throw Error("changed");
       if ([401,403].includes(response.status)) onExpired();
       if ([404,409].includes(response.status)) {
-        report.hidden = true;
+        options.clearReport();
         show(get("brief-status"),pair("Cannot verify access or receipts. Reopen an authorized brief.","无法核验授权或回执，请重开已授权的月报。"));
         options.check();
       }
@@ -130,7 +131,7 @@ export function mountUpload(panel, session, onExpired, options) {
         throw Error("changed");
       }
     }
-    async function lookup(question) {
+    async function lookup(question, savedId=null) {
       if (submit.disabled) return;
       field.disabled = submit.disabled = true;
       answer.replaceChildren();
@@ -138,7 +139,7 @@ export function mountUpload(panel, session, onExpired, options) {
       show(status, question ? pair("Checking all regions…","正在核对全部地区…") : pair("Looking for a previous follow-up…","正在检查已有追问…"));
       try {
         await identity();
-        const start = question ? await request(root, {question}, crypto.randomUUID()) : await request(root);
+        const start = savedId ? {task_id:savedId} : question ? await request(root, {question}, crypto.randomUUID()) : await request(root);
         if (!current()) return;
         if (!start.task_id) {
           const message = start.reason==="no_region" ? "No region column. Upload monthly totals by region." :
@@ -161,9 +162,15 @@ export function mountUpload(panel, session, onExpired, options) {
                 r.normalized !== source.normalized_sha256 || r.parent_id !== parent ||
                 !r.parent_receipts.every(hash => get("proof").textContent.includes(hash))) throw Error("changed");
             render(answer, view.task_id, r, show);
+            if (session) options.pin(parent,view.task_id);
+            if (savedId && answer.offsetWidth) {
+              answer.tabIndex = -1;
+              answer.focus();
+            }
             show(status,"");
             return;
           }
+          if (savedId) throw Error("history");
           if (!["queued","running","pending"].includes(view.status)) {
             show(status,pair("Follow-up incomplete. Check task status manually.","追问未完成，请人工核验任务状态。"));
             return;
@@ -186,7 +193,19 @@ export function mountUpload(panel, session, onExpired, options) {
       if (field.value.trim()) lookup(field.value.trim());
       else show(status,pair("Enter a regional question.","请输入地区问题。"));
     };
-    lookup();
+    if (session) {
+      box.insertBefore(historyPicker({show,path:root,project,revision,parent,
+        request:async url=>{
+          const page = await request(url);
+          await identity();
+          if (!current()) throw Error("changed");
+          return page;
+        },
+        open:id=>options.openSaved(parent,id),failed:options.clearReport}),form);
+    }
+    const saved = options.saved;
+    if (!saved) lookup();
+    else if (saved.parent === parent && saved.child) lookup(null,saved.child);
   }
   const observer = new MutationObserver(attach);
   observer.observe(report, {attributes:true, attributeFilter:["hidden","data-task"]});

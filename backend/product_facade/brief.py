@@ -364,3 +364,48 @@ class BriefService:
         if row:
             self.validate(row[0])
         return dict(task_id=str(row[0]) if row else None)
+
+    def history(self, before=None):
+        return self._history("mom1_", before)
+
+    def _history(self, prefix, before, parent=None):
+        # Resolve the cursor inside the same authorized set. A task outside this
+        # revision or parent must not act as an ordering oracle.
+        if before:
+            require(self.validate(before).status == "completed")
+        with self.ds._connections() as connection:
+            rows = connection.execute(
+                """
+                WITH eligible AS (
+                    SELECT e.execution_id, e.created_at
+                    FROM agent_runtime.executions e
+                    JOIN product_auth.project_task_bindings b USING (execution_id)
+                    WHERE e.scope_key=%s AND b.project_id=%s AND b.owner_user_id=%s
+                      AND b.state='active' AND b.authorization_version=%s
+                      AND e.status='completed'
+                      AND e.plan_json->'binding'->>'dataset_revision_id'=%s
+                      AND left(e.plan_json->'steps'->0->>'request_operation_id',%s)=%s
+                )
+                SELECT execution_id, created_at FROM eligible
+                WHERE %s::uuid IS NULL OR (created_at, execution_id) <
+                    (SELECT created_at, execution_id FROM eligible WHERE execution_id=%s)
+                ORDER BY created_at DESC, execution_id DESC LIMIT 4
+                """,
+                (
+                    project_scope_key(self.project), self.project, self.principal.user_id,
+                    self.ctx.authorization_version, str(self.binding.dataset_revision_id),
+                    len(prefix), prefix, before, before,
+                ),
+            ).fetchall()
+        items = []
+        for task, timestamp in rows[:3]:
+            require(self.read(task)["status"] == "completed")
+            items.append(dict(task_id=str(task), created_at=timestamp.isoformat()))
+        require(self.analysis.binding_context(self.binding) == self.ctx)
+        for task, _ in rows[:3]:
+            self.analysis.require_task_read(task)
+        return dict(
+            project_id=str(self.project), revision_id=str(self.binding.dataset_revision_id),
+            parent_id=str(parent) if parent else None, items=items,
+            next_before=items[-1]["task_id"] if len(rows) > 3 else None,
+        )

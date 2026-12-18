@@ -1,0 +1,94 @@
+{
+  "gate": "history-H1",
+  "baseline": "3213ee6",
+  "freeze": "658539d",
+  "previous_run": {
+    "offline": 970,
+    "frontend": 22,
+    "postgres_controls": 29,
+    "monthly": {
+      "passed": 52,
+      "total": 52,
+      "seconds": 524.9664,
+      "fingerprint": "3573ac55d19da2806b3be8b16869c6674ab68a2b4425fed10ef302603da99a6e"
+    },
+    "regions_db": {
+      "passed": 16,
+      "total": 16,
+      "seconds": 332.12
+    },
+    "interruption": {
+      "nav_records": [
+        {
+          "locale": "en",
+          "narrow": false,
+          "recorded_steps": 8,
+          "seconds": 22.386
+        },
+        {
+          "locale": "zh-CN",
+          "narrow": false,
+          "recorded_steps": 8,
+          "seconds": 23.782
+        },
+        {
+          "locale": "en",
+          "narrow": true,
+          "recorded_steps": 8,
+          "seconds": 21.702
+        },
+        {
+          "locale": "zh-CN",
+          "narrow": true,
+          "recorded_steps": 8,
+          "seconds": 21.832
+        }
+      ],
+      "nav_exit": null,
+      "workspace_revisions": "not_run",
+      "regions_chrome": "not_run"
+    }
+  },
+  "resumed_run": {
+    "workspace_revisions": {
+      "passed": 16,
+      "total": 16
+    },
+    "regions_chrome": {
+      "passed": 12,
+      "total": 12,
+      "seconds": 300.058
+    },
+    "nav_records": [
+      {
+        "locale": "en",
+        "narrow": false,
+        "recorded_steps": 8,
+        "seconds": 22.811
+      },
+      {
+        "locale": "zh-CN",
+        "narrow": false,
+        "recorded_steps": 8,
+        "seconds": 22.409
+      },
+      {
+        "locale": "en",
+        "narrow": true,
+        "recorded_steps": 8,
+        "seconds": 23.001
+      },
+      {
+        "locale": "zh-CN",
+        "narrow": true,
+        "recorded_steps": 8,
+        "seconds": 23.666
+      }
+    ],
+    "exit_codes": {
+      "w2": 0,
+      "rch": 0,
+      "nav": 0
+    }
+  }
+}

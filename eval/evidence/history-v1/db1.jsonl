@@ -1,0 +1,2 @@
+{"fmt": "csv", "suite": "db", "passed": [1, 2, 3], "error": "AttributeError", "seconds": 63.926}
+{"fmt": "xlsx", "suite": "db", "passed": [1, 2, 3], "error": "AttributeError", "seconds": 61.825}

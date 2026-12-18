@@ -1,5 +1,7 @@
 # Enterprise Analytics Copilot
 
+2026-12-18 · [US-09 历史分析](docs/history.md)。在资料库选定修订，进入分析与对话，按时间查找历史月报，在选中的月报下打开指定地区追问。沿用本机合成实例和当前项目权限。
+
 2026-12-17 · [首次 UAT 本机体验及复验](docs/uat-navigation.md)。运行 `analytics-agent-env/bin/python -B -m scripts.region_demo --serve-synthetic`，打开 [Workspace](http://127.0.0.1:8796/#login)。仅使用合成数据。默认英文，Settings → Language 切换语言。Data Library 选择版本，Analysis & Chat 核对月报并追问地区。
 
 2026-12-17 · [Workspace 地区追问与独立复验](docs/regional-followup.md) 已在独立本机合成实例打通。月报下可继续问“哪个地区拖累了销售”，按两期原行和回执核对。默认关闭。下列旧审查结论按时间保留。

@@ -1,3 +1,4 @@
+import {historyPicker, validTask} from "/dataset-upload/history.js";
 import {createCopy, pair, refusal} from "/dataset-upload/copy.js";
 // Shared by the standalone page and the authenticated, default-off Workspace.
 export function mountUpload(panel, session, onExpired, options={}) {
@@ -58,6 +59,13 @@ export function mountUpload(panel, session, onExpired, options={}) {
     if (!response.ok || !payload) throw new Error("Request failed");
     if (identity && path.startsWith("/product-api/")) await checkIdentity(ticket);
     guard(ticket);
+    if (state.revisionId && path.startsWith(base()+"/history")) {
+      const current = await request(revisionPath());
+      guard(ticket);
+      if (current.dataset_revision_id !== state.revisionId || current.state !== "ready") {
+        throw Error("History revision changed");
+      }
+    }
     if (state.revisionId && path.startsWith(revisionPath()+"/briefs") && payload.report) {
       const current = await request(revisionPath());
       guard(ticket);
@@ -68,6 +76,21 @@ export function mountUpload(panel, session, onExpired, options={}) {
     return payload;
   };
   let epoch = 0, choice = null, attempt = null;
+  let history = null;
+  const pinKey = "pv2_history" + owner;
+  function pinned() {
+    if (!embedded) return null;
+    try {
+      const pin = JSON.parse(sessionStorage.getItem(pinKey));
+      return pin && pin.project === state.projectId && pin.revision === state.revisionId &&
+        validTask(pin.parent) && (pin.child === null || validTask(pin.child)) ? pin : null;
+    } catch { return null; }
+  }
+  options.pin = (parent,child=null) => {
+    if (embedded) sessionStorage.setItem(pinKey,JSON.stringify({
+      project:state.projectId,revision:state.revisionId,parent,child
+    }));
+  };
   const revisionPath = () => `/product-api/v2/projects/${state.projectId}/datasets/${state.revisionId}`;
   const base = () => revisionPath()+"/briefs";
   const busy = (active) => {
@@ -76,6 +99,7 @@ export function mountUpload(panel, session, onExpired, options={}) {
   };
   const reset = () => {
     epoch++;
+    options.saved = null;
     choice = null;
     busy(false);
     $("choice").hidden = $("report").hidden = true;
@@ -84,6 +108,7 @@ export function mountUpload(panel, session, onExpired, options={}) {
     for (const id of ["basis","proof","formula","source","currency","finding","coverage","brief-status"]) show($(id),"");
     $("brief-status").dataset.state = $("brief-status").dataset.reason = "";
   };
+  options.clearReport = reset;
   const status = (code, text, reason = "") => {
     $("brief-status").dataset.state = code;
     $("brief-status").dataset.reason = reason;
@@ -119,9 +144,15 @@ export function mountUpload(panel, session, onExpired, options={}) {
       `${r.filename} · 修订 ${r.revision}${sheet} · 行号含表头`));
     show($("basis"),pair(`Summed ${r.measure} by ${r.period_field}. Checked ${r.coverage} months and compared the last two. Amounts and rates use two decimals.`,
       `按 ${r.period_field} 汇总 ${r.measure}，核对 ${r.coverage} 个月后只取末两期。金额与变化率保留两位小数。`));
-    show($("proof"),pair(`Version ID ${r.revision_id}\nData digest ${r.normalized}\nAggregate receipt ${r.receipts[0]}\nSummary receipt ${r.receipts[1]}`,
-      `修订标识 ${r.revision_id}\n数据摘要 ${r.normalized}\n聚合回执 ${r.receipts[0]}\n汇总回执 ${r.receipts[1]}`));
+    const taskLine = embedded ? "\n"+task : "";
+    show($("proof"),pair(`Version ID ${r.revision_id}\nData digest ${r.normalized}\nAggregate receipt ${r.receipts[0]}\nSummary receipt ${r.receipts[1]}${taskLine}`,
+      `修订标识 ${r.revision_id}\n数据摘要 ${r.normalized}\n聚合回执 ${r.receipts[0]}\n汇总回执 ${r.receipts[1]}${taskLine}`));
     $("report").dataset.task = task;
+    if (embedded) {
+      const pin = options.saved;
+      if (pin) options.pin(task,pin.child);
+      else sessionStorage.removeItem(pinKey);
+    }
     $("report").hidden = false;
     status("completed",r.confirmed ? pair("Verified the two months you confirmed.","已按确认范围核验末两个月") : pair("Verified the last two months of this version.","已核验此修订的末两个月"));
   }
@@ -159,6 +190,23 @@ export function mountUpload(panel, session, onExpired, options={}) {
       if (turn===epoch) status("error",pair("Unable to verify. Check access and version, or reopen the brief.","未能核验，请检查登录、权限和修订，或重开查看。"));
     } finally { if (turn===epoch) busy(false); }
   }
+  // Historical navigation is GET-only. Never fall through to latest or resume.
+  options.openSaved = (parent,child=null) => {
+    if (!embedded || !validTask(parent) || (child !== null && !validTask(child))) return;
+    $("question").value = "";
+    attempt = null;
+    return perform(async turn => {
+      status("checking",pair("Checking saved brief…","正在核对历史月报…"));
+      const reply = await request(base()+"/"+parent);
+      if (turn!==epoch) return;
+      if (reply.task_id!==parent || reply.status!=="completed") throw Error("history");
+      options.saved = {parent,child};
+      render(reply);
+      const heading = $("finding");
+      heading.tabIndex = -1;
+      if (heading.offsetWidth) heading.focus();
+    });
+  };
   function reopen() {
     return perform(async turn => {
       const latest = await request(base());
@@ -176,6 +224,14 @@ export function mountUpload(panel, session, onExpired, options={}) {
     show($("selected"),$("brief").hidden ? "" : pair(
       `${r.original_filename} · Version ${r.revision_number}`,
       `已选择 ${r.original_filename} · 修订 ${r.revision_number}`));
+    history?.remove();
+    if (!$("brief").hidden && embedded) {
+      history = historyPicker({show,request,path:base(),project:state.projectId,revision:state.revisionId,
+        open:id=>options.openSaved(id),failed:reset});
+      $("ask").before(history);
+      const pin = pinned();
+      if (restore && pin) return options.openSaved(pin.parent,pin.child);
+    }
     if (!$("brief").hidden && restore) return reopen();
   }
   function submit(confirmation) {

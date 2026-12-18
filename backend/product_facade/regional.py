@@ -148,6 +148,14 @@ class RegionalBrief(BriefService):
             self.store.audit_execution_consistency(task)
         return execution
 
+    def history(self, before=None):
+        self.parent_report()
+        self.authorize()
+        page = self._history(self.prefix, before, self.parent)
+        self.parent_report()
+        self.authorize()
+        return page
+
     def latest(self):
         self.parent_report()
         return self.latest_operation(self.prefix)
