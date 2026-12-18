@@ -151,6 +151,7 @@ def create_local_product_facade_app(
     product_service: LocalProductFacadeService | None = None,
     dataset_service: AuthorizedDatasetProductService | None = None,
     retention_enabled: bool = False,
+    studio_enabled: bool = False,
     connection_factory=None,
 ) -> FastAPI:
     facade_settings = validate_product_facade_settings(
@@ -571,6 +572,13 @@ def create_local_product_facade_app(
             StaticFiles(directory=PRODUCT_UPLOAD_DIR, html=True),
             name="dataset-upload",
         )
+    if studio_enabled:
+        if not (studio_enabled is True and retention_enabled and region_enabled
+                and expected_origin == "http://127.0.0.1:8816"):
+            raise ValueError("Studio requires the disposable local profile")
+        from backend.product_facade.studio import mount_studio
+        mount_studio(app, local_dataset_service, local_auth_settings.cookie_name,
+                     read_principal, write_principal, region_grant)
     app.mount("/", StaticFiles(directory=WORKSPACE_DIR, html=True), name="workspace")
     return app
 

@@ -66,6 +66,7 @@ def live(h):
 
 
 class Client:
+    port, origin = 8796, ORIGIN
     cookie = csrf = ""
 
     def __init__(self, h, account="owner@example.com"):
@@ -74,9 +75,9 @@ class Client:
                               expected=(201,))["csrf_token"]
 
     def call(self, path, body=None, *, key=None, headers=None, expected=(200,)):
-        with_connection = HTTPConnection("127.0.0.1", 8796, timeout=20)
+        with_connection = HTTPConnection("127.0.0.1", self.port, timeout=20)
         try:
-            opts = {"Origin": ORIGIN, "Cookie": self.cookie, "X-CSRF-Token": self.csrf,
+            opts = {"Origin": self.origin, "Cookie": self.cookie, "X-CSRF-Token": self.csrf,
                     "Idempotency-Key": key or str(uuid4()), "Content-Type": "application/json"}
             payload = body if isinstance(body, bytes) or body is None else json.dumps(body)
             with_connection.request("GET" if body is None else "POST", path, payload,

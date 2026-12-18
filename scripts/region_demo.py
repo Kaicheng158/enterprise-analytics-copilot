@@ -19,13 +19,16 @@ from tests.dataset_fixtures import workbook
 from tests.db.test_product_dataset_upload import ProductDatasetUploadDatabaseTests
 
 ORIGIN = "http://127.0.0.1:8796"
+STUDIO_ORIGIN = "http://127.0.0.1:8816"
 ROUND_TWO_ORIGIN = "http://127.0.0.1:8806"
 
 
 @contextmanager
-def disposable(grant=None, *, retention=False, round_two=False):
+def disposable(grant=None, *, retention=False, round_two=False, studio=False):
     origin = ROUND_TWO_ORIGIN if round_two else ORIGIN
     cookie = "eac_round_two" if round_two else "eac_workspace_uat"
+    if studio:
+        origin, cookie = STUDIO_ORIGIN, "eac_studio_d"
     if connect_kwargs()["host"] not in {"localhost", "127.0.0.1", "::1"}:
         raise ValueError("Use an isolated loopback PostgreSQL instance")
     fixture = ProductDatasetUploadDatabaseTests
@@ -46,7 +49,7 @@ def disposable(grant=None, *, retention=False, round_two=False):
                     idempotency_secret=SecretStr(secrets.token_hex(32)),
                 ),
                 connection_factory=h.connections,
-                retention_enabled=retention,
+                retention_enabled=retention, studio_enabled=studio,
                 brief_enabled=True, region_enabled=True, region_grant=grant,
             )
             yield h

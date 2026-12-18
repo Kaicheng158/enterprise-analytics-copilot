@@ -61,6 +61,13 @@ def reconcile(report, amounts, lines):
     return dict(rows=rows, leaders=leaders, equation=f'{report["delta"]} = {equation}')
 
 
+def check_regions(names, principal, ctx, grant):
+    require(len({normalize("NFKC", n).casefold() for n in names}) == len(names))
+    for name in names:
+        require(re.fullmatch(r"[\w][\w .-]{0,63}", name) and name == name.strip())
+        if grant is not None:
+            require(grant(principal, ctx, name) is True)
+
 class RegionalBrief(BriefService):
     def __init__(self, ds, principal, project, revision, parent, grant=None):
         super().__init__(ds, principal, project, revision)
@@ -92,11 +99,7 @@ class RegionalBrief(BriefService):
         require(self.region and 0 < len(self.cells) <= 200)
         names = {name for _, name in self.cells}
         require(len(names) * 2 == len(self.cells))
-        require(len({normalize("NFKC", n).casefold() for n in names}) == len(names))
-        for name in names:
-            require(re.fullmatch(r"[\w][\w .-]{0,63}", name) and name == name.strip())
-            if self.grant is not None:
-                require(self.grant(self.principal, self.ctx, name) is True)
+        check_regions(names, self.principal, self.ctx, self.grant)
 
     def request(self, tag):
         report = self.parent_report()

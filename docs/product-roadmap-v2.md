@@ -1,5 +1,7 @@
 # Product Roadmap v2 — 阶段、依赖与验收
 
+2026-12-19 · [ST-D](studio-d-gate.md) D1 后端 16/16。完整序列和双版本证据已通过服务端验证。界面、独立复验和用户签收另计。
+
 2026-12-19 · [ST-D](studio-d-gate.md) D1 已冻结。用户已选定 D，采用独立本机入口复用授权执行链路，旧 UAT 与独立验收分列。
 
 2026-12-19 · [工程交接、五项风险与 main 差距](round-two-review.md)。体验版本 fbff15e，等 UX-01 用户反馈和 PM-01 独立决定。[EN-01 / EV-01](investigation-trial-draft.md) 仅盘点与试验草案，未封存样本、未评分。保留历史 FAIL/HOLD、05c 和预算。
