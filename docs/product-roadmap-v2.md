@@ -1,5 +1,7 @@
 # Product Roadmap v2 — 阶段、依赖与验收
 
+2026-12-19 · [L2 复核冻结](retention-recheck-gate.md)，先跑原 L1、竞态与补测。UX-01、PM-01 未签收。
+
 2026-12-19 · US-10 [修订过期与清理](retention.md) 工程验收通过。L1、H1 各自隔离库及 Chrome 均 16/16，V1 16/16。修复已到期改期与检查点读取绕过。H1 首轮 Chrome 睡眠期间中断、上传 422 子因未知。待独立复验与 UAT，整体 HOLD。
 
 2026-12-19 · US-10 [L1 预冻结](retention-gate.md)。US-08 主会话前端 26/26、普通 PG 缺 vector 0/16、锁定镜像 16/16，待 UAT。
