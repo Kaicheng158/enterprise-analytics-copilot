@@ -1,3 +1,4 @@
+import {sessionLock,sessionWrite} from "./session-write.js";
 const SAFE_ERROR_KEYS = Object.freeze({
   auth_invalid_credentials: 'errors.authInvalid',
   auth_rate_limited: 'errors.authRateLimited',
@@ -13,7 +14,7 @@ async function safeBody(response) {
   try { return await response.json(); } catch { return {}; }
 }
 
-export function createAuthClient({fetchImpl = fetch, onChange = () => {}} = {}) {
+export function createAuthClient({fetchImpl = fetch, coordinate=false, onChange = () => {}} = {}) {
   let snapshot = Object.freeze({ready:false, enabled:false, session:null, errorKey:null, busy:false});
   const publish = update => {
     snapshot = Object.freeze({...snapshot, ...update});
@@ -29,7 +30,8 @@ export function createAuthClient({fetchImpl = fetch, onChange = () => {}} = {}) 
       const value = await safeBody(config);
       if (!value.enabled) return publish({ready:true,enabled:false,session:null,errorKey:null});
       configured = true;
-      const current = await fetchImpl('/auth-api/session', {headers:{Accept:'application/json'}});
+      const restore = () => fetchImpl('/auth-api/session', {headers:{Accept:'application/json'},cache:'no-store'});
+      const current = await (coordinate ? sessionLock(restore) : restore());
       if (current.status === 401) return publish({ready:true,enabled:true,session:null,errorKey:null});
       if (!current.ok) return publish({ready:true,enabled:true,session:null,errorKey:'errors.authUnavailable'});
       return publish({ready:true,enabled:true,session:await safeBody(current),errorKey:null});
@@ -59,9 +61,11 @@ export function createAuthClient({fetchImpl = fetch, onChange = () => {}} = {}) 
     if (!snapshot.session || snapshot.busy) return false;
     publish({busy:true,errorKey:null});
     try {
-      const response = await fetchImpl('/auth-api/logout', {
-        method:'POST', headers:{'X-CSRF-Token':snapshot.session.csrf_token}
-      });
+      const prior = snapshot.session;
+      const init = {method:'POST', headers:{'X-CSRF-Token':prior.csrf_token}};
+      const response = await (coordinate ?
+        sessionWrite(prior, '/auth-api/logout', init, () => snapshot.session===prior,
+          () => publish({session:null}), fetchImpl) : fetchImpl('/auth-api/logout', init));
       if (!response.ok) { publish({busy:false,errorKey:errorKey(await safeBody(response))}); return false; }
       publish({busy:false,session:null,errorKey:null}); return true;
     } catch {

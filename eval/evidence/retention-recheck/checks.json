@@ -1,0 +1,46 @@
+{
+  "race": {
+    "tests": 1,
+    "seconds": 4.739,
+    "passed": 1
+  },
+  "race2": {
+    "tests": 1,
+    "seconds": 4.82,
+    "passed": 1
+  },
+  "authdb": {
+    "tests": 12,
+    "seconds": 3.498,
+    "passed": 12
+  },
+  "offline": {
+    "tests": 970,
+    "seconds": 20.206,
+    "passed": 970
+  },
+  "front": {
+    "tests": 30,
+    "passed": 30
+  },
+  "failure": [
+    "timeout_state_expired",
+    "timeout_state_expired"
+  ],
+  "session_control": {
+    "same_session": true,
+    "old": 403,
+    "current": 201,
+    "old_code": "auth_csrf_invalid"
+  },
+  "h1_trace": [
+    {
+      "events": 95,
+      "failures": []
+    },
+    {
+      "events": 95,
+      "failures": []
+    }
+  ]
+}

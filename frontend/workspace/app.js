@@ -561,7 +561,7 @@ agentClient = createAgentClient({storage:taskStorage, onChange:snapshot => {
   state.agent = snapshot;
   if (root.dataset.page) render(false);
 }});
-authClient = createAuthClient({onChange:() => {
+authClient = createAuthClient({coordinate:Boolean(monthly),onChange:() => {
   if (monthly || root.dataset.page) render(false);
 }});
 document.documentElement.lang = state.locale;

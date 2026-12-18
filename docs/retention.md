@@ -1,5 +1,7 @@
 # US-10 · 单修订过期与删除
 
+2026-12-19 · [L2 补测](retention-recheck.md) 保留首轮 2/12，修复后 12/12，独立复测与用户 UAT 分列。
+
 [L1 冻结标准](retention-gate.md) · 基线 0b8afaf · 冻结 02079e1 · [脱敏运行记录](../eval/evidence/retention-v1/)
 
 ## 使用路径

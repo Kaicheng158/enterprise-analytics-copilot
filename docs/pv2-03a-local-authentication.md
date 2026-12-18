@@ -1,5 +1,7 @@
 # PV2-03a — Local Authentication & Session Foundation
 
+2026-12-19 · [Workspace 同会话写入](retention-recheck.md) 保留服务端 GET 轮换。跨标签写入前在内存核对用户和会话，旧值仍拒绝，未知结果不重发。
+
 Status: local implementation and synthetic acceptance only. Default off. Not a public registration service and not production authentication.
 
 ## Scope and boundaries

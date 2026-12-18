@@ -1,5 +1,7 @@
 # Enterprise Analytics Copilot
 
+2026-12-19 · [US-10 双标签复核](docs/retention-recheck.md)。同账号多标签操作前核对登录会话，区别页面静置与新读。
+
 2026-12-19 · [US-10 数据过期与删除](docs/retention.md)。仅在新建的隔离合成 Workspace 显式启用。资料库按修订确认，先禁读，双文件清理完成后释放配额。普通入口默认关闭。
 
 2026-12-19 · [US-08 结果视图](docs/views.md)。在本机 Workspace 打开月报或指定历史追问，可切换简答、图表与页面报告。切换时复核原任务权限与来源，超过 32 个地区保留完整报告。

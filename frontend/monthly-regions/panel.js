@@ -110,7 +110,8 @@ export function mountUpload(panel, session, onExpired, options) {
       if (body) Object.assign(init, {method:"POST", body:JSON.stringify(body),
         headers:{"Content-Type":"application/json","X-CSRF-Token":session.csrf_token,
           ...(key ? {"Idempotency-Key":key} : {})}});
-      const response = await fetch(url, init);
+      const response = body && options.write ?
+        await options.write(url,init,current) : await fetch(url,init);
       if (!current()) throw Error("changed");
       if ([401,403].includes(response.status)) onExpired();
       if ([404,409].includes(response.status)) {

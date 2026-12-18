@@ -1,0 +1,2 @@
+{"fmt": "csv", "passed": [1, 2, 3, 4, 5, 6, 7, 8], "error": null, "seconds": 31.151}
+{"fmt": "xlsx", "passed": [1, 2, 3, 4, 5, 6, 7, 8], "error": null, "seconds": 32.131}

@@ -1,3 +1,4 @@
+import {sessionWrite} from "./session-write.js";
 import {createCopy, pair} from "/dataset-upload/copy.js";
 import {mountUpload} from "/dataset-upload/app.js";
 
@@ -85,7 +86,8 @@ export function mountMonthly({main, template, session, page, locale, language, e
       revision.original_filename+" · 修订 "+revision.revision_number) : "");
   }
   select(null);
-  const options = {copy,onSelection:select,onError:message=>show(error,message)};
+  const write = (path,init,valid) => sessionWrite(session,path,init,valid,expired);
+  const options = {copy,write,onSelection:select,onError:message=>show(error,message)};
   const dispose = mountUpload(panel,session,expired,options);
   let current;
   function navigate(route) {

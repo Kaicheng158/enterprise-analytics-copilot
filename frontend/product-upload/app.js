@@ -52,10 +52,12 @@ export function mountUpload(panel, session, onExpired, options={}) {
       throw new Error("Session changed");
     }
   }
-  const request = async (path, options = {}) => {
+  const request = async (path, init = {}) => {
     const ticket = generation;
     guard(ticket);
-    const response = await fetch(path, { credentials:"same-origin", cache:"no-store", ...options });
+    const response = init.method==="POST" && options.write ?
+      await options.write(path,init,()=>live(ticket)) :
+      await fetch(path,{credentials:"same-origin",cache:"no-store",...init});
     const payload = await response.json().catch(() => null);
     guard(ticket);
     if (response.status===401 || response.status===403) expired();
