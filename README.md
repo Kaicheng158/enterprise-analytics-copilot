@@ -1,5 +1,7 @@
 # Enterprise Analytics Copilot
 
+2026-12-19 · [US-08 结果视图](docs/views.md)。在本机 Workspace 打开月报或指定历史追问，可切换简答、图表与页面报告。切换时复核原任务权限与来源，超过 32 个地区保留完整报告。
+
 2026-12-18 · [US-09 历史分析](docs/history.md)。在资料库选定修订，进入分析与对话，按时间查找历史月报，在选中的月报下打开指定地区追问。沿用本机合成实例和当前项目权限。
 
 2026-12-17 · [首次 UAT 本机体验及复验](docs/uat-navigation.md)。运行 `analytics-agent-env/bin/python -B -m scripts.region_demo --serve-synthetic`，打开 [Workspace](http://127.0.0.1:8796/#login)。仅使用合成数据。默认英文，Settings → Language 切换语言。Data Library 选择版本，Analysis & Chat 核对月报并追问地区。

@@ -1,3 +1,4 @@
+import {mountViews} from "/dataset-upload/views.js";
 import {historyPicker, validTask} from "/dataset-upload/history.js";
 import {createCopy, pair, refusal} from "/dataset-upload/copy.js";
 // Shared by the standalone page and the authenticated, default-off Workspace.
@@ -99,6 +100,7 @@ export function mountUpload(panel, session, onExpired, options={}) {
   };
   const reset = () => {
     epoch++;
+    options.views?.reset();
     options.saved = null;
     choice = null;
     busy(false);
@@ -114,13 +116,22 @@ export function mountUpload(panel, session, onExpired, options={}) {
     $("brief-status").dataset.reason = reason;
     show($("brief-status"),text);
   };
+  if (embedded) options.views = mountViews({
+    report:$("report"),show,read:request,
+    denied() {
+      reset();
+      status("error",pair("Unable to verify access or evidence. Reopen an authorized result.",
+        "无法复核权限或证据，请重开已授权的结果。"));
+    }
+  });
   const value = (name,text) => {
     const span = document.createElement("span");
     span.dataset.field = name;
     show(span,text);
     return span;
   };
-  function render({report:r,task_id:task}) {
+  function render(view) {
+    const {report:r,task_id:task} = view;
     if (r.revision_id !== state.revisionId) throw new Error("Revision changed");
     const [a,b] = r.months;
     const label = (en,zh) => { const span=document.createElement("span"); show(span,pair(en,zh)); return span; };
@@ -153,6 +164,7 @@ export function mountUpload(panel, session, onExpired, options={}) {
       if (pin) options.pin(task,pin.child);
       else sessionStorage.removeItem(pinKey);
     }
+    options.views?.bind(base()+"/"+task,view);
     $("report").hidden = false;
     status("completed",r.confirmed ? pair("Verified the two months you confirmed.","已按确认范围核验末两个月") : pair("Verified the last two months of this version.","已核验此修订的末两个月"));
   }

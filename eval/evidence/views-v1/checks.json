@@ -1,0 +1,27 @@
+{
+  "gate": "74c2a1f",
+  "base": "4bc7820",
+  "chrome_enter_clicks": {
+    "key_only": 0,
+    "with_text": 1
+  },
+  "collapsed_table": {
+    "offsetWidth": 33,
+    "checkVisibility": false
+  },
+  "database": {
+    "passed": 29,
+    "total": 29,
+    "seconds": 79.953
+  },
+  "offline": {
+    "passed": 970,
+    "total": 970,
+    "seconds": 21.11
+  },
+  "frontend": {
+    "passed": 26,
+    "total": 26,
+    "skipped": 0
+  }
+}

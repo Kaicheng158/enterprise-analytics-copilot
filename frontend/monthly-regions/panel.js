@@ -134,6 +134,7 @@ export function mountUpload(panel, session, onExpired, options) {
     async function lookup(question, savedId=null) {
       if (submit.disabled) return;
       field.disabled = submit.disabled = true;
+      options.views?.regional(null);
       answer.replaceChildren();
       delete answer.dataset.task;
       show(status, question ? pair("Checking all regions…","正在核对全部地区…") : pair("Looking for a previous follow-up…","正在检查已有追问…"));
@@ -162,6 +163,7 @@ export function mountUpload(panel, session, onExpired, options) {
                 r.normalized !== source.normalized_sha256 || r.parent_id !== parent ||
                 !r.parent_receipts.every(hash => get("proof").textContent.includes(hash))) throw Error("changed");
             render(answer, view.task_id, r, show);
+            options.views?.regional(view);
             if (session) options.pin(parent,view.task_id);
             if (savedId && answer.offsetWidth) {
               answer.tabIndex = -1;

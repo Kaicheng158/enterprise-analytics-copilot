@@ -204,3 +204,26 @@ label{font-size:12px;color:#405572}input:focus,select:focus,textarea:focus{borde
 .monthly #dataset-panel .history button {max-width:100%; white-space:normal; overflow-wrap:anywhere; text-align:start; min-height:44px}
 .monthly #dataset-panel .history li button {width:100%; background:#f0f5fb; color:#224d84; font-variant-numeric:tabular-nums}
 .monthly .history p {font-size:.88rem; color:#495d76}
+
+/* One set of verified figures, with a shared evidence disclosure. */
+#result-views {margin:18px 0 14px}
+#result-views [role=group] {display:flex; gap:4px; padding:4px; background:#edf3fa; border-radius:13px; max-width:460px}
+#dataset-panel #result-views button {flex:1; min-width:0; min-height:44px; margin:0; padding:6px; line-height:1.25; color:#26476c; background:transparent}
+#dataset-panel #result-views button[aria-pressed=true] {color:#fff; background:#234f91; box-shadow:0 2px 5px #173e6d24}
+#dataset-panel #result-views button[aria-disabled=true] {cursor:progress}
+#view-status:empty {display:none}
+#view-status {color:#744412; padding:10px; background:#fff5e6; border-radius:8px}
+#report.checking-view {display:none}
+#report summary:focus-visible, #region-scroll:focus-visible {outline:3px solid #3568db; outline-offset:3px}
+#report .verified-bars {margin:16px 0; padding:16px; background:#f6f9fd; border-radius:14px; border:1px solid #dce6f2}
+#report .verified-bars figcaption {text-align:left; margin:0; color:#243c5c; font-weight:650}
+.verified-bars ul {list-style:none; margin:0; padding:0}
+.verified-bars li {display:grid; grid-template-columns:1fr auto; gap:6px; margin:16px 0 0; font-variant-numeric:tabular-nums}
+.verified-bars strong {text-align:right; max-width:42vw}
+.verified-bars small {grid-column:1/-1; color:#455c75; font-size:13px}
+.verified-bars .scale {position:relative; grid-column:1/-1; height:12px; background:#e2eaf4; border-radius:3px}
+.verified-bars .scale::after {content:""; position:absolute; left:var(--origin); top:-2px; bottom:-2px; border-left:1px solid #445a71}
+.verified-bars .scale span {position:absolute; height:100%; border-radius:3px}
+.verified-bars .gain {background:#2166a6}
+.verified-bars .loss {background:#bd531b}
+#dataset-panel #report table:not(#region-table) {white-space:normal; overflow-wrap:anywhere}

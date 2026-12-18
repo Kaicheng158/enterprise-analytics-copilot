@@ -50,3 +50,7 @@ analytics-agent-env/bin/python -B -m unittest tests.db.test_monthly_brief tests.
 ## 2026-12-18 · US-09 补记
 
 [历史分析](history.md) 增加当前修订月报与指定月报下追问的分页查找和精确重开。原轮次验收范围不变。
+
+## US-08 · 2026-12-19
+
+[三种视图](views.md)沿用已打开的月报和指定地区追问。重开默认显示页面报告，切换不会自动查找其他追问或创建任务。
