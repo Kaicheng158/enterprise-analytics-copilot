@@ -337,6 +337,37 @@ class PV204FIntegrationDatabaseTests(unittest.TestCase):
         with self.assertRaisesRegex(SynthesisFailure, "synthesis_receipt_integrity_invalid"):
             service.synthesize(self.synth_request(creation.execution.execution_id))
 
+        with self.assertRaisesRegex(SynthesisFailure, "synthesis_receipt_integrity_invalid"):
+            service.authorize_read(response)
+
+    def test_tool_receipt_corrupted_between_validation_and_publication(self):
+        h = self.harness
+        agent, planner, executor, _, store, queue = h.stack()
+        task_id = agent.submit(
+            h.finance_request(h.finance()), idempotency_key="us07-tamper-0001"
+        ).execution.execution_id
+        self.assertEqual(queue.run_once(worker_id="us07-tamper").outcome, "completed")
+        service = self.service(agent, planner, store)
+        request = self.synth_request(task_id, mode="short_answer")
+        original = service.synthesize(request)
+        calls = len(executor.calls)
+
+        def corrupt_tool():
+            with h.connections() as connection, connection.transaction():
+                cursor = connection.execute(
+                    "UPDATE agent_runtime.step_receipts SET output_json='{}'::jsonb "
+                    "WHERE execution_id=%s AND step_id=%s",
+                    (task_id, original.trace.receipts[0].step_id),
+                )
+                self.assertEqual(cursor.rowcount, 1)
+
+        service = self.service(agent, planner, store, before_publish=corrupt_tool)
+        with self.assertRaisesRegex(SynthesisFailure, "synthesis_receipt_integrity_invalid"):
+            service.synthesize(request)
+        with self.assertRaisesRegex(SynthesisFailure, "synthesis_receipt_integrity_invalid"):
+            service.authorize_read(original)
+        self.assertEqual(len(executor.calls), calls)
+
     def test_wrong_planner_intent_is_rejected_before_persistence(self):
         revision = self.harness.finance()
         agent, _, _, _, _, _ = self.harness.stack(provider=WrongIntentProvider())

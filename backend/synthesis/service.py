@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from datetime import date
 import re
 from typing import Callable
 
@@ -33,6 +32,7 @@ from .models import (
 from .validator import TrustedResultValidator
 
 
+SERIES_CAPACITY = 32  # ChartSeries.calculation_ids in verified-chart-v1
 SAFE_ID = re.compile(r"[^a-z0-9_]+")
 NUMERIC_KINDS = frozenset({"decimal", "integer"})
 
@@ -92,29 +92,103 @@ class TrustedResultSynthesisService:
         self._before_publish = before_publish
 
     def synthesize(self, request: TrustedSynthesisRequestV1) -> TrustedSynthesisResponseV1:
-        task = self._task(request.task_id)
+        context, trace, calculations = self._evidence(request.task_id)
+        draft = self._synthesizer.synthesize(request, calculations)
+        mode, charts, notice = self._delivery(request.output_mode, calculations)
+        summary = draft.summary
+        limitations = draft.limitations
+        if notice:
+            limitations += (notice,)
+            summary += (
+                " 图表无法完整展示，已保留全部计算引用。"
+                if request.language == "zh"
+                else " Chart omitted because it cannot show all results. Calculation references retained."
+            )
+        if len(summary) > 2000 or len(limitations) > 32:
+            raise SynthesisFailure("synthesis_answer_capacity_exceeded")
+        answer = TrustedAnswerV1(summary=summary, claims=draft.claims, limitations=limitations)
+        self._validator.validate_claims(answer, calculations)
+        response = TrustedSynthesisResponseV1(
+            requested_mode=request.output_mode,
+            mode=mode,
+            answer=answer,
+            calculations=calculations,
+            charts=charts,
+            report=self._report(answer, trace.sources, calculations) if mode == "full_report" else None,
+            trace=trace,
+        )
+        self._validator.validate(response)
+        if self._before_publish is not None:
+            self._before_publish()
+        self._recheck(response, context)
+        return response
+
+    def authorize_read(self, response: TrustedSynthesisResponseV1) -> None:
+        self._recheck(response)
+
+    def _recheck(self, response, original_context=None):
+        context, trace, calculations = self._evidence(response.trace.task_id)
+        if original_context is not None and context != original_context:
+            raise SynthesisFailure("synthesis_authorization_changed")
+        if response.trace != trace or response.calculations != calculations:
+            raise SynthesisFailure("synthesis_evidence_changed")
+        self._validator.validate(response)
+        mode, charts, notice = self._delivery(response.requested_mode, calculations)
+        notices = tuple(code for code in response.answer.limitations if code.startswith("chart_"))
+        if (
+            mode != response.mode
+            or charts != response.charts
+            or notices != ((notice,) if notice else ())
+        ):
+            raise SynthesisFailure("synthesis_delivery_changed")
+        report = (
+            self._report(response.answer, trace.sources, calculations)
+            if mode == "full_report"
+            else None
+        )
+        if report != response.report:
+            raise SynthesisFailure("synthesis_report_changed")
+
+    def _evidence(self, task_id):
+        task = self._task(task_id)
         result = task.result
-        before = self._binding_context(result.binding)
-        execution = self._store.get_execution(request.task_id)
+        context = self._binding_context(result.binding)
+        execution = self._store.get_execution(task_id)
         if execution.status != "completed":
             raise SynthesisFailure("synthesis_task_not_completed")
-        receipts = self._verified_receipts(request.task_id, result, execution)
+        plan = execution.plan
+        if (
+            task.task_id != task_id
+            or execution.execution_id != task_id
+            or task.state_version != execution.state_version
+            or result.plan_id != plan.plan_id
+        ):
+            raise SynthesisFailure("synthesis_task_changed")
+        if (
+            context.authorization_version != plan.authorization_version
+            or not context.project_id == result.project_id == plan.project_id
+        ):
+            raise SynthesisFailure("synthesis_authorization_changed")
+        if (
+            not context.binding == result.binding == plan.binding
+            or not context.normalized_sha256 == result.normalized_sha256 == plan.normalized_sha256
+        ):
+            raise SynthesisFailure("synthesis_dataset_changed")
+        receipts = self._verified_receipts(task_id, result, execution)
+        for tool in result.results:
+            for item in (tool, *tool.sources):
+                if (
+                    item.project_id != context.project_id
+                    or item.asset_id != context.binding.asset_id
+                    or item.asset_revision_id != context.binding.asset_revision_id
+                    or item.dataset_revision_id != context.binding.dataset_revision_id
+                ):
+                    raise SynthesisFailure("synthesis_source_invalid")
+            if any(s.normalized_sha256 != context.normalized_sha256 for s in tool.sources):
+                raise SynthesisFailure("synthesis_source_invalid")
         calculations = self._calculations(result.results)
-        draft = self._synthesizer.synthesize(request, calculations)
-        charts = self._charts(calculations)
-        mode = self._mode(request, calculations, charts)
-        if request.output_mode == "chart" and not charts:
-            raise SynthesisFailure("synthesis_chart_unavailable")
-        answer = TrustedAnswerV1(
-            summary=draft.summary,
-            claims=draft.claims,
-            limitations=draft.limitations,
-        )
-        trace_sources = _unique_sources(
-            source for calculation in calculations for source in calculation.sources
-        )
         trace = SynthesisTraceV1(
-            task_id=request.task_id,
+            task_id=task_id,
             project_id=result.project_id,
             dataset_revision_id=result.binding.dataset_revision_id,
             normalized_sha256=result.normalized_sha256,
@@ -122,41 +196,9 @@ class TrustedResultSynthesisService:
             plan_sha256=execution.plan_sha256,
             state_version=execution.state_version,
             receipts=receipts,
-            sources=trace_sources,
+            sources=_unique_sources(s for c in calculations for s in c.sources),
         )
-        report = (
-            self._report(answer, trace_sources, calculations)
-            if mode == "full_report"
-            else None
-        )
-        response = TrustedSynthesisResponseV1(
-            mode=mode,
-            answer=answer,
-            calculations=calculations,
-            charts=charts[: self.settings.max_charts] if mode != "short_answer" else (),
-            report=report,
-            trace=trace,
-        )
-        self._validator.validate(response)
-        if self._before_publish is not None:
-            self._before_publish()
-        after = self._binding_context(result.binding)
-        if after != before:
-            raise SynthesisFailure("synthesis_authorization_changed")
-        final_task = self._task(request.task_id)
-        if final_task.state_version != task.state_version or final_task.result != result:
-            raise SynthesisFailure("synthesis_task_changed")
-        self._validator.validate(response)
-        return response
-
-    def authorize_read(self, response: TrustedSynthesisResponseV1) -> None:
-        task = self._task(response.trace.task_id)
-        if task.state_version != response.trace.state_version:
-            raise SynthesisFailure("synthesis_task_changed")
-        context = self._binding_context(task.result.binding)
-        if context.normalized_sha256 != response.trace.normalized_sha256:
-            raise SynthesisFailure("synthesis_dataset_changed")
-        self._validator.validate(response)
+        return context, trace, calculations
 
     def _task(self, task_id):
         try:
@@ -192,14 +234,29 @@ class TrustedResultSynthesisService:
         expected_steps = tuple(step.step_id for step in execution.plan.steps)
         if tuple(item.step_id for item in receipts) != expected_steps:
             raise SynthesisFailure("synthesis_receipt_sequence_mismatch")
-        for receipt in receipts:
+        outputs = (*result.results, result)
+        if len(outputs) != len(receipts):
+            raise SynthesisFailure("synthesis_receipt_sequence_mismatch")
+        for step, receipt, output in zip(execution.plan.steps, receipts, outputs, strict=True):
+            if step.kind == "tool":
+                action, payload = step.tool_call.name, step.tool_call.arguments
+            else:
+                action = step.computation.operation
+                payload = step.computation.model_dump(mode="json")
+            if (
+                receipt.execution_id != task_id
+                or receipt.action_name != action
+                or receipt.input_sha256 != canonical_json_sha256(payload)
+            ):
+                raise SynthesisFailure("synthesis_receipt_input_mismatch")
             if canonical_json_sha256(receipt.output) != receipt.output_sha256:
                 raise SynthesisFailure("synthesis_receipt_hash_mismatch")
-        assembly_receipt = next(
-            item for item in receipts if item.step_id == execution.plan.steps[-1].step_id
-        )
-        if canonical_json_sha256(result.model_dump(mode="json")) != assembly_receipt.output_sha256:
-            raise SynthesisFailure("synthesis_final_result_mismatch")
+            if canonical_json_sha256(output.model_dump(mode="json")) != receipt.output_sha256:
+                raise SynthesisFailure(
+                    "synthesis_final_result_mismatch"
+                    if step.kind == "compute"
+                    else "synthesis_tool_result_mismatch"
+                )
         return tuple(
             ReceiptReferenceV1(
                 step_id=item.step_id,
@@ -216,14 +273,13 @@ class TrustedResultSynthesisService:
         for operation_index, result in enumerate(results, 1):
             sources = _unique_sources(_source(item) for item in result.sources)
             limitation_codes = tuple(
-                dict.fromkeys(
-                    item.code for item in result.findings if item.severity == "limitation"
-                )
+                dict.fromkeys(item.code for item in result.findings if item.severity == "limitation")
             )
             for row_index, row in enumerate(result.rows, 1):
                 dimensions = tuple(
                     CalculationDimensionV2(
                         key=item.key,
+                        is_date=item.result.kind == "date",
                         value=item.result.value if item.result.value is not None else "[null]",
                     )
                     for item in row.dimensions
@@ -236,7 +292,8 @@ class TrustedResultSynthesisService:
                         if measure.result.value is None
                         else CalculationValue(
                             value=measure.result.value,
-                            unit=measure.result.unit or ("count" if measure.result.kind == "integer" else "number"),
+                            unit=measure.result.unit
+                            or ("count" if measure.result.kind == "integer" else "number"),
                         )
                     )
                     calculations.append(
@@ -245,7 +302,7 @@ class TrustedResultSynthesisService:
                                 operation_index, row_index, measure.key
                             ),
                             operation=result.operation,
-                            label=measure.key.replace("_", " "),
+                            label=re.sub(r"_(?![0-9])", " ", measure.key),
                             value=value,
                             dimensions=dimensions,
                             parameters_sha256=result.parameters_sha256,
@@ -261,113 +318,109 @@ class TrustedResultSynthesisService:
     def _dimension_label(calculation):
         return " | ".join(f"{item.key}={item.value}" for item in calculation.dimensions)
 
+    def _delivery(self, requested, calculations):
+        if requested == "short_answer":
+            return "short_answer", (), None
+        charts, notice = self._charts(calculations)
+        if requested == "chart" and not charts and not notice:
+            raise SynthesisFailure("synthesis_chart_unavailable")
+        if requested == "full_report" or (requested == "auto" and len(calculations) >= 6):
+            return "full_report", charts, notice
+        return ("answer_with_chart" if charts else "short_answer"), charts, notice
+
     def _charts(self, calculations):
         groups = defaultdict(list)
-        for calculation in calculations:
-            if calculation.value is not None:
-                groups[(calculation.parameters_sha256, calculation.label, calculation.value.unit)].append(calculation)
+        tables = defaultdict(list)
+        for c in calculations:
+            if c.value is not None:
+                groups[(c.parameters_sha256, c.label, c.value.unit)].append(c)
+        plans = []
+        for (_, label, unit), items in groups.items():
+            if len(items) > SERIES_CAPACITY:
+                return (), "chart_capacity_exceeded"
+            categories = [self._dimension_label(c) for c in items]
+            if len(items) < 2 or not all(categories) or len(set(categories)) != len(items):
+                tables[unit].extend(items)
+                continue
+            line = all(len(c.dimensions) == 1 and c.period for c in items)
+            if line:
+                items.sort(key=lambda c: c.period)
+            plans.append(("line" if line else "bar", label, items))
+        for unit, items in tables.items():
+            if len(items) > SERIES_CAPACITY:
+                return (), "chart_capacity_exceeded"
+            if len(items) == 1 and not plans and len(tables) == 1:
+                return (), None
+            plans.append(("table", unit, items))
+        if len(plans) > self.settings.max_charts:
+            return (), "chart_count_exceeded"
         charts = []
-        for (_, label, _), items in groups.items():
-            if len(items) < 2:
-                continue
-            if any(not item.dimensions for item in items):
-                continue
-            categories = tuple(self._dimension_label(item) for item in items)
-            if len(categories) != len(set(categories)):
-                continue
-            first_dimension_values = [item.dimensions[0].value for item in items]
-            is_dates = len(items[0].dimensions) == 1
-            if is_dates:
-                try:
-                    for value in first_dimension_values:
-                        date.fromisoformat(value)
-                except ValueError:
-                    is_dates = False
-            sources = _unique_sources(source for item in items for source in item.sources)
+        for kind, label, items in plans:
+            sources = _unique_sources(source for c in items for source in c.sources)
+            if len(sources) > 32 or len(label) > 120:
+                return (), "chart_capacity_exceeded"
             charts.append(
                 ChartSpecV1(
-                    chart_type="line" if is_dates else "bar",
-                    title=label.title(),
-                    category_labels=categories,
+                    chart_type=kind,
+                    title="Verified calculations" if kind == "table" else label.title(),
+                    category_labels=tuple(
+                        (
+                            f"{c.label} ({c.calculation_id})"
+                            if kind == "table"
+                            else self._dimension_label(c)
+                        )
+                        for c in items
+                    ),
                     series=(
                         ChartSeries(
                             label=label,
-                            values=tuple(item.value.value for item in items),
-                            calculation_ids=tuple(item.calculation_id for item in items),
+                            values=tuple(c.value.value for c in items),
+                            calculation_ids=tuple(c.calculation_id for c in items),
                         ),
                     ),
                     sources=sources,
                 )
             )
-        if charts:
-            return tuple(charts)
-        same_unit = defaultdict(list)
-        for item in calculations:
-            if item.value is not None:
-                same_unit[item.value.unit].append(item)
-        candidates = max(same_unit.values(), key=len, default=[])
-        if len(candidates) < 2:
-            return ()
-        candidates = candidates[:20]
-        return (
-            ChartSpecV1(
-                chart_type="table",
-                title="Verified calculations",
-                category_labels=tuple(item.label for item in candidates),
-                series=(
-                    ChartSeries(
-                        label=candidates[0].value.unit,
-                        values=tuple(item.value.value for item in candidates),
-                        calculation_ids=tuple(item.calculation_id for item in candidates),
-                    ),
-                ),
-                sources=_unique_sources(source for item in candidates for source in item.sources),
-            ),
-        )
+        return tuple(charts), None
 
-    @staticmethod
-    def _mode(request, calculations, charts):
-        if request.output_mode == "short_answer":
-            return "short_answer"
-        if request.output_mode == "chart":
-            return "answer_with_chart"
-        if request.output_mode == "full_report":
-            return "full_report"
-        if len(calculations) >= 6:
-            return "full_report"
-        return "answer_with_chart" if charts else "short_answer"
-
-    @staticmethod
-    def _report(answer, sources, calculations):
-        calculations_by_id = {item.calculation_id: item for item in calculations}
-        source_indexes = {
-            canonical_json_sha256(item.model_dump(mode="json")): index
-            for index, item in enumerate(sources)
-        }
+    def _report(self, answer, sources, calculations):
+        by_id = {c.calculation_id: c for c in calculations}
+        indexes = {source: i for i, source in enumerate(sources)}
         sections = []
-        for index, claim in enumerate(answer.claims, 1):
-            referenced_sources = []
-            for reference in claim.value_references:
-                for source in calculations_by_id[reference.calculation_id].sources:
-                    source_index = source_indexes[
-                        canonical_json_sha256(source.model_dump(mode="json"))
-                    ]
-                    if source_index not in referenced_sources:
-                        referenced_sources.append(source_index)
+        lines = []
+        used = set()
+
+        def flush():
             sections.append(
                 ReportSection(
-                    heading=f"Finding {index}",
-                    body=claim.text,
-                    source_indexes=tuple(referenced_sources),
+                    heading=f"Finding {len(sections)+1}" if used else "Notes",
+                    body="\n".join(lines),
+                    source_indexes=tuple(sorted(used)),
                 )
             )
+            lines.clear()
+            used.clear()
+
+        for claim in answer.claims:
+            refs = {
+                indexes[s] for ref in claim.value_references for s in by_id[ref.calculation_id].sources
+            }
+            if len(refs) > 32:
+                raise SynthesisFailure("synthesis_report_capacity_exceeded")
+            if len("\n".join([*lines, claim.text])) > 4000 or len(used | refs) > 32:
+                flush()
+            lines.append(claim.text)
+            used.update(refs)
         if answer.limitations:
-            sections.append(
-                ReportSection(
-                    heading="Limitations",
-                    body="; ".join(answer.limitations),
-                )
-            )
+            notes = "; ".join(answer.limitations)
+            if len(notes) > 4000:
+                raise SynthesisFailure("synthesis_report_capacity_exceeded")
+            if len("\n".join([*lines, notes])) > 4000:
+                flush()
+            lines.append(notes)
+        flush()
+        if len(sections) > self.settings.max_report_sections:
+            raise SynthesisFailure("synthesis_report_capacity_exceeded")
         return AnalysisReportV1(
             title="Trusted dataset analysis report",
             summary=answer.summary,

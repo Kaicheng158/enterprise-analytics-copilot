@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+from itertools import batched, chain
+import re
+
 from .models import (
     ClaimValueReference,
     SynthesisDraftV1,
+    SynthesisFailure,
     TrustedClaimV1,
-    TrustedSynthesisRequestV1,
 )
 
 
@@ -15,6 +18,9 @@ class FakeResultSynthesizer:
 
     def synthesize(self, request, calculations):
         available = [item for item in calculations if item.value is not None]
+        limitations = tuple(
+            dict.fromkeys(code for calculation in calculations for code in calculation.limitation_codes)
+        )
         if not available:
             return SynthesisDraftV1(
                 summary=(
@@ -33,36 +39,58 @@ class FakeResultSynthesizer:
                         ),
                     ),
                 ),
-                limitations=("verified_numeric_result_unavailable",),
+                limitations=limitations + ("verified_numeric_result_unavailable",),
             )
 
+        # Prioritize explicitly named ISO periods, then the newest observed dates.
+        # Stable ties preserve the tool order, including rankings without dates.
+        periods = set(re.findall(r"(?<!\d)\d{4}-\d{2}(?:-\d{2})?(?!\d)", request.question))
+
+        def priority(item):
+            day = item.period or ""
+            return (day in periods or day[:7] in periods, day)
+
+        available.sort(key=priority, reverse=True)
         claims = []
-        for index, calculation in enumerate(available[:16], 1):
-            if request.language == "zh":
-                text = f"{calculation.label} 为 {calculation.value.value} {calculation.value.unit}。"
+        zh = request.language == "zh"
+        # Six individual findings plus 31 batches cover even the 500-cell policy limit.
+        focus = batched(available[:6], 1)
+        details = batched(available[6:], 16)
+        for items in chain(focus, details):
+            refs = tuple(
+                ClaimValueReference(
+                    calculation_id=c.calculation_id, value=c.value.value, unit=c.value.unit
+                )
+                for c in items
+            )
+            if len(items) == 1:
+                c = items[0]
+                prefix = f"[{c.period}] " if c.period else ""
+                # Categories stay in the typed evidence, never interpolated as prose.
+                tag = f" ({c.calculation_id})" if len(c.dimensions) > 1 else ""
+                text = prefix + c.label + tag + (" 为 " if zh else " is ")
+                text += f"{c.value.value} {c.value.unit}" + ("。" if zh else ".")
             else:
-                text = f"{calculation.label} is {calculation.value.value} {calculation.value.unit}."
+                text = "其他数值（按引用顺序）" if zh else "Additional values in reference order"
+                text += " · " + ", ".join(f"{r.value} {r.unit}" for r in refs)
+                if len(text) > 1000:
+                    text = (
+                        "其余精确值和单位见本组计算引用。"
+                        if zh
+                        else "See the linked calculations for exact values and units."
+                    )
+            if len(text) > 1000:
+                raise SynthesisFailure("synthesis_claim_capacity_exceeded")
             claims.append(
                 TrustedClaimV1(
-                    claim_id=f"fact_{index}",
+                    claim_id=f"fact_{len(claims)+1}",
                     kind="fact",
                     text=text,
-                    value_references=(
-                        ClaimValueReference(
-                            calculation_id=calculation.calculation_id,
-                            value=calculation.value.value,
-                            unit=calculation.value.unit,
-                        ),
-                    ),
+                    value_references=refs,
                 )
             )
-        limitations = tuple(
-            dict.fromkeys(
-                code
-                for calculation in calculations
-                for code in calculation.limitation_codes
-            )
-        )
+        if len(available) < len(calculations):
+            limitations += ("null_values_excluded",)
         summary = (
             "Verified calculation results from the authorized dataset revision."
             if request.language == "en"

@@ -2,6 +2,8 @@
 
 Status: local implementation and synthetic acceptance; default off; no public endpoint; no paid provider call.
 
+2026-12-18 · [US-07](us07.md) supersedes the original delivery policy. The historical v1 gate below remains unchanged. Internal responses now carry `delivery_version=evidence-delivery-v2`, `requested_mode` and typed date markers. The frozen chart and report schemas remain unchanged. Rebuild old in-memory artifacts from the authorized task if revalidation fails.
+
 ## Purpose and boundaries
 
 PV2-04e converts an already completed `dataset-agent-result-v1` into a concise answer, a deterministic chart, or a structured report. It is a presentation and validation layer over the existing Dataset Agent, Durable Runtime, Tool Executor, Checkpoint/Receipt store and immutable Dataset Revision. It is not a second Agent Runtime and it does not recalculate business metrics.
@@ -16,8 +18,8 @@ The feature is guarded by `TrustedSynthesisSettings(enabled=False)`. No Compose 
 4. Require every Step Receipt to be `succeeded`; recompute every canonical output SHA-256 and match the final assembly Receipt to the Agent result.
 5. Convert numeric Tool Result cells into additive `trusted-calculation-v2` records. Values, units, dimensions, parameter hashes and source spans are copied rather than recomputed.
 6. Ask the provider-independent `ResultSynthesizer` for bounded prose. The current `FakeResultSynthesizer` uses only calculation references and makes no model call.
-7. Build deterministic `verified-chart-v1` artifacts when the result shape supports them: one date dimension becomes a line chart, categorical groups become bars, and a bounded same-unit fallback becomes a table. A meaningless chart is not forced.
-8. Apply adaptive delivery: explicit user mode wins; otherwise small scalar work returns a short answer, chartable work adds a chart, and six or more calculations produce a full report.
+7. Skip chart planning for explicit short answers. Otherwise build deterministic `verified-chart-v1` artifacts when the result shape supports them: one date dimension becomes a line chart, categorical groups become bars, and a bounded same-unit fallback becomes a table. A meaningless chart is not forced.
+8. For automatic delivery, six or more calculations produce a full report. Smaller requests get a chart where possible. A capacity or quota failure omits the entire chart set with a notice. Explicit chart requests then deliver a short answer. Full reports retain their sections and evidence.
 9. Validate answer, Chart Spec, Report, source references, numbers, units, unsupported causality and sensitive output.
 10. Recheck authorization, lifecycle, task state and validation immediately before publication. Reading an already built response requires the same checks again.
 

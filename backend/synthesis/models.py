@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Literal, Protocol
 from uuid import UUID
 
@@ -43,6 +44,7 @@ class TrustedSynthesisRequestV1(ProductContract):
 class CalculationDimensionV2(ProductContract):
     key: str = Field(min_length=1, max_length=128)
     value: str = Field(min_length=1, max_length=256)
+    is_date: bool = False
 
 
 class TrustedCalculationV2(ProductContract):
@@ -55,6 +57,17 @@ class TrustedCalculationV2(ProductContract):
     parameters_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     sources: tuple[AnalysisSourceReference, ...] = Field(min_length=1, max_length=32)
     limitation_codes: tuple[str, ...] = Field(default=(), max_length=16)
+
+    @property
+    def period(self) -> str | None:
+        dates = [d.value for d in self.dimensions if d.is_date]
+        if len(dates) != 1:
+            return None
+        try:
+            day = date.fromisoformat(dates[0])
+        except ValueError:
+            return None
+        return dates[0] if day.isoformat() == dates[0] else None
 
 
 class ClaimValueReference(ProductContract):
@@ -114,6 +127,8 @@ class SynthesisDraftV1(ProductContract):
 
 class TrustedSynthesisResponseV1(ProductContract):
     response_version: Literal["trusted-synthesis-response-v1"] = "trusted-synthesis-response-v1"
+    delivery_version: Literal["evidence-delivery-v2"] = "evidence-delivery-v2"
+    requested_mode: Literal["auto", "short_answer", "chart", "full_report"] = "auto"
     mode: Literal["short_answer", "answer_with_chart", "full_report"]
     answer: TrustedAnswerV1
     calculations: tuple[TrustedCalculationV2, ...] = Field(min_length=1, max_length=500)
