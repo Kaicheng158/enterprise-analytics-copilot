@@ -30,3 +30,37 @@
 - [API 首轮](../eval/evidence/header-contract/headers.a.jsonl) 8/8，[浏览器首轮](../eval/evidence/header-contract/header-ui.a.jsonl) 6/6。每种格式用两种语言各直接提交 5 项冲突和 1 项旧合同省略角色，均 422，零新增。Chrome 在英文桌面 CSV、简中窄屏 XLSX 手选 5 项冲突并触发提交事件，均无正式上传。每种语言合法未知列明确选择后可对账，实付减应结 −0.01。
 - 首轮后探测发现 PLN 前置、USD/PLN 和 CZK 后缀漏拒，中文“应结算金额”被识别为冲突。扩展静态排除表至本机 Node ICU 78.3 的 Intl.supportedValuesOf("currency") 除三种支持码外的代码，补复合词边界，旧预览同样复核。旧预览使用服务层单测，未再次进行跨版本切换。该词表有限，普通词与缩写重名可能保守拒绝，未标注、非标准缩写或错误源文件的真实含义仍需人工核对。
 - `python -B -m unittest tests.test_header_contract tests.test_studio_mapping` 10/10，`node --test frontend/studio/tests/header_contract.mjs frontend/studio/tests/mapping.mjs` 33/33。共享原 30 条向量两端均通过。补强后执行 `python -B -m scripts.verify_foundation <模式> <新日志>`，[headers](../eval/evidence/header-contract/headers.b.jsonl) 8/8，[header-ui](../eval/evidence/header-contract/header-ui.b.jsonl) 6/6。原 F1 与其他回归另列。
+
+## F2 关联回归与独立复验交接
+
+开发分支 d452a2f 的工程回归，全部在本轮新建的本机合成环境完成。原 F1 和独立反例的历史结果保留。以下数字逐项从脱敏日志复核，不把首轮与补强后的成功相加。
+
+| 验证 | 通过 | 证据与边界 |
+| --- | --- | --- |
+| 原 F1 七组 | 68/68 | [mapping](../eval/evidence/header-contract/mapping.a.jsonl) 6、[browser](../eval/evidence/header-contract/browser.a.jsonl) 16、[pairs](../eval/evidence/header-contract/pairs.a.jsonl) 10、[pair-ui](../eval/evidence/header-contract/pair-ui.a.jsonl) 4、[revoked](../eval/evidence/header-contract/revoked.a.jsonl) 4、[period](../eval/evidence/header-contract/period.a.jsonl) 10、[review](../eval/evidence/header-contract/review.a.jsonl) 18 |
+| 全量前端、离线 | 80/80、997/997 | Node 无跳过，虚拟环境 unittest 20.939 秒 |
+| 关联隔离 PostgreSQL | 85/85 | Compose 锁定 pgvector 镜像，随机回环端口，123.227 秒 |
+| 上传故障、持久化重启 | 10/10、16/16 | [双格式分类](../eval/evidence/header-contract/upload.a.jsonl)、[P1](../eval/evidence/header-contract/p1.a.jsonl) |
+| U1 | 4/4、1/1、48/48 | 连接专项 12.621 秒，[超时清屏](../eval/evidence/header-contract/control.jsonl) 4021 毫秒，[首轮](../eval/evidence/header-contract/first.jsonl) 和 [次轮](../eval/evidence/header-contract/second.jsonl) 各 24/24。16 次上传双端 201，32 次解析成功，零重复写入、任务、聚合和回执。唤醒 514–1184 毫秒 |
+
+复验用本地虚拟环境和已安装 Chrome，按 [F1 隔离要求](foundation-sprint.md) 使用全新临时目录与独立 PG，禁止连接现有用户配置。每个模式输出新文件，保留失败，禁止自动重试。跨版本验证见上节，仅修复后新建夹具不含错误旧历史。
+
+```sh
+py=analytics-agent-env/bin/python
+d=$(mktemp -d)
+for gate in headers header-ui mapping browser pairs pair-ui revoked period review; do
+  "$py" -B -m scripts.verify_foundation "$gate" "$d/$gate.jsonl" || break
+done
+node --test frontend/workspace/tests/*.test.js frontend/studio/tests/*.mjs
+"$py" -B -m unittest discover -s tests
+# Run the database suite only with a fresh, isolated PostgreSQL environment.
+"$py" -B -m unittest tests.db.test_{local_auth,project_authorization,retention,round_two_uat,product_dataset_upload,monthly_brief,private_dataset_persistence,private_dataset_lifecycle,dataset_analysis_tools,dataset_agent_integration}
+"$py" -B -m scripts.verify_upload_faults "$d/upload.jsonl"
+"$py" -B -m scripts.studio_uat verify "$d/p1.jsonl"
+"$py" -B -m unittest -v scripts.verify_report_reads
+"$py" -B -m scripts.verify_reliability "$d/control.jsonl" --deadline-control
+"$py" -B -m scripts.verify_reliability "$d/first.jsonl"
+"$py" -B -m scripts.verify_reliability "$d/second.jsonl"
+```
+
+US-06、12 工程通过，独立 HOLD 待主会话复验，不代签。US-11 补充契约已执行。US-13 仍限 F1 受限确定性场景，未触碰独立留出，未验证真人或模型增益。原端口 8816、8826 监听进程和原五个容器未变，未切换旧实例，本轮临时端口已释放。保留 19/24、42/48、历史 422 未定因、真实休眠未测、既有 FAIL/HOLD、PV2-05c 与预留 USD 0.245。UX-01、PM-01 继续暂缓，MVP HOLD，未合 main。

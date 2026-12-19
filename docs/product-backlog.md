@@ -11,8 +11,8 @@ US-06、11、12、13 及必要的 EN-01、EV-01 工程部分。解除仅因等�
 | ID | 任务 | 优先级 / 点 | 负责人及状态 | 依赖或基线 | 验收条件 | 记录 |
 | --- | --- | --- | --- | --- | --- | --- |
 | US-11 | 订单与结算口径 | P0 / 3 | [F2 补充契约](header-contract.md) 已实施，真人未签收 | 场景已选 | 键、期间、精度、重复与人工对照 | [F1](foundation-sprint.md) |
-| US-06 | 确认列映射、样例、类型与单位 | P0 / 5 | [F2 映射修正](header-contract.md) · 关联回归中 | US-01 ST-D | CSV/XLSX 免 JSON，币种不暗猜 | [F1](foundation-sprint.md) |
-| US-12 | 两项授权资产逐行核对 | P0 / 8 | [F2 历史复核](header-contract.md) · 关联回归中 | US-11 US-06 | 双侧预检、对账、回溯与失效 | [F1](foundation-sprint.md) |
+| US-06 | 确认列映射、样例、类型与单位 | P0 / 5 | [F2](header-contract.md) 工程通过，独立 HOLD 待复验 | US-01 ST-D | CSV/XLSX 免 JSON，币种不暗猜 | [F1](foundation-sprint.md) |
+| US-12 | 两项授权资产逐行核对 | P0 / 8 | [F2](header-contract.md) 工程通过，独立 HOLD 待复验 | US-11 US-06 | 双侧预检、对账、回溯与失效 | [F1](foundation-sprint.md) |
 | EV-01 | 工程评估与独立留出隔离 | P0 / 5 | E1 独立通过，独立留出未启用 | QA-02 | E1 双臂，开放多解留评 | [F1](foundation-sprint.md) |
 | EN-01 | 证据驱动调查接口 | P0 / 5 | Codex · D 版受限取证已接入 | EV-01 工程判据 | 限权取证与安全停止 | [F1](foundation-sprint.md) |
 | US-13 | 全期异常和反例 | P0 / 8 | 独立工程通过，受限确定性场景 | EN-01 EV-01 工程部分 | 缺月、季节性、无异常、证据不足 | [F1](foundation-sprint.md) |
