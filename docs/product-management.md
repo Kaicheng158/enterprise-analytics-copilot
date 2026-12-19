@@ -128,3 +128,7 @@ R1 独立 19/24，Workspace CSV 唤醒失败。上传 10/10、前端 44/44。先
 ### 2026-12-19 · EN-02 · W1 独立 42/48 HOLD，U1 已冻结
 
 首轮 Studio CSV 第二份上传中断，原码未知。[有限诊断](upload-review.md) 区分夹具重入、产品响应和未到。 PM-01 与 MVP 仍 HOLD。
+
+### 2026-12-19 · EN-02 · U1 诊断完成，W1 仍 HOLD
+
+[U1](upload-review.md) 单轮 24/24，未复现原错。两对 CPU 和实际解析入口均证实夹具额外开销。 PM-01 与 MVP 仍 HOLD。

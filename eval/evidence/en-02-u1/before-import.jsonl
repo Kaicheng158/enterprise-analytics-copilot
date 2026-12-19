@@ -1,0 +1,4 @@
+{"entry": "verify_reliability", "modules": 663, "cpu_ms": 1414, "ms": 1271, "peak_kib": 128436}
+{"entry": "studio_uat", "modules": 258, "cpu_ms": 301, "ms": 265, "peak_kib": 27888}
+{"entry": "verify_reliability", "modules": 663, "cpu_ms": 1394, "ms": 1146, "peak_kib": 128984}
+{"entry": "studio_uat", "modules": 258, "cpu_ms": 258, "ms": 231, "peak_kib": 28104}

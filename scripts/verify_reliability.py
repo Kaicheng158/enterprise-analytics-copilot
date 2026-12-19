@@ -16,13 +16,17 @@ from scripts.verify_views import snapshot
 
 
 def probe(profile, row, baseline):
+    from scripts.upload_observer import upload
+
     owner = Session(Fixtures)
     pid = project(owner, "Reliability")
     base = "/product-api/v2/projects/"+pid
     fmt = row["fmt"]
-    url = owner.upload(pid, data["sample"](0), fmt)
+    with upload(row, 1):
+        url = owner.upload(pid, data["sample"](0), fmt)
     revision = url.split("/")[-2]
-    sibling = owner.upload(pid, data["sample"](1), fmt).removesuffix("/briefs")
+    with upload(row, 2):
+        sibling = owner.upload(pid, data["sample"](1), fmt).removesuffix("/briefs")
     case = dict(control=row["control"], pid=pid, revision=revision, baseline=baseline, page=row["page"])
     if row["page"] == "studio":
         uid = str(uuid4())

@@ -30,7 +30,8 @@ def observed(profile, row):
 
     @app.middleware("http")
     async def observe(request, call_next):
-        if row["passed"] != [1]:
+        setup = request.method == "POST" and request.url.path.endswith("/datasets") and row.get("uploads")
+        if not setup and row["passed"] != [1]:
             return await call_next(request)
         path = request.url.path
         phase = ("identity" if path == "/auth-api/my-workspace" else
@@ -40,7 +41,11 @@ def observed(profile, row):
                  "analysis" if "/studio/" in path else "other")
         start = time.monotonic()
         event = dict(phase=phase, opens=0, connect_ms=0, status=0)
-        row.setdefault("server", []).append(event)
+        if setup:
+            setup[-1]["server"] = event
+            event["phase"] = "upload"
+        else:
+            row.setdefault("server", []).append(event)
         token = current.set(event)
         try:
             response = await call_next(request)

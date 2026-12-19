@@ -11,3 +11,26 @@
 3. 修正前仅一次带观测的原 R1，全四组 24 项，记录八次准备上传，先前中断导致未到的照计。对照 [D1](studio-d-gate.md) 已知的 spawn 重入风险，用新解释器交替导入 verify_reliability 和 studio_uat 各两次，随后导入同一解析服务，记模块数、CPU、耗时和峰值。独立入口探针不代替实际子进程测量。若两对 CPU 均至少两倍且额外至少 200 ms，并由实际子进程入口开销同向印证，视为可修的夹具开销。两倍用于排除轻微波动，200 ms 约为 CPU 限制的 1/15，均非新增产品 SLO。仅在直接证据指向产品时改产品。未复现仍保留未知，禁止用对照代填首错。
 4. 有实质修正才重测入口同样两对、专项 4/4、跨预算 1/1、连续两轮完整 R1 各 24/24 合计 48/48。原 240 秒、2500/4000/7000/10000 ms 各自起点、清屏、重开、无重复副作用、授权、解析与资源限制不变。每组新实例，禁止重试、挑格重测、刷绿。随后按 W1 各一次上传 10、L1 库与 Chrome 各 16、L2 12、H1 16、导航 32、P1 16、相关隔离库 32、离线和前端全量。任何失败或未到保留分母，未达标保持 HOLD。
 5. 仅新建回环合成夹具。8816、8826 不参与。独立复验与真人签收分列，PM-01 和 MVP HOLD。历史 FAIL/HOLD、PV2-05c 和 USD 0.245 不变。
+
+## 观测范围和命令
+
+使用项目虚拟环境 Python，-B，独立空目录。每行一组，文件以排他方式新建。所有检查串行，绝不指定旧实例。仅 [R1 夹具](../scripts/verify_reliability.py) 的两次上传在 [观测范围](../scripts/upload_observer.py) 内临时包装客户端、两个解析调用点及 spawn 进程，使用原目标、原参数和原守卫。局部替换是进程级的，只适合隔离的串行测试进程。服务端用 [测试中间件](../scripts/wake_observer.py) 分开记录准备上传和唤醒。此处只测 HTTP 夹具，未为用户页面增加日志。
+
+- 客户端 status 为实际响应码，未收到为 null。prepare、send、response、contract 分别代表构造、发送、等响应、收到成功头尚未验证返回对象。非成功只从至多 4096 字节中白名单提取 detail.code，拒绝后不重发。server.status 为服务端响应头状态，0 表示未返回，缺条目表示中间件未观察到。耗时可嵌套，不能相加。
+- validation / persistence 两次解析各自记录进入目标前的进程累计 CPU、进入与返回时进程峰值 KiB、父端耗时、退出码和父端回收动作。提前退出可能没有子进程采样，峰值只到最后一个采样点。收到有效结果后父端也可能回收尚未退出的进程，不能仅凭负退出码认定崩溃。按阶段与结果联合判断。共享计数有少量观测开销，未延长预算。
+
+```sh
+py=analytics-agent-env/bin/python
+d=$(mktemp -d)
+"$py" -B -m unittest tests.test_upload_observer
+"$py" -B -m scripts.verify_upload_observation "$d/negative.jsonl"
+for entry in verify_reliability studio_uat verify_reliability studio_uat
+do
+  "$py" -B -c 'import sys,time,resource,importlib; t=time.monotonic(); importlib.import_module("scripts."+sys.argv[1]); import backend.datasets.service; print(sys.argv[1],len(sys.modules),round(1000*time.process_time()),round(1000*(time.monotonic()-t)),resource.getrusage(resource.RUSAGE_SELF).ru_maxrss//1024)' "$entry"
+done
+"$py" -B -m scripts.verify_reliability "$d/before-r1.jsonl"
+```
+
+修正前观测版单测 2/2，覆盖未知值、异常文本隔离与未收到响应时只发送一次。[轻入口](../eval/evidence/en-02-u1/negative.jsonl) 正常 1/1，CSV V1、V2 均 201。另四个新库的 V2 拒绝 4/4。403 未进解析，422 校验拒绝文件（内部细类记录 other），注入的校验 503 记录 receive/eof，持久化 503 在校验通过后记录 parse_timeout。四例均保留唯一可读 V1、原用量与零分析。
+
+[修正前入口](../eval/evidence/en-02-u1/before-import.jsonl) 663 对 258 模块，CPU 1414 对 301、1394 对 258 ms。[单轮](../eval/evidence/en-02-u1/before-r1.jsonl) 24/24，八次上传均 201，第二份 Studio CSV 3017 ms。16 次解析进程进入目标前累计 CPU 1328–1631 ms，峰值 128944–130220 KiB。轻入口正常组四次为 292–346 ms。16 次均已收到成功结果，退出码 −15 伴随父端 terminate。两对入口和实际进程均满足预定修正条件。只减去验证进程重入时无用的 Web 与数据库依赖，保留每个请求的两次独立解析。未复现独立首错，不能追认其状态、资源触限或产品原因。
