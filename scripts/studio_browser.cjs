@@ -53,11 +53,26 @@ module.exports=async ({send,dom,wait,delay,origin,pwd,studio,listen})=>{
     await shot("library");
     if(studio.headers){
       const set=async (id,v)=>dom(`(()=>{const el=document.getElementById("${id}");el.value="${v}";el.dispatchEvent(new Event("change",{bubbles:true}));})()`);
-      for(const [i,file] of files.entries()){
+      for(const [index,file] of files.entries()){
+        const i=index-studio.measures;
         await dom('document.querySelector("#file").value=""');
         const tree=await send("DOM.getDocument");
         const {nodeId}=await send("DOM.querySelector",{nodeId:tree.root.nodeId,selector:"#file"});
         await send("DOM.setFileInputFiles",{nodeId,files:[file]});
+        if(i<0){
+          await ready("#map1");
+          await check('!document.querySelector("#map1").value',"no amount default");
+          await set("map1","revenue");
+          await set("currency","USD");
+          await check('document.querySelector("#confirm").disabled',"incompatible");
+          const label=await dom('document.querySelector("#mapHelp").innerText');
+          if(!label.includes(narrow?"不能用作":"cannot be used"))throw Error("measure hint");
+          await dom('document.querySelector("#upload").dispatchEvent(new Event("submit",{cancelable:true}))');
+          await check('document.querySelector("dialog").open',"retained");
+          await act("close");
+          if(writes!==0)throw Error("incompatible upload");
+          continue;
+        }
         await ready("#map2");
         const selected=["due","due","paid","paid","paid","due","paid"][i];
         if(i>=5)await check('!document.querySelector("#map2").value&&!document.querySelector("#currency").value',"ambiguity");

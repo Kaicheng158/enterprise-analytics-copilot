@@ -37,3 +37,11 @@
 ## V0 合成红测
 
 [合成向量](../tests/measure_cases.json) 19 项禁止绑定及 7 项合法对照。虚拟环境 python -B -m unittest tests.test_measure_contract 与 node --test frontend/studio/tests/measures.mjs 均为 8/26。旧通用列不授予新角色的独立控制通过。新建空库中，费用和数量各被当作销售额，实际产生两份报告；另有明确收入和未识别金额两份合法报告。[旧版记录](../eval/evidence/offline-validation/before.jsonl)。仅使用新合成数据，未导入任何私有输入。
+
+## V0 金额角色修正
+
+服务端 [列头证据](../backend/product_facade/column_roles.py) 将明确的异类度量与币种分开。共享规则识别已知成本、利润、数量、单价、均值、变化、比率和评分等语义。销售等关键词不能覆盖冲突，预检不再推荐错误金额角色。双语 [表单](../frontend/studio/mapping.js) 在编辑和提交时复核，服务端在签发修订前拒绝，已授权的历史读取、预览与重放沿用同一规则。保留未知金额手选、无角色通用列及原始证据，不将其自动升格。有限词表仍可能误拒复合列名或漏判非标准缩写，不能证明原表语义真实。当前销售图没有变成费用图，不允许把费用伪装成收入。
+
+- [实体历史](../eval/evidence/offline-validation/upgrade.jsonl) 使用 c5b938c 的虚拟环境 python -B -m scripts.verify_measure_upgrade <新日志> 在全新 8836 合成实例执行，暂停临时 Web，仅切换本轮应用代码后继续一次。两份错误历史不可列出，重开、原请求和新号提交均被拒。正常销售与合法未知金额 2/2 原样重开，任务、绑定、回执、聚合、存储、写入账本、配额与会话计数不变。该跨版本验证不能在单一新版本上重演。
+- 运行 python -B -m unittest tests.test_measure_contract tests.test_header_contract tests.test_studio_mapping 共 12/12，node --test frontend/studio/tests/measures.mjs frontend/studio/tests/header_contract.mjs frontend/studio/tests/mapping.mjs 共 59/59。新增共用对照两端各 26/26，原 F2 各 30/30。
+- python -B -m scripts.verify_foundation measures <新日志> [直调 28/28](../eval/evidence/offline-validation/measures.a.jsonl)，两格式各 12 个禁止上传和 2 个合法发布再重开，拒绝无副作用。同命令 headers [8/8](../eval/evidence/offline-validation/headers.a.jsonl)，header-ui [6/6](../eval/evidence/offline-validation/header-ui.a.jsonl)，在原 conflicts 步骤前置英文 CSV 桌面和简中 XLSX 窄屏各六个手选并强制提交事件，12/12 均未发正式写入，另计且不重复计入 F2。

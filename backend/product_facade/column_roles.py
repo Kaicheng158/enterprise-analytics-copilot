@@ -15,6 +15,7 @@ class Evidence:
     unit: str = ""
     issue: str = ""
     symbol: str = ""
+    incompatible_amount: bool = False
 
 
 def evidence(header):
@@ -30,8 +31,11 @@ def evidence(header):
         issue = "currency"
     elif len(roles) > 1:
         issue = "role"
-    return Evidence(roles[0] if len(roles) == 1 else "", units[0] if len(units) == 1 else "",
-                    issue, symbol)
+    incompatible = bool(re.search(POLICY["incompatible_amount"], text))
+    role = roles[0] if len(roles) == 1 else ""
+    if incompatible and role in {"revenue", "due", "paid"}:
+        role = ""
+    return Evidence(role, units[0] if len(units) == 1 else "", issue, symbol, incompatible)
 
 
 def suggest(header):
@@ -53,6 +57,9 @@ def validate_mapping(columns):
         if not mapped and c.kind != "money":
             continue
         hint = evidence(c.name)
+        # A generic historical money field has no implied analytical role.
+        if mapped and c.kind == "money" and hint.incompatible_amount:
+            raise ValueError("incompatible measure")
         if hint.issue or (mapped and hint.role and hint.role != c.role):
             raise ValueError("conflicting header")
         for unit in (hint.unit, hint.symbol):

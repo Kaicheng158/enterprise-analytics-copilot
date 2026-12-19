@@ -1,0 +1,2 @@
+{"gate": "measures", "fmt": "csv", "steps": ["en0", "en1", "en2", "en3", "en4", "en5", "zh0", "zh1", "zh2", "zh3", "zh4", "zh5", "allowed0", "allowed1"], "seconds": 29.948}
+{"gate": "measures", "fmt": "xlsx", "steps": ["en0", "en1", "en2", "en3", "en4", "en5", "zh0", "zh1", "zh2", "zh3", "zh4", "zh5", "allowed0", "allowed1"], "seconds": 25.935}

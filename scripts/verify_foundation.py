@@ -282,6 +282,43 @@ def headers(profile, owner, fmt, steps):
         steps.append(lang+"_unknown")
 
 
+def measure_names(zh):
+    if zh:
+        return ["运营成本（美元）", "净利润", "销售数量", "单价", "退货率", "满意度评分"]
+    return ["Operating Cost (USD)", "Net profit", "Sales Quantity", "Unit price",
+            "Return rate", "Satisfaction score"]
+
+
+def measures(profile, owner, fmt, steps):
+    from scripts.studio_restart_checks import counts, data, project
+    from scripts.verify_header_upgrade import snapshot
+    from scripts.verify_measure_upgrade import sample
+
+    pid = project(owner, "Measures")
+    root = "/product-api/v2/projects/"+pid
+    before = snapshot(profile)
+    for lang in ("en", "zh"):
+        for i, name in enumerate(measure_names(lang == "zh")):
+            rows, columns = sample(name)
+            fields = owner.call(root+"/studio-inspect/"+fmt, data["encode"](rows, fmt))["fields"]
+            assert fields[1]["incompatible_amount"] and not fields[1]["role"]
+            reply = upload(owner, pid, rows, fmt, "Blocked", columns, 422)
+            assert reply["detail"]["code"] == "product_contract_invalid"
+            assert before == snapshot(profile)
+            counts(profile, 0)
+            steps.append(lang+str(i))
+    assert not owner.call(root+"/datasets")["revisions"]
+    for i, name in enumerate(("Sales", "Ledger value")):
+        rows, columns = sample(name)
+        item = upload(owner, pid, rows, fmt, "Allowed"+str(i), columns)
+        body = dict(id=str(uuid4()), revision=item["dataset_revision_id"], question="Sales trend")
+        report = owner.call(root+"/studio", body)
+        assert report["sources"][0]["totals"] == ["400", "500"]
+        assert owner.call(root+"/studio/"+body["id"]) == report
+        counts(profile, i+1)
+        steps.append("allowed"+str(i))
+
+
 def header_ui(profile, owner, fmt, steps):
     from scripts.studio_restart_checks import data, counts, PASSWORD
     from scripts.verify_header_upgrade import column_rows, snapshot
@@ -294,6 +331,12 @@ def header_ui(profile, owner, fmt, steps):
                                           "amount_paid (USD)", "Invoice value", "Remittance"]
     with TemporaryDirectory() as tmp:
         files = []
+        from scripts.verify_measure_upgrade import sample
+        for i, label in enumerate(measure_names(zh)):
+            rows, _ = sample(label)
+            path = Path(tmp)/(f"metric{i}."+fmt)
+            path.write_bytes(data["encode"](rows, fmt))
+            files.append(str(path))
         for i, name in enumerate(names):
             rows, _ = column_rows(name, "9.99" if i in (1, 3, 4, 6) else "10.00", "due", zh=zh)
             path = Path(tmp)/(f"source{i}."+fmt)
@@ -302,7 +345,7 @@ def header_ui(profile, owner, fmt, steps):
         result = subprocess.run(["node", "scripts/monthly_brief_browser.cjs", tmp, "studio-f1"],
                                 text=True, capture_output=True, timeout=345,
                                 input=json.dumps(dict(pwd=PASSWORD, studio=dict(files=files, narrow=zh,
-                                                 headers=True)))+"\n")
+                                                 headers=True, measures=6)))+"\n")
         for line in result.stdout.splitlines():
             if "step" in json.loads(line):
                 steps.append(json.loads(line)["step"])
@@ -319,7 +362,7 @@ def main():
 
     parser = argparse.ArgumentParser()
     modes = {"mapping": mapping, "browser": browser, "pairs": pairs, "pair-ui": pair_ui,
-             "headers": headers, "header-ui": header_ui,
+             "headers": headers, "header-ui": header_ui, "measures": measures,
              "revoked": revoked, "period": period, "review": review}
     parser.add_argument("gate", choices=modes)
     parser.add_argument("out", type=Path)

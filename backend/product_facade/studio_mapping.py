@@ -28,7 +28,8 @@ def inspect(raw, fmt, limit):
         hint = evidence(column.name)
         sample = next((row[i].value for row in table.rows if row[i].value), "")
         result.append(dict(name=column.name, role=hint.role, unit=hint.unit,
-                           issue=hint.issue, symbol=hint.symbol, sample=sample[:48]))
+                           issue=hint.issue, symbol=hint.symbol,
+                           incompatible_amount=hint.incompatible_amount, sample=sample[:48]))
     return {"fields": result}
 
 

@@ -15,15 +15,17 @@ function header(name){
   else if(units.length>1||(text.includes("$")&&text.includes("¥"))||
           (symbol&&units.length&&symbol!==units[0]))issue="currency";
   else if(roles.length>1)issue="role";
-  return {role:roles[0],unit:units[0],symbol,issue};
+  return {role:roles[0],unit:units[0],symbol,issue,
+    incompatible:new RegExp(policy.incompatible_amount).test(text)};
 }
 
 function conflict(fields,roles,unit){
   for(const [i,field] of fields.entries()){
     const h=header(field.name), selected=roles[i];
     if(h.issue||field.issue)return h.issue||field.issue;
-    if([field.role,h.role].some(role=>role&&selected&&role!==selected))return "role";
     const money=["revenue","due","paid"].includes(selected);
+    if((!selected||money)&&(h.incompatible||field.incompatible_amount))return "measure";
+    if([field.role,h.role].some(role=>role&&selected&&role!==selected))return "role";
     if([h.symbol,field.symbol,h.unit,field.unit].some(u=>u&&((unit&&unit!==u)||(selected&&!money))))return "currency";
   }
   return "";
@@ -31,6 +33,8 @@ function conflict(fields,roles,unit){
 
 function explain(issue){
   return ({
+    measure:t("This measure cannot be used as sales, amount due or amount paid. Check the source column.",
+      "此指标不能用作销售额、应结或实付金额。请核对原表的金额列。"),
     role:t("The role conflicts with a header. Match the header or correct the source.",
       "角色与列头含义冲突。请按列头选择，含义矛盾时请核对原表。"),
     unsupported:t("Unsupported currency or unit. Use a verified USD, CNY or EUR source. No conversion is performed.",
