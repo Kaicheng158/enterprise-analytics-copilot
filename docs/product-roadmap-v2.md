@@ -1,5 +1,7 @@
 # Product Roadmap v2 — 阶段、依赖与验收
 
+2026-12-20 · [前期 Sprint](local-tables.md) · T1 原生扩容冻结。已授权实施通用扩容，独立实例先行。保留合成入口、旧保护及 F2 待独立复验。 UX-01、PM-01 暂缓，MVP HOLD。
+
 2026-12-20 · [前期 Sprint](offline-validation.md) · V0 合成回归与范围决策。共性修正工程通过，未新增原生覆盖。独立留出仍封存。F2 待独立复验，历史 HOLD 不变。 UX-01、PM-01 暂缓，MVP HOLD。
 
 2026-12-20 · [前期 Sprint](offline-validation.md) · V0 金额角色修正。显式异类度量不能再以销售、应结或实付发布。新合成直调 28/28，Chrome 12/12，旧错误历史已阻断，关联回归中。 UX-01、PM-01 暂缓，MVP HOLD。
