@@ -1,5 +1,7 @@
 # Product Roadmap v2 — 阶段、依赖与验收
 
+2026-12-19 · 当前 Sprint 只做 [第三轮 UX-01](uat-round-three.md)。[U1 独立复验](upload-review.md#主会话独立复验) 48/48。8826 已由主会话切换 Web，保留 8816。待真人反馈再审 PM-01，整体 MVP HOLD。[EN-01 / EV-01](investigation-trial-draft.md) 仅盘点。
+
 2026-12-19 · [EN-02](reliability.md) U1 工程双轮 48/48，待独立复验。[U1](upload-review.md) 仅隔离测试入口重依赖。原 42/48 HOLD 保留，HTTP 首错与历史 422 均未定因。 [第三轮](uat-round-three.md) 未签收，PM-01 和 MVP HOLD。
 
 2026-12-19 · [EN-02](reliability.md) U1 诊断完成，W1 仍 HOLD。[U1](upload-review.md) 单轮 24/24，未复现原错。两对 CPU 和实际解析入口均证实夹具额外开销。 [第三轮](uat-round-three.md) 未签收，PM-01 和 MVP HOLD。
