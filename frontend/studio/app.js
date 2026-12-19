@@ -1,5 +1,6 @@
 import {watchAccess} from "/access-watch.js";
 import {uploadFailure} from "/upload-failure.js";
+import {pairTitle,pairDialog,pairReport,pairError,heading as sessionHeading} from "./reconciliation.js";
 import {sampleCSV} from "./samples.js";
 import {saveLocale} from "/i18n.js";
 import {sessionLock,sessionWrite} from "/session-write.js";
@@ -168,6 +169,11 @@ async function upload(g,file,name,region,currency){
     throw e;
   }
   await revisions(g);
+  if(Array.isArray(region)&&region.some(c=>c.role==="order_id")){
+    await workspace(g,state.pid);
+    notify(t("Ready for order reconciliation.","已就绪，可核对订单和结算。"));
+    return;
+  }
   await chooseRevision(g,r.dataset_revision_id);
 }
 const label=r=>`${r.dataset_name} · ${r.original_filename} · V${r.revision_number}`;
@@ -232,9 +238,12 @@ function home(){
     <div class="card"><div class="between wrap"><h2>${t("Start an analysis","开始一次分析")}</h2>
     <div class="row wrap">${state.pid?`<select id="project" aria-label="${t("Project","项目")}">${state.projects.map(p=>
       `<option value="${p.project_id}" ${p.project_id===state.pid?"selected":""}>${esc(p.name)}</option>`).join("")}</select>`:""}
+    ${foundation&&state.pid?btn("pair",pairTitle(),"border"):""}
     ${btn("create",icon("plus")+t("New project","新建项目"),state.pid?"link":"primary")}</div></div>
     ${state.pid?`<div class="drop">${icon("file",32)}<h3>${t("Drop a synthetic CSV or XLSX here","拖入合成 CSV 或 XLSX")}</h3>
-      <small>region, revenue, date · ${t("One row per region and month, dated YYYY-MM-01","每月每地区一行，日期用 YYYY-MM-01")}</small><br>
+      <small>${foundation?t("Sales by region and month, or orders and settlements by ID. Confirm columns and currency.",
+        "支持按月及地区的销售额，或按订单号的应结与实付表。请确认列与币种。"):
+        t("One row per region and month, dated YYYY-MM-01","每月每地区一行，日期用 YYYY-MM-01")}</small><br>
       <input id="file" type="file" hidden accept=".csv,.xlsx">${btn("browse",t("Choose a file","选择文件"),"primary")}</div>
       <div class="row wrap">${Array.from(groups,([id,n])=>btn("versions",esc(n)+t(" · Versions ⌄"," · 版本 ⌄"),"link",id)).join("")}</div>
       ${state.revisions.map(r=>btn("revision",esc(label(r))+" ↗","archiveItem",r.dataset_revision_id)).join("")}`:
@@ -243,11 +252,11 @@ function home(){
     ${state.pid?`<div class="row wrap"><small>${t("Quick start · 24 months of synthetic sales","快速体验 · 24 个月合成销售额")}</small>
     ${btn("sample",t("Original CSV","原版 CSV"),"link",0)}${btn("sample",t("Revised CSV","修订 CSV"),"link",1)}</div>`:""}
     <div class="recent">${state.history.map(data=>btn("resume",`<small>${esc(file(data.sources[0]))}　${data.doc.date.slice(0,10)}</small>
-      <h3>${esc(data.doc.start.question)}</h3><small>${data.doc.logs.length} ${t("answers","条回答")} · ${data.doc.pins.length} ${t("pins","项固定")} ↗</small>`,"card",data.doc.id)).join("")}</div>`;
+      <h3>${esc(sessionHeading(data.doc))}</h3><small>${data.doc.logs.length} ${t("answers","条回答")} · ${data.doc.pins.length} ${t("pins","项固定")} ↗</small>`,"card",data.doc.id)).join("")}</div>`;
 }
 function goal(){
   const r=state.revision, table=state.preview.tables[0];
-  return `<div class="between"><h1>${t("What would you like to learn?","你想从这份数据中了解什么？")}</h1>${btn("home",t("Back","返回"))}</div>
+  return `<div class="between"><h1>${t("What would you like to learn?","你想从这份数据中了解什么？")}</h1>${foundation?btn("pair",pairTitle(),"border"):""}${btn("home",t("Back","返回"))}</div>
     <div class="card">${btn("versions",esc(label(r))+" ⌄","link",r.asset_id)}
     <p>${table.total_rows} ${t("rows · Preview masked","行 · 预览已脱敏")}</p>
     <div class="tableWrap"><table><thead><tr>${table.columns.map(c=>`<th>${esc(c.name)} ${esc(c.unit||"")}</th>`).join("")}</tr></thead>
@@ -274,6 +283,7 @@ function chat(){
 }
 function lab(){
   const {active:data,tab,full,fold}=state, {doc,sources}=data,[s]=sources;
+  if(data.reconciliation)return '<div class="sheet">'+pairReport(data)+'</div>';
   const tabs=[["insights",t("Insights","洞察")],["work",t("Explore","探索")],["report",t("Report","报告")+(doc.pins.length?" · "+doc.pins.length:"")]];
   const bar=`<div class="between sub"><div class="row studioNav">${tabs.map(([id,n])=>btn("tab",n,tab===id?"active":"",id)).join("")}</div>
     <div class="row">${btn("versions",esc(file(s))+" ⌄","file",s.asset)}
@@ -288,7 +298,13 @@ function lab(){
 }
 function hits(){
   const words=state.query.trim().split(/\s+/).map(norm);
-  return state.history.filter(({doc,sources})=>{
+  return state.history.filter(({doc,sources,reconciliation})=>{
+    if(reconciliation){
+      if(state.filter&&!sources.some(s=>s.asset===state.filter))return false;
+      const index=[doc.date,pairTitle(),...sources.flatMap(s=>[s.name,file(s),s.period]),
+        ...reconciliation.rows.flatMap(r=>[r.key,money(r.delta),...([r.due,r.paid].filter(Boolean).map(x=>money(x.cents)))])].map(norm);
+      return words.every(w=>index.some(n=>n.includes(w)));
+    }
     if(state.filter && state.filter!==sources[0].asset) return false;
     const index=[doc.date,...doc.logs.flatMap(l=>[l.q,...(l.focus?describe(sources,l.focus):[])]),
       ...sources.flatMap(s=>[s.name,file(s),...s.regions,...s.months,...s.totals.map(money),...s.values.flat().map(money)])].map(norm);
@@ -300,11 +316,15 @@ function results(){
   state.selected=data?.doc.id;
   $("count").textContent=String(matches.length);
   $("list").innerHTML=matches.map(({doc,sources})=>btn("read",
-    `<small>${esc(new Date(doc.date).toLocaleString(language()))}</small><strong>${esc(doc.start.question)}</strong>
+    `<small>${esc(new Date(doc.date).toLocaleString(language()))}</small><strong>${esc(sessionHeading(doc))}</strong>
      <small>${esc(file(sources[0]))} · ${doc.pins.length} ${t("pins","项固定")}</small>`,
     "archiveItem "+(doc.id===state.selected?"active":""),doc.id)).join("");
   if(!data){
     $("reader").innerHTML=`<div class="card"><h2>${t("No matching reports","没有匹配的报告")}</h2>${btn("reset",t("Clear filters","清除筛选"),"link")}</div>`;
+    return;
+  }
+  if(data.reconciliation){
+    $("reader").innerHTML=btn("resume",t("Open reconciliation","打开核对报告"),"primary",data.doc.id)+pairReport(data);
     return;
   }
   const {doc,sources}=data, sections=[t("Report","报告"),t("Data","数据"),t("Conversation","对话")];
@@ -317,7 +337,7 @@ function results(){
   $("reader").querySelector(".match")?.scrollIntoView({block:"nearest"});
 }
 function archive(){
-  const options=new Map(state.history.map(({sources:[s]})=>[s.asset,s.name]));
+  const options=new Map(state.history.flatMap(({sources})=>sources.map(s=>[s.asset,s.name])));
   return `<div class="between"><h1>${t("Analysis history","分析历史")} · <span id="count"></span></h1><small>${t("Read only","只读")}</small></div>
     <div class="row filters"><input type="search" id="search" class="box" value="${esc(state.query)}"
       placeholder="${t("Search files, questions or amounts","搜文件、问题或金额")}">
@@ -469,6 +489,26 @@ document.addEventListener("click",async e=>{
   if(k==="reload"){location.reload();return;}
   if(pending&&!["home","logout"].includes(k))return;
   if(modal.open){modal.close();modal.replaceChildren();}
+  if(k==="pair"&&foundation){
+    return run(async g=>{
+      await revisions(g);
+      await sameUser(g);
+      pairDialog(dialog,state.revisions,selection=>{
+        if(pending||g!==generation)return;
+        modal.close();
+        modal.replaceChildren();
+        run(async next=>{
+          try{
+            const result=await api(next,root()+"/reconciliation",post({...selection,id:crypto.randomUUID()}));
+            replace(result,"report");
+          }catch(error){
+            if(error.status===422&&pairError(error.code))throw {code:"upload",uploadMessage:pairError(error.code)};
+            throw error;
+          }
+        });
+      });
+    });
+  }
   if(k==="settings"){
     const g=generation;
     try { await sameUser(g); }

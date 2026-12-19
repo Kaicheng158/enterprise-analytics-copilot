@@ -25,3 +25,11 @@
 新启动 D 版的文档带能力标记，既有实例保留旧入口。选择或拖入文件后，[预检](../backend/product_facade/studio_mapping.py) 在身份、项目与 CSRF 检查后沿用隔离解析器，无保留、无配额写入，给当前提交者最多三个输入样例，每列最长 48 字符，上传完成后原预览继续脱敏。单表两到三列。角色决定可编辑的类型组合，未知列待选。支持 USD、CNY、EUR，只有明确列头或内置 USD 样表可预选。原字节不转换，按 [映射表单](../frontend/studio/mapping.js) 顺序在正式上传时重新校验。角色随 Column 进入解析合同及规范化摘要，旧合同未指定时序列化省略，兼容已有摘要。角色不是权限。
 
 原仓执行 analytics-agent-env/bin/python -B -m scripts.verify_foundation 后接门槛名和独占新日志路径。每格式新建 8836，沿用 P1 隔离库与真实服务，结束仅回收本次夹具。[mapping](../eval/evidence/foundation/mapping.a.jsonl) 6/6，含未授权、CSRF、非法字节、无预填、未知列、缺单位、冲突、乱序中文 CNY 和回执重开。[browser](../eval/evidence/foundation/browser.a.jsonl) 16/16，原 D1 旅程英文桌面 CSV、简中窄屏 XLSX，增加无币种先禁提交再明确选择的操作，保留原断言和超时。前端 node --test frontend/workspace/tests/*.test.js frontend/studio/tests/*.mjs 46/46，离线虚拟环境 python -B -m unittest discover -s tests 981/981。尚未证明任意表格识别或真人体验。
+
+## US-12 独立双表核对
+
+[订单](uat-round-three/orders.csv) 与 [结算](uat-round-three/settlements.csv) 是两份独立合成资产，各用自己的名称，金额口径为 USD。新 D 入口资料库选择订单与结算核对，分别指定两项修订。原版本切换仍限同一资产。界面新增 [双语逐行报告](../frontend/studio/reconciliation.js)，每行显示原始行号、日期、金额、缺行与分差，来源展开可查任务和回执，历史支持订单号查找。
+
+[服务端](../backend/product_facade/reconciliation.py) 在两侧均通过授权、角色、唯一键、期间、精度与单位检查后才提交任务。用原授权聚合工具按日期和文本键核算，逐单与原行重对，整分计算匹配与两类单侧缺失，检查分类和等于两表总差。[签名会话](../backend/product_facade/studio.py) 只保存有序引用，历史按用户和两侧任务过滤，重开重验四份回执。发布前在原项目写栅栏内检查绑定与权限，锁定两项修订，保存后再按库时钟检查。任一失效整份拒读。中断时可能留有独立单侧任务，绝不展示半份核对；同一请求及绑定复用既有任务，写入结果未知先检查历史。刷新已有报告不再提交。已显示内容仍依赖原页面复核周期。
+
+同一 verify_foundation 命令，[pairs](../eval/evidence/foundation/pairs.a.jsonl) CSV/XLSX 各 5/5，跨项目、跨账号、CSRF、角色、重复、错期间和单位、逐行缺失、幂等、冲突与左右分别过期。[pair-ui](../eval/evidence/foundation/pair-ui.a.jsonl) 两格式各 2/2，真实 Chrome 英文桌面和中文窄屏，含同资产选择拒绝、金额、版本证据、历史与刷新。离线 985/985，前端 47/47。未验证银行实际结算规则、多币种及真人效率，暂不支持同一订单多行。

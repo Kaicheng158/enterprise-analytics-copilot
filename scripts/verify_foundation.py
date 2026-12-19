@@ -51,6 +51,95 @@ def mapping(profile, owner, fmt, steps):
     steps.append("mapped")
 
 
+def pair_data(role, period="2024-01", unit="USD", duplicate=False):
+    columns = [dict(name="order_id", kind="text", role="order_id", required=True),
+               dict(name="date", kind="date", role="date", required=True),
+               dict(name=role, kind="money", role=role, required=True, unit=unit)]
+    items = [("001", "10.00"), ("B", "2.00")] if role == "due" else [("001", "9.99"), ("C", "1.00")]
+    items.append(("D", "5.00"))
+    if duplicate:
+        items.append(("001", "1.00"))
+    rows = [["order_id", "date", role]] + [[k, period+f"-{n:02d}", v] for n, (k, v) in enumerate(items, 1)]
+    return rows, columns
+
+
+def pairs(profile, owner, fmt, steps):
+    from scripts.studio_restart_checks import Fixtures, Session, project, counts
+    pid = project(owner, "Pair")
+    root = "/product-api/v2/projects/"+pid
+    call = owner.call
+    path = root+"/reconciliation"
+
+    def add(name, role, project_id=pid, **options):
+        rows, cols = pair_data(role, **options)
+        return upload(owner, project_id, rows, fmt, name, cols)["dataset_revision_id"]
+
+    a, b = add("Orders", "due"), add("Paid", "paid")
+    req = dict(id=str(uuid4()), orders=a, settlements=b)
+    record = root+"/studio/"+req["id"]
+    outsider = Session(Fixtures, "outsider@example.com")
+    outsider.call(path, req, expected=(404,))
+    call(path, req, headers={"X-CSRF-Token":"bad"}, expected=(401, 403))
+    foreign = add("Foreign", "paid", project(owner, "Foreign"))
+    call(path, dict(req, settlements=foreign), expected=(404,))
+    counts(profile, 0)
+    steps.append("isolation")
+    for ref, why in [(a, "side"), (add("Dups", "paid", duplicate=True), "duplicate"),
+                     (add("Money", "paid", unit="CNY"), "currency"),
+                     (add("Period", "paid", period="2024-02"), "period")]:
+        assert call(path, dict(req, settlements=ref), expected=(422,))["detail"] == why
+    counts(profile, 0)
+    steps.append("preflight")
+    report = call(path, req)
+    result = report["reconciliation"]
+    assert result["counts"] == dict(equal=1, changed=1, orders=1, settlements=1)
+    assert (result["due"], result["paid"], result["delta"]) == ("1700", "1599", "-101")
+    assert [r["delta"] for r in result["rows"]] == ["-1", "-200", "100", "0"]
+    assert result["rows"][0]["key"] == "001" and result["rows"][0]["paid"]["line"] == 2
+    assert result["rows"][1]["paid"] is None and result["rows"][2]["due"] is None
+    assert [s["id"] for s in report["sources"]] == [a, b]
+    assert all(len(s["receipts"]) == 2 for s in report["sources"])
+    steps.append("crossfoot")
+    assert call(record) == call(path, req) == report
+    assert call(root+"/studio")["ids"] == [req["id"]]
+    outsider.call(record, expected=(404,))
+    call(record, dict(action="pin", version=1), expected=(409,))
+    call(path, dict(req, orders=b), expected=(409,))
+    counts(profile, 2)
+    steps.append("reopen")
+    expired, live = (a, b) if fmt == "csv" else (b, a)
+    call(root+"/retention/"+expired, dict(action="expire", confirm_revision=expired))
+    assert call(root+"/studio")["ids"] == []
+    assert call(root+"/datasets/"+live)["state"] == "ready"
+    call(record, expected=(404, 409))
+    call(path, req, expected=(404, 409))
+    steps.append("deny")
+
+
+def pair_ui(profile, owner, fmt, steps):
+    from scripts.studio_restart_checks import counts, data, PASSWORD
+    from tempfile import TemporaryDirectory
+    import subprocess
+
+    with TemporaryDirectory() as tmp:
+        files = []
+        for role in ("due", "paid"):
+            p = Path(tmp)/(role+"."+fmt)
+            p.write_bytes(data["encode"](pair_data(role)[0], fmt))
+            files.append(str(p))
+        config = dict(files=files, narrow=fmt=="xlsx", pair=True)
+        result = subprocess.run(["node", "scripts/monthly_brief_browser.cjs", tmp, "studio-f1"],
+                                text=True, capture_output=True, timeout=345,
+                                input=json.dumps(dict(pwd=PASSWORD, studio=config))+"\n")
+        for line in result.stdout.splitlines():
+            if "step" in json.loads(line):
+                steps.append(json.loads(line)["step"])
+        if result.returncode:
+            print(result.stderr[-180:], flush=True)
+        assert result.returncode == 0 and steps == ["pair", "history"]
+        counts(profile, 2)
+
+
 def browser(profile, owner, fmt, steps):
     from scripts.studio_restart_checks import counts
     from scripts.studio_checks import chrome_journey
@@ -64,7 +153,7 @@ def main():
     from scripts import studio_state
 
     parser = argparse.ArgumentParser()
-    modes = {"mapping": mapping, "browser": browser}
+    modes = {"mapping": mapping, "browser": browser, "pairs": pairs, "pair-ui": pair_ui}
     parser.add_argument("gate", choices=modes)
     parser.add_argument("out", type=Path)
     args = parser.parse_args()

@@ -403,3 +403,8 @@ body.loading button:not([data-action="home"]){cursor:progress}
 #modal .map-field {display:grid; gap:5px; margin:12px 0; overflow-wrap:anywhere}
 #modal .map-field select {max-width:100%; width:100%; min-height:36px}
 #modal #mapHelp {font-size:13px; line-height:1.5}
+.pairReport {overflow-wrap:anywhere;max-width:100%;min-width:0}
+.pairRows {overflow:auto;max-height:55vh;margin:15px 0}
+.pairRows table {width:100%;white-space:nowrap;text-align:left}
+.pairReport details {margin:8px 0}
+.pairReport summary {cursor:pointer;color:#2944af}

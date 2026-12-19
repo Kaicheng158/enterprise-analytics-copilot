@@ -110,6 +110,12 @@ class Start(ProductContract):
     peer: str | None = Field(None, min_length=36, max_length=36)
 
 
+class Pair(ProductContract):
+    id: str = Field(pattern=r"^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$")
+    orders: str = Field(pattern=r"^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$")
+    settlements: str = Field(pattern=r"^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$")
+
+
 class Edit(ProductContract):
     version: int = Field(ge=1)
     action: Literal["ask", "jump", "pin", "unpin", "select", "restore", "initial", "explore"]
@@ -183,6 +189,14 @@ def mount_studio(app, ds, cookie, reader, writer, grant, *, persistent=False, re
         with ds._connections() as conn, conn.transaction():
             create_studio_table(conn)
 
+    from .reconciliation import Side, align, reconcile
+
+    def pair_jobs(user, project, request):
+        a = Side(ds, user, project, UUID(request.orders), "due")
+        b = Side(ds, user, project, UUID(request.settlements), "paid")
+        align(a, b)
+        return [a, b]
+
     def process(user, project, uid, body=None):
         identity = project, user.user_id, uid
         key = ds._settings.idempotency_secret.get_secret_value().encode()
@@ -200,7 +214,7 @@ def mount_studio(app, ds, cookie, reader, writer, grant, *, persistent=False, re
         with ds._connections() as c:
             row = c.execute("""SELECT data, signature, version FROM product_facade.studio_sessions
                             WHERE project=%s AND owner_id=%s AND id=%s""", identity).fetchone()
-        creating = isinstance(body, Start)
+        creating = isinstance(body, (Start, Pair))
         if row:
             doc, mac, version = row
             require(hmac.compare_digest(sign(doc), mac) and doc["version"] == version)
@@ -209,8 +223,22 @@ def mount_studio(app, ds, cookie, reader, writer, grant, *, persistent=False, re
                 body = None
             elif body and body.version != version:
                 raise HTTPException(409, "stale")
-            jobs = [job(ref["id"]) for ref in doc["refs"]]
+            if doc.get("kind") == "reconcile":
+                require(body is None)
+                jobs = pair_jobs(user, project, Pair.model_validate(doc["start"]))
+                require([str(j.binding.dataset_revision_id) for j in jobs] == [r["id"] for r in doc["refs"]])
+            else:
+                jobs = [job(ref["id"]) for ref in doc["refs"]]
             sources = [j.restore(ref["task"]) for j, ref in zip(jobs, doc["refs"], strict=True)]
+        elif isinstance(body, Pair):
+            jobs = pair_jobs(user, project, body)
+            sources = []
+            for current in jobs:
+                for side in jobs:
+                    side.authorize()
+                sources.append(current.compute())
+            version = 0
+            doc = dict(kind="reconcile", id=str(uid), start=body.model_dump(), logs=[], pins=[])
         elif creating:
             main = job(body.revision)
             try:
@@ -236,7 +264,7 @@ def mount_studio(app, ds, cookie, reader, writer, grant, *, persistent=False, re
             jobs.append(other)
             return other.compute()
 
-        if body:
+        if body and not isinstance(body, Pair):
             if body.peer and (len(sources)>1 or not creating and body.action!="ask"):
                 raise HTTPException(422, "alignment")
             peer = compare if body.peer else None
@@ -244,15 +272,19 @@ def mount_studio(app, ds, cookie, reader, writer, grant, *, persistent=False, re
                 question(doc, body.question, sources, peer)
             else:
                 edit(doc, body, sources, peer)
+        if body:
             doc.update(version=version+1, date=datetime.now(UTC).isoformat(),
                        refs=[dict(id=s["id"], task=s["task"]) for s in sources])
 
+        result = reconcile(jobs[0].entries, jobs[1].entries) if doc.get("kind") == "reconcile" else None
         # Recheck all sources inside the same revocation fence as retirement.
         with ds._authorization.project_write_fence(user, project), ds._connections() as c, c.transaction():
             for j, s in zip(jobs, sources, strict=True):
                 require(j.analysis.binding_context(j.binding) == j.ctx)
                 j.analysis.require_task_read(UUID(s["task"]))
                 j.authorize()
+            if result is not None:
+                live_pair(c, project, jobs)
             if body:
                 args = doc["version"], json.dumps(doc), sign(doc)
                 if version:
@@ -266,11 +298,29 @@ def mount_studio(app, ds, cookie, reader, writer, grant, *, persistent=False, re
                         ON CONFLICT DO NOTHING""", (*identity, *args))
                 if saved.rowcount != 1:
                     raise HTTPException(409, "stale")
+            if result is not None:
+                live_pair(c, project, jobs)
+                return dict(doc=doc, sources=sources, reconciliation=result)
             # Rebuild all amounts from current verified receipts. No stored answer text.
             for item in doc["logs"] + doc["pins"]:
                 if "focus" in item:
                     item["facts"] = facts(sources, item["focus"])
             return dict(doc=doc, sources=sources, facts=facts(sources, doc["focus"]))
+
+    @app.post("/product-api/v2/projects/{project_id}/reconciliation")
+    def match(project_id: UUID, body: Pair, token: str | None = session, csrf: str | None = header):
+        user = writer(token, csrf)
+        with boundary():
+            return process(user, project_id, UUID(body.id), body)
+
+    def live_pair(c, project, jobs):
+        rows = c.execute("""SELECT retention_until FROM dataset_store.asset_revisions
+                            WHERE project_id=%s AND revision_id=ANY(%s) AND state='ready'
+                            ORDER BY revision_id FOR SHARE""",
+                         (project, [job.binding.asset_revision_id for job in jobs])).fetchall()
+        require(len(rows) == 2)
+        now = c.execute("SELECT clock_timestamp()").fetchone()[0]
+        require(all(not until or until > now for (until,) in rows))
 
     @app.get(base)
     def history(project_id: UUID, token: str | None = session):

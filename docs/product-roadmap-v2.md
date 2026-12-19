@@ -1,5 +1,7 @@
 # Product Roadmap v2 — 阶段、依赖与验收
 
+2026-12-19 · [前期 Sprint](foundation-sprint.md) · US-12 独立双表核对。双格式隔离库 10/10，Chrome 4/4。核对与版本切换分开，复用签名历史与每侧 Worker。 UX-01、PM-01 暂缓，MVP HOLD。
+
 2026-12-19 · [前期 Sprint](foundation-sprint.md) · US-06 映射与单位。双格式映射与原 D1 浏览器门槛通过，新建实例生效。 UX-01、PM-01 暂缓，MVP HOLD。
 
 2026-12-19 · [前期 Sprint](foundation-sprint.md) · US-11 与 F1 冻结。四项必做与必要依赖先行，订单明细对结算表为选定合成场景。 UX-01、PM-01 暂缓，MVP HOLD。

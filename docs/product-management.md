@@ -152,3 +152,7 @@ R1 独立 19/24，Workspace CSV 唤醒失败。上传 10/10、前端 44/44。先
 ### 前期 Sprint · US-06 映射与单位
 
 双格式映射与原 D1 浏览器门槛通过，新建实例生效。 [判据和记录](foundation-sprint.md)。真人未签收，PM-01 未决定。
+
+### 前期 Sprint · US-12 独立双表核对
+
+双格式隔离库 10/10，Chrome 4/4。核对与版本切换分开，复用签名历史与每侧 Worker。 [判据和记录](foundation-sprint.md)。真人未签收，PM-01 未决定。

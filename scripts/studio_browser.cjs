@@ -57,9 +57,36 @@ module.exports=async ({send,dom,wait,delay,origin,pwd,studio,listen})=>{
       if(origin.endsWith(":8836"))await check('!document.querySelector("#currency").value && document.querySelector("#confirm").disabled && document.querySelectorAll(".map-field").length===4',"unit");
       await dom('document.querySelector("#currency").value="USD";document.querySelector("#currency").dispatchEvent(new Event("change",{bubbles:true}))');
       await click("dialog[open] #confirm");
+      if(studio.pair){
+        await ready("#file",'document.querySelectorAll("main .archiveItem").length==='+String(index+1));
+        continue;
+      }
       await ready("#goal");
       await check('document.querySelector("main").innerText.includes("V'+(index+1)+'")',"version");
       if(!index){await act("home");await ready("#file");}
+    }
+    if(studio.pair){
+      await act("pair");
+      await ready("#orders");
+      await dom('document.querySelector("#orders").selectedIndex=1;document.querySelector("#settlements").selectedIndex=1');
+      await click("#match");
+      await check('!!document.querySelector("#pairMessage").innerText',"same");
+      await dom('document.querySelector("#settlements").selectedIndex=2');
+      await click("#match");
+      await ready(".pairReport");
+      await check('document.querySelectorAll(".pairRows tbody tr").length===4 && document.querySelector(".pairReport h2").innerText.includes("-1.01")',"amount");
+      await step("pair");
+      await act("history");
+      await ready("#reader .pairReport");
+      await enter("#search","001");
+      await act("resume");
+      await ready(".sheet .pairReport");
+      const oldTime=await dom("performance.timeOrigin");
+      await send("Page.reload",{ignoreCache:true});
+      await ready(".pairReport","performance.timeOrigin!=="+oldTime);
+      await check('document.querySelectorAll(".pairReport details").length===2',"sources");
+      await step("history");
+      return;
     }
     await act("versions");
     await ready("dialog[open] .archiveItem");

@@ -1,0 +1,2 @@
+{"gate": "pairs", "fmt": "csv", "steps": ["isolation", "preflight", "crossfoot", "reopen", "deny"], "seconds": 24.977}
+{"gate": "pairs", "fmt": "xlsx", "steps": ["isolation", "preflight", "crossfoot", "reopen", "deny"], "seconds": 25.414}

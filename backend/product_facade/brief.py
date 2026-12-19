@@ -105,7 +105,7 @@ class BriefService:
             == self.ctx.normalized_sha256
             == r.normalized_sha256
         )
-        self.scope = resolve(dataset, datetime.now(UTC).date())
+        self.scope = self.resolve_scope(dataset, datetime.now(UTC).date())
         self.table = dataset.tables[0]
         self.secret = ds._settings.idempotency_secret.get_secret_value().encode()
         self.store = TargetStore(
@@ -136,6 +136,8 @@ class BriefService:
                 enabled=True, lease_ttl_seconds=worker_settings.lease_ttl_seconds
             ),
         )
+
+    resolve_scope = staticmethod(resolve)
 
     def sign(self, *values):
         payload = json.dumps(
