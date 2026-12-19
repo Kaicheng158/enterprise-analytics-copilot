@@ -47,3 +47,18 @@
 补充对账：运输、库存和配送先核唯一父键、商品、市场，再把每笔子项只归属一次。按运输方式归属的两类子成本各自与独立全量总额一致，不把父成本按子行数重复。缺键或属性冲突时不发布跨表归属，单表仍显示风险。预测比较末值、七日均值、上周同日和八周同星期均值。三段 28 日共同可评日期核对 MAE，缺日不当零。按最近同星期证据展示后续 24 个自然月的估计，N 为有证据天数，不能视为全月实绩。未执行来源代码，未读取参考报告作为系统输入。
 
 测试增加合成一对多、缺日、错误分母和报告改写。python -B -m unittest tests.test_local_tables 9/9。python -B -m scripts.verify_tables 真实浏览器 3/3，恢复与隔离通过，包括重启后报告校验和冲突拒绝。临时数据由生命周期与进程目录隔离，不具有正式持久账本、长期授权或任意业务建模能力。
+
+## T1 变体与回归收口
+
+虚拟环境 python -B -m scripts.verify_table_variants 在实现后生成独立合成变体，随机列序、非首行表头、正负混合、独立未选汇总干扰。真实窄屏 Chrome 3/3，月度金额与合成生成器逐期一致。直调百分号错绑、超长单元格和超宽表三项均拒绝，无报告。固定种子可复验，不作为独立留出。每次命令必须使用空闲回环端口；未接管既有实例。
+
+复验沿用 [F2 隔离命令](header-contract.md)，使用全新输出目录和锁定镜像。未复跑 V0，以下为合成回归。
+
+| 项目 | 结果 |
+| --- | --- |
+| 前端、离线、关联 PostgreSQL | 106/106、1008/1008、85/85 |
+| F1 七组 | [映射](../eval/evidence/local-tables/mapping.a.jsonl) 6、[浏览器](../eval/evidence/local-tables/browser.a.jsonl) 16、[核对](../eval/evidence/local-tables/pairs.a.jsonl) 10、[核对界面](../eval/evidence/local-tables/pair-ui.a.jsonl) 4、[撤权](../eval/evidence/local-tables/revoked.a.jsonl) 4、[全期](../eval/evidence/local-tables/period.a.jsonl) 10、[调查](../eval/evidence/local-tables/review.a.jsonl) 18，合计 68/68 |
+| F2 | [API](../eval/evidence/local-tables/headers.a.jsonl) 8/8，[Chrome](../eval/evidence/local-tables/header-ui.a.jsonl) 6/6。原独立 HOLD 未代签 |
+| 可靠性 | [上传](../eval/evidence/local-tables/upload.a.jsonl) 10/10，[重启](../eval/evidence/local-tables/p1.a.jsonl) 16/16，连接 4/4，[超时](../eval/evidence/local-tables/control.jsonl) 1/1，4030 ms。[首轮](../eval/evidence/local-tables/first.jsonl) 与 [次轮](../eval/evidence/local-tables/second.jsonl) 各 24/24，无额外写入、任务、聚合或回执 |
+
+边界：两旧监听进程和原容器清单未变。仅独立临时会话支持本轮扩容，不支持任意跨文件连接、任意时间筛选或自动纠正错误字段。识别依赖受限词表，追问按同一来源和已有指标切换，缺复杂语义和人工判断；运营建议和真实收益未验。真实休眠、历史失败、05c、USD 0.245、UAT3 与 PM-01 暂缓均不变。

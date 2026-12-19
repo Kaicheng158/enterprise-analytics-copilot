@@ -1,0 +1,2 @@
+{"gate": "mapping", "fmt": "csv", "steps": ["inspect", "reject", "mapped"], "seconds": 9.944}
+{"gate": "mapping", "fmt": "xlsx", "steps": ["inspect", "reject", "mapped"], "seconds": 10.058}

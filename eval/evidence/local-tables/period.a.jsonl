@@ -1,0 +1,2 @@
+{"gate": "period", "fmt": "csv", "steps": ["gap", "insufficient", "echo", "follow", "expired"], "seconds": 19.834}
+{"gate": "period", "fmt": "xlsx", "steps": ["gap", "insufficient", "echo", "follow", "expired"], "seconds": 20.179}
