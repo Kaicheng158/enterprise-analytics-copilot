@@ -147,10 +147,10 @@ def chrome(fmt, steps):
 def chrome_journey(profile, fmt, steps, scenario):
     assert profile.origin == "http://127.0.0.1:8836"
     with tempfile.TemporaryDirectory() as tmp:
-        run_chrome(fmt, steps, tmp, scenario)
+        run_chrome(fmt, steps, tmp, "studio-f1", review=scenario=="review")
 
 
-def run_chrome(fmt, steps, tmp, scenario):
+def run_chrome(fmt, steps, tmp, scenario, review=False):
     files = []
     for i in range(2):
         rows = data["sample"](0)
@@ -162,7 +162,7 @@ def run_chrome(fmt, steps, tmp, scenario):
         dest.parent.mkdir()
         dest.write_bytes(data["encode"](rows, fmt))
         files.append(str(dest))
-    config = dict(narrow=fmt=="xlsx", files=files, shots=os.environ.get("EAC_D1_SHOTS"))
+    config = dict(review=review, narrow=fmt=="xlsx", files=files, shots=os.environ.get("EAC_D1_SHOTS"))
     result = subprocess.run(["node", "scripts/monthly_brief_browser.cjs", tmp, scenario],
                             text=True, capture_output=True, timeout=345,
                             input=json.dumps(dict(pwd=PASSWORD, studio=config))+"\n")

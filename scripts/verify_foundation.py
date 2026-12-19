@@ -140,6 +140,95 @@ def pair_ui(profile, owner, fmt, steps):
         counts(profile, 2)
 
 
+def revoked(profile, owner, fmt, steps):
+    """Retire one task grant only. Both files must still be readable."""
+    from scripts.studio_restart_checks import project
+    pid = project(owner, "Grant")
+    root = "/product-api/v2/projects/"+pid
+    path = root+"/reconciliation"
+    refs = []
+    for role in ("due", "paid"):
+        rows, columns = pair_data(role)
+        refs.append(upload(owner, pid, rows, fmt, role, columns)["dataset_revision_id"])
+    req = dict(id=str(uuid4()), orders=refs[0], settlements=refs[1])
+    result = owner.call(path, req)
+    target = result["sources"][int(fmt=="xlsx")]["task"]
+    with profile.connections() as c, c.transaction():
+        assert c.execute("""UPDATE product_auth.project_task_bindings SET state='revoked',
+                           revoked_at=clock_timestamp(), updated_at=clock_timestamp()
+                           WHERE project_id=%s AND execution_id=%s AND state='active'""",
+                         (pid, target)).rowcount == 1
+    assert all(owner.call(root+"/datasets/"+ref)["state"] == "ready" for ref in refs)
+    assert owner.call(root+"/studio")["ids"] == []
+    owner.call(root+"/studio/"+req["id"], expected=(404,409))
+    steps.append("revoked")
+    owner.call(path, req, expected=(404,409))
+    with profile.connections() as c:
+        assert c.execute("SELECT count(*) FROM agent_runtime.executions").fetchone() == (2,)
+    steps.append("no_replay")
+
+
+def period(profile, owner, fmt, steps):
+    from scripts.studio_restart_checks import project, counts
+    pid = project(owner, "Investigation")
+    base = "/product-api/v2/projects/"+pid
+    url = base+"/studio"
+    call = owner.call
+    def start(n, change=None, gap=False):
+        rows = [["region", "revenue", "date"]]
+        for i in range(n):
+            if gap and i == 1:
+                continue
+            for region, amount in (("A", 60), ("B", 40)):
+                if i in (change or []):
+                    amount += 60 if region == "A" else -10
+                rows.append([region, str(amount), f"{2023+i//12}-{1+i%12:02d}-01"])
+        revision = upload(owner, pid, rows, fmt, "Sales", None)["dataset_revision_id"]
+        result = call(url, dict(id=str(uuid4()), revision=revision, question="全期销售额异常"),
+                      expected=(422,) if gap else (200,))
+        if gap:
+            assert result["detail"] == "coverage"
+            return
+        source, = result["sources"]
+        review = source["reviews"]["-1"]
+        assert review["revision"] == revision and review["task"] == source["task"]
+        return result, review
+
+    start(12, gap=True)
+    counts(profile, 0)
+    steps.append("gap")
+    assert start(4)[1]["status"] == "short"
+    assert start(12)[1]["status"] == "quiet"
+    steps.append("insufficient")
+    assert start(24, [3, 15])[1]["status"] == "repeat"
+    steps.append("echo")
+    result, report = start(12, [11])
+    assert report["trace"] == ["scan", "breakdown", "stop"]
+    assert report["hits"] == [dict(index=11, delta="5000", parts=["6000", "-1000"], echo=[])]
+    item = url+"/"+result["doc"]["id"]
+    scope = call(item, dict(action="ask", question="A 销售趋势", version=1))
+    checked = call(item, dict(action="ask", question="有反例吗", version=2))
+    assert checked["sources"][0]["reviews"]["0"]["hits"][0]["delta"] == "6000"
+    assert scope["doc"]["focus"]["r"] == checked["doc"]["focus"]["r"] == 0
+    assert checked["doc"]["focus"]["topic"] == "counter"
+    assert call(item) == checked
+    counts(profile, 4)
+    steps.append("follow")
+    ref = report["revision"]
+    call(base+"/retention/"+ref, dict(action="expire", confirm_revision=ref))
+    call(item, expected=(404, 409))
+    assert result["doc"]["id"] not in call(url)["ids"]
+    steps.append("expired")
+
+
+def review(profile, owner, fmt, steps):
+    from scripts.studio_restart_checks import counts
+    from scripts.studio_checks import chrome_journey
+    chrome_journey(profile, fmt, steps, "review")
+    counts(profile, 3)
+    steps.append("screen")
+
+
 def browser(profile, owner, fmt, steps):
     from scripts.studio_restart_checks import counts
     from scripts.studio_checks import chrome_journey
@@ -153,7 +242,8 @@ def main():
     from scripts import studio_state
 
     parser = argparse.ArgumentParser()
-    modes = {"mapping": mapping, "browser": browser, "pairs": pairs, "pair-ui": pair_ui}
+    modes = {"mapping": mapping, "browser": browser, "pairs": pairs, "pair-ui": pair_ui,
+             "revoked": revoked, "period": period, "review": review}
     parser.add_argument("gate", choices=modes)
     parser.add_argument("out", type=Path)
     args = parser.parse_args()

@@ -160,6 +160,43 @@ export function chart(sources,f,staticView=false) {
   return `<div class="legend">${hints[f.kind]} · ${esc(s.currency)}</div><div class="plot" data-focus="${f.m}">${plot}</div>`;
 }
 
+export function periodPanel(s,f) {
+  if(f.kind!=="trend"||!s.reviews)return "";
+  const review=s.reviews[String(f.r)];
+  if(!review||review.revision!==s.id||review.task!==s.task||review.region!==f.r||
+    review.months.join()!==s.months.join())throw Error("Evidence mismatch");
+  const heading=t("Full-period review","全期调查")+" · "+s.months[0]+" → "+s.months.at(-1)+
+    " · "+(s.regions[f.r]??t("All regions","全部地区"))+" · V"+s.version;
+  const summary={
+    short:t("Fewer than six months. Evidence is insufficient for screening.","少于六个月，证据不足以筛查异常。"),
+    gap:t("Missing months. Check coverage first.","月份缺失，请先核对覆盖范围。"),
+    quiet:t("No monthly change reached the threshold. Other risks may remain.","没有月变动达到筛查线，不能据此排除其他风险。"),
+    repeat:t("All flagged changes have a similar calendar pattern. Check seasonality before escalating.",
+      "全部候选均有跨年同月反例，先核对季节性。"),
+    candidate:t("Changes worth checking","建议核查的月变动")
+  }[review.status];
+  const period=i=>s.months[i-1]+" → "+s.months[i];
+  const names=review.hits.map(h=>s.months[h.index]).join(", ");
+  const items=review.hits.map(h=>{
+    const pieces=[period(h.index)+" · "+s.currency+" "+signed(BigInt(h.delta))];
+    if(h.echo.length)pieces.push(t("Similar movement","相似变化")+" · "+h.echo.map(j=>
+      period(j)+" "+signed(series(s,f.r)[j]-series(s,f.r)[j-1])).join(", "));
+    if(h.parts)pieces.push(h.parts.map((x,i)=>s.regions[i]+" "+signed(BigInt(x))).join(" / ")+
+      t(" · Check contributions and original rows. Contributions do not establish cause."," · 核对各项贡献与原行。"));
+    if(h.next!==undefined)pieces.push((h.reversed?t("Direction reversed","方向反转"):t("Next change","后续变化"))+
+      " · "+s.months[h.index+1]+" "+signed(BigInt(h.next)));
+    if(!h.parts&&!h.echo.length&&h.next===undefined)pieces.push(t("No later observation. Check the source rows.","暂无后续观测，请核对原行。"));
+    return "<li>"+esc(pieces.join(" · "))+"</li>";
+  }).join("");
+  const method=t("Nonzero change at least 3× median absolute change and 10% of median absolute sales. ",
+    "非零月变动同时达到绝对月变动中位数的 3 倍和销售额绝对值中位数的 10%。");
+  const caution=t("Same-direction changes a year apart within 20% of the larger size suggest a pattern. Seasonality and cause remain unproven.",
+    "相隔一年同月同向且幅度差不超过较大值的 20% 视为反例，不能据此认定季节性或因果。");
+  return `<section class="periodReview"><small>${esc(heading)}</small><p><strong>${esc(summary)}</strong>
+    ${esc(names)}</p>${review.cutoff?`<details ${f.topic==="counter"?"open":""}><summary>${t("Check evidence","展开复核")} · ${esc(s.currency)} ${money(review.cutoff)}</summary>
+    <p>${method}${caution}</p>${items?"<ol>"+items+"</ol>":""}</details>`:""}</section>`;
+}
+
 export function board(data,view,preview) {
   const {sources,doc}=data,[s]=sources, work=view==="work",read=view==="history";
   const i=work?doc.cursor:0, f=preview || (work?doc.focus:doc.logs[0].focus);
@@ -178,7 +215,7 @@ export function board(data,view,preview) {
     <div class="row wrap"><strong class="big">${esc(s.currency)} ${amount}</strong><div><small>${esc(scope(s,f))}
     ${compare?` · V${now.version} − V${old.version}`:""}</small>
     ${y===undefined?"":`<div class="${x>=y?"good":"bad"}">${compare?t("Revision","修订"):t("MoM","环比")} ${pct(x-y,y)}</div>`}</div></div>
-    ${chart(sources,f)}<div class="summary">${esc(describe(sources,f)[0])} ${button("proof",t("View evidence","查看依据"),"link")}</div></div>`;
+    ${chart(sources,f)}${periodPanel(s,f)}<div class="summary">${esc(describe(sources,f)[0])} ${button("proof",t("View evidence","查看依据"),"link")}</div></div>`;
 }
 
 export const errorText = code => ({
@@ -187,6 +224,7 @@ export const errorText = code => ({
     "请问月销售额、表内地区、热力图或版本比较。无法分析其他指标或预测。"),
   region:t("This revision has no region column.","此修订没有地区列。"),
   alignment:t("Use distinct revisions of one dataset with identical months, regions and currency.","请选择月份、地区和币种对齐的同一数据集不同修订。"),
+  coverage:t("Check for missing months or regions. Consecutive complete months are required.","请核对缺月或缺失地区，需要连续、完整的月份。"),
   schema:t("Use complete consecutive months with one row per region and month.","请用连续完整月份，每月每地区一行。"),
   capacity:t("Over 200 cells. No partial chart was produced.","超过 200 个单元，未截断出图。"),
   limit:t("Round limit reached. Start another analysis.","已达轮次上限，请新建分析。"),
@@ -199,6 +237,7 @@ export function conversation(data,readonly=false) {
   return data.doc.logs.map((l,i)=>{
     const [line,more]=l.focus?describe(data.sources,l.focus):[errorText(l.reason)];
     return `<div class="user">${esc(l.q)}</div><div class="bot" id="log${i}"><div class="answer">${esc(line)}</div>
+      ${l.focus?periodPanel(data.sources[0],l.focus):""}
       ${more?`<details><summary>${t("Details","详细解读")}</summary>${esc(more)}</details>`:""}
       ${readonly&&l.focus?chart(data.sources,l.focus,true):""}${l.focus&&!readonly?button("jump",icon("chart",14)+title(l.focus.kind)+" ↗","jump "+(data.doc.cursor===i?"current":""),i):""}</div>`;
   }).join("");
@@ -209,6 +248,7 @@ export function report(data,read=false) {
   return `<div class="reportGrid">${doc.pins.map(({index,focus},i)=>`<article class="card">
     <div class="between"><strong>${title(focus.kind)}</strong>${read?"":button("remove",t("Remove","移除"),"link",i)}</div>
     <small>${esc(doc.logs[index].q)}</small>${chart(sources,focus,true)}
+    ${periodPanel(sources[0],focus)}
     <p>${esc(describe(sources,focus).join(" · "))}</p>${read?"":button("restore",t("Back to this result","回到这次探索")+" ↗","link",i)}</article>`).join("") ||
     `<div class="card">${t("Pin results from Insights or Explore to build a report.","在洞察或探索中固定结果，即可生成报告。")}</div>`}</div>`;
 }

@@ -11,6 +11,7 @@ from uuid import UUID
 from fastapi import Cookie, Header, HTTPException
 from pydantic import Field
 
+from backend.discovery.period_review import investigate
 from .brief import BriefService, require
 from .brief_policy import Reject
 from .brief_routes import boundary
@@ -208,8 +209,9 @@ def mount_studio(app, ds, cookie, reader, writer, grant, *, persistent=False, re
         def job(rev):
             try:
                 return Series(ds, user, project, UUID(rev), grant)
-            except Reject:
-                raise HTTPException(422, "schema") from None
+            except Reject as exc:
+                code = "coverage" if exc.args == ("missing_month",) else "schema"
+                raise HTTPException(422, code) from None
 
         with ds._connections() as c:
             row = c.execute("""SELECT data, signature, version FROM product_facade.studio_sessions
@@ -277,6 +279,13 @@ def mount_studio(app, ds, cookie, reader, writer, grant, *, persistent=False, re
                        refs=[dict(id=s["id"], task=s["task"]) for s in sources])
 
         result = reconcile(jobs[0].entries, jobs[1].entries) if doc.get("kind") == "reconcile" else None
+        if result is None:
+            # Derive each visited scope once from the primary verified receipt, never a peer.
+            scopes = {item["focus"]["r"] for item in [doc, *doc["logs"], *doc["pins"]]
+                      if item.get("focus", {}).get("kind") == "trend"}
+            if scopes:
+                source = sources[0]
+                source["reviews"] = {str(r): investigate(source, r) for r in sorted(scopes)}
         # Recheck all sources inside the same revocation fence as retirement.
         with ds._authorization.project_write_fence(user, project), ds._connections() as c, c.transaction():
             for j, s in zip(jobs, sources, strict=True):

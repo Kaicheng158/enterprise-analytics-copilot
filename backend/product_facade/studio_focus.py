@@ -64,7 +64,7 @@ def resolve(question, source, focus=None):
         ("heat", "热力|热图|heat"),
         ("rank", "排名|排行|排序|rank"),
         ("regions", "地区|各区|区域|构成|占比|贡献|拖累|为什么|原因|region|share|contribution|drag|why|breakdown"),
-        ("trend", "趋势|环比|增长|下降|变化|异常|探索|最高|最低|trend|change|explore|unusual|peak|lowest|highest"),
+        ("trend", "反例|季节|异常|counterexample|seasonal|anomal|趋势|环比|增长|下降|变化|异常|探索|最高|最低|trend|change|explore|unusual|peak|lowest|highest"),
     )
     mode = next((k for k, pattern in modes if re.search(pattern, text)), None)
     if not (mode or dates or hits or prev or after or re.search(
@@ -77,16 +77,20 @@ def resolve(question, source, focus=None):
         "what this is was are how did show me compare two versions version revisions revision explore changes "
         "change unusual investigate next steps step check formula calculate calculated why share shares "
         "total overall dragged down which breakdown growth heatmap heat map ranking rank trend trends "
-        "peak lowest highest previous last vs of in for please distribution chart"
+        "peak lowest highest previous last vs of in for please distribution chart "
+        "full period anomaly anomalies counterexamples counterexample seasonal seasonality patterns pattern look evidence"
     ).split()
     rest = re.sub(r"[a-z]+", lambda m: "" if m[0] in words else m[0], text)
     rest = re.sub(
         "各地区|哪个地区|地区|区域|各区|各地|哪个区|上个月|下个月|前一个月|上月|下月|销售额?|营收|收入|环比|"
         "热力图?|热图|排名|排行|排序|版本|两版|修订|两份|构成|占比|贡献|拖累|为什么|原因|"
-        "趋势|增长|下降|变化|异常|探索|最高|最低|最大|月份|月度|继续|建议|调查|核实|怎么算|计算|公式|"
+        "是否|全期|反例|季节性|季节|排查|证据|趋势|增长|下降|变化|异常|探索|最高|最低|最大|月份|月度|继续|建议|调查|核实|怎么算|计算|公式|"
         "两个|对比|比较|整体|合计|总额|总体|全部|所有|其他|哪个|哪些|一下|看看|查看|分析|找出|值得关注|自主|生成|"
         "怎么样|怎么|多少|什么|情况|显示|请|我|帮|给|想|看|各|按|总|的|了|呢|吗|是|和|与|对|有|图|[\\s?!.,、。]", "", rest)
     if rest.strip():
+        raise Clarify("scope")
+    screen = re.search("异常|反例|季节|counterexample|seasonal|anomal|unusual", text)
+    if screen and (mode != "trend" or current["kind"] == "versions"):
         raise Clarify("scope")
     kind = mode or kind
     if kind in {"rank", "heat", "regions"} and not regions:
@@ -98,6 +102,8 @@ def resolve(question, source, focus=None):
         topic = "investigate"
     elif re.search("怎么算|计算|公式|formula|calculat", text):
         topic = "formula"
+    if re.search("反例|季节|counterexample|seasonal", text):
+        topic = "counter"
     return dict(m=m, r=r, kind=kind, topic=topic)
 
 

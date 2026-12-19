@@ -1,5 +1,7 @@
 # Enterprise Analytics Copilot
 
+2026-12-19 · [前期 Sprint 与复验](docs/foundation-sprint.md) · 新 D 版支持按列确认、订单与结算双表核对、全期筛查及反例。仅本机合成，使用离线确定性策略。旧体验 Web 未切换。
+
 2026-12-19 · [持久 Studio UAT](docs/studio-persistent.md) 使用 8826，后续登录保留项目和历史。8816 仍为一次性入口。
 
 2026-12-19 · [Studio 认证与复验](docs/studio-auth.md) 已复用原 Workspace 登录与注册。参见[独立前台启动方法](docs/studio-d.md)，默认英文，语言在 Settings 保存。

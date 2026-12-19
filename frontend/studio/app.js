@@ -82,7 +82,7 @@ async function run(action,interrupt=false) {
       await choosePeer(g);
       return;
     }
-    if(!["scope","time","region","limit","capacity","alignment","schema","upload"].includes(e.code)){
+    if(!["scope","time","region","limit","capacity","alignment","coverage","schema","upload"].includes(e.code)){
       clear();
       if(auth.session) app.innerHTML=`<main class="card">${errorText()} ${btn("reload",t("Reload","重新载入"),"primary")}</main>`;
     }

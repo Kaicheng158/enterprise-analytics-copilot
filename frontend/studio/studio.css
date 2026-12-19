@@ -408,3 +408,6 @@ body.loading button:not([data-action="home"]){cursor:progress}
 .pairRows table {width:100%;white-space:nowrap;text-align:left}
 .pairReport details {margin:8px 0}
 .pairReport summary {cursor:pointer;color:#2944af}
+.periodReview {border-left:3px solid #4a58d5;padding:6px 12px;overflow-wrap:anywhere}
+.periodReview ol {padding-left:20px}
+.periodReview summary {cursor:pointer;color:#364ab4}

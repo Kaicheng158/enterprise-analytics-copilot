@@ -184,6 +184,20 @@ module.exports=async ({send,dom,wait,delay,origin,pwd,studio,listen})=>{
     await click("dialog[open] #confirm");
     await ready("#goal");
     await check('document.querySelector("main").innerText.includes("72")',"sample");
+    if(studio.review){
+      await act("goal",0);
+      await act("begin");
+      await ready(".sheet .periodReview details");
+      await check('document.querySelector(".periodReview").textContent.includes("2023-01") && document.querySelector(".periodReview").textContent.includes("2024-12")',"period");
+      await act("copilot");
+      await ready("#entry");
+      await enter("#entry",narrow?"有反例吗":"Check counterexamples");
+      await act("send");
+      await ready("#log1 .periodReview details[open]");
+      await act("pin");
+      await act("tab","report");
+      await ready(".reportGrid .periodReview");
+    }
     await act("settings");
     await act("logout");
     await ready("#demo-email");

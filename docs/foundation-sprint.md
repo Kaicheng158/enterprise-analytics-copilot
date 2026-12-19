@@ -41,3 +41,30 @@
 虚拟环境 python -B -m unittest tests.test_period_review 5/5，覆盖分解、反转、临界值、作用域和证据不一致。python -B -m scripts.evaluate_period_review <新日志> 执行 [E1](../scripts/evaluate_period_review.py) 一次，[逐项记录](../eval/evidence/foundation/e1.a.jsonl)。固定最大变化与自适应确定性策略各 24/24 符合各自硬判。按完整筛查状态与月份集合，固定 6/24（仅两个拒答场景），自适应 24/24。固定臂确实定位了突变月份，但只返回极值，未给出筛查结论。自适应 18 次扫描即停，3 次追加反转，3 次追加跨年反例。分项分支单测另列。单次含复制输入的微秒 p50/p95（最邻近上秩 p95）分别 216.5/467 与 163/424。无模型支出，未测端到端成本。
 
 八件均为已知开发例，重复只测稳定性。策略和判定能力同时变化，差异不能单归因于规划顺序，不能从如此小的样本宣称提速、用户价值或泛化。D 接线另验。
+
+## US-13 全期调查与 F1 集成
+
+[D 版调查](../backend/product_facade/studio.py) 在工具、原行及回执通过后，按当前焦点、对话与固定项的不同地区对主修订分别筛查。每次读取先重建证据，发布前再复查授权。修改或撤销任一关联修订不允许退回未核验结果。服务端不保存派生结论。旧会话在新服务重开时可能新增按当前算法派生的复核信息。交互仅限原有受控语义和已授权的销售表。缺月或地区覆盖不齐拒绝执行，短序列保留描述统计并明确不足。无候选不等于无风险。区域贡献与反转不证明原因。已核验序列只读，额外动作不新增授权、数据扫描任务或回执。
+
+[趋势画布](../frontend/studio/views.js) 保留选中月份、极值与原始依据，另列全期覆盖、筛查线与每个候选；选择地区跟随该地区。可追问反例，展开反转、跨年相似变化或分项对账。保留双语报告、固定和历史。判据为业务筛查启发式，不能识别所有异常，例如互相抵消而总体未过筛查线的局部波动，需要单独调查相应地区。跨年近似只提供反例。无自动因果、概率或真实模型推断。
+
+### 隔离验收与交接
+
+- [period](../eval/evidence/foundation/period.a.jsonl) 10/10，两格式分别验证缺期零执行、短序列与平稳、重复反例、末期抵消及切换地区追问、过期阻断。[review](../eval/evidence/foundation/review.a.jsonl) 真实 Chrome 英文桌面 CSV、简中窄屏 XLSX 各 9/9，其中原 D1 各八项，新增内置 24 个月调查、反例追问与固定报告各一项。原八项单跑仍检查两次任务，扩展旅程因实际新增一份样表分析检查三次。
+- [revoked](../eval/evidence/foundation/revoked.a.jsonl) 4/4，在两个修订均可读的情况下单独撤销左侧或右侧任务权限，历史不可见，重开和相同请求被拒，任务无新增。与前述两个过期用例分开。未覆盖真实银行业务、行级权限策略或浏览器冻结期间的实时撤权。
+- 前端 49/49、离线 990/990。新建 Compose 锁定 PG 镜像的独立测试容器，原 [R1](reliability.md) 六套加 tests.db 下 test_private_dataset_persistence、test_private_dataset_lifecycle、test_dataset_analysis_tools 和 test_dataset_agent_integration 共 85/85。原 [上传](../eval/evidence/foundation/upload.a.jsonl) 10/10、[P1](../eval/evidence/foundation/p1.a.jsonl) 16/16。
+- [U1 原策略](upload-review.md) 连接专项 4/4，[超时清屏](../eval/evidence/foundation/control.jsonl) 1/1，4018 ms。[首次](../eval/evidence/foundation/first.jsonl) 与 [第二次](../eval/evidence/foundation/second.jsonl) 各 24/24，16 次上传双端 201、32 次解析成功，零重复写入、任务、聚合、回执。旧 19/24、42/48 和未定因 422 不变。两旧 Web 监听进程未变，新建实例已回收。
+
+从原仓复验，需本地镜像、Chrome 和 8836 空闲。每个格式独立短期测试库并自动退出。不可使用旧体验进程。前两次本机操作出现过文档列数检查未区分反馈表、写入脚本传输编码错误，已分别定位并修正，未计入产品验收。独立评审、真人效率、长链与模型价值未验证，未切换用户实例。
+
+```sh
+py=analytics-agent-env/bin/python
+d=$(mktemp -d)
+for gate in mapping browser pairs pair-ui revoked period review
+do
+  "$py" -B -m scripts.verify_foundation "$gate" "$d/$gate.jsonl" || break
+done
+"$py" -B -m scripts.evaluate_period_review "$d/e1.jsonl"
+"$py" -B -m unittest discover -s tests
+node --test frontend/workspace/tests/*.test.js frontend/studio/tests/*.mjs
+```
