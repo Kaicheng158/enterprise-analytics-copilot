@@ -1,5 +1,7 @@
 # Product Roadmap v2 — 阶段、依赖与验收
 
+2026-12-19 · [前期 Sprint](header-contract.md) · US-06 / US-12 独立反例 HOLD。原 F1 七组独立通过，额外发现错币种及金额方向互换。US-11 已冻结 F2 补充规则。 UX-01、PM-01 暂缓，MVP HOLD。
+
 2026-12-19 · [前期 Sprint](foundation-sprint.md) · US-13 全期调查与 F1 集成。已接入 D 版，双格式 Chrome 18/18，隔离库调查 10/10，U1 连续双轮 48/48。四项均待独立复核。 UX-01、PM-01 暂缓，MVP HOLD。
 
 2026-12-19 · [前期 Sprint](foundation-sprint.md) · EN-01 受限接口与 EV-01 E1。公开工程集两臂硬判各 24/24。独立留出、盲评和真实模型均未运行。 UX-01、PM-01 暂缓，MVP HOLD。
