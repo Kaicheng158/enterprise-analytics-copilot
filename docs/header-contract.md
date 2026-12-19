@@ -19,3 +19,14 @@
 ## F2 原版复现 HOLD
 
 冻结后只增加测试。前端 node --test frontend/studio/tests/header_contract.mjs 使用 [共享向量](../tests/header_contract.json)，在没有服务端提示的情况下按真实列名显式调用 mapping，原版 8/30，22 个漏拒，含前三个独立反例方向。原产品代码经 [verify_header_upgrade](../scripts/verify_header_upgrade.py) 的新建 8836 库真实 CSV 上传。两侧均为键 001，订单和结算各一行，原金额分别为 10.00、9.99。错误接受 AUD 后差额为 −1 分，互换列后为 +1 分。另建未知列合法映射与无角色旧销售合同两份正常历史。以上都在独立库执行，产品代码未改时即已复现。保留 7 项任务与原回执作为后续不新增、不改写的对照。
+
+## F2 映射修正与历史复核
+
+后端 [列头策略](../backend/product_facade/column_roles.py) 以原列名独立提取角色、单位与冲突。只对匹配副本作 NFKC、驼峰和大小写归一。前端 [确认表单](../frontend/studio/mapping.js) 使用相同规则，在变更和提交两处检查。策略文件由服务端持有，静态副本有一致性测试。明确的列义是约束，未识别的列义要求用户指定。单独的 $ 或 ¥ 不自动选币种，用户须明确确认兼容的支持币种。冲突或不支持时要求核对原表，不能强行覆盖或换汇。
+
+服务端在 DatasetUploadMetadata 的合同校验时拒绝，仍需解析器验证实际列头与顺序。旧修订在授权后按已保存的列复查，Studio 列表在项目授权栅栏内按请求去重检查修订，重新执行、重开及幂等返回均走修订复核。保留原文件、会话与回执，不改旧摘要，不授予无角色旧表核对能力。错误历史隐藏，原授权用户需核对来源后重新上传。历史列表可能增加首次读取开销，大规模历史未压测。
+
+- [同库升级](../eval/evidence/header-contract/upgrade.jsonl) 在 253ee47 的原产品上执行虚拟环境 `python -B -m scripts.verify_header_upgrade <新日志>`，仅在两版代码之间暂停一次，停本次临时 Web 后加载修复。错误历史 2/2 不可列出、直接重开、原号重放或新号提交。合法 2/2 原样返回，含正常未知列与无角色旧销售记录。原 7 项任务和对应绑定、聚合、回执计数不变，版本、存储操作、配额、写入账本和会话计数相同。此命令专用于跨版本，不能在已修复版单独运行来声称复现。
+- [API 首轮](../eval/evidence/header-contract/headers.a.jsonl) 8/8，[浏览器首轮](../eval/evidence/header-contract/header-ui.a.jsonl) 6/6。每种格式用两种语言各直接提交 5 项冲突和 1 项旧合同省略角色，均 422，零新增。Chrome 在英文桌面 CSV、简中窄屏 XLSX 手选 5 项冲突并触发提交事件，均无正式上传。每种语言合法未知列明确选择后可对账，实付减应结 −0.01。
+- 首轮后探测发现 PLN 前置、USD/PLN 和 CZK 后缀漏拒，中文“应结算金额”被识别为冲突。扩展静态排除表至本机 Node ICU 78.3 的 Intl.supportedValuesOf("currency") 除三种支持码外的代码，补复合词边界，旧预览同样复核。旧预览使用服务层单测，未再次进行跨版本切换。该词表有限，普通词与缩写重名可能保守拒绝，未标注、非标准缩写或错误源文件的真实含义仍需人工核对。
+- `python -B -m unittest tests.test_header_contract tests.test_studio_mapping` 10/10，`node --test frontend/studio/tests/header_contract.mjs frontend/studio/tests/mapping.mjs` 33/33。共享原 30 条向量两端均通过。补强后执行 `python -B -m scripts.verify_foundation <模式> <新日志>`，[headers](../eval/evidence/header-contract/headers.b.jsonl) 8/8，[header-ui](../eval/evidence/header-contract/header-ui.b.jsonl) 6/6。原 F1 与其他回归另列。

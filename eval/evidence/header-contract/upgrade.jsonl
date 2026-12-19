@@ -1,0 +1,5 @@
+{"stage": "old", "case": "unsupported", "published": true, "cents": -1}
+{"stage": "old", "case": "inverted", "published": true, "cents": 1}
+{"stage": "old", "case": "unknown", "published": true, "cents": -1}
+{"stage": "new", "denied": 2}
+{"stage": "new", "compatible": 2, "unchanged": true}

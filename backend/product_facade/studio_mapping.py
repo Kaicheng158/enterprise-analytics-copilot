@@ -9,7 +9,7 @@ from backend.datasets.parser import ParseFailure
 from backend.datasets.service import parse_file
 from .brief_routes import boundary
 
-from .column_roles import suggest
+from .column_roles import evidence
 
 
 def inspect(raw, fmt, limit):
@@ -25,9 +25,10 @@ def inspect(raw, fmt, limit):
     table, = dataset.tables
     result = []
     for i, column in enumerate(table.columns):
-        role, unit = suggest(column.name)
+        hint = evidence(column.name)
         sample = next((row[i].value for row in table.rows if row[i].value), "")
-        result.append(dict(name=column.name, role=role, unit=unit, sample=sample[:48]))
+        result.append(dict(name=column.name, role=hint.role, unit=hint.unit,
+                           issue=hint.issue, symbol=hint.symbol, sample=sample[:48]))
     return {"fields": result}
 
 

@@ -2,8 +2,10 @@
 const fs=require("node:fs"), path=require("node:path");
 module.exports=async ({send,dom,wait,delay,origin,pwd,studio,listen})=>{
   const {narrow,files}=studio;
-  let error=false,external=false,paused;
+  let error=false,external=false,paused,writes=0;
   listen(({method,params})=>{
+    if(method==="Network.requestWillBeSent"&&params.request.method==="POST"&&
+       new URL(params.request.url).pathname.endsWith("/datasets"))writes++;
     if(method==="Fetch.requestPaused")paused=params.requestId;
     if(method==="Runtime.exceptionThrown")error=true;
     if(method==="Network.requestWillBeSent" && /^https?:/.test(params.request.url)
@@ -49,6 +51,47 @@ module.exports=async ({send,dom,wait,delay,origin,pwd,studio,listen})=>{
     await click("#save");
     await ready("#file");
     await shot("library");
+    if(studio.headers){
+      const set=async (id,v)=>dom(`(()=>{const el=document.getElementById("${id}");el.value="${v}";el.dispatchEvent(new Event("change",{bubbles:true}));})()`);
+      for(const [i,file] of files.entries()){
+        await dom('document.querySelector("#file").value=""');
+        const tree=await send("DOM.getDocument");
+        const {nodeId}=await send("DOM.querySelector",{nodeId:tree.root.nodeId,selector:"#file"});
+        await send("DOM.setFileInputFiles",{nodeId,files:[file]});
+        await ready("#map2");
+        const selected=["due","due","paid","paid","paid","due","paid"][i];
+        if(i>=5)await check('!document.querySelector("#map2").value&&!document.querySelector("#currency").value',"ambiguity");
+        await set("map2",selected);
+        await set("currency",i===4?"EUR":"USD");
+        if(i<5){
+          await check('document.querySelector("#confirm").disabled',"reject");
+          const label=await dom('document.querySelector("#mapHelp").innerText');
+          const match=narrow?[/不支持/,/角色/,/角色/,/币种/,/币种/]:[/Unsupported/,/role/,/role/,/Currency/,/Currency/];
+          if(!match[i].test(label))throw Error("hint");
+          // Bypass the disabled button to exercise the submit handler independently.
+          await dom('document.querySelector("#upload").dispatchEvent(new Event("submit",{cancelable:true}))');
+          await check('document.querySelector("dialog").open',"retained");
+          await act("close");
+          if(i===4){
+            if(writes!==0)throw Error("upload");
+            await step("conflicts");
+          }
+        }else{
+          await click("#confirm");
+          await ready("#file",'document.querySelectorAll("main .archiveItem").length==='+String(i-4));
+        }
+      }
+      if(writes!==2)throw Error("uploads");
+      await step("unknown");
+      await act("pair");
+      await ready("#orders");
+      await dom('document.querySelector("#orders").selectedIndex=1;document.querySelector("#settlements").selectedIndex=2');
+      await click("#match");
+      await ready(".pairReport");
+      await check('document.querySelector(".pairReport h2").innerText.includes("-0.01")',"amount");
+      await step("direction");
+      return;
+    }
     for(const [index,file] of files.entries()){
       const tree=await send("DOM.getDocument");
       const {nodeId}=await send("DOM.querySelector",{nodeId:tree.root.nodeId,selector:"#file"});

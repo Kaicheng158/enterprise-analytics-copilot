@@ -15,7 +15,7 @@ from backend.discovery.period_review import investigate
 from .brief import BriefService, require
 from .brief_policy import Reject
 from .brief_routes import boundary
-from .models import ProductContract
+from .models import ProductContract, ProductFacadeFailure
 from .regional import check_regions
 from .studio_focus import Clarify, facts, resolve
 
@@ -334,8 +334,8 @@ def mount_studio(app, ds, cookie, reader, writer, grant, *, persistent=False, re
     @app.get(base)
     def history(project_id: UUID, token: str | None = session):
         user = reader(token)
-        with boundary(), ds._authorization.project_write_fence(user, project_id), ds._connections() as c:
-            ids = c.execute("""SELECT id FROM product_facade.studio_sessions s
+        with boundary(), report_read(), ds._authorization.project_write_fence(user, project_id), ds._connections() as c:
+            ids = c.execute("""SELECT id, s.data->'refs' FROM product_facade.studio_sessions s
                 WHERE project=%s AND owner_id=%s AND NOT EXISTS (
                   SELECT FROM jsonb_array_elements(s.data->'refs') ref
                   WHERE NOT EXISTS (
@@ -349,7 +349,26 @@ def mount_studio(app, ds, cookie, reader, writer, grant, *, persistent=False, re
                   )
                 ) ORDER BY updated DESC""",
                             (project_id, user.user_id)).fetchall()
-        return {"ids": [str(i[0]) for i in ids]}
+            # Check each distinct revision only within this request and authorization fence.
+            allowed = {}
+            visible = []
+            for uid, refs in ids:
+                for ref in refs:
+                    revision = UUID(ref["id"])
+                    if revision not in allowed:
+                        try:
+                            ds.get_revision(user, project_id, revision)
+                        except ProductFacadeFailure as error:
+                            if error.code != "product_resource_unavailable":
+                                raise
+                            allowed[revision] = False
+                        else:
+                            allowed[revision] = True
+                    if not allowed[revision]:
+                        break
+                else:
+                    visible.append(str(uid))
+            return {"ids": visible}
 
     @app.get(base + "/{uid}")
     def reopen(project_id: UUID, uid: UUID, token: str | None = session):

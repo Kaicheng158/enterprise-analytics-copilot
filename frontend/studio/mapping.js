@@ -1,18 +1,58 @@
 import {$,esc,t} from "./views.js";
 
+// Mirrored from the server-owned policy. A contract test detects drift.
+import policy from "./header-policy.json" with {type:"json"};
+
+function header(name){
+  const text=(name||"").normalize("NFKC").replace(/([a-z])([A-Z])/g,"$1 $2").toLowerCase().trim();
+  const keys=rules=>Object.keys(rules).filter(key=>new RegExp(rules[key]).test(text));
+  const roles=keys(policy.roles),units=keys(policy.units);
+  const unknown=Array.from(text.matchAll(new RegExp(policy.code,"g"))).some(
+    ([,a,b])=>!policy.ordinary.includes(a||b));
+  const symbol=text.includes("$")?"USD":text.includes("¥")?"CNY":"";
+  let issue="";
+  if(new RegExp(policy.unsupported).test(text)||unknown)issue="unsupported";
+  else if(units.length>1||(text.includes("$")&&text.includes("¥"))||
+          (symbol&&units.length&&symbol!==units[0]))issue="currency";
+  else if(roles.length>1)issue="role";
+  return {role:roles[0],unit:units[0],symbol,issue};
+}
+
+function conflict(fields,roles,unit){
+  for(const [i,field] of fields.entries()){
+    const h=header(field.name), selected=roles[i];
+    if(h.issue||field.issue)return h.issue||field.issue;
+    if([field.role,h.role].some(role=>role&&selected&&role!==selected))return "role";
+    const money=["revenue","due","paid"].includes(selected);
+    if([h.symbol,field.symbol,h.unit,field.unit].some(u=>u&&((unit&&unit!==u)||(selected&&!money))))return "currency";
+  }
+  return "";
+}
+
+function explain(issue){
+  return ({
+    role:t("The role conflicts with a header. Match the header or correct the source.",
+      "角色与列头含义冲突。请按列头选择，含义矛盾时请核对原表。"),
+    unsupported:t("Unsupported currency or unit. Use a verified USD, CNY or EUR source. No conversion is performed.",
+      "存在不支持的币种或单位。请核对原表，仅支持 USD、CNY、EUR，不会换算。"),
+    currency:t("Currency and headers conflict. Check the source and select the stated currency.",
+      "币种与列头冲突。请核对原表，选择列头注明的币种。")
+  })[issue];
+}
+
 const roleLabels=()=>({
   date:t("Date · date","日期 · 日期型"), region:t("Region · text","地区 · 文本"),
   revenue:t("Sales · money","销售额 · 金额"),order_id:t("Order ID · text","订单号 · 文本"),
   due:t("Amount due · money","应结金额 · 金额"),paid:t("Amount paid · money","实付金额 · 金额")
 });
 export function mapping(fields,roles,unit) {
+  if(fields.length!==roles.length||conflict(fields,roles,unit))return null;
   const key=[...roles].sort().join(",");
   if(!["date,revenue","date,region,revenue","date,due,order_id","date,order_id,paid"].includes(key)
      || !["USD","CNY","EUR"].includes(unit))return null;
   const result=[];
-  for(const [i,{name,role,unit:hint}] of fields.entries()){
+  for(const [i,{name}] of fields.entries()){
     const selected=roles[i], kind=({date:"date",region:"text",order_id:"text"})[selected]||"money";
-    if((hint&&(unit!==hint||kind!=="money"))||(role==="region"&&selected!==role))return null;
     result.push({name,role:selected,kind,required:true,...(kind==="money"?{unit}:{})});
   }
   return result;
@@ -20,7 +60,7 @@ export function mapping(fields,roles,unit) {
 export function confirmMapping(dialog,file,fields,builtin,save){
   const title=t("Check columns and units","确认列和单位");
   const labels=roleLabels();
-  const hint=fields.find(f=>f.unit)?.unit||(builtin?"USD":"");
+  const hint=fields.some(f=>f.issue)?"":fields.find(f=>f.unit)?.unit||(builtin?"USD":"");
   dialog(title,`<form id="upload"><p>${esc(file.name)}</p>
     <label>${t("Dataset name · reuse for another revision","数据集名称 · 同名追加修订")}
     <input class="box" id="dataset" maxlength="120" value="${esc(file.name.replace(/\.[^.]+$/,""))}" required></label>
@@ -34,8 +74,10 @@ export function confirmMapping(dialog,file,fields,builtin,save){
     <p id="mapHelp" role="status"></p><button class="primary" id="confirm">${t("Upload","上传")}</button></form>`);
   function validate(){
     const unit=$("currency").value;
-    const result=mapping(fields,fields.map((_,i)=>$("map"+i).value),unit);
-    $("mapHelp").textContent=result?"":!unit?t("Select the currency for this file.","请确认文件币种。"):
+    const roles=fields.map((_,i)=>$("map"+i).value);
+    const result=mapping(fields,roles,unit);
+    const issue=conflict(fields,roles,unit);
+    $("mapHelp").textContent=issue?explain(issue):result?"":!unit?t("Select the currency for this file.","请确认文件币种。"):
       t("Check roles and currency. Use a date with sales and optional region, or an order ID and one due or paid amount.",
         "核对列含义与币种。日期搭配销售额及可选地区，或订单号及应结、实付金额之一。");
     $("confirm").disabled=!result;

@@ -12,3 +12,8 @@ for(const [i,[name,role,unit,allowed]] of cases.entries()){
     assert.equal(Boolean(mapping(fields,roles,unit)),allowed);
   });
 }
+test("F2 unsupported code positions and compound due label",()=>{
+  const due=(name,unit)=>mapping([{name:"order_id"},{name:"date"},{name}],["order_id","date","due"],unit);
+  for(const name of ["PLN Amount Due","Due USD/PLN","Invoice_CZK"])assert.equal(due(name,"USD"),null);
+  assert.ok(due("应结算金额（人民币）","CNY"));
+});

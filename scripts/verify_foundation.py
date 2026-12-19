@@ -237,12 +237,89 @@ def browser(profile, owner, fmt, steps):
     counts(profile, 2)
 
 
+def headers(profile, owner, fmt, steps):
+    from scripts.studio_restart_checks import project, counts, data
+    from scripts.verify_header_upgrade import column_rows, snapshot
+
+    for zh in (False, True):
+        lang = "zh" if zh else "en"
+        pid = project(owner, "Columns "+lang)
+        root = "/product-api/v2/projects/"+pid
+        before = snapshot(profile)
+        names = ["应结金额（澳元）", "实付金额（美元）", "实付金额", "应结金额", "实付金额（美元/欧元）",
+                 "金额甲", "金额乙"] if zh else [
+                     "amount_due (AUD)", "paid (USD)", "paid", "due", "paid (USD/EUR)",
+                     "Invoice value", "Remittance"]
+        for i, (role, currency) in enumerate([("due","USD"), ("paid","EUR"), ("due","USD"),
+                                                ("paid","USD"), ("paid","USD")]):
+            rows, columns = column_rows(names[i], "10.00", role, currency, zh)
+            result = upload(owner, pid, rows, fmt, "Blocked", columns, 422)
+            assert result["detail"]["code"] == "product_contract_invalid"
+            assert snapshot(profile) == before
+            counts(profile, 2 if zh else 0)
+        # Omission of semantic roles cannot relabel a currency on a legacy money field.
+        rows, columns = column_rows(names[0], "10.00", "due", zh=zh)
+        for col in columns:
+            del col["role"]
+        upload(owner, pid, rows, fmt, "Legacy", columns, 422)
+        peek = owner.call(root+"/studio-inspect/"+fmt, data["encode"](rows, fmt))
+        assert peek["fields"][-1]["issue"] == "unsupported"
+        assert not owner.call(root+"/datasets")["revisions"] and snapshot(profile) == before
+        steps.append(lang+"_guard")
+        refs = []
+        for i, (role, raw) in enumerate([("due", "10.00"), ("paid", "9.99")]):
+            rows, columns = column_rows(names[i+5], raw, role, zh=zh)
+            peek = owner.call(root+"/studio-inspect/"+fmt, data["encode"](rows, fmt))
+            field = peek["fields"][-1]
+            assert not (field["role"] or field["unit"] or field["issue"])
+            result = upload(owner, pid, rows, fmt, "Asset"+str(i), columns)
+            refs.append(result["dataset_revision_id"])
+        request = dict(id=str(uuid4()), orders=refs[0], settlements=refs[1])
+        result = owner.call(root+"/reconciliation", request)
+        assert result["reconciliation"]["delta"] == "-1"
+        assert owner.call(root+"/studio/"+request["id"]) == result
+        counts(profile, 4 if zh else 2)
+        steps.append(lang+"_unknown")
+
+
+def header_ui(profile, owner, fmt, steps):
+    from scripts.studio_restart_checks import data, counts, PASSWORD
+    from scripts.verify_header_upgrade import column_rows, snapshot
+    from tempfile import TemporaryDirectory
+    import subprocess
+
+    zh = fmt == "xlsx"
+    names = ["应结金额（澳元）", "实付金额", "应结金额", "实付金额（美元/欧元）", "实付金额（美元）",
+             "金额甲", "金额乙"] if zh else ["amount_due (AUD)", "paid", "due", "paid (USD/EUR)",
+                                          "amount_paid (USD)", "Invoice value", "Remittance"]
+    with TemporaryDirectory() as tmp:
+        files = []
+        for i, name in enumerate(names):
+            rows, _ = column_rows(name, "9.99" if i in (1, 3, 4, 6) else "10.00", "due", zh=zh)
+            path = Path(tmp)/(f"source{i}."+fmt)
+            path.write_bytes(data["encode"](rows, fmt))
+            files.append(str(path))
+        result = subprocess.run(["node", "scripts/monthly_brief_browser.cjs", tmp, "studio-f1"],
+                                text=True, capture_output=True, timeout=345,
+                                input=json.dumps(dict(pwd=PASSWORD, studio=dict(files=files, narrow=zh,
+                                                 headers=True)))+"\n")
+        for line in result.stdout.splitlines():
+            if "step" in json.loads(line):
+                steps.append(json.loads(line)["step"])
+        if result.returncode:
+            print(result.stderr[-180:], flush=True)
+        assert result.returncode == 0 and steps == ["conflicts", "unknown", "direction"]
+        assert snapshot(profile)[:5] == (2, 2, 2, 3, 1)
+        counts(profile, 2)
+
+
 def main():
     from scripts.studio_restart_checks import fresh, Web, Session, Fixtures
     from scripts import studio_state
 
     parser = argparse.ArgumentParser()
     modes = {"mapping": mapping, "browser": browser, "pairs": pairs, "pair-ui": pair_ui,
+             "headers": headers, "header-ui": header_ui,
              "revoked": revoked, "period": period, "review": review}
     parser.add_argument("gate", choices=modes)
     parser.add_argument("out", type=Path)

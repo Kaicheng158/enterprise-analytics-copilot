@@ -158,18 +158,8 @@ class DatasetUploadMetadata(ProductContract):
     @field_validator("columns")
     @classmethod
     def roles(cls, columns):
-        roles = {c.role for c in columns}
-        if roles != {None}:
-            from .column_roles import suggest
-            if len(roles) != len(columns) or roles not in (
-                {"date", "revenue"}, {"region", "date", "revenue"},
-                {"order_id", "date", "due"}, {"order_id", "date", "paid"},
-            ):
-                raise ValueError("incomplete mapping")
-            for c in columns:
-                known, unit = suggest(c.name)
-                if (unit and unit != c.unit) or (known == "region" and c.role != known):
-                    raise ValueError("conflicting dimension or unit")
+        from .column_roles import validate_mapping
+        validate_mapping(columns)
         return columns
 
     @field_validator("columns", mode="before")

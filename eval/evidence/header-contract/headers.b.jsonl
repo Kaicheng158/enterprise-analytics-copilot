@@ -1,0 +1,2 @@
+{"gate": "headers", "fmt": "csv", "steps": ["en_guard", "en_unknown", "zh_guard", "zh_unknown"], "seconds": 22.939}
+{"gate": "headers", "fmt": "xlsx", "steps": ["en_guard", "en_unknown", "zh_guard", "zh_unknown"], "seconds": 22.878}

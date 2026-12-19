@@ -1,5 +1,7 @@
 # Product Roadmap v2 — 阶段、依赖与验收
 
+2026-12-19 · [前期 Sprint](header-contract.md) · F2 映射修正与历史复核。两端原 30 条通过，API 8/8、Chrome 6/6。旧错误两条被拒，兼容两条不变。关联回归中。 UX-01、PM-01 暂缓，MVP HOLD。
+
 2026-12-19 · [前期 Sprint](header-contract.md) · F2 原版复现 HOLD。原映射前端 8/30。空库真实 CSV 两项均错误发布，保留原错。 UX-01、PM-01 暂缓，MVP HOLD。
 
 2026-12-19 · [前期 Sprint](header-contract.md) · US-06 / US-12 独立反例 HOLD。原 F1 七组独立通过，额外发现错币种及金额方向互换。US-11 已冻结 F2 补充规则。 UX-01、PM-01 暂缓，MVP HOLD。

@@ -21,6 +21,7 @@ from backend.datasets.persistence import PrivateDatasetPersistenceService
 from backend.datasets.parser import ParseFailure
 from backend.datasets.service import parse_file
 
+from .column_roles import validate_mapping
 from .models import (
     CreatePrivateProjectRequestV2,
     DatasetIssueLocationView,
@@ -72,6 +73,15 @@ class DatasetValidationRequired(Exception):
     def __init__(self, quality: DatasetQualitySummary):
         self.quality = quality
         super().__init__("dataset_validation_required")
+
+
+def _validate_stored_columns(dataset):
+    # A valid old receipt cannot establish the business meaning of a column.
+    try:
+        for table in dataset.tables:
+            validate_mapping(table.columns)
+    except ValueError:
+        raise ProductFacadeFailure("product_resource_unavailable") from None
 
 
 class AuthorizedDatasetProductService:
@@ -424,6 +434,7 @@ class AuthorizedDatasetProductService:
             principal, project_id, row[1], action="asset_read"
         )
         dataset = known_dataset or self._load(project_id, dataset_revision_id)
+        _validate_stored_columns(dataset)
         self._revision_row(project_id, dataset_revision_id)
         final = self._authorization.require_asset(
             principal, project_id, row[1], action="asset_read"
@@ -448,6 +459,7 @@ class AuthorizedDatasetProductService:
             principal, project_id, row[1], action="asset_read"
         )
         dataset = self._load(project_id, dataset_revision_id)
+        _validate_stored_columns(dataset)
         self._revision_row(project_id, dataset_revision_id)
         final = self._authorization.require_asset(
             principal, project_id, row[1], action="asset_read"
