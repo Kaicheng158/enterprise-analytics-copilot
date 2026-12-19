@@ -530,6 +530,11 @@ export function mountUpload(panel, session, onExpired, options={}) {
       if (live(ticket)) invalidate(pair("Sign in and refresh to load projects.","请登录后刷新以载入项目。"));
     }
   }
+  options.accessScope = () => ({
+    project:state.projectId, selected:state.revisionId,
+    revisions:state.revisionId?[state.revisionId]:[],
+    parent:$("report")?.dataset.task, child:$("region-answer")?.dataset.task
+  });
   options.check = async () => {
     const ticket = generation;
     try {

@@ -1,0 +1,4 @@
+{"fmt": "csv", "page": "workspace", "passed": [1, 2, 3, 4], "baseline": false, "offline_ms": 5, "cleared": true, "since_expiry_ms": 427, "still_visible": false, "error": "DriverFailure", "seconds": 40.963}
+{"fmt": "csv", "page": "studio", "passed": [1, 2, 3, 4, 5, 6], "baseline": false, "offline_ms": 3, "cleared": true, "since_expiry_ms": 2948, "still_visible": false, "writes": 0, "extra_jobs": 0, "extra_aggregates": 0, "extra_receipts": 0, "seconds": 30.759}
+{"fmt": "xlsx", "page": "workspace", "passed": [1, 2, 3, 4], "baseline": false, "offline_ms": 3, "cleared": true, "since_expiry_ms": 483, "still_visible": false, "error": "DriverFailure", "seconds": 41.129}
+{"fmt": "xlsx", "page": "studio", "passed": [1, 2, 3, 4, 5, 6], "baseline": false, "offline_ms": 2, "cleared": true, "since_expiry_ms": 2890, "still_visible": false, "writes": 0, "extra_jobs": 0, "extra_aggregates": 0, "extra_receipts": 0, "seconds": 30.679}

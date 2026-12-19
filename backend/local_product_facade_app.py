@@ -308,6 +308,9 @@ def create_local_product_facade_app(
             "</body>", f'<template id="monthly-template">{body}</template></body>'
         )
 
+        marker = '<meta name="access-watch" content="1">'
+        if retention_enabled:
+            document = document.replace("</head>", marker + "</head>")
         if region_enabled:
             from fastapi.responses import FileResponse
             from backend.product_facade.regional_routes import mount_regions
@@ -593,6 +596,15 @@ def create_local_product_facade_app(
         from backend.product_facade.studio import mount_studio
         mount_studio(app, local_dataset_service, local_auth_settings.cookie_name,
                      read_principal, write_principal, region_grant, persistent=studio_profile is not None)
+        # Existing UAT processes retain their original document and lifecycle policy.
+        studio_shell = (PRODUCT_UPLOAD_DIR.parent / "studio" / "index.html").read_text(encoding="utf-8")
+        studio_shell = studio_shell.replace("</head>", marker + "</head>")
+
+        @app.get("/studio/", include_in_schema=False)
+        @app.get("/studio/index.html", include_in_schema=False)
+        def studio_document():
+            return HTMLResponse(studio_shell, headers={"Cache-Control": "no-store"})
+
         app.mount("/studio", StaticFiles(directory=PRODUCT_UPLOAD_DIR.parent / "studio",
                                           html=True), name="studio")
     app.mount("/", StaticFiles(directory=WORKSPACE_DIR, html=True), name="workspace")

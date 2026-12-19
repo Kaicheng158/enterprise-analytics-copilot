@@ -1,3 +1,4 @@
+import {watchAccess} from "/access-watch.js";
 import {uploadFailure} from "/upload-failure.js";
 import {sampleCSV} from "./samples.js";
 import {saveLocale} from "/i18n.js";
@@ -510,7 +511,7 @@ document.addEventListener("keydown",e=>{
 window.addEventListener("dragover",e=>e.preventDefault());
 window.addEventListener("drop",e=>{e.preventDefault();if(e.target.closest(".drop"))fileDialog(e.dataTransfer.files[0]);});
 document.addEventListener("visibilitychange",()=>{
-  if(!document.hidden&&auth.session&&!pending)run(check);
+  if(!document.querySelector('meta[name="access-watch"]') && !document.hidden&&auth.session&&!pending)run(check);
 });
 
 export function startStudio(client,channel,destination){
@@ -522,5 +523,15 @@ export function startStudio(client,channel,destination){
   if(!Number.isFinite(expires))throw Error("Missing expiry");
   const timer=setTimeout(()=>changed(true),Math.max(0,expires-Date.now()));
   run(g=>workspace(g,...(link?link.slice(1).map(x=>x.toLowerCase()):[])));
-  return ()=>{clearTimeout(timer);clear(true);};
+  return watchAccess(auth.session,()=>{
+    const {pid,page,revision,history,active}=state;
+    const current=page==="lab"?active:null;
+    const visible=page==="history"||page==="home"?history:[];
+    const sources=current?.doc.refs.map(ref=>ref.id)||[];
+    const ids=visible.flatMap(row=>row.doc.refs.map(ref=>ref.id));
+    if(page==="goal"&&revision)ids.push(revision.dataset_revision_id);
+    if(page==="home")ids.push(...state.revisions.map(r=>r.dataset_revision_id));
+    return {project:pid,active:current?.doc.id,sources,
+      revisions:[...new Set([...ids,...sources])],sessions:visible.map(row=>row.doc.id)};
+  },()=>{clearTimeout(timer);clear(true);});
 }

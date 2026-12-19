@@ -58,7 +58,12 @@ def probe(profile, row, baseline):
             for step in ([1, 4] if baseline else range(1, 7)):
                 msg = read_frame(proc.stdout)
                 assert msg["step"] == step
+                if step == 2:
+                    row["wake_ms"] = int(msg["wake_ms"])
+                    assert 0 < row["wake_ms"] <= 10000
                 if step == 3:
+                    row["reopen_ms"] = int(msg["reopen_ms"])
+                    assert 0 < row["reopen_ms"] <= 10000
                     row["offline_ms"] = int(msg["offline_ms"])
                     assert row["offline_ms"] <= 1000
                 if step == 4:
@@ -91,7 +96,7 @@ def probe(profile, row, baseline):
                 if step == 6:
                     counts(profile, n)
                     assert snapshot(profile) == before and msg["writes"] == 0
-                    row.update(writes=0, extra_jobs=0, extra_aggregates=0, extra_receipts=0)
+                    row.update(product_reads=int(msg["reads"]), writes=0, extra_jobs=0, extra_aggregates=0, extra_receipts=0)
                 reply("next")
                 if step == 6 or (baseline and step == 4):
                     assert proc.wait(timeout=8) == 0

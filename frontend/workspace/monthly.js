@@ -1,3 +1,4 @@
+import {watchAccess} from "./access-watch.js";
 import {sessionWrite} from "./session-write.js";
 import {createCopy, pair} from "/dataset-upload/copy.js";
 import {mountUpload} from "/dataset-upload/app.js";
@@ -100,5 +101,5 @@ export function mountMonthly({main, template, session, page, locale, language, e
     else document.getElementById("page-title").focus();
   }
   navigate(page);
-  return {navigate, dispose, localize:copy.switchLanguage};
+  return {navigate, dispose:watchAccess(session,options.accessScope,dispose), localize:copy.switchLanguage};
 }

@@ -42,7 +42,7 @@ module.exports=async ({send,dom,delay,origin,studio,pwd,listen,input})=>{
   };
   const report=d?"article":"#region-answer";
   const visible=el(report)+"?.checkVisibility({visibilityProperty:true,opacityProperty:true})";
-  const clean='!document.querySelector("article,#preview-result table,#report[data-task],#region-answer[data-task],dialog[open] code") && !'+
+  const clean='!document.querySelector("article:not(#report),#report:not([hidden]),#report[data-task],#amounts tr,#proof:not(:empty),#finding:not(:empty),#source:not(:empty),#preview-result table,#region-answer[data-task],dialog[open] code") && !'+
     q([...hashes,"岭南","西北"]) + '.some(x=>document.body.textContent.includes(x))';
   const blocked=el("#access-stopped")+" && "+clean;
   const ready=async()=>{
@@ -82,13 +82,14 @@ module.exports=async ({send,dom,delay,origin,studio,pwd,listen,input})=>{
   await frame(1);
   if(!baseline){
     await send("Fetch.enable",{patterns:[{urlPattern:origin+"/auth-api/my-workspace",requestStage:"Response"}]});
+    const wake=performance.now();
     await dom('document.dispatchEvent(new Event("resume"))');
     await until(()=>paused,"no_probe",2500);
     check(await dom("!"+visible+" && document.documentElement.inert"),"visible");
     await send("Fetch.continueRequest",{requestId:paused});
     await send("Fetch.disable");
     await wait(visible+" && !document.documentElement.inert","wake",7000);
-    await frame(2);
+    await frame(2,{wake_ms:Math.ceil(performance.now()-wake)});
     const network=offline=>send("Network.emulateNetworkConditions",{offline,latency:0,
       downloadThroughput:-1,uploadThroughput:-1});
     const start=performance.now();
@@ -98,11 +99,11 @@ module.exports=async ({send,dom,delay,origin,studio,pwd,listen,input})=>{
     await network(false);
     await delay(200);
     check(await dom(blocked),"unsafe_restore");
-    const mark=reads;
+    const mark=reads, retry=performance.now();
     await click("#access-retry");
     await ready();
     check(reads>mark,"cached");
-    await frame(3,{offline_ms});
+    await frame(3,{offline_ms,reopen_ms:Math.ceil(performance.now()-retry)});
   }
   console.log(q({step:4}));
   await inputLine("measure");
@@ -118,5 +119,5 @@ module.exports=async ({send,dom,delay,origin,studio,pwd,listen,input})=>{
   await delay(750);
   check(await dom(clean),"stale");
   await frame(5);
-  await frame(6,{writes});
+  await frame(6,{writes,reads});
 };
