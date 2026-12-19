@@ -1,3 +1,4 @@
+import {uploadFailure} from "/upload-failure.js";
 import {sampleCSV} from "./samples.js";
 import {saveLocale} from "/i18n.js";
 import {sessionLock,sessionWrite} from "/session-write.js";
@@ -50,7 +51,7 @@ async function api(g,path,init,skipDenied=false) {
   if(res.status===401) {changed(true);fresh(g);}
   if(skipDenied && [404,409].includes(res.status)) return null;
   if(!res.ok || !body){
-    const code=typeof body?.detail==="string"?body.detail:undefined;
+    const code=typeof body?.detail==="string"?body.detail:body?.detail?.code;
     throw Object.assign(new Error("Unavailable"),{code,status:res.status});
   }
   return body;
@@ -82,7 +83,7 @@ async function run(action,interrupt=false) {
       clear();
       if(auth.session) app.innerHTML=`<main class="card">${errorText()} ${btn("reload",t("Reload","重新载入"),"primary")}</main>`;
     }
-    notify(errorText(e.code));
+    notify(e.uploadMessage || errorText(e.code));
   } finally {
     if(generation===g||!pending){
       pending=false;
@@ -156,15 +157,16 @@ async function upload(g,file,name,region,currency){
   const header=btoa(Array.from(new TextEncoder().encode(JSON.stringify(metadata)),b=>String.fromCharCode(b)).join(""))
     .replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"");
   const mime=file.name.endsWith(".csv")?"text/csv":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+  let r;
   try {
-    const r=await api(g,root()+"/datasets",{method:"POST",headers:{"Content-Type":mime,
+    r=await api(g,root()+"/datasets",{method:"POST",headers:{"Content-Type":mime,
       "Idempotency-Key":crypto.randomUUID(),"X-Dataset-Metadata":header},body:file});
-    await revisions(g);
-    await chooseRevision(g,r.dataset_revision_id);
   } catch(e) {
-    if(e.status===422||e.status===400) throw {code:"upload"};
+    if(![401,403,404].includes(e.status)) throw {code:"upload",uploadMessage:uploadFailure(e,true,t)};
     throw e;
   }
+  await revisions(g);
+  await chooseRevision(g,r.dataset_revision_id);
 }
 const label=r=>`${r.dataset_name} · ${r.original_filename} · V${r.revision_number}`;
 function versions(asset,exclude){

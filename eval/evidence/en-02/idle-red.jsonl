@@ -1,0 +1,2 @@
+{"fmt": "csv", "page": "workspace", "passed": [1], "baseline": true, "cleared": false, "since_expiry_ms": 11633, "error": "AssertionError", "seconds": 41.983}
+{"fmt": "csv", "page": "studio", "passed": [1], "baseline": true, "cleared": false, "since_expiry_ms": 11682, "error": "AssertionError", "seconds": 34.389}

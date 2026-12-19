@@ -81,6 +81,8 @@ PRODUCT_SAFE_ERRORS = {
     "product_idempotency_invalid": (422, "A valid Idempotency-Key is required"),
     "product_idempotency_conflict": (409, "The Idempotency-Key was already used for another request"),
     "product_file_limit": (413, "The file exceeds the local upload limit"),
+    "product_validation_unavailable": (503, "File validation could not finish"),
+    "product_persistence_parse_unavailable": (503, "The storage check could not finish"),
     "product_file_invalid": (422, "The file could not be safely validated"),
     "product_quota_exceeded": (429, "The private Project storage quota is exceeded"),
     "product_reconciliation_required": (503, "The storage result requires reconciliation"),

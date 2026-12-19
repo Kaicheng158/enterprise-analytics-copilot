@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 import hashlib
 import hmac
 import json
+import logging
 from typing import Callable
 import unicodedata
 from uuid import UUID, uuid5
@@ -53,6 +54,16 @@ CONFIRMATION_CODES = frozenset(
     }
 )
 BLOCKING_CODES = frozenset({"required_missing", "formula_like_text"})
+
+
+def _parse_failure(error: ParseFailure, phase: str) -> ProductFacadeFailure:
+    # A worker or resource failure says nothing about the correctness of the input.
+    if error.code in {"worker_failure", "parse_timeout", "memory_guard_unavailable",
+                      "resource_limit", "result_limit", "invalid_result", "parsing_disabled"}:
+        logging.getLogger("uvicorn.error").warning("upload_parse phase=%s category=%s", phase, error.code)
+        return ProductFacadeFailure("product_validation_unavailable" if phase == "validation"
+                                    else "product_persistence_parse_unavailable")
+    return ProductFacadeFailure("product_file_invalid")
 
 
 class DatasetValidationRequired(Exception):
@@ -291,7 +302,7 @@ class AuthorizedDatasetProductService:
                 try:
                     parsed = parse_file(source, file_spec, parse_settings)
                 except ParseFailure as error:
-                    raise ProductFacadeFailure("product_file_invalid") from error
+                    raise _parse_failure(error, "validation") from None
                 quality = self._quality(parsed)
                 if parsed.status != "validated":
                     raise DatasetValidationRequired(quality)
@@ -305,7 +316,7 @@ class AuthorizedDatasetProductService:
                         trusted_local=True,
                     )
                 except ParseFailure as error:
-                    raise ProductFacadeFailure("product_file_invalid") from error
+                    raise _parse_failure(error, "persistence") from None
                 except PersistenceFailure as error:
                     raise self._persistence_failure(error) from None
                 self._authorization.require_asset(

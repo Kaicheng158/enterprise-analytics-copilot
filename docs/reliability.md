@@ -20,3 +20,9 @@ Workspace 与 D × CSV 与 XLSX × 以下六项。每组最多 240 秒。Workspa
 ## 补充与退出
 
 单测模拟挂起、迟到、时钟跳变和身份变化，真实休眠、断电、真人体验单列。跑既有离线、前端、相关隔离库、L2、H1 Chrome 与 P1。失败保留，禁止放宽旧标准。代码回退只能在隔离实例进行，出现越权、误执行或不能安全复核则关闭受影响页面、保留证据，停止进入体验。无自动写重试。保留所有历史 FAIL/HOLD、PV2-05c 真实长链和 USD 0.245 预留。
+
+## 预检与上传修复
+
+- 新建独立临时 PG17，用原虚拟环境执行 `python -B -m scripts.verify_upload_faults <新日志>`。[修复前](../eval/evidence/en-02/upload-before.jsonl) 6/10。两格式均把校验 Worker 故障、落库解析超时和无效文件合并成 product_file_invalid。[修复后](../eval/evidence/en-02/upload-after.jsonl) 10/10，CSV 9.144 秒、XLSX 7.483 秒。成功响应体丢失后显式同键重试仅一份版本与占额，同键不同内容 409。原上传、认证、项目授权隔离库 24/24，Workspace 与 Studio 前端 38/38。
+- backend/product_facade/datasets.py 区分解析阶段。运行失败按固定类别记本机日志，HTTP 503 区分校验与入库复核。格式错误仍拒绝，跨来源仍 403。两个界面通过 upload-failure.js 给出对应提示。传输结果未知先核对已保存版本，禁止自动重发。D 手动重选属于新操作，接口同键验证不代表跨操作自动去重。解析预算与权限保持。未复现历史 H1 422。
+- `python -B -m scripts.verify_reliability <新日志> --baseline` 为静置红测。[初轮](../eval/evidence/en-02/idle-before.jsonl) 控制信号编码错误和 D 视图未就绪，不能判定产品。[次轮](../eval/evidence/en-02/idle-red.jsonl) 两者未出现清除提示，不能单凭提示判定是否残留。[补充直接观测](../eval/evidence/en-02/visible-red.jsonl) 独立检查旧节点和报告可见性，Workspace 和 D 分别在 PG 到期后 11.673、11.637 秒仍显示旧报告。仅 CSV，未跑正式 24 项。双入口恢复待修复。

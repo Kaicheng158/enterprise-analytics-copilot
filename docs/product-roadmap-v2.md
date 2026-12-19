@@ -1,5 +1,7 @@
 # Product Roadmap v2 — 阶段、依赖与验收
 
+2026-12-19 · [EN-02](reliability.md) 上传 10/10，双入口恢复待修复。上传故障 6/10 → 10/10。CSV 静置红测已在 Workspace 与 D 重现，未当作实时推送。 [第三轮](uat-round-three.md) 未签收，PM-01 和 MVP HOLD。
+
 2026-12-19 · [EN-02](reliability.md) R1 已冻结。主会话独立复验 ST-P 16/16，L1 库和 Chrome 各 16/16、竞态 1/1、L2 12/12、H1 Chrome 16/16。旧预览静置残留，主动复查拒读。上传 422 未复现，根因未知。 [第三轮](uat-round-three.md) 未签收，PM-01 和 MVP HOLD。
 
 2026-12-19 · [ST-P](studio-persistent.md) 8826 已启用，待独立复验与真人 UAT。首次用户任务启动超时保留。改为直接启动 Web 进程，P1 16/16、独立临时 XLSX 重登重开通过。体验入口匿名检查 200/200/401，原 8816 仍可用。由主会话正常注册固定账号。

@@ -1,3 +1,4 @@
+import {uploadFailure} from "/upload-failure.js";
 import {mountRetention} from "/dataset-upload/retention.js";
 import {mountViews} from "/dataset-upload/views.js";
 import {historyPicker, validTask} from "/dataset-upload/history.js";
@@ -62,7 +63,9 @@ export function mountUpload(panel, session, onExpired, options={}) {
     guard(ticket);
     if (response.status===401 || response.status===403) expired();
     if (response.status===404) invalidate(pair("Access or version no longer valid. Refresh and select again.","授权或修订已失效，请刷新重新选择。"));
-    if (!response.ok || !payload) throw new Error("Request failed");
+    if (!response.ok || !payload) throw Object.assign(new Error("Request failed"), {
+      status:response.status, code:payload?.detail?.code
+    });
     if (identity && path.startsWith("/product-api/")) await checkIdentity(ticket);
     guard(ticket);
     if (state.revisionId && path.startsWith(base()+"/history")) {
@@ -473,6 +476,7 @@ export function mountUpload(panel, session, onExpired, options={}) {
     const file = $("dataset-file").files[0];
     if (!state.projectId || !file) return show($("upload-result"),pair("Choose a project and file first.","请先选择项目和文件。"));
     $("upload-dataset").disabled = true;
+    let sent = false;
     try {
       const metadata = encodeMetadata({contract_version:"dataset-upload-v1",dataset_name:$("dataset-name").value,
         filename:file.name,columns:JSON.parse($("dataset-schema").value)});
@@ -480,6 +484,7 @@ export function mountUpload(panel, session, onExpired, options={}) {
       const raw = await crypto.subtle.digest("SHA-256",await new Blob([metadata,"\0",bytes]).arrayBuffer());
       const digest = Array.from(new Uint8Array(raw),b => b.toString(16).padStart(2,"0")).join("");
       guard(ticket);
+      sent = true;
       const result = await request(projects+"/"+state.projectId+"/datasets",{
         method:"POST",headers:{"Content-Type":file.type || "application/octet-stream",
           "X-CSRF-Token":state.csrf,"Idempotency-Key":"upload_"+digest,"X-Dataset-Metadata":metadata},body:file,
@@ -487,8 +492,8 @@ export function mountUpload(panel, session, onExpired, options={}) {
       guard(ticket);
       if (result.project_id!==state.projectId || result.state!=="ready") throw new Error("Invalid upload");
       await listRevisions(ticket,result.dataset_revision_id,result);
-    } catch (_) {
-      if (live(ticket)) show($("upload-result"),pair("Upload failed. Check the file and column definitions, then choose it again.","上传未完成，请检查文件和列定义后重选。"));
+    } catch (error) {
+      if (live(ticket)) show($("upload-result"),uploadFailure(error,sent,pair));
     } finally {
       if (live(ticket)) $("upload-dataset").disabled = false;
     }
