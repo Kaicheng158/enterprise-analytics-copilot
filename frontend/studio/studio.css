@@ -315,9 +315,7 @@ body.lab header{height:58px;padding:0 2.2%}
 .lab .desk .big{letter-spacing:-.4px}
 }
 /* Real datasets have arbitrary labels, precision and period counts. */
-#app:has(.signin){margin:0}
-main.signin{max-width:540px;padding-top:10vh}
-.signin .between, .signin h2, form label,.filters,.tableWrap,.segment,.recent{margin:16px 0}
+form label,.filters,.tableWrap,.segment,.recent{margin:16px 0}
 label{display:block}
 .loading::after{content:"";position:fixed;top:0;left:0;width:100%;height:3px;z-index:9;background:linear-gradient(90deg,#3b65eb,#60e7da,#3b65eb);background-size:200%;animation:loading 1s ease infinite}
 @keyframes loading{to{background-position:200%}}

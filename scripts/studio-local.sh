@@ -6,8 +6,8 @@ python=analytics-agent-env/bin/python
 test -x "$python"
 mode=${1:-serve}
 case "$mode" in
-  serve|verify) ;;
-  *) echo 'Usage: bash scripts/studio-local.sh [serve|verify]' >&2; exit 2 ;;
+  serve|verify|verify-auth|baseline) ;;
+  *) echo 'Usage: bash scripts/studio-local.sh [serve|verify|verify-auth]' >&2; exit 2 ;;
 esac
 if lsof -nP -iTCP:8816 -sTCP:LISTEN >/dev/null; then
   echo 'Port 8816 is busy. No service was stopped.' >&2
@@ -39,6 +39,10 @@ done
 docker exec "$cid" pg_isready -h 127.0.0.1 -U postgres >/dev/null
 if [[ "$mode" == serve ]]; then
   "$python" -B -m scripts.studio_demo --serve-synthetic
+elif [[ "$mode" == verify-auth || "$mode" == baseline ]]; then
+  dir=$(mktemp -d)
+  echo "A1 verification logs: $dir"
+  "$python" -B -m scripts.verify_studio "${mode#verify-}" "$dir/auth.jsonl"
 else
   dir=$(mktemp -d)
   echo "D1 verification logs: $dir"

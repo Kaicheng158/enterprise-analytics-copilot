@@ -1,20 +1,20 @@
 import {sampleCSV} from "./samples.js";
-import {createAuthClient} from "/auth-client.js";
+import {saveLocale} from "/i18n.js";
 import {sessionLock,sessionWrite} from "/session-write.js";
 import {icon,wave,brand} from "./art.js";
 import {$,t,esc,button as btn,title,file,scope,describe,board,conversation,report,evidence,norm,money,errorText} from "./views.js";
 
-const auth=createAuthClient({coordinate:true}), projects="/product-api/v2/projects";
+let auth, sessions;
+const projects="/product-api/v2/projects";
 const modal=$("modal"), app=$("app");
 const root=()=>projects+"/"+state.pid;
 const base=()=>root()+"/studio";
 const empty=()=>({projects:[],pid:"",revisions:[],history:[],page:"home",tab:"insights",
   full:false,fold:false,goal:"",draft:"",query:"",filter:"",section:0});
-let state=empty(), generation=0, pending=false, choice=null, registering=false, toast;
+let state=empty(), generation=0, pending=false, choice=null, toast;
 const language=()=>document.documentElement.lang;
-document.documentElement.lang=localStorage.getItem("eac-studio-language")==="zh-CN"?"zh-CN":"en";
 const fresh=g=>{if(g!==generation) throw new DOMException("Changed","AbortError");};
-function clear() {
+function clear(keepLink=false) {
   generation++;
   state=empty();
   pending=false;
@@ -23,10 +23,10 @@ function clear() {
   modal.replaceChildren();
   app.replaceChildren();
   $("toast").textContent="";
-  history.replaceState(null,"",location.pathname);
+  if(!keepLink) history.replaceState(null,"",location.pathname);
 }
-function changed(){
-  clear();
+function changed(keepLink=false){
+  clear(keepLink);
   location.reload();
 }
 function notify(message){
@@ -47,7 +47,7 @@ async function api(g,path,init,skipDenied=false) {
     await fetch(path,{cache:"no-store",credentials:"same-origin"});
   const body=await res.json().catch(()=>null);
   fresh(g);
-  if(res.status===401) {changed();fresh(g);}
+  if(res.status===401) {changed(true);fresh(g);}
   if(skipDenied && [404,409].includes(res.status)) return null;
   if(!res.ok || !body){
     const code=typeof body?.detail==="string"?body.detail:undefined;
@@ -78,7 +78,7 @@ async function run(action,interrupt=false) {
       await choosePeer(g);
       return;
     }
-    if(!["auth","scope","time","region","limit","capacity","alignment","schema","upload"].includes(e.code)){
+    if(!["scope","time","region","limit","capacity","alignment","schema","upload"].includes(e.code)){
       clear();
       if(auth.session) app.innerHTML=`<main class="card">${errorText()} ${btn("reload",t("Reload","重新载入"),"primary")}</main>`;
     }
@@ -120,7 +120,10 @@ async function workspace(g,pid,id,tab) {
   const {projects:available}=await api(g,"/product-api/v2/workspace");
   fresh(g);
   state={...empty(),projects:available,pid:available.find(p=>p.project_id===pid)?.project_id||available[0]?.project_id||""};
-  if(!state.pid) return;
+  if(!state.pid){
+    history.replaceState(null,"",location.pathname);
+    return;
+  }
   await revisions(g);
   if(id && pid===state.pid && /^[a-f0-9-]{36}$/.test(id)){
     const data=await api(g,base()+"/"+id,null,true);
@@ -212,17 +215,6 @@ async function check(g){
     await revisions(g);
     await list(g,2);
   }
-}
-function login() {
-  return `<main class="signin"><div class="hero"><small>ANALYTICS　/　COPILOT</small><h1>Analysis Studio</h1>
-    ${t("Local only · Synthetic files only","仅限本机 · 仅用合成文件")}${wave()}</div>
-    <form id="auth" class="card"><h2>${registering?t("Create a local account","创建本机账号"):t("Welcome back","欢迎回来")}</h2>
-    <label>${t("Email","邮箱")}<input class="box" type="email" id="account" required autocomplete="username"></label>
-    <label>${t("Password","密码")}<input class="box" type="password" id="secret" required minlength="12" maxlength="128"
-      autocomplete="${registering?"new-password":"current-password"}"></label>
-    <small>${t("Use test credentials, at least 12 characters.","请使用测试凭据，密码至少 12 位。")}</small>
-    <div class="between wrap"><button class="primary" id="submit">${registering?t("Register","注册"):t("Sign in","登录")}</button>
-    ${btn("mode",registering?t("Sign in","登录"):t("Register","注册"),"link")}${languageButton()}</div></form></main>`;
 }
 const languageButton=()=>btn("language",t("简体中文","English"),"language");
 const goals=()=>[t("Sales trend and unusual months","查看销售趋势和异常月份"),t("Regional contributions to growth","找出各地区对增长的贡献"),
@@ -332,7 +324,7 @@ function archive(){
 function render(){
   const {page,pid,active}=state;
   document.body.classList.toggle("lab",page==="lab");
-  if(!auth.session){app.innerHTML=login();return;}
+  if(!auth.session)return changed();
   const heading=page==="lab"?"Analysis Studio":page==="history"?t("History","历史"):t("Data Library","资料库");
   app.innerHTML=`<nav>${brand}${btn("home",icon("data",21)+t("Library","资料库"),["home","goal"].includes(page)?"on":"")}
     ${btn("analysis",icon("chart",21)+t("Analysis","分析"),page==="lab"?"on":"")}
@@ -374,7 +366,10 @@ function fileDialog(file){
 async function action(g,k,i) {
   const {active:data,page,pid}=state;
   const index=Number(i);
-  if(k==="logout"){if(await auth.logout())changed();else throw Error();return;}
+  if(k==="logout"){
+    if(await auth.logout()) sessions?.postMessage("changed");
+    return changed();
+  }
   if(k==="home" || k==="project"){
     choice=null;
     const next=k==="project"?i:pid, last=k==="home"?data?.doc.id:null;
@@ -447,7 +442,7 @@ async function action(g,k,i) {
 
 function switchLanguage(){
   document.documentElement.lang=t("zh-CN","en");
-  localStorage.setItem("eac-studio-language",language());
+  try { saveLocale(localStorage,language()); } catch { /* In-memory choice only. */ }
 }
 document.addEventListener("click",async e=>{
   const b=e.target.closest("[data-action]");
@@ -457,9 +452,11 @@ document.addEventListener("click",async e=>{
   if(k==="reload"){location.reload();return;}
   if(pending&&!["home","logout"].includes(k))return;
   if(modal.open){modal.close();modal.replaceChildren();}
-  if(k==="mode"){registering=!registering;render();return;}
-  if(k==="language"&&!auth.session){switchLanguage();render();return;}
   if(k==="settings"){
+    const g=generation;
+    try { await sameUser(g); }
+    catch { if(g===generation) changed(); return; }
+    if(g!==generation)return;
     dialog(t("Settings","设置"),`<p>${esc(auth.session.user.account)}</p>${languageButton()}
       <a href="/" class="link">${t("Workspace & retention","工作区与保留区")}</a> ${btn("logout",t("Sign out","退出登录"))}`);
     return;
@@ -478,16 +475,6 @@ document.addEventListener("click",async e=>{
   if(k==="goal"){state.goal=$("goal").value=goals()[Number(i)];$("goal").focus();return;}
   await run(g=>action(g,k,i),true);
   if(["prompt","send","peer"].includes(k)&&!modal.open)$("entry")?.focus({preventScroll:true});
-});
-document.addEventListener("submit",e=>{
-  if(e.target.id!=="auth")return;
-  e.preventDefault();
-  const payload={account:$("account").value,password:$("secret").value};
-  if(registering)payload.display_name="Analyst";
-  run(async g=>{
-    if(!await auth.authenticate(registering?"register":"login",payload))throw {code:"auth"};
-    await workspace(g);
-  });
 });
 document.addEventListener("change",e=>{
   const el=e.target;
@@ -520,11 +507,18 @@ document.addEventListener("keydown",e=>{
 });
 window.addEventListener("dragover",e=>e.preventDefault());
 window.addEventListener("drop",e=>{e.preventDefault();if(e.target.closest(".drop"))fileDialog(e.dataTransfer.files[0]);});
-window.addEventListener("pageshow",e=>{if(e.persisted)changed();});
 document.addEventListener("visibilitychange",()=>{
   if(!document.hidden&&auth.session&&!pending)run(check);
 });
-run(async g=>{
-  await auth.bootstrap();
-  if(auth.session)await workspace(g,...location.hash.slice(1).split("/"));
-});
+
+export function startStudio(client,channel,destination){
+  auth=client;
+  sessions=channel;
+  const uuid="[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}";
+  const link=new RegExp("^#("+uuid+")/("+uuid+")/(insights|work|report)$","i").exec(destination);
+  const expires=Date.parse(auth.session.expires_at);
+  if(!Number.isFinite(expires))throw Error("Missing expiry");
+  const timer=setTimeout(()=>changed(true),Math.max(0,expires-Date.now()));
+  run(g=>workspace(g,...(link?link.slice(1).map(x=>x.toLowerCase()):[])));
+  return ()=>{clearTimeout(timer);clear(true);};
+}

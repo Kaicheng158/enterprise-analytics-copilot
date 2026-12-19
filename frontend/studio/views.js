@@ -192,7 +192,6 @@ export const errorText = code => ({
   limit:t("Round limit reached. Start another analysis.","已达轮次上限，请新建分析。"),
   incomplete:t("Task incomplete. Verify the revision before retrying.","任务未完成，请先核验修订。"),
   upload:t("Check the file, name and column order. Re-select to try again.","请核对文件、名称和列顺序后重选。"),
-  auth:t("Check your account and password (12+ characters for registration).","请核对账号、密码，注册密码至少 12 位。")
 })[code]||t("Access, state or evidence changed. Reopen from the library or history before retrying.",
   "授权、状态或证据有变化。请先从资料库或历史重新打开。");
 

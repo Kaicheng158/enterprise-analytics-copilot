@@ -36,12 +36,14 @@ module.exports=async ({send,dom,wait,delay,origin,pwd,studio,listen})=>{
       Buffer.from((await send("Page.captureScreenshot")).data,"base64"));
   };
   try {
+    if(narrow)await send("Page.addScriptToEvaluateOnNewDocument",{
+      source:`if(location.origin===${JSON.stringify(origin)} && !localStorage.getItem("analytics-ui-locale-v41"))
+        localStorage.setItem("analytics-ui-locale-v41","zh-CN")`});
     await send("Page.navigate",{url:origin+"/studio/"});
-    await ready("#account");
-    if(narrow)await act("language");
-    await enter("#account","owner@example.com");
-    await enter("#secret",pwd);
-    await click("#submit");
+    await ready("#demo-email");
+    await enter("#demo-email","owner@example.com");
+    await enter("#demo-password",pwd);
+    await click(".auth-pane>.wide");
     await act("create");
     await enter("#name","Test");
     await click("#save");
@@ -154,7 +156,7 @@ module.exports=async ({send,dom,wait,delay,origin,pwd,studio,listen})=>{
     await check('document.querySelector("main").innerText.includes("72")',"sample");
     await act("settings");
     await act("logout");
-    await ready("#account");
+    await ready("#demo-email");
     await check('!document.body.innerText.includes("300.15")',"leak");
     await step("isolation");
   }catch(e){

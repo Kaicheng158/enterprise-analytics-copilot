@@ -18,3 +18,24 @@
 10. 非法深链拒绝，旧入口登录后仍到 Workspace，任务数不变。
 
 回归 D1 冻结双格式浏览器和库、旧导航、前端与离线。原验收超时和安全边界不变。服务启动仅测试全新容器，旧容器只核对状态。用户签收与独立复验另计。
+
+## 实现和对照
+
+- 原 [Workspace 入口](../frontend/workspace/app.js) 根据静态模板决定登录后的去向。两个入口共用真实认证组件、字段错误、提示、密码显隐、键盘提交、认证客户端、CSRF 轮换与标签通知。Studio 不再渲染独立登录页。只有服务端确认会话，才切换样式并加载 [D 应用](../frontend/studio/app.js)。默认英文，沿用 Workspace 的语言键，若没有该键则兼容先前的 D 简中偏好。登录后在设置切换。
+- 地址只解析 `#项目UUID/会话UUID/insights|work|report`，不把用户输入作为重定向地址。先加载本人项目清单，再向服务器请求该项目下的记录。过期的深链可在重新认证后恢复，主动退出清除地址。到达已知会话期限会重新引导认证，请求返回 401 也立即清屏。其他标签变更会话时释放当前视图并重新核对。此前的任务授权和新鲜度复核仍保留。
+- [基线](../eval/evidence/studio-auth/baseline.jsonl) 在修改产品代码前取得，四种环境均复现 D 登录外观不同。空表单 DOM 与真实 Chrome 全页截图摘要在同一轮比较。最终登录和注册的 8 张新图也与修改前存于本机的 Workspace 基线逐字节相同。浏览器版本、字体或设备变更后应在同环境重新对照。未将截图或个人信息提交到仓库。
+- [首轮](../eval/evidence/studio-auth/a1.jsonl) 16/40。英文两组各 8/10，无项目的新账号已隔离内容，却提前返回而留下旧 URL。中文两组在驱动初始化时出现浏览器异常，未计通过。一次修补脚本语法错误导致改动未落盘，[未变更的复跑](../eval/evidence/studio-auth/a2.jsonl) 同样 16/40。修复无项目分支的地址清理，语言预设限定在当前测试源并跳过空白页。没有放宽脚本异常断言。
+- [最终 A1](../eval/evidence/studio-auth/a3.jsonl) 40/40。桌面英文 15.225 秒、桌面简中 15.176 秒、窄屏英文 15.505 秒、窄屏简中 14.239 秒。含 D 登录后双向切语言、隔离服务端注入过期时钟、其他账号打开原链接、第二标签真实 Workspace 退出、非法跳转与旧入口。每轮一个授权任务和两份回执，重开不增加计算。未替代独立验收和真人 UAT。
+
+## 8816 可用性
+
+接管时回环连接被拒，没有 8816 监听者或相关 Python 应用进程。带 Studio 标签的数据库仍运行，未见重启或容器 OOM。该容器启动到只读接管间，未从本机电源事件和用户级诊断报告索引中找到睡眠或 Python 崩溃记录。缺少原前台进程退出码和终端日志，无法认定是终端关闭、信号、崩溃还是其他原因。数据库存活不能证明 Web 可用，更不能证明仅凭数据库可恢复文件、签名和原会话。未连接旧库、未挂接旧目录、未停止原容器。
+
+[稳定启动与复验](studio-d.md) 使用独立前台终端，限制空闲休眠。每个新实例使用不同 Cookie 名，避免同一地址覆盖旧实例登录凭据。工程负责人在再次中断时优先核对监听、前台退出状态和脱敏日志，禁止尝试覆盖式重启。跨进程恢复和无人值守可用性未验收。历史 FAIL/HOLD、PV2-05c、累计 USD 0.245 预留均保留。
+
+## 回归与限制
+
+- `bash scripts/studio-local.sh verify-auth` 在全新容器执行上述四个组合，每组合独立新库和新 Chrome 配置。A1 使用原认证与真实数据路径，推进的时钟只在该组合的认证服务中有效。记录每项执行进度、截图摘要及阶段耗时，不保存认证字段。测试旧基线时临时启用的 baseline 模式用于复现此前的差异，不能用作新版通过判据。
+- `bash scripts/studio-local.sh verify` 口径 5/5、Studio 前端 6/6、D1 [隔离库](../eval/evidence/studio-auth/d1-database.jsonl) 16/16、[真实 Chrome](../eval/evidence/studio-auth/d1-chrome.jsonl) 16/16。含刷新、旧响应失效、版本对照、历史与报告。另在独立临时库执行 `analytics-agent-env/bin/python -B -m unittest tests.db.test_local_auth tests.db.test_project_authorization` 12/12。
+- `analytics-agent-env/bin/python -B -m scripts.verify_navigation <新路径>` 旧入口真实 Chrome 32/32。英文桌面、简中桌面、英文窄屏、简中窄屏各 8 项。离线 `-m unittest discover -s tests` 975/975，`node --test frontend/workspace/tests/*.test.js frontend/studio/tests/*.mjs` 36/36，包含上述 6 项。
+- `caffeinate -i bash scripts/studio-local.sh serve` 已前台实测。/studio/、两个入口模块和认证配置 200，未登录 session 401。第二次启动被端口保护拒绝，原页面仍 200。Ctrl+C 后仅本轮验证实例退出，8816 释放，原有三个运行中数据库容器启动时间不变。

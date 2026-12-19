@@ -1,4 +1,4 @@
-import { translate, readLocale, saveLocale } from './i18n.js';
+import { translate, readLocale, saveLocale, LOCALE_KEY } from './i18n.js';
 import { createState, navigation, routes, sampleRows, setUiLocale } from './state.js';
 import { createAgentClient, TERMINAL_STATUSES } from './agent-client.js';
 import { createAuthClient } from './auth-client.js';
@@ -10,7 +10,16 @@ let bindings = [];
 const root = document.querySelector('#app');
 let agentClient;
 let authClient;
-const monthly = document.getElementById('monthly-template');
+const studio = document.getElementById('studio-template');
+const monthly = document.getElementById('monthly-template') || studio;
+let studioStarted = false;
+if (studio && storage) {
+  try {
+    if (storage.getItem(LOCALE_KEY) === null && storage.getItem('eac-studio-language') === 'zh-CN') {
+      setUiLocale(state, 'zh-CN');
+    }
+  } catch { /* Keep the default when storage is unavailable. */ }
+}
 const dataNavigation = ['overview','library','analysis','settings'];
 let disposeSource, liveView;
 const sessions = monthly && 'BroadcastChannel' in window ? new BroadcastChannel('eac-session-change') : null;
@@ -89,6 +98,7 @@ function changeLocale(locale) {
 }
 function route() {
   const hash = location.hash.slice(1);
+  if (studio) return hash === 'register' ? 'register' : 'login';
   if (!monthly) return routes.includes(hash) ? hash : "login";
   if (["source","preview"].includes(hash)) return "library";
   if (["report","visualizations","tasks"].includes(hash)) return "analysis";
@@ -204,7 +214,10 @@ function auth(main, page) {
     }
     const accepted = await authClient.authenticate(page, payload);
     payload.password = '';
-    if (accepted) { sessions?.postMessage('changed'); go('overview'); }
+    if (accepted) {
+      sessions?.postMessage('changed');
+      if (!studio) go('overview');
+    }
   });
   enter.classList.add('wide'); enter.disabled = Boolean(authClient?.snapshot.busy); pane.append(enter);
   if (realAuth) fields.addEventListener('keydown', event => {
@@ -511,7 +524,32 @@ function renderMonthly(main) {
   }).catch(() => main.replaceChildren(text("p","panelError","warning")));
 }
 
+// Keep a validated local destination across the login/register toggle only.
+// The Studio loader still authorizes both IDs before displaying any data.
+let destination = studio ? location.hash : '';
+async function openStudio() {
+  studioStarted = true;
+  bindings = [];
+  delete root.dataset.page;
+  root.replaceChildren(el('p', 'notice', t('loading')));
+  document.body.append(studio.content.cloneNode(true));
+  try {
+    const {startStudio} = await import('/studio/app.js');
+    const style = document.getElementById('studio-style');
+    for (const sheet of document.querySelectorAll('link[rel="stylesheet"]')) {
+      if (sheet !== style) sheet.disabled = true;
+    }
+    style.media = 'all';
+    document.body.classList.remove('monthly');
+    document.title = 'Analysis Studio · Analytics Copilot';
+    disposeSource = startStudio(authClient, sessions, destination);
+  } catch {
+    root.replaceChildren(el('p', 'warning', t('unavailable')));
+  }
+}
+
 function render(focus = true) {
+  if (studioStarted) return;
   disposeSource?.();
   disposeSource = liveView = null;
   if (monthly && (!authClient.snapshot.ready || authClient.snapshot.busy)) {
@@ -522,6 +560,7 @@ function render(focus = true) {
     root.replaceChildren(el('p','warning',t('unavailable')));
     return;
   }
+  if (studio && authClient.session) { void openStudio(); return; }
   document.body.classList.remove('drawer-open');
   bindings = []; root.replaceChildren(); const page = route();
   if (authClient?.enabled && !authClient.session && !['login', 'register'].includes(page)) {
@@ -542,6 +581,8 @@ function render(focus = true) {
 }
 function navigate() {
   const page = route();
+  if (studioStarted) return location.reload();
+  if (studio && !['#login','#register'].includes(location.hash)) destination = location.hash;
   if (!liveView || !authClient.session || ["login","register"].includes(page)) return render();
   if (document.body.classList.contains("drawer-open")) root.querySelector(".mobile-close").click();
   root.dataset.page = page;

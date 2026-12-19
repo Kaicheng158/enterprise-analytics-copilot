@@ -28,7 +28,8 @@ def disposable(grant=None, *, retention=False, round_two=False, studio=False):
     origin = ROUND_TWO_ORIGIN if round_two else ORIGIN
     cookie = "eac_round_two" if round_two else "eac_workspace_uat"
     if studio:
-        origin, cookie = STUDIO_ORIGIN, "eac_studio_d"
+        # A fresh disposable instance must not replace a previous UAT session cookie.
+        origin, cookie = STUDIO_ORIGIN, "eac_studio_d_" + secrets.token_hex(8)
     if connect_kwargs()["host"] not in {"localhost", "127.0.0.1", "::1"}:
         raise ValueError("Use an isolated loopback PostgreSQL instance")
     fixture = ProductDatasetUploadDatabaseTests
