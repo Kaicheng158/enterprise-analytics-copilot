@@ -1,5 +1,7 @@
 # Product Roadmap v2 — 阶段、依赖与验收
 
+2026-12-19 · [ST-D](studio-auth.md) A1 已冻结。保留 [D1](studio-d-gate.md)。认证页以原本机 Workspace 为基线，对照双语桌面和窄屏。
+
 2026-12-19 · [ST-D](studio-d-gate.md) D1 工程通过，待独立复验与 UAT。[启动和复验](studio-d.md)。独立本机入口 8816，五种画布、深蓝 Copilot、焦点固定、报告和只读历史。隔离库及浏览器各 16/16。旧 422 和历史失败继续跟踪。
 
 2026-12-19 · [ST-D](studio-d-gate.md) D1 后端 16/16。完整序列和双版本证据已通过服务端验证。界面、独立复验和用户签收另计。
