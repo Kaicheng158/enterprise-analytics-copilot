@@ -147,7 +147,7 @@ def initialize(root):
     return profile
 
 
-def application(profile):
+def application(profile, *, local_tables=False):
     from backend.auth.settings import LocalAuthSettings
     from backend.authorization import ProjectAuthorizationSettings
     from backend.local_product_facade_app import create_local_product_facade_app
@@ -164,7 +164,7 @@ def application(profile):
         product_settings=ProductFacadeSettings(enabled=True, allowed_origin=profile.origin),
         dataset_settings=ProductDatasetSettings(enabled=True, storage_root=str(profile.storage),
                                                 idempotency_secret=SecretStr(profile.signing)),
-        connection_factory=profile.connections, studio_profile=profile,
+        connection_factory=profile.connections, studio_profile=profile, local_tables=local_tables,
         retention_enabled=True, brief_enabled=True, region_enabled=True, studio_enabled=True,
     )
 

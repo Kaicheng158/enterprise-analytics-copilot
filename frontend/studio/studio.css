@@ -411,3 +411,14 @@ body.loading button:not([data-action="home"]){cursor:progress}
 .periodReview {border-left:3px solid #4a58d5;padding:6px 12px;overflow-wrap:anywhere}
 .periodReview ol {padding-left:20px}
 .periodReview summary {cursor:pointer;color:#364ab4}
+
+#localTables {margin-top:22px;overflow-wrap:anywhere}
+#localTables label {display:block;margin:10px 0}
+#localTables input {max-width:100%}
+#localTables .reportGrid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(440px,100%),1fr));gap:16px}
+#localTables .tableWrap {max-height:435px}
+#localTables table {width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+#localTables th,#localTables td {padding:6px 9px;text-align:right;white-space:nowrap}
+#localTables th:first-child {text-align:left}
+#localTables .scale {height:18px;position:relative;min-width:110px;background:linear-gradient(90deg,#f4f7fc 49.5%,#72809a 49.5% 50.5%,#f4f7fc 50.5%);border-radius:4px}
+#localTables .scale i {position:absolute;height:10px;top:4px;border-radius:2px}

@@ -1,0 +1,91 @@
+// Exercise the disposable Studio using the visible upload and question controls only.
+module.exports=async ({send,dom,delay,origin,studio,pwd,listen})=>{
+  let external=false,error=false, stage="browser";
+  listen(({method,params})=>{
+    if(method==="Runtime.exceptionThrown")error=true;
+    if(method==="Network.requestWillBeSent"&&/^https?:/.test(params.request.url)
+      && new URL(params.request.url).origin!==origin)external=true;
+  });
+  for(const key of ["Runtime","Page","Network","DOM"])await send(key+".enable");
+  await send("Emulation.setDeviceMetricsOverride",{width:studio.narrow?390:1320,height:870,
+    mobile:!!studio.narrow,deviceScaleFactor:1});
+  if(studio.narrow)await send("Page.addScriptToEvaluateOnNewDocument",{
+    source:`if(location.origin===${JSON.stringify(origin)})localStorage.setItem("analytics-ui-locale-v41","zh-CN")`});
+  const el=s=>"document.querySelector("+JSON.stringify(s)+")";
+  const visible=s=>el(s)+"?.getBoundingClientRect().width>0";
+  async function wait(expr,where,seconds=35){
+    stage=where;
+    for(let i=0;i<seconds*5;i++){
+      if(error||external)throw Error("unsafe");
+      if(await dom(expr))return;
+      if(await dom('!!document.querySelector("#rawInfo")&&/未发布|超限|不正确|中断|不允许|不支持|不可用|阻止|缺少|不符|无法|冲突|[Bb]locked|[Ll]imit|[Ff]ailed|[Uu]navailable|not found|[Ii]nvalid|[Cc]onflicting/.test(document.querySelector("#rawInfo").innerText)'))throw Error("guard");
+      await delay(200);
+    }
+    throw Error("timeout");
+  }
+  async function click(s){await wait(visible(s)+"&&!document.body.classList.contains('loading')","button");await dom(el(s)+".click()");}
+  async function enter(s,v){
+    await dom(`(()=>{const b=${el(s)};b.value=${JSON.stringify(v)};b.dispatchEvent(new Event("input",{bubbles:true}))})()`);
+  }
+  try{
+    await send("Page.navigate",{url:origin+"/studio/"});
+    await wait(visible("#demo-email"),"login");
+    await enter("#demo-email","owner@example.com");
+    await enter("#demo-password",pwd);
+    await click(".auth-pane>.wide");
+    await click('[data-action="create"]');
+    await enter("#name","Local analysis");
+    await click("#save");
+    await wait(visible("#rawFile"),"picker");
+    const tree=await send("DOM.getDocument");
+    const {nodeId}=await send("DOM.querySelector",{nodeId:tree.root.nodeId,selector:"#rawFile"});
+    await send("DOM.setFileInputFiles",{nodeId,files:[studio.file]});
+    if(studio.indexes.length){
+      await wait(visible("#readTables"),"catalog",45);
+      for(const i of studio.indexes)await click('#rawContent input[value="'+i+'"]');
+      await click("#readTables");
+    }
+    await wait(visible("#rawAsk"),"import",260);
+    for(const [i,q] of studio.questions.entries()){
+      await enter("#rawQuestion",q);
+      await click("#rawAsk");
+      await wait('!document.querySelector("#rawAsk")?.disabled&&document.querySelector("#rawInfo")?.textContent==='+JSON.stringify(q),"answer");
+      const result=await dom(`(()=>{
+        const el=document.querySelector("#rawReport");
+        const panels=[...el.querySelectorAll("[data-metric]")].map(p=>{
+          const rows=[...p.querySelectorAll("[data-point]")];
+          const number=r=>r.children[2].textContent;
+          const max=Math.max(.01,...rows.map(r=>Math.abs(Number(number(r)))||0));
+          const plotted=rows.every(row=>{
+            const bar=row.querySelector(".scale"),mark=bar.querySelector("i");
+            const a=bar.getBoundingClientRect(),b=mark.getBoundingClientRect(),y=Number(number(row))||0;
+            return a.width>0&&b.height>0&&Math.abs(b.width-a.width*Math.abs(y)/max/2)<1&&
+              Math.abs((y<0?b.right:b.left)-a.left-a.width/2)<1&&!!row.children[0].textContent;
+          });
+          const period=["year","quarter","month"].includes(p.dataset.by);
+          const labels=period?rows.map(r=>r.children[0].textContent):[];
+          return {key:p.dataset.metric+"."+p.dataset.by,marks:rows.length,
+            ok:plotted&&rows.length>0&&labels.every((x,j)=>!j||labels[j-1]<x)&&
+              !!p.querySelector("h3").textContent&&!!p.querySelector("p").textContent,
+            values:rows.map(number)};
+        });
+        return {panels,rows:parseInt(el.querySelector("small").textContent),width:document.documentElement.scrollWidth<=innerWidth+1};
+      })()`);
+      if(!result.panels.length||error||external)throw Error("render");
+      console.log(JSON.stringify({question:i,...result}));
+    }
+    await send("Page.reload",{ignoreCache:true});
+    await delay(750);
+    await wait(visible("#rawAsk"),"reload");
+    await click('[data-action="settings"]');
+    await click('[data-action="logout"]');
+    await wait(visible("#demo-email"),"logout");
+    if(external||error||await dom('!!document.querySelector("#rawReport")'))throw Error("boundary");
+    console.log(JSON.stringify({stage:"done"}));
+  }catch(e){
+    const closed=await dom('document.querySelector("#rawInfo")?.textContent||""').catch(()=>"");
+    const category=["blocked","required","missing","limit","duplicate","invalid","not found","conflict","not recognized","unavailable","interrupted","缺少","超限","不可用","冲突","无法识别","不正确","暂时","阻止"].find(s=>closed.toLowerCase().includes(s));
+    console.log(JSON.stringify({stage,category:category||"other",external,error}));
+    throw Error("gate");
+  }
+};

@@ -1,0 +1,183 @@
+import {esc,t} from "./views.js";
+
+const terms={
+ sales:["Sales","销售额"],gross:["Positive sales","正向销售"],returns:["Reversals","冲销额"],net:["Net amount","净额"],
+ return_pct:["Reversals / positive sales","冲销额 / 正向销售"],units:["Units","数量"],profit:["Calculated profit","推算利润"],
+ list_price:["Weighted list price","加权标价"],real_price:["Weighted discounted price","加权成交价"],unit_cost:["Cost per unit","单位成本"],
+ cost:["Total cost","总成本"],observed_units:["Reported units","原表数量"],modeled_units:["Modeled units","驱动推算数量"],
+ people:["Distinct customers","去重客户"],active:["Buying customers","购买客户"],new:["First observed","首次出现"],repeat:["Seen earlier","此前已出现"],
+ score:["Mean rating","平均评分"],mean_row:["Mean record amount","每行平均金额"],basket:["Mean order amount","平均订单金额"],orders:["Orders","订单数"],
+ inbound:["Landed cost","到岸成本"],storage:["Warehouse cost","仓储成本"],delivery:["Delivery cost","配送成本"],
+ unit_inbound:["Cost per unit","每件运输成本"],unit_storage:["Storage per unit","每件仓储成本"],mean_delivery:["Mean delivery cost","平均配送成本"],
+ on_time_pct:["On time","准时率"],duty_pct:["Duty / landed cost","关税 / 到岸成本"],turnover:["Mean reported turnover","平均已报周转率"],
+ duration:["Delivery time","配送天数"],delay:["Mean delay","平均延误天数"],
+ month:["Month","月份"],year:["Year","年度"],quarter:["Quarter","季度"],item:["Item","商品"],category:["Category","品类"],
+ group:["Market / region","市场或地区"],segment:["Segment","客群"],carrier:["Carrier","承运商"],mode:["Transport","运输方式"],
+ method:["Method","方法"],band:["Unit band · upper bound","件数区间上界"],
+ last:["Last value","末值"],mean7:["7-day mean","近七日均值"],week:["Weekly naïve","上周同日"],weekday8:["8-week weekday mean","八周同星期均值"],
+  cost_gap:["Cost components do not reconcile. Reported total retained.","成本分项与总额不符，保留原表总额。"],
+  sign_check:["Some invoice prefixes and quantity signs differ. Reversals use signed amounts.","部分单号前缀与数量符号不一致。冲销按金额符号计算。"],
+  cached:["Cached inputs used, formulas never executed. Verify the source.","使用输入缓存值，未运行公式。请核对来源。"],
+ volume_gap:["Modeled and reported units differ.","推算数量与原表不符。"],price_gap:["Listed price × units differs from recorded amounts.","标价乘件数与实际金额不符。"],
+ anonymous:["Missing customer keys excluded from customer counts only.","缺少客户键，仅从客户计数中排除。"],orphan:["Unmatched keys. No joined totals.","关联键缺失，不合并汇总。"],
+ mismatch:["Keys disagree. No joined totals.","关联属性冲突，不合并汇总。"],
+ queued:["Queued","排队中"],index:["Indexing selected sheets","索引所选工作表"],scan:["Scanning rows","逐行处理"],summarize:["Checking totals","核对汇总"],
+ quota:["Eight files per session. End the instance to release storage.","本实例最多八个文件，结束实例释放存储。"],
+ limit:["Limit reached. No partial report. Check size, rows, columns and cell length.","超出限额，未发布部分结果。请核对大小、行列数或单元格长度。"],
+ unsafe:["Active content or external link blocked.","已阻止活动内容或外链。"],duplicate:["Duplicate keys. Check grain.","键重复，请核对粒度。"],
+ schema:["Required fields not found. Check headers and selected tables.","缺少必要字段，请核对列头与所选表。"],ambiguous:["Conflicting columns or tables. Select one source per measure.","列或表含义冲突，每个指标只选一份来源。"],
+ number:["Missing or invalid numeric input.","数值缺失或格式不正确。"],calendar:["Date not recognized. Use ISO or month/day/year.","日期无法识别，请用 ISO 或月/日/年。"],
+ clarify:["This question needs a different field or scope. Try one available measure.","当前字段或范围不足，请选择一个已有指标。"],
+ groups:["Too many groups or periods. No partial totals.","分组或期间过多，未发布不完整结果。"],
+ currency:["Currencies conflict. No automatic conversion.","币种冲突，不自动换算。"],resource:["Worker limit reached.","处理资源超限。"],interrupted:["Worker interrupted.","处理已中断。"]
+};
+function label(k){
+  if(k.startsWith("part_"))return t("Cost component ","成本分项 ")+k.slice(5);
+  if(terms[k])return t(...terms[k]);
+  for(const prefix of ["mae","wape","estimate"])if(k.startsWith(prefix+"_"))
+    return (prefix==="estimate"?t("28-day estimate","未来 28 日估计"):prefix.toUpperCase())+" · "+label(k.slice(prefix.length+1));
+  return t("Unavailable. Check the file or session.","不可用，请检查文件或会话。");
+}
+function unit(k,currency){
+  if(k.endsWith("_pct")||k.startsWith("wape_"))return "%";
+  if(["score","turnover"].includes(k))return t("source scale","原表量纲");
+  if(["duration","delay"].includes(k))return t("days","天");
+  if(["active","new","repeat","people","units","orders","observed_units","modeled_units"].includes(k))return t("count","数量");
+  return currency==="¤"?t("source units · currency unspecified","原金额单位 · 币种未注明"):currency;
+}
+function panel(p,currency){
+  const points=p.rows.filter(a=>a[1]!==null);
+  const abs=Math.max(...points.map(a=>Math.abs(Number(a[1]))),.01);
+  const peak=Math.max(...points.map(a=>Number(a[1])));
+  const leaders=points.filter(a=>Number(a[1])===peak).map(a=>esc(a[0])).join(", ");
+  const period=["month","quarter","year"].includes(p.by);
+  const name=s=>p.by==="method"?label(s):s;
+  const rows=p.rows.map(([x,y,n,v,d])=>{
+    const length=50*Math.abs(Number(y))/abs;
+    return `<tr data-point><th>${esc(name(x))}</th><td><div class="scale"><i style="left:${Number(y)<0?50-length:50}%;width:${length}%;background:${Number(y)<0?"#bd4932":"#315ccc"}"></i></div></td>
+     <td>${esc(y??"—")}</td><td>${n}</td><td>${d===null?"—":esc(v)+" / "+esc(d)}</td></tr>`;
+  }).join("");
+  let detail="";
+  if(period&&points.length>=2){
+    const start=points[0],end=points.at(-1);
+    const cents=x=>BigInt(x.replace(".",""));
+    const delta=cents(end[1])-cents(start[1]);
+    detail=`${esc(start[0])} → ${esc(end[0])} · Δ ${delta>0?"+":""}${moneyText(delta)}`;
+  }else if(points.length&&p.by!=="method"){
+    detail=t("Highest","最高")+" · "+leaders;
+  }
+  return `<article class="card raw-panel" data-metric="${p.metric}" data-by="${p.by}">
+    <h3>${label(p.metric)} · ${label(p.by)}</h3>
+    <strong>${detail}</strong><p>${unit(p.metric,currency)} · ${p.rows.length}/${p.groups}
+    ${p.groups>p.rows.length?t("Top 10 including ties · all rows aggregated","前十含并列 · 所有行参与计算"):""}</p>
+    <div class="tableWrap"><table><thead><tr><th>${label(p.by)}</th><th>${t("Zero at center","中线为零")}</th><th>${t("Value","数值")}</th><th>N</th><th>${t("Basis","计算依据")}</th></tr></thead><tbody>${rows}</tbody></table></div></article>`;
+}
+function moneyText(x){
+  const a=(x<0n?-x:x).toString().padStart(3,"0");
+  return (x<0n?"-":"")+a.slice(0,-2)+"."+a.slice(-2);
+}
+function explain(r){
+  const notes={
+    forecast:t("Three 28-day backtests. Only shared observed days count. Estimates are not observations.","三个 28 日回测窗口，仅比较共同可观测日。预测不是真值。"),
+    shipping:t("Costs are weighted by units. Declared value does not establish profit.","按数量加权。申报价值不能证明实际利润。"),
+    delivery:t("Compare cost with reliability. A carrier difference is not a causal effect.","结合费用与准时率比较，差异不证明因果。"),
+    warehouse:t("Compare total and per-unit cost. Turnover is a mean of supplied rates.","同时核对总成本和单位成本，周转为原表比率的均值。"),
+    volume:t("Model = audience × conversion × frequency × basket size where supplied.","可用时按人数 × 转化 × 频次 × 件数复核。"),
+    business:t("Compare the leaders across measures. Check margins and sample size before reallocating resources.","对照各指标领先组，先核对利润率与样本量再调整投入。"),
+    price:t("Listed price weighted by units. Discounts are applied sequentially.","按件数加权，多个折扣依次相乘。"),
+    orders:t("Positive sales lines grouped by order. No assumed link to refunds.","按订单汇总正向销售，不推断退款对应的原单。")
+  };
+  return notes[r.topic]||t("Inspect the values and denominators below. Associations are not causes.","请查证下方数值与分母。相关性不能证明因果。");
+}
+function report(r){
+  return `<p>${esc(explain(r))}</p><small>${r.rows} ${t("rows","行")} · ${r.revision} · ${r.links} ${t("key checks","次关联检查")}</small>
+    ${Object.entries(r.issues).map(([k,n])=>`<p role="status">${label(k)} (${n})</p>`).join("")}
+    <details><summary>${t("Sources and field positions","来源和字段位置")}</summary>${r.sources.map(s=>
+      `<p>#${s.index+1} · ${s.start}–${s.end} · ${s.rows} · ${s.encoding}<br>${Object.entries(s.fields).map(([k,v])=>esc(k)+" ["+(v+1)+"]").join(" · ")}</p>`).join("")}</details>
+    <div class="reportGrid">${r.panels.map(p=>panel(p,r.currency)).join("")}</div>`;
+}
+
+export function bindTables(box,request){
+  let id="",serial=0,previous=null;
+  const el=sel=>box.querySelector(sel),path=()=>"/"+id;
+  const current=n=>box.isConnected&&n===serial;
+  const json=data=>({method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});
+  const info=()=>el("#rawInfo"), content=()=>el("#rawContent");
+  const show=s=>{info().textContent=s;};
+  function fail(e){
+    if(!box.isConnected)return;
+    if(e.code!=="clarify")content().replaceChildren();
+    show(label(e.code||"error"));
+  }
+  async function poll(n){
+    if(!current(n))return;
+    const s=await request(path());
+    if(!current(n))return;
+    if(s.stage==="choose"){
+      show(t("Choose raw tables only. Exclude notes, summaries and answers.","仅选择原始表，排除说明、汇总和答案。"));
+      content().innerHTML=s.sheets.map((x,i)=>`<label><input type="checkbox" value="${i}"> ${esc(x)}</label>`).join("")+
+        `<button id="readTables" class="primary">${t("Read selected tables","读取所选表")}</button>`;
+      el("#readTables").onclick=async()=>{
+        const indexes=[...box.querySelectorAll("input:checked")].map(x=>Number(x.value));
+        if(!indexes.length||indexes.length>8){show(label("schema"));return;}
+        await start("/select",json({indexes}));
+      };
+    }else if(s.stage==="ready"){
+      show(t("Ready · ","已就绪 · ")+s.rows+t(" rows"," 行"));
+      content().innerHTML=`<form id="rawForm"><label>${t("What do you want to investigate?","你想调查什么？")}
+        <input class="box" id="rawQuestion" maxlength="240" required></label>
+        <button class="primary" id="rawAsk">${t("Analyze","分析")}</button></form><section id="rawReport"></section>`;
+      el("#rawForm").onsubmit=async e=>{
+        e.preventDefault();
+        const q=el("#rawQuestion").value.trim(),ask=el("#rawAsk");
+        if(!q||ask.disabled)return;
+        ask.disabled=true;
+        try{
+          const result=await request(path()+"/ask",json({text:q,previous}));
+          if(!current(n))return;
+          previous=result.topic;
+          show(q);
+          el("#rawReport").innerHTML=report(result);
+          el("#rawQuestion").value="";
+          ask.textContent=t("Follow up","继续追问");
+          setTimeout(()=>{if(current(n))content().replaceChildren();},Math.max(0,result.until*1000-Date.now()));
+        }catch(e){if(current(n))fail(e);}finally{ask.disabled=false;}
+      };
+    }else if(s.stage==="failed"){
+      show(label(s.reason));
+      if(["interrupted","resource"].includes(s.reason)){
+        content().innerHTML=`<button id="rawRetry">${t("Restart from the same file","按原文件重新计算")}</button>`;
+        el("#rawRetry").onclick=()=>start("/retry",json({}));
+      }
+    }else{
+      show(label(s.stage)+" · "+s.rows);
+      setTimeout(()=>poll(n).catch(e=>{if(current(n))fail(e);}),1200);
+    }
+  }
+  async function start(url,opts){
+    const n=++serial;
+    previous=null;
+    content().replaceChildren();
+    show(t("Reading…","读取中…"));
+    try{
+      if(opts)await request(path()+url,opts);
+      if(current(n))await poll(n);
+    }catch(e){if(current(n))fail(e);}
+  }
+  box.innerHTML=`<h2>${t("Explore a raw file","分析原始文件")}</h2>
+    <p>${t("Local session only · readable for one hour. End the instance to erase temporary data.","仅限本机当前会话，可读一小时。关闭实例清理临时数据。")}</p>
+    <small>CSV / XLSX · 64 MiB · 750,000 ${t("rows","行")} · 64 ${t("columns","列")} · 8 ${t("sheets","表")}</small>
+    <p><input type="file" id="rawFile" aria-label="${t("Raw file","原始文件")}" accept=".csv,.xlsx"></p>
+    <p id="rawInfo" role="status"></p><div id="rawContent"></div>`;
+  el("#rawFile").onchange=e=>{
+    const f=e.target.files[0];
+    if(!f)return;
+    id=crypto.randomUUID();
+    const ext=f.name.split(".").pop().toLowerCase();
+    if(f.size>64*1024**2||!["csv","xlsx"].includes(ext)){serial++;fail({code:"limit"});return;}
+    start("/upload/"+ext,{method:"POST",body:f,headers:{"Content-Type":"application/octet-stream"}});
+  };
+  request("").then(data=>{
+    if(!serial&&box.isConnected&&data.ids.length){id=data.ids[0];start("");}
+  }).catch(e=>{if(!serial)fail(e);});
+}

@@ -155,6 +155,7 @@ def create_local_product_facade_app(
     retention_enabled: bool = False,
     studio_enabled: bool = False,
     studio_profile=None,
+    local_tables: bool = False,
     connection_factory=None,
 ) -> FastAPI:
     facade_settings = validate_product_facade_settings(
@@ -604,6 +605,15 @@ def create_local_product_facade_app(
         # Existing UAT processes retain their original document and lifecycle policy.
         studio_shell = (PRODUCT_UPLOAD_DIR.parent / "studio" / "index.html").read_text(encoding="utf-8")
         studio_shell = studio_shell.replace("</head>", marker + '<meta name="studio-foundation"></head>')
+
+        if local_tables:
+            from backend.local_tables.routes import mount
+            from backend.product_facade.studio_profile import profile_port
+            if studio_profile is None or profile_port(studio_profile.root) != 8836:
+                raise ValueError("Only disposable profiles support local tables")
+            mount(app, local_dataset_service, local_auth_settings.cookie_name,
+                  read_principal, write_principal, studio_profile)
+            studio_shell = studio_shell.replace("</head>", '<meta name="local-tables"></head>')
 
         @app.get("/studio/", include_in_schema=False)
         @app.get("/studio/index.html", include_in_schema=False)

@@ -8,6 +8,7 @@ import {icon,wave,brand} from "./art.js";
 import {$,t,esc,button as btn,title,file,scope,describe,board,conversation,report,evidence,norm,money,errorText} from "./views.js";
 
 let auth, sessions;
+const localTables=!!document.querySelector('meta[name="local-tables"]');
 const foundation=!!document.querySelector('meta[name="studio-foundation"]');
 const projects="/product-api/v2/projects";
 const modal=$("modal"), app=$("app");
@@ -238,9 +239,9 @@ function home(){
     <div class="card"><div class="between wrap"><h2>${t("Start an analysis","开始一次分析")}</h2>
     <div class="row wrap">${state.pid?`<select id="project" aria-label="${t("Project","项目")}">${state.projects.map(p=>
       `<option value="${p.project_id}" ${p.project_id===state.pid?"selected":""}>${esc(p.name)}</option>`).join("")}</select>`:""}
-    ${foundation&&state.pid?btn("pair",pairTitle(),"border"):""}
+    ${foundation&&!localTables&&state.pid?btn("pair",pairTitle(),"border"):""}
     ${btn("create",icon("plus")+t("New project","新建项目"),state.pid?"link":"primary")}</div></div>
-    ${state.pid?`<div class="drop">${icon("file",32)}<h3>${t("Drop a synthetic CSV or XLSX here","拖入合成 CSV 或 XLSX")}</h3>
+    ${state.pid&&localTables?`<section id="localTables"></section>`:state.pid?`<div class="drop">${icon("file",32)}<h3>${t("Drop a synthetic CSV or XLSX here","拖入合成 CSV 或 XLSX")}</h3>
       <small>${foundation?t("Sales by region and month, or orders and settlements by ID. Confirm columns and currency.",
         "支持按月及地区的销售额，或按订单号的应结与实付表。请确认列与币种。"):
         t("One row per region and month, dated YYYY-MM-01","每月每地区一行，日期用 YYYY-MM-01")}</small><br>
@@ -249,7 +250,7 @@ function home(){
       ${state.revisions.map(r=>btn("revision",esc(label(r))+" ↗","archiveItem",r.dataset_revision_id)).join("")}`:
       `<p>${t("Create a private project to upload your first file.","创建私人项目后上传首份文件。")}</p>`}</div>
     <div class="between"><h2>${t("Recent analyses","最近分析")}</h2>${btn("history",t("All history","全部历史")+" ↗","link")}</div>
-    ${state.pid?`<div class="row wrap"><small>${t("Quick start · 24 months of synthetic sales","快速体验 · 24 个月合成销售额")}</small>
+    ${state.pid&&!localTables?`<div class="row wrap"><small>${t("Quick start · 24 months of synthetic sales","快速体验 · 24 个月合成销售额")}</small>
     ${btn("sample",t("Original CSV","原版 CSV"),"link",0)}${btn("sample",t("Revised CSV","修订 CSV"),"link",1)}</div>`:""}
     <div class="recent">${state.history.map(data=>btn("resume",`<small>${esc(file(data.sources[0]))}　${data.doc.date.slice(0,10)}</small>
       <h3>${esc(sessionHeading(data.doc))}</h3><small>${data.doc.logs.length} ${t("answers","条回答")} · ${data.doc.pins.length} ${t("pins","项固定")} ↗</small>`,"card",data.doc.id)).join("")}</div>`;
@@ -355,9 +356,20 @@ function render(){
     ${btn("history",icon("clock",20)+t("History","历史"),page==="history"?"on":"","","",!pid)}
     ${btn("settings",icon("expand",17)+t("Settings","设置"))}<b>LOCAL</b></nav>
     <header class="between"><div class="row"><strong>${heading}</strong>
-    <small>${t("Local · Synthetic only","本机 · 仅合成数据")}</small></div>
+    <small>${localTables?t("Isolated temporary session","本机隔离临时会话"):t("Local · Synthetic only","本机 · 仅合成数据")}</small></div>
     ${btn("home",icon("plus")+t("New analysis","新建分析"),"primary")}</header>
     <main>${({home,goal,history:archive,lab})[page]()}</main>`;
+  if(localTables&&$("localTables")){
+    const box=$("localTables"),g=generation,project=root();
+    import("./tables.js").then(({bindTables})=>{
+      if(g!==generation||!box.isConnected)return;
+      bindTables(box,async(path,init)=>{
+        const r=await api(g,project+"/tables"+path,init);
+        await sameUser(g);
+        return r;
+      });
+    });
+  }
   if(page==="history") results();
   if(page==="lab" && state.tab==="work") window.scrollTo(0,0);
   if($("msgs")){

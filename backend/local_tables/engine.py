@@ -1,0 +1,469 @@
+"""Evidence builders for additive, ratio, entity and time-series questions."""
+
+from collections import Counter, defaultdict
+from datetime import date, timedelta
+from decimal import Decimal, ROUND_HALF_UP
+from functools import lru_cache
+import math
+import re
+import unicodedata
+
+from backend.product_facade.column_roles import evidence
+from .reader import MAX_COLS, MAX_ROWS, Stop, check, tables
+
+D = Decimal
+
+
+def number(raw):
+    check(
+        re.fullmatch(r"[+-]?(?:\d{1,17}(?:\.\d{0,20})?|\.\d{1,20})(?:[eE][+-]?\d{1,2})?", raw), "number"
+    )
+    value = D(raw)
+    check(value.is_finite() and abs(value) < 10**16, "number")
+    return value
+
+
+def display(value):
+    if value is None:
+        return None
+    return str(D(value).quantize(D(".01"), rounding=ROUND_HALF_UP))
+
+
+@lru_cache(maxsize=20000)
+def day(raw):
+    try:
+        if "/" in raw:
+            m, d, y = map(int, raw.split(" ")[0].split("/"))
+            return date(y, m, d)
+        if "-" in raw:
+            return date.fromisoformat(raw[:10])
+        n = number(raw)
+        check(60 < n < 200000, "calendar")
+        return date(1899, 12, 30) + timedelta(days=int(n))
+    except (ValueError, OverflowError):
+        raise Stop("calendar") from None
+
+
+def key(name):
+    return re.sub(r"[\W_]+", "", unicodedata.normalize("NFKC", name).casefold())
+
+
+FIELDS = {
+    "date": "day date month period orderdate invoicedate recorddate shipdate 日期 月份 订单日期",
+    "group": "region area country market destinationmarket customerstate state 地区 区域 国家 市场",
+    "item": "product productsku sku skuid stockcode productid productcode item 商品 产品 商品编号",
+    "category": "category productcategory categoryname 品类 类别",
+    "units": "quantity qty units salescount unitssold shipmentqtyunits shipmentquantityunits unitsstored 数量 销量 件数",
+    "amount": "sales revenue salesamount orderamount 营收 销售额 订单金额",
+    "price": "price unitprice productprice 单价 商品单价",
+    "list": "originalprice listprice 原价 标价",
+    "discount": "discount discountrate 折扣 折扣率",
+    "client": "customerid customerkey buyerid clientid 客户编号 客户id",
+    "segment": "customerloyaltylevel loyaltylevel segment customergroup 客群 会员等级",
+    "order": "invoice invoiceno orderid ordernumber 订单号",
+    "score": "rating productrating score customersatisfactionscore 评分 满意度",
+    "audience": "users visitors totalusers totalplatformusers 访客数 用户数",
+    "conversion": "conversionrate payratio payerconversion 支付率 转化率",
+    "frequency": "repurchaserate purchasefrequency frequency 频次 复购率",
+    "basket": "unitsperorder itemsperorder 每单件数",
+    "shipment": "shipmentid 运单号",
+    "stock": "warehouserecordid inventoryid 库存编号",
+    "dispatch": "deliveryid 配送编号",
+    "mode": "transportmode shippingmode 运输方式",
+    "carrier": "carrier carriername 承运商",
+    "inbound": "totallandedcost totalinboundcost inboundcost totalshippingcost totaltransportcost 运输成本",
+    "duty": "customsduty duty tariff 关税",
+    "storage": "totalwarehousecost totalstoragecost 仓储成本",
+    "delivery": "deliverycost shippingcost 配送成本",
+    "turnover": "inventoryturnoverrate turnoverrate 周转率",
+    "ontime": "ontimeflag ontimedeliveryflag ontime 准时",
+    "delay": "delaydays deliverydelaydays 延迟天数",
+    "duration": "actualdeliverydays 配送天数",
+    "declared": "unitdeclaredvalue declaredvalue 申报单价",
+}
+ALIASES = {word: role for role, words in FIELDS.items() for word in words.split()}
+
+
+def schema(names):
+    fields, currencies = {}, set()
+    for i, name in enumerate(names):
+        k = key(name)
+        if not k:
+            continue
+        for unit in ("usd", "cny", "eur"):
+            if k.endswith(unit):
+                k = k[:-3]
+                currencies.add(unit.upper())
+                break
+        role = ALIASES.get(k)
+        if not role:
+            if k.endswith("discount"):
+                role = "discount"
+            elif k.endswith("perpurchase"):
+                role = "basket"
+            elif k.startswith("shipment") and k.endswith("units"):
+                role = "units"
+            elif k.endswith("cost") or k.endswith("fee"):
+                role = "expense"
+        if role in ("amount", "price", "list", "storage", "inbound", "delivery", "declared", "expense"):
+            hint = evidence(name)
+            check(not hint.issue and (not hint.symbol or hint.unit), "currency")
+            if hint.unit:
+                currencies.add(hint.unit)
+            if role == "amount":
+                check(not hint.incompatible_amount and hint.role in ("", "revenue"), "schema")
+            elif role in ("delivery", "storage", "inbound", "price", "list"):
+                check("%" not in unicodedata.normalize("NFKC", name), "schema")
+        if role in ("discount", "expense"):
+            role += str(i)
+        if role:
+            check(role not in fields, "ambiguous")
+            fields[role] = i
+    check(len(currencies) <= 1, "currency")
+    return fields, next(iter(currencies), "¤")
+
+
+class Cube:
+    def __init__(self):
+        self.data = {}
+        self.buckets = 0
+
+    def put(self, measure, dimension, label, value, weight=None):
+        groups = self.data.setdefault((measure, dimension), {})
+        if label not in groups:
+            self.buckets += 1
+            check(self.buckets <= 250000 and len(label) <= 160, "groups")
+            groups[label] = [D(0), None, 0]
+        cell = groups[label]
+        cell[0] += value
+        if weight is not None:
+            cell[1] = (cell[1] or 0) + weight
+        cell[2] += 1
+
+    def rows(self):
+        out = []
+        for (measure, dimension), groups in self.data.items():
+
+            def point(label, c):
+                v, denom, n = c
+                y = v if denom is None else v / denom if denom else None
+                return [label, display(y), n, display(v), display(denom)]
+
+            data = [point(k, c) for k, c in groups.items()]
+            if dimension == "band":
+                data.sort(key=lambda r: int(r[0]) if r[0].isdigit() else 101)
+            elif dimension in ("month", "quarter", "year", "future"):
+                data.sort()
+                check(len(data) <= 240, "groups")
+            else:
+                data.sort(key=lambda r: (r[1] is None, -D(r[1] or 0), r[0]))
+            total = sum(c[0] for c in groups.values())
+            ratio = next(iter(groups.values()))[1] is not None
+            denom = sum(c[1] for c in groups.values()) if ratio else None
+            count = len(data)
+            if count > 40 and dimension not in ("month", "year", "quarter"):
+                data = [r for i, r in enumerate(data) if i < 10 or r[1] == data[9][1]]
+                check(len(data) <= 200, "groups")
+            out.append(
+                dict(
+                    metric=measure,
+                    by=dimension,
+                    rows=data,
+                    groups=count,
+                    value=display(total / denom if denom else None if ratio else total),
+                )
+            )
+        return out
+
+
+def backtest(days):
+    """Forward-only, fixed-origin blocks. Do not impute missing calendar days."""
+    start, end = min(days), max(days)
+    if (end - start).days < 139:
+        return [], []
+
+    def estimate(cut, i):
+        offsets = [[1], range(1, 8), [7 - i % 7], range(7 - i % 7, 57 - i % 7, 7)]
+        result = []
+        for seq in offsets:
+            obs = [days[cut - timedelta(days=n)] for n in seq if cut - timedelta(days=n) in days]
+            if not obs:
+                return []
+            result.append([sum(t) / len(t) for t in zip(*obs)])
+        return result
+
+    metrics = ("gross", "returns", "net")
+    labels = ("last", "mean7", "week", "weekday8")
+    scores = Cube()
+    for fold in range(3):
+        cut = end - timedelta(days=83 - 28 * fold)
+        for i in range(28):
+            d = cut + timedelta(days=i)
+            if d not in days:
+                continue
+            for label, pred in zip(labels, estimate(cut, i)):
+                for name, actual, expected in zip(metrics, days[d], pred):
+                    scores.put("mae_" + name, "method", label, abs(actual - expected), 1)
+                    scores.put(
+                        "wape_" + name, "method", label, 100 * abs(actual - expected), abs(actual)
+                    )
+    estimates = Cube()
+    cut = end + timedelta(days=1)
+    for i in range(28):
+        for label, pred in zip(labels, estimate(cut, i)):
+            for name, expected in zip(metrics, pred):
+                estimates.put("estimate_" + name, "method", label, expected)
+    return scores.rows(), estimates.rows()
+
+
+class Analysis:
+    def __init__(self):
+        self.cube = Cube()
+        self.issues = Counter()
+        self.sources = []
+        self.days = defaultdict(lambda: [D(0), D(0), D(0)])
+        self.people = defaultdict(set)
+        self.active = defaultdict(set)
+        self.orders = defaultdict(lambda: [D(0), D(0)])
+        self.entities = {}
+        self.edges = []
+        self.monthly_keys = {}
+        self.count = 0
+
+    def link(self, kind, identifier, item, group, parent=None):
+        check(identifier and (kind, identifier) not in self.entities, "duplicate")
+        self.entities[kind, identifier] = (item, group)
+        if parent:
+            self.edges.append((parent, item, group))
+
+    def consume(self, r):
+        def num(field):
+            return number(r[field])
+
+        def put(metric, dim, val, denom=None):
+            if dim in labels:
+                self.cube.put(metric, dim, labels[dim], val, denom)
+
+        labels = {
+            k: r[k] or "∅" for k in ("group", "item", "category", "segment", "mode", "carrier") if k in r
+        }
+        item, group = r.get("item"), r.get("group")
+        if "date" in r:
+            d = day(r["date"])
+            month = labels["month"] = d.isoformat()[:7]
+            labels["year"] = str(d.year)
+            labels["quarter"] = f"{d.year} Q{(d.month-1)//3+1}"
+        if "storage" in r:
+            parts = [num(k) for k in r if k.startswith("expense")]
+            if parts and abs(sum(parts) - num("storage")) > D(".01"):
+                self.issues["cost_gap"] += 1
+            for index, amount in enumerate(parts, 1):
+                for dim in ("quarter", "group"):
+                    put("part_" + str(index), dim, amount)
+        if "dispatch" in r:
+            self.link("dispatch", r["dispatch"], item, group, ("stock", r["stock"]))
+        elif "stock" in r:
+            self.link("stock", r["stock"], item, group, ("shipment", r["shipment"]))
+        elif "shipment" in r:
+            self.link("shipment", r["shipment"], item, group, ("item", item))
+        elif "declared" in r and item:
+            self.link("item", item, item, None)
+            return
+
+        for cost, dims in (
+            ("delivery", ("carrier", "month")),
+            ("inbound", ("mode",)),
+            ("storage", ("quarter", "group")),
+        ):
+            if cost not in r:
+                continue
+            amount = num(cost)
+            for dim in dims:
+                put(cost, dim, amount)
+                put("mean_" + cost, dim, amount, 1)
+                if "units" in r:
+                    put("unit_" + cost, dim, amount, num("units"))
+                if "duty" in r:
+                    put("duty_pct", dim, 100 * num("duty"), amount)
+                for field in ("delay", "turnover", "duration", "score"):
+                    if field in r:
+                        put(field, dim, num(field), 1)
+                if "ontime" in r:
+                    check(num("ontime") in (0, 1), "number")
+                    put("on_time_pct", dim, 100 * num("ontime"), 1)
+            return
+
+        if "audience" in r:
+            expected = math.prod(num(k) for k in ("audience", "conversion", "frequency", "basket"))
+            if abs(expected - num("units")) > D(".5"):
+                self.issues["volume_gap"] += 1
+            for dim in ("month", "item"):
+                put("modeled_units", dim, expected)
+                put("observed_units", dim, num("units"))
+            self.track("driver", (month, item), num("units"))
+            return
+        if "list" in r:
+            q, p = num("units"), num("list")
+            discounts = [num(k) for k in r if k.startswith("discount")]
+            check(all(0 <= x <= 1 for x in discounts), "number")
+            price = p * math.prod(1 - x for x in discounts)
+            expenses = [num(k) for k in r if k.startswith("expense")]
+            self.track("sale", (month, item), q)
+            for dim in ("month", "year", "item"):
+                put("sales", dim, price * q)
+                put("units", dim, q)
+                put("list_price", dim, p * q, q)
+                put("real_price", dim, price * q, q)
+                if expenses:
+                    put("cost", dim, sum(expenses) * q)
+                    put("unit_cost", dim, sum(expenses) * q, q)
+                    put("profit", dim, (price - sum(expenses)) * q)
+            return
+        if "amount" in r:
+            x = num("amount")
+            for dim in ("month", "segment", "item", "group", "category"):
+                put("sales", dim, x)
+                put("mean_row", dim, x, 1)
+                if "units" in r:
+                    put("units", dim, num("units"))
+                if "score" in r:
+                    put("score", dim, num("score"), 1)
+                if "price" in r and "units" in r:
+                    put("list_price", dim, num("price") * num("units"), num("units"))
+            if "price" in r and "units" in r and abs(num("price") * num("units") - x) > D(".01"):
+                self.issues["price_gap"] += 1
+            if "segment" in r and r.get("client"):
+                self.people[labels["segment"]].add(r["client"])
+            return
+        if "units" in r and "price" in r and "date" in r:
+            q = num("units")
+            x = q * num("price")
+            sale, loss = max(x, 0), max(-x, 0)
+            for i, value in enumerate((sale, loss, x)):
+                self.days[d][i] += value
+            for dim in ("month", "group", "item"):
+                put("gross", dim, sale)
+                put("returns", dim, loss)
+                put("net", dim, x)
+                put("return_pct", dim, loss * 100, sale)
+            if r.get("client") and sale:
+                self.active[month].add(r["client"])
+            if r.get("order") and r["order"].casefold().startswith("c") != (q < 0):
+                self.issues["sign_check"] += 1
+            if not r.get("client"):
+                self.issues["anonymous"] += 1
+            if r.get("order") and sale:
+                order = self.orders[r["order"]]
+                order[0] += sale
+                order[1] += q
+            return
+        raise Stop("schema")
+
+    def track(self, kind, key, value):
+        table = self.monthly_keys.setdefault(kind, {})
+        check(key not in table, "duplicate")
+        table[key] = value
+
+    def finish(self):
+        for parent, item, group in self.edges:
+            if parent not in self.entities:
+                self.issues["orphan"] += 1
+                continue
+            p, region = self.entities[parent]
+            if p != item or (region and region != group):
+                self.issues["mismatch"] += 1
+        if len(self.monthly_keys) == 2:
+            check(self.monthly_keys["sale"] == self.monthly_keys["driver"], "mismatch")
+        for name, members in self.people.items():
+            self.cube.put("people", "segment", name, len(members))
+        known = set()
+        for m, members in sorted(self.active.items()):
+            self.cube.put("active", "month", m, len(members))
+            self.cube.put("new", "month", m, len(members - known))
+            self.cube.put("repeat", "month", m, len(members & known))
+            known.update(members)
+        for amount, units in self.orders.values():
+            band = next((str(v) for v in (1, 5, 10, 25, 50, 100) if units <= v), ">100")
+            self.cube.put("orders", "band", band, 1)
+            self.cube.put("basket", "band", band, amount, 1)
+        scores, forecasts = backtest(self.days) if self.days else ([], [])
+        panels = self.cube.rows() + scores + forecasts
+        check(panels, "schema")
+        return dict(
+            sources=self.sources,
+            issues=self.issues,
+            rows=self.count,
+            links=len(self.edges),
+            panels=panels,
+        )
+
+
+def analyze(path, indexes, progress):
+    analysis = Analysis()
+    seen, units = set(), set()
+    for index, encoding, rows in tables(path, indexes, progress):
+        columns = None
+        start, cached, first, end = analysis.count, 0, None, None
+        for n, row, formulas in rows:
+            check(len(row) <= MAX_COLS, "limit")
+            if not any(row):
+                continue
+            if columns is None:
+                check(n <= 32, "schema")
+                if sum(bool(v) for v in row) < 2:
+                    continue
+                columns, unit = schema(row)
+                check(len(columns) >= 2 and not formulas, "schema")
+                if unit != "¤":
+                    units.add(unit)
+                check(len(units) <= 1, "currency")
+                width, header = len(row), n
+                signature = next(
+                    (
+                        k
+                        for k in (
+                            "delivery",
+                            "storage",
+                            "inbound",
+                            "list",
+                            "amount",
+                            "audience",
+                            "declared",
+                        )
+                        if k in columns
+                    ),
+                    "lines",
+                )
+                check(signature not in seen, "ambiguous")
+                seen.add(signature)
+                continue
+            check(len(row) <= width or not any(row[width:]), "schema")
+            row.extend([""] * max(0, width - len(row)))
+            r = {role: row[i].strip() for role, i in columns.items()}
+            check(all(len(x) <= MAX_COLS * 64 for x in r.values()), "limit")
+            cached += len(set(columns.values()) & formulas)
+            analysis.count += 1
+            check(analysis.count <= MAX_ROWS, "limit")
+            if analysis.count % 5000 == 0:
+                progress("scan", analysis.count)
+            first, end = first or n, n
+            try:
+                analysis.consume(r)
+            except KeyError:
+                raise Stop("schema") from None
+        check(columns and analysis.count > start, "schema")
+        if cached:
+            analysis.issues["cached"] += cached
+        analysis.sources.append(
+            dict(
+                index=index,
+                rows=analysis.count - start,
+                header=header,
+                start=first,
+                end=end,
+                encoding=encoding,
+                fields=columns,
+            )
+        )
+    progress("summarize", analysis.count)
+    return dict(analysis.finish(), currency=next(iter(units), "¤"))
