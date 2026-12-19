@@ -39,7 +39,7 @@ analytics-agent-env/bin/python -B -m scripts.studio_uat stop
 analytics-agent-env/bin/python -B -m scripts.studio_uat start
 ```
 
-三个命令分别用于查看、停止 Web、重新打开。服务注册在当前用户的 launchd 会话，关闭调用终端后仍能运行。退出 macOS 会话或重启 Mac 后先启动 Docker，再运行 start。未安装系统登录项。停止 Web 保留数据库、命名卷和文件。若受系统权限限制无法用 launchd，确认本实例已停止、8826 空闲且对应数据库正在运行后，可在原仓前台执行 `analytics-agent-env/bin/python -B -m scripts.studio_uat serve`，保持终端打开，Ctrl+C 停止前台进程。禁止同时运行两种模式。
+三个命令分别用于查看、停止 Web、重新打开。start 直接创建独立 Web 进程，命令返回后仍可访问。退出 macOS 会话或重启 Mac 后先启动 Docker，再运行 start。未安装系统登录项。停止 Web 保留数据库、命名卷和文件。如需前台排查，确认本实例已停止、8826 空闲且对应数据库正在运行后，可在原仓前台执行 `analytics-agent-env/bin/python -B -m scripts.studio_uat serve`，保持终端打开，Ctrl+C 停止前台进程。禁止同时运行两种模式。
 
 只有全新机器首次建库才运行 `analytics-agent-env/bin/python -B -m scripts.studio_uat init`。已有实例切勿再次初始化。遇到状态异常，保留现有数据，查看 Docker Desktop、端口、当前登录用户和原仓路径。原数据库或文件缺失、被替换、迁移摘要变化、实例标记不符时停止处理，不能靠重装、清卷、调整密码或覆盖配置恢复。未实现跨主机备份、容器重建、自动升级或损坏修复。
 
@@ -48,7 +48,7 @@ analytics-agent-env/bin/python -B -m scripts.studio_uat start
 - `scripts/studio_state.py` 在空目录独立初始化。Docker 命名卷保存 PostgreSQL，存放账号密码哈希、登录状态、授权、修订元数据、任务与回执、服务端签名的分析记录。上传原件与规范化文件留在当前用户的 `~/Library/Application Support/EAC-Studio-UAT/private`。同级 instance.json 保存随机数据库运行身份与应用密钥。目录 0700，配置 0600。不要展示或提交配置、Docker 环境、Cookie、数据库、文件或含用户数据的日志。Docker 管理权限和本机用户权限均须受信。仅回环 HTTP，不用于共享主机或客户数据。
 - 初次创建数据库时使用本地引导身份应用迁移和 Studio 表，运行身份不具建库、建角色和超级用户权限。启动核对容器、卷标签、存储路径、迁移摘要、授权库绑定、ready 原件与规范化文件的长度和摘要。`backend/product_facade/studio_profile.py` 每条新连接校验实例绑定。独立 Cookie 名避免多个本机入口互相覆盖。浏览器同主机 Cookie 不按端口保密，不能信任其他本机服务。
 - 继续使用原授权与保留区服务。每次重开核对账号、项目、当前授权、修订和已签名证据，按保存的视图和焦点重画图表。到期、撤权和删除继续限制读取。静置旧页没有主动推送。文件撤销和物理回收遵守 US-10 的不同边界。
-- 进程使用排他锁和端口检查。Docker [命名卷](https://docs.docker.com/engine/storage/volumes/) 与 [重启策略](https://docs.docker.com/engine/containers/start-containers-automatically/) 分别解决存储和容器恢复。Web 使用 [Apple 用户级任务](https://developer.apple.com/library/archive/documentation/MacOSX/Conceptual/BPSystemStartup/Chapters/CreatingLaunchdJobs.html) 的异常退出重试。启动状态还要看实际监听者、绑定库和 HTTP 结果。未做断电或整机重启试验。
+- 进程使用排他锁和端口检查。Docker [命名卷](https://docs.docker.com/engine/storage/volumes/) 与 [重启策略](https://docs.docker.com/engine/containers/start-containers-automatically/) 分别解决存储和容器恢复。Web 进程不依赖启动终端，不配置自动重启。意外退出后用 start 重开。管理命令通过端口和私有 owner 文件的打开者共同确认进程身份。启动状态还要看实际监听者、绑定库和 HTTP 结果。未做断电或整机重启试验。
 
 ## P1 工程复验
 
@@ -57,3 +57,11 @@ analytics-agent-env/bin/python -B -m scripts.studio_uat start
 - [首轮](../eval/evidence/studio-persistent/p1-1.jsonl) 16/16，58.970 秒。[补强复跑](../eval/evidence/studio-persistent/p1-2.jsonl) 16/16，57.487 秒。第二轮在原 16 项上又验证了端口空闲时拒绝重复初始化和错误绑定标记。每轮均独立启动真实 Web 进程，使用 CSV 和 XLSX 构成同一资产的 V1 与 V2。验证首问差额 −715.00，选点 410.00，版本对比 +300.15。对照原行、重开前后的完整响应和深链登录后的 Chrome 画面。两项任务、两条绑定、两次聚合和四份成功回执不变。SIGKILL 仅中断测试 Web。数据库覆盖容器重启与未提交事务连接断开。
 - 在独立临时容器中用原环境执行 `-B -m unittest tests.db.test_local_auth tests.db.test_project_authorization tests.db.test_retention tests.db.test_round_two_uat tests.db.test_product_dataset_upload tests.db.test_monthly_brief`，32/32，67.113 秒。另用 scripts.region_demo.disposable 开启 retention 和 studio，原一次性表创建成功，未绑定 8816。
 - `node --test frontend/workspace/tests/*.test.js frontend/studio/tests/*.mjs` 36/36，`analytics-agent-env/bin/python -B -m unittest discover -s tests` 975/975。未重跑占用 8816 的旧浏览器矩阵。P1 独立复验和真人签收待办。历史失败、预算和长期验证状态不变。
+
+## 本机启用记录与限制
+
+2026-12-19 · 首次 8826 启动 HOLD。f24142d 的用户级 launchd 任务显示 running，启动检查却超时，端口无监听，HTTP 不通。仅对本次进程抽样，发现 Python 停在文件打开调用，无法判定目标文件或具体权限原因。卸载本次未就绪任务，确认进程退出。未更改系统权限。旧的任务描述文件留在新实例私有目录，已停用，现有命令不读取它。未重新初始化数据库或替换文件和签名密钥。
+
+改为直接启动 Web 进程，使用明确的原仓解释器、最小环境与关闭的标准流，无额外 shell、系统登录项或后台开发会话。[第三轮 P1](../eval/evidence/studio-persistent/p1-3.jsonl) 16/16，60.723 秒，包含 8836 实际 start、status、拒绝重复启动、stop，再执行原重启与访问矩阵。另在全新临时实例通过同样的 start/stop 注册合成账号、上传 XLSX、核对 −715.00，重启后登录重开，完整响应相等，仍为一个任务、两份成功回执。原冻结门槛不变。
+
+体验库只运行初始化、服务管理与匿名探测。命令退出后 status 验证通过，再次 start 被拒，8826 的 Studio 页面、认证配置和匿名会话分别返回 200、200、401。8816 原进程仍返回 200，接管时四个旧容器继续运行。未在体验库注册账号或代签。固定账号由主会话正常注册，后续由该账号复验本人历史。历史 FAIL/HOLD、PV2-05c 真实长链待办和累计预留 USD 0.245 保留。

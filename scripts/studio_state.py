@@ -6,8 +6,8 @@ import fcntl
 import json
 import os
 from pathlib import Path
-import plistlib
-import re
+import signal
+from tempfile import gettempdir
 import secrets
 import socket
 import subprocess
@@ -21,9 +21,7 @@ from backend.product_facade.studio_profile import (
 )
 from scripts.migrate import ROOT, apply_migrations, migration_files
 
-LABEL = "local.eac.studio.uat"
 DB_LABEL = "local.eac.studio.owner"
-PLIST = "studio.plist"
 
 
 def call(*args, env=None, optional=False):
@@ -142,8 +140,6 @@ def initialize(root):
     (profile.storage/"objects").mkdir(mode=0o700)
     write_once(profile.storage/".instance", profile.binding)
     provision(profile, bootstrap)
-    if root == HOME:
-        write_once(root/PLIST, plistlib.dumps(job()).decode())
     config = asdict(profile)
     del config["root"]
     write_once(root/"instance.json", json.dumps(config))
@@ -191,63 +187,70 @@ def serve(root):
                     log_level="warning")
 
 
-def job():
-    return {
-        "Label": LABEL,
-        "ProgramArguments": [str(ROOT/"analytics-agent-env/bin/python"), "-B", "-m",
-                             "scripts.studio_uat", "serve"],
-        "WorkingDirectory": str(ROOT),
-        "RunAtLoad": True,
-        "KeepAlive": {"SuccessfulExit": False},
-        "ThrottleInterval": 15,
-        "ProcessType": "Background",
-        "Umask": 0o077,
-        "EnvironmentVariables": {"PYTHONNOUSERSITE": "1"},
-    }
+def listener(profile):
+    """Only recognize a loopback listener that also holds this private profile open."""
+    port = profile_port(profile.root)
+    pid = call("/usr/sbin/lsof", "-nP", "-t", f"-iTCP@{HOST}:{port}", "-sTCP:LISTEN", optional=True)
+    if not pid:
+        return None
+    require(pid.isdecimal() and int(pid) > 1)
+    require(call("/usr/sbin/lsof", "-a", "-t", "-p", pid, str(profile.root/"owner")) == pid)
+    return int(pid)
 
 
-def service(action):
-    """Only manage this user's named launchd job. The database outlives the Web process."""
+def service(action, root=HOME):
+    """Manage only the direct Web process. No shell or login item is involved."""
     from urllib.request import ProxyHandler, build_opener
 
-    profile = StudioProfile.load(HOME)
-    private(HOME/PLIST)
-    require(plistlib.loads((HOME/PLIST).read_bytes()) == job())
-    domain = f"gui/{os.getuid()}"
-    target = domain+"/"+LABEL
-    info = call("launchctl", "print", target, optional=True)
-    if info:
-        require(str(HOME/PLIST) in info)
+    profile = StudioProfile.load(root)
+    port = profile_port(root)
     if action == "stop":
-        require(info)
-        call("launchctl", "bootout", target)
-        return
+        pid = listener(profile)
+        require(pid is not None)
+        os.kill(pid, signal.SIGTERM)
+        for _ in range(40):
+            time.sleep(.25)
+            if listener(profile) is None:
+                return
+        raise TimeoutError("Web shutdown")
+
+    child = None
     if action == "start":
-        require(not info)
-        free(8826)
-        if check_container(profile) == "exited":
-            docker("start", profile.container)
-        wait_database(profile)
-        with profile.connections():
-            pass
-        call("launchctl", "bootstrap", domain, str(HOME/PLIST))
+        free(port)
+        with exclusive(root):
+            if check_container(profile) == "exited":
+                docker("start", profile.container)
+            wait_database(profile)
+            with profile.connections():
+                pass
+        mode = ["serve"] if root == HOME else ["check-web", str(root)]
+        child = subprocess.Popen(
+            [str(ROOT/"analytics-agent-env/bin/python"), "-B", "-m", "scripts.studio_uat", *mode],
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            cwd=ROOT, close_fds=True, start_new_session=True,
+            env={"HOME": str(Path.home()), "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+                 "TMPDIR": gettempdir(), "PYTHONNOUSERSITE": "1"},
+        )
     else:
-        require(info and check_container(profile) == "running")
+        require(action == "status" and check_container(profile) == "running")
         with profile.connections():
             pass
-    for _ in range(45 if action == "start" else 1):
-        try:
-            current = call("launchctl", "print", target)
-            pid = re.search(r"(?m)^\s*pid = ([0-9]+)$", current)
-            if not pid or call("/usr/sbin/lsof", "-nP", "-t", "-iTCP@127.0.0.1:8826",
-                               "-sTCP:LISTEN", optional=True) != pid[1]:
+    try:
+        for _ in range(60 if child else 1):
+            require(child is None or child.poll() is None)
+            pid = listener(profile)
+            if pid is None:
                 time.sleep(.5)
                 continue
+            require(child is None or pid == child.pid)
             opener = build_opener(ProxyHandler({}))
-            with opener.open(profile.origin+"/auth-api/config", timeout=2) as result:
+            with opener.open(profile.origin+"/auth-api/config", timeout=3) as result:
                 require(json.load(result)["enabled"] is True)
             print(profile.origin+"/studio/", flush=True)
             return
-        except OSError:
-            time.sleep(.5)
-    raise TimeoutError("Check user service")
+        raise TimeoutError("Web startup")
+    except BaseException:
+        if child and child.poll() is None:
+            child.terminate()
+            child.wait(timeout=15)
+        raise

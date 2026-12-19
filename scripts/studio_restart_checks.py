@@ -108,6 +108,18 @@ def exercise(profile, web, passed):
         assert conn.execute("SELECT current_database()").fetchone() == (profile.database,)
         assert conn.execute("SELECT rolsuper,rolcreatedb,rolcreaterole FROM pg_roles "
                             "WHERE rolname=current_user").fetchone() == (False, False, False)
+    state.service("start", root)
+    try:
+        state.service("status", root)
+        try:
+            state.service("start", root)
+        except (OSError, ValueError):
+            pass
+        else:
+            raise AssertionError("duplicate managed Web")
+        state.service("status", root)
+    finally:
+        state.service("stop", root)
     web.start()
     passed(1)
     try:
