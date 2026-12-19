@@ -14,11 +14,13 @@ PUBLIC = frozenset("""
 product_validation_unavailable product_persistence_parse_unavailable product_file_invalid
 product_cross_site product_authorization_changed product_resource_unavailable
 product_quota_exceeded product_idempotency_conflict dataset_validation_required
-product_authentication_required product_csrf_invalid product_invalid_request
+auth_required auth_csrf_invalid product_request_invalid product_contract_invalid product_origin_required
+product_reconciliation_required product_authorization_unavailable product_storage_unavailable
+product_file_limit product_dataset_upload_disabled product_idempotency_invalid
 """.split())
 PARSE = frozenset("""
 worker_failure parse_timeout memory_guard_unavailable resource_limit result_limit invalid_result
-parsing_disabled invalid_file invalid_text invalid_encoding invalid_contract invalid_input file_limit
+parsing_disabled invalid_file invalid_text unsupported_encoding invalid_csv invalid_contract invalid_input file_limit
 """.split())
 STAGES = frozenset("spawn liveness memory_probe memory_sample poll receive decode".split())
 REASONS = frozenset("timeout eof os value other".split())

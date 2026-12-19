@@ -60,3 +60,7 @@
 - [上传](../eval/evidence/en-02-w1/wreg-upload.jsonl) 10/10，[L2](../eval/evidence/en-02-w1/wreg-l2.jsonl) 12/12，[H1](../eval/evidence/en-02-w1/wreg-h1.jsonl) 16/16，CSV 68.240 秒、XLSX 66.537 秒，各 97 个诊断事件，无解析或上传 422 失败。历史 422 继续未定因。
 - L1 [库](../eval/evidence/en-02-w1/wreg-l1db.jsonl) 和 [Chrome](../eval/evidence/en-02-w1/wreg-l1chrome.jsonl) 各 16/16，[原导航](../eval/evidence/en-02-w1/wreg-navigation.jsonl) 32/32，相关隔离库 32/32 含事务竞态，67.616 秒。[P1](../eval/evidence/en-02-w1/wreg-p1.jsonl) 16/16，46.600 秒。离线 975/975，前端 44/44。
 - 工程 W1 通过，主会话需在原分支新版本独立复验。新建临时实例，运行专项四项及跨预算对照，再以两个不同新路径分别运行两次完整 R1。不得在现有体验实例上尝试故障。原独立 19/24 HOLD、UX-01 待真人、PM-01 与 MVP HOLD 均保留。
+
+### 独立复验后续
+
+f3e3268 专项 4/4、跨预算 1/1，但首轮 18/24 加次轮 24/24，独立 42/48 HOLD。第二份上传缺状态码。见 [U1 观测、夹具修正与复验方法](upload-review.md)，保留原轮，不用工程通过抵扣。

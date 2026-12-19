@@ -34,3 +34,40 @@ done
 修正前观测版单测 2/2，覆盖未知值、异常文本隔离与未收到响应时只发送一次。[轻入口](../eval/evidence/en-02-u1/negative.jsonl) 正常 1/1，CSV V1、V2 均 201。另四个新库的 V2 拒绝 4/4。403 未进解析，422 校验拒绝文件（内部细类记录 other），注入的校验 503 记录 receive/eof，持久化 503 在校验通过后记录 parse_timeout。四例均保留唯一可读 V1、原用量与零分析。
 
 [修正前入口](../eval/evidence/en-02-u1/before-import.jsonl) 663 对 258 模块，CPU 1414 对 301、1394 对 258 ms。[单轮](../eval/evidence/en-02-u1/before-r1.jsonl) 24/24，八次上传均 201，第二份 Studio CSV 3017 ms。16 次解析进程进入目标前累计 CPU 1328–1631 ms，峰值 128944–130220 KiB。轻入口正常组四次为 292–346 ms。16 次均已收到成功结果，退出码 −15 伴随父端 terminate。两对入口和实际进程均满足预定修正条件。只减去验证进程重入时无用的 Web 与数据库依赖，保留每个请求的两次独立解析。未复现独立首错，不能追认其状态、资源触限或产品原因。
+
+## U1 修正与复验
+
+原 [verify_reliability](../scripts/verify_reliability.py) 在模块加载时就导入数据库、服务与浏览器测试依赖。macOS 的 spawn 解析进程也重入该模块。新反例在干净解释器以 __mp_main__ 重入，原版 2/3，命中 fastapi、psycopg、uvicorn 和三个脚本模块。将依赖导入移入父进程驱动方法，三项通过。另按服务实际错误枚举补齐认证、请求、存储与编码白名单，原始 other 保持原记录。无产品代码改动，不改变 V1/V2 样本、两次解析、事务、授权、Chrome 脚本和时限。
+
+按前述相同顺序重做两对入口探针，[新入口](../eval/evidence/en-02-u1/after-import.jsonl) 均为 258 模块，CPU 288 对 267、270 对 252 ms。隔离专项 4/4（14.927 秒）。[跨预算对照](../eval/evidence/en-02-u1/after-control.jsonl) 1/1，4035 ms 安全清屏，迟到响应不恢复。接着 [首轮](../eval/evidence/en-02-u1/after-first.jsonl) 和 [次轮](../eval/evidence/en-02-u1/after-second.jsonl) 各 24/24。以下每格为两轮 ms。
+
+| 入口 | V1 上传 | V2 上传 | 唤醒 | 重开 |
+|---|---:|---:|---:|---:|
+| Workspace CSV | 1042 / 991 | 1168 / 943 | 1073 / 957 | 3045 / 2413 |
+| Studio CSV | 1064 / 1176 | 1069 / 979 | 682 / 566 | 793 / 833 |
+| Workspace XLSX | 1140 / 1191 | 1182 / 969 | 1411 / 956 | 2860 / 2424 |
+| Studio XLSX | 1167 / 1126 | 1010 / 953 | 511 / 509 | 793 / 738 |
+
+16 次上传的服务端与客户端均为 201，32 次解析均完成、退出码为 0、父端无强制回收。进入解析前 CPU 272–392 ms，峰值 32212–34028 KiB，单次解析 343–579 ms。离线清屏 2–4 ms，过期后 2525–4077 ms 观察到清除。各组任务、回执和业务写入未增加。W1 结果读取仍为 Workspace 一次建连、Studio 三次。测量仅代表本机合成负载，不能推出产品性能分位、消除真实上传风险或补签原独立失败。
+
+### 复验方法
+
+从原仓使用新的空目录，保持旧体验实例。确认 8836 空闲，Docker 本机锁定镜像、Chrome 和原环境可用。运行下列命令各一次。即使第一轮失败也保留首份文件和独立的第二轮，禁止替换任一轮。原始栈只留本机。若再失败，先按 uploads 的 revision 对齐服务端与客户端、校验与持久化、退出与清理，再查唤醒请求。禁止推断缺失状态或自动重发。
+
+```sh
+py=analytics-agent-env/bin/python
+d=$(mktemp -d)
+"$py" -B -m unittest tests.test_upload_observer
+"$py" -B -m unittest -v scripts.verify_report_reads
+"$py" -B -m scripts.verify_reliability "$d/control.jsonl" --deadline-control
+"$py" -B -m scripts.verify_reliability "$d/first.jsonl"
+"$py" -B -m scripts.verify_reliability "$d/second.jsonl"
+```
+
+### 旧回归与交接
+
+按 [R1 原隔离与命令](reliability.md#复现和计数) 串行运行其余回归各一次，浏览器 R1 使用上面的连续双轮，不再单跑。只用新建临时库和合成数据。结束时 8796、8836 已释放，8816 与 8826 监听进程和原五个容器保持。
+
+- [上传](../eval/evidence/en-02-u1/ureg-upload.jsonl) 10/10。[L2](../eval/evidence/en-02-u1/ureg-l2.jsonl) 12/12，两格式刚过截止仍可见旧预览，主动读取已拒绝。与 R1 限时清除区分。浏览器冻结或真实整机睡眠时的行为未测。
+- [H1](../eval/evidence/en-02-u1/ureg-h1.jsonl) 16/16，CSV 59.618 秒、XLSX 59.368 秒，各 97 个事件，无诊断失败。L1 [库](../eval/evidence/en-02-u1/ureg-l1db.jsonl) 和 [Chrome](../eval/evidence/en-02-u1/ureg-l1chrome.jsonl) 各 16/16，[导航](../eval/evidence/en-02-u1/ureg-navigation.jsonl) 32/32，[P1](../eval/evidence/en-02-u1/ureg-p1.jsonl) 16/16（45.230 秒）。相关隔离库 32/32（含竞态，64.771 秒），离线 978/978（含新增三项，20.104 秒），前端 44/44。
+- 工程门槛已达，交主会话独立复验。W1 独立 42/48 HOLD 和历史 19/24、H1 上传 422 未定因均保留。该修正仅消除已测得的夹具开销，不能证明首轮上传故障已解决。真人 UAT 未签收，PM-01 与 MVP HOLD。

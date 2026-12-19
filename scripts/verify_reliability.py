@@ -7,15 +7,14 @@ import tempfile
 import time
 from uuid import uuid4
 
-from scripts.monthly_diagnostics import read_frame
-from scripts.studio_restart_checks import Fixtures, Session, fresh
-from scripts.verify_history import create, project
-from scripts.wake_observer import observed
-from scripts.verify_regions import counts, data, PASSWORD
-from scripts.verify_views import snapshot
-
 
 def probe(profile, row, baseline):
+    # Spawned parsers re-import this module. Keep server and driver setup in the parent.
+    from scripts.monthly_diagnostics import read_frame
+    from scripts.studio_restart_checks import Fixtures, Session
+    from scripts.verify_history import create, project
+    from scripts.verify_regions import counts, data, PASSWORD
+    from scripts.verify_views import snapshot
     from scripts.upload_observer import upload
 
     owner = Session(Fixtures)
@@ -130,6 +129,9 @@ def probe(profile, row, baseline):
 
 
 def main():
+    from scripts.studio_restart_checks import fresh
+    from scripts.wake_observer import observed
+
     parser = argparse.ArgumentParser()
     parser.add_argument("output", type=Path)
     mode = parser.add_mutually_exclusive_group()
