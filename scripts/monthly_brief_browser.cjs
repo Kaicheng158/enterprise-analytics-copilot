@@ -2,7 +2,7 @@
 const {spawn}=require('node:child_process'),path=require('node:path');
 const input=require("node:readline").createInterface({input:process.stdin})[Symbol.asyncIterator]();
 const scenario=process.argv[3];
-const folder=process.argv[2], origin=["studio","studio-auth"].includes(scenario)?"http://127.0.0.1:8816":["regions","workspace","navigation","history","views","retention","recheck"].includes(scenario)
+const folder=process.argv[2], origin=scenario==="persistent"?"http://127.0.0.1:8836":["studio","studio-auth"].includes(scenario)?"http://127.0.0.1:8816":["regions","workspace","navigation","history","views","retention","recheck"].includes(scenario)
   ? "http://127.0.0.1:8796" : scenario==="isolated" ? "http://127.0.0.1:8797" : "http://127.0.0.1:8775";
 const chrome=spawn(process.env.EAC_CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',[
  '--headless=new','--disable-background-networking','--disable-component-update','--disable-default-apps','--disable-sync','--no-first-run','--no-default-browser-check','--disable-extensions','--no-proxy-server',
@@ -37,6 +37,10 @@ async function run(){
  const {pwd,question,file,missing,narrow,locale,history,views,retention,studio}=JSON.parse((await input.next()).value);
  const {targetId}=await send('Target.createTarget',{url:'about:blank'});
  sid=(await send('Target.attachToTarget',{targetId,flatten:true})).sessionId;
+ if(scenario==="persistent"){
+   stage="persistent";
+   return require("./studio_restart_browser.cjs")({send,dom,wait,origin,pwd,studio,listen:fn=>{listener=fn}});
+ }
  if(scenario==="studio-auth"){
    stage="studio_auth";
    return require("./studio_auth_browser.cjs")({send,dom,wait,delay,origin,pwd,studio,input,listen:fn=>{listener=fn}});

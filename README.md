@@ -1,5 +1,7 @@
 # Enterprise Analytics Copilot
 
+2026-12-19 · [持久 Studio UAT](docs/studio-persistent.md) 使用 8826，后续登录保留项目和历史。8816 仍为一次性入口。
+
 2026-12-19 · [Studio 认证与复验](docs/studio-auth.md) 已复用原 Workspace 登录与注册。参见[独立前台启动方法](docs/studio-d.md)，默认英文，语言在 Settings 保存。
 
 2026-12-19 · [Analysis Studio D1 · 启动与复验](docs/studio-d.md) · `bash scripts/studio-local.sh serve` → http://127.0.0.1:8816/studio/ 。[D1 判据](docs/studio-d-gate.md) 使用独立、默认关闭的临时库配置。授权修订 → 完整序列聚合 → 逐格对账与双回执 → 签名会话与版本化焦点。禁止接入真实数据或模型。

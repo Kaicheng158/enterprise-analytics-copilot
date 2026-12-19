@@ -152,6 +152,7 @@ def create_local_product_facade_app(
     dataset_service: AuthorizedDatasetProductService | None = None,
     retention_enabled: bool = False,
     studio_enabled: bool = False,
+    studio_profile=None,
     connection_factory=None,
 ) -> FastAPI:
     facade_settings = validate_product_facade_settings(
@@ -163,6 +164,17 @@ def create_local_product_facade_app(
     local_auth_settings = auth_settings or load_local_auth_settings()
     if local_auth_settings.allowed_origin.rstrip("/") != facade_settings.allowed_origin.rstrip("/"):
         raise ValueError("Product Facade and authentication origins must match")
+    if studio_profile is not None:
+        from backend.product_facade.studio_profile import StudioProfile, require
+        require(type(studio_profile) is StudioProfile and studio_enabled is True
+                and retention_enabled is True and region_enabled is True and brief_enabled is True
+                and connection_factory == studio_profile.connections
+                and facade_settings.allowed_origin == studio_profile.origin
+                and local_auth_settings.cookie_name == studio_profile.cookie
+                and local_auth_settings.rate_limit_secret.get_secret_value() == studio_profile.rate
+                and local_dataset_settings.storage_root == str(studio_profile.storage)
+                and not any((auth_service, authorization_service, product_service, dataset_service)))
+        require(StudioProfile.load(studio_profile.root) == studio_profile)
     connections = connection_factory or environment_connection
     local_auth_service = auth_service or LocalAuthService(
         PostgresAuthStore(connections), settings=local_auth_settings
@@ -272,7 +284,7 @@ def create_local_product_facade_app(
             raise ValueError("Disposable monthly Workspace required")
         from backend.product_facade.retention import mount_retention
         mount_retention(app, local_dataset_service, local_auth_settings.cookie_name,
-                        read_principal, write_principal)
+                        read_principal, write_principal, studio_profile)
     if monthly:
         if not (monthly is True and facade_settings.enabled and local_auth_settings.enabled
                 and local_dataset_settings.enabled and local_dataset_service is not None
@@ -574,11 +586,11 @@ def create_local_product_facade_app(
         )
     if studio_enabled:
         if not (studio_enabled is True and retention_enabled and region_enabled
-                and expected_origin == "http://127.0.0.1:8816"):
-            raise ValueError("Studio requires the disposable local profile")
+                and expected_origin == (studio_profile.origin if studio_profile else "http://127.0.0.1:8816")):
+            raise ValueError("Studio requires a scoped local profile")
         from backend.product_facade.studio import mount_studio
         mount_studio(app, local_dataset_service, local_auth_settings.cookie_name,
-                     read_principal, write_principal, region_grant)
+                     read_principal, write_principal, region_grant, persistent=studio_profile is not None)
         app.mount("/studio", StaticFiles(directory=PRODUCT_UPLOAD_DIR.parent / "studio",
                                           html=True), name="studio")
     app.mount("/", StaticFiles(directory=WORKSPACE_DIR, html=True), name="workspace")

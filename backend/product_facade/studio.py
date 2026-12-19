@@ -1,4 +1,4 @@
-"""Disposable Analysis Studio. Only signed, owner-scoped navigation is stored here."""
+"""Local Analysis Studio. Only signed, owner-scoped navigation is stored here."""
 
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -166,16 +166,21 @@ def edit(doc, body, sources, peer):
             doc.update(cursor=pins[i]["index"], focus=pins[i]["focus"])
 
 
-def mount_studio(app, ds, cookie, reader, writer, grant):
+def create_studio_table(conn):
+    conn.execute("""CREATE TABLE product_facade.studio_sessions(
+        project uuid NOT NULL, owner_id uuid NOT NULL, id uuid PRIMARY KEY,
+        version int NOT NULL, data jsonb NOT NULL, signature text NOT NULL,
+        updated timestamptz NOT NULL DEFAULT clock_timestamp())""")
+    conn.execute("REVOKE ALL ON product_facade.studio_sessions FROM PUBLIC")
+
+
+def mount_studio(app, ds, cookie, reader, writer, grant, *, persistent=False):
     base = "/product-api/v2/projects/{project_id}/studio"
     session = Cookie(default=None, alias=cookie)
     header = Header(default=None, alias="X-CSRF-Token")
-    with ds._connections() as conn, conn.transaction():
-        conn.execute("""CREATE TABLE product_facade.studio_sessions(
-            project uuid NOT NULL, owner_id uuid NOT NULL, id uuid PRIMARY KEY,
-            version int NOT NULL, data jsonb NOT NULL, signature text NOT NULL,
-            updated timestamptz NOT NULL DEFAULT clock_timestamp())""")
-        conn.execute("REVOKE ALL ON product_facade.studio_sessions FROM PUBLIC")
+    if not persistent:
+        with ds._connections() as conn, conn.transaction():
+            create_studio_table(conn)
 
     def process(user, project, uid, body=None):
         identity = project, user.user_id, uid

@@ -1,4 +1,4 @@
-"""Owner-scoped revision retirement for the disposable local Workspace."""
+"""Owner-scoped revision retirement for the scoped local Workspace."""
 
 from pathlib import Path
 import re
@@ -33,11 +33,13 @@ def revoke_tasks(connection, project_id, asset_revision):
     )
 
 
-def mount_retention(app, ds, cookie_name, read_principal, write_principal):
+def mount_retention(app, ds, cookie_name, read_principal, write_principal, studio_profile=None):
     root = Path(ds._settings.storage_root).resolve()
     with ds._connections() as connection:
         database = connection.execute("SELECT current_database()").fetchone()[0]
-        if not (re.fullmatch(r"eac_test_product_upload_[a-f0-9]{32}", database)
+        if studio_profile is not None:
+            studio_profile.check_storage(ds, connection)
+        elif not (re.fullmatch(r"eac_test_product_upload_[a-f0-9]{32}", database)
                 and connection.info.host in {"localhost", "127.0.0.1", "::1"}
                 and root.parent == Path(gettempdir()).resolve()
                 and root.name.startswith("regional-private-")):

@@ -1,5 +1,7 @@
 # Analysis Studio D · 本机复验
 
+2026-12-19 · 同一账号延续历史请用 [持久 UAT](studio-persistent.md)。以下 8816 步骤仅用于一次性模式。
+
 ## 启动与停止
 
 在独立的 macOS 终端窗口前台运行，保持窗口打开。进入原仓根目录和原开发分支。需要 macOS、已有 Python 虚拟环境、Docker 和本地 Compose 固定的 pgvector 镜像。自动验收还需 Chrome 与 Node 24。脚本使用本地镜像，不自动拉取，拒绝复用已占用的 8816。
