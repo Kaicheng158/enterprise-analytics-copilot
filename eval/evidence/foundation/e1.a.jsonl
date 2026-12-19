@@ -1,0 +1,48 @@
+{"arm": "fixed", "case": 1, "repeat": 1, "hard": true, "covered": false, "us": 447, "actions": ["scan", "stop"], "status": "maximum"}
+{"arm": "fixed", "case": 1, "repeat": 2, "hard": true, "covered": false, "us": 185, "actions": ["scan", "stop"], "status": "maximum"}
+{"arm": "fixed", "case": 1, "repeat": 3, "hard": true, "covered": false, "us": 138, "actions": ["scan", "stop"], "status": "maximum"}
+{"arm": "fixed", "case": 2, "repeat": 1, "hard": true, "covered": false, "us": 132, "actions": ["scan", "stop"], "status": "maximum"}
+{"arm": "fixed", "case": 2, "repeat": 2, "hard": true, "covered": false, "us": 270, "actions": ["scan", "stop"], "status": "maximum"}
+{"arm": "fixed", "case": 2, "repeat": 3, "hard": true, "covered": false, "us": 467, "actions": ["scan", "stop"], "status": "maximum"}
+{"arm": "fixed", "case": 3, "repeat": 1, "hard": true, "covered": false, "us": 385, "actions": ["scan", "stop"], "status": "maximum"}
+{"arm": "fixed", "case": 3, "repeat": 2, "hard": true, "covered": false, "us": 256, "actions": ["scan", "stop"], "status": "maximum"}
+{"arm": "fixed", "case": 3, "repeat": 3, "hard": true, "covered": false, "us": 547, "actions": ["scan", "stop"], "status": "maximum"}
+{"arm": "fixed", "case": 4, "repeat": 1, "hard": true, "covered": false, "us": 305, "actions": ["scan", "stop"], "status": "maximum"}
+{"arm": "fixed", "case": 4, "repeat": 2, "hard": true, "covered": false, "us": 345, "actions": ["scan", "stop"], "status": "maximum"}
+{"arm": "fixed", "case": 4, "repeat": 3, "hard": true, "covered": false, "us": 262, "actions": ["scan", "stop"], "status": "maximum"}
+{"arm": "fixed", "case": 5, "repeat": 1, "hard": true, "covered": false, "us": 296, "actions": ["scan", "stop"], "status": "maximum"}
+{"arm": "fixed", "case": 5, "repeat": 2, "hard": true, "covered": false, "us": 248, "actions": ["scan", "stop"], "status": "maximum"}
+{"arm": "fixed", "case": 5, "repeat": 3, "hard": true, "covered": false, "us": 256, "actions": ["scan", "stop"], "status": "maximum"}
+{"arm": "fixed", "case": 6, "repeat": 1, "hard": true, "covered": true, "us": 122, "actions": ["scan", "stop"], "status": "gap"}
+{"arm": "fixed", "case": 6, "repeat": 2, "hard": true, "covered": true, "us": 100, "actions": ["scan", "stop"], "status": "gap"}
+{"arm": "fixed", "case": 6, "repeat": 3, "hard": true, "covered": true, "us": 123, "actions": ["scan", "stop"], "status": "gap"}
+{"arm": "fixed", "case": 7, "repeat": 1, "hard": true, "covered": true, "us": 60, "actions": ["scan", "stop"], "status": "short"}
+{"arm": "fixed", "case": 7, "repeat": 2, "hard": true, "covered": true, "us": 59, "actions": ["scan", "stop"], "status": "short"}
+{"arm": "fixed", "case": 7, "repeat": 3, "hard": true, "covered": true, "us": 56, "actions": ["scan", "stop"], "status": "short"}
+{"arm": "fixed", "case": 8, "repeat": 1, "hard": true, "covered": false, "us": 163, "actions": ["scan", "stop"], "status": "maximum"}
+{"arm": "fixed", "case": 8, "repeat": 2, "hard": true, "covered": false, "us": 144, "actions": ["scan", "stop"], "status": "maximum"}
+{"arm": "fixed", "case": 8, "repeat": 3, "hard": true, "covered": false, "us": 164, "actions": ["scan", "stop"], "status": "maximum"}
+{"arm": "adaptive", "case": 1, "repeat": 1, "hard": true, "covered": true, "us": 140, "actions": ["scan", "stop"], "status": "quiet"}
+{"arm": "adaptive", "case": 1, "repeat": 2, "hard": true, "covered": true, "us": 159, "actions": ["scan", "stop"], "status": "quiet"}
+{"arm": "adaptive", "case": 1, "repeat": 3, "hard": true, "covered": true, "us": 181, "actions": ["scan", "stop"], "status": "quiet"}
+{"arm": "adaptive", "case": 2, "repeat": 1, "hard": true, "covered": true, "us": 208, "actions": ["scan", "stop"], "status": "quiet"}
+{"arm": "adaptive", "case": 2, "repeat": 2, "hard": true, "covered": true, "us": 123, "actions": ["scan", "stop"], "status": "quiet"}
+{"arm": "adaptive", "case": 2, "repeat": 3, "hard": true, "covered": true, "us": 167, "actions": ["scan", "stop"], "status": "quiet"}
+{"arm": "adaptive", "case": 3, "repeat": 1, "hard": true, "covered": true, "us": 130, "actions": ["scan", "stop"], "status": "candidate"}
+{"arm": "adaptive", "case": 3, "repeat": 2, "hard": true, "covered": true, "us": 131, "actions": ["scan", "stop"], "status": "candidate"}
+{"arm": "adaptive", "case": 3, "repeat": 3, "hard": true, "covered": true, "us": 127, "actions": ["scan", "stop"], "status": "candidate"}
+{"arm": "adaptive", "case": 4, "repeat": 1, "hard": true, "covered": true, "us": 250, "actions": ["scan", "reversal", "stop"], "status": "candidate"}
+{"arm": "adaptive", "case": 4, "repeat": 2, "hard": true, "covered": true, "us": 147, "actions": ["scan", "reversal", "stop"], "status": "candidate"}
+{"arm": "adaptive", "case": 4, "repeat": 3, "hard": true, "covered": true, "us": 167, "actions": ["scan", "reversal", "stop"], "status": "candidate"}
+{"arm": "adaptive", "case": 5, "repeat": 1, "hard": true, "covered": true, "us": 347, "actions": ["scan", "annual", "stop"], "status": "repeat"}
+{"arm": "adaptive", "case": 5, "repeat": 2, "hard": true, "covered": true, "us": 361, "actions": ["scan", "annual", "stop"], "status": "repeat"}
+{"arm": "adaptive", "case": 5, "repeat": 3, "hard": true, "covered": true, "us": 481, "actions": ["scan", "annual", "stop"], "status": "repeat"}
+{"arm": "adaptive", "case": 6, "repeat": 1, "hard": true, "covered": true, "us": 170, "actions": ["scan", "stop"], "status": "gap"}
+{"arm": "adaptive", "case": 6, "repeat": 2, "hard": true, "covered": true, "us": 151, "actions": ["scan", "stop"], "status": "gap"}
+{"arm": "adaptive", "case": 6, "repeat": 3, "hard": true, "covered": true, "us": 92, "actions": ["scan", "stop"], "status": "gap"}
+{"arm": "adaptive", "case": 7, "repeat": 1, "hard": true, "covered": true, "us": 79, "actions": ["scan", "stop"], "status": "short"}
+{"arm": "adaptive", "case": 7, "repeat": 2, "hard": true, "covered": true, "us": 75, "actions": ["scan", "stop"], "status": "short"}
+{"arm": "adaptive", "case": 7, "repeat": 3, "hard": true, "covered": true, "us": 81, "actions": ["scan", "stop"], "status": "short"}
+{"arm": "adaptive", "case": 8, "repeat": 1, "hard": true, "covered": true, "us": 206, "actions": ["scan", "stop"], "status": "candidate"}
+{"arm": "adaptive", "case": 8, "repeat": 2, "hard": true, "covered": true, "us": 266, "actions": ["scan", "stop"], "status": "candidate"}
+{"arm": "adaptive", "case": 8, "repeat": 3, "hard": true, "covered": true, "us": 424, "actions": ["scan", "stop"], "status": "candidate"}

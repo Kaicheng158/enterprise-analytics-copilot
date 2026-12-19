@@ -1,5 +1,7 @@
 # Product Roadmap v2 — 阶段、依赖与验收
 
+2026-12-19 · [前期 Sprint](foundation-sprint.md) · EN-01 受限接口与 EV-01 E1。公开工程集两臂硬判各 24/24。独立留出、盲评和真实模型均未运行。 UX-01、PM-01 暂缓，MVP HOLD。
+
 2026-12-19 · [前期 Sprint](foundation-sprint.md) · US-12 独立双表核对。双格式隔离库 10/10，Chrome 4/4。核对与版本切换分开，复用签名历史与每侧 Worker。 UX-01、PM-01 暂缓，MVP HOLD。
 
 2026-12-19 · [前期 Sprint](foundation-sprint.md) · US-06 映射与单位。双格式映射与原 D1 浏览器门槛通过，新建实例生效。 UX-01、PM-01 暂缓，MVP HOLD。
