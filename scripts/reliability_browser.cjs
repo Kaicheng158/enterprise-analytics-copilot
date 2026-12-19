@@ -83,13 +83,42 @@ module.exports=async ({send,dom,delay,origin,studio,pwd,listen,input})=>{
   if(!baseline){
     await send("Fetch.enable",{patterns:[{urlPattern:origin+"/auth-api/my-workspace",requestStage:"Response"}]});
     const wake=performance.now();
-    await dom('document.dispatchEvent(new Event("resume"))');
-    await until(()=>paused,"no_probe",2500);
-    check(await dom("!"+visible+" && document.documentElement.inert"),"visible");
-    await send("Fetch.continueRequest",{requestId:paused});
-    await send("Fetch.disable");
-    await wait(visible+" && !document.documentElement.inert","wake",7000);
-    await frame(2,{wake_ms:Math.ceil(performance.now()-wake)});
+    const elapsed=()=>Math.ceil(performance.now()-wake);
+    const diagnostics={};
+    let stage="dispatch";
+    try{
+      await dom('document.dispatchEvent(new Event("resume"))');
+      stage="intercept";
+      await until(()=>paused,"no_probe",2500);
+      diagnostics.paused_ms=elapsed();
+      stage="mask";
+      check(await dom("!"+visible+" && document.documentElement.inert"),"visible");
+      if(studio.control){
+        stage="deadline";
+        await wait(blocked,"clear",7000);
+        diagnostics.clear_ms=elapsed();
+        check(diagnostics.clear_ms>=4000 && diagnostics.clear_ms<=5000,"deadline");
+        // Disabling interception releases a pending response unless the page already aborted it.
+        await send("Fetch.disable");
+        await delay(350);
+        check(await dom(blocked),"late");
+        return await frame(2,{diagnostics,writes});
+      }
+      stage="release";
+      await send("Fetch.continueRequest",{requestId:paused});
+      await send("Fetch.disable");
+      diagnostics.released_ms=elapsed();
+      stage="wake";
+      await wait(visible+" && !document.documentElement.inert","wake",7000);
+      await frame(2,{wake_ms:elapsed(),diagnostics});
+    }catch(error){
+      diagnostics.failed_ms=elapsed();
+      diagnostics.stage=stage;
+      diagnostics.unsafe=unsafe;
+      diagnostics.view=await dom("("+blocked+")?'stopped':document.documentElement.inert?'masked':("+visible+")?'visible':'missing'").catch(()=>"unknown");
+      console.log(q({step:0,diagnostics}));
+      throw error;
+    }
     const network=offline=>send("Network.emulateNetworkConditions",{offline,latency:0,
       downloadThroughput:-1,uploadThroughput:-1});
     const start=performance.now();

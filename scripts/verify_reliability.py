@@ -5,13 +5,12 @@ from pathlib import Path
 import subprocess
 import tempfile
 import time
-from types import SimpleNamespace
 from uuid import uuid4
 
 from scripts.monthly_diagnostics import read_frame
-from scripts.studio_restart_checks import Fixtures, Session, fresh, state
+from scripts.studio_restart_checks import Fixtures, Session, fresh
 from scripts.verify_history import create, project
-from scripts.verify_monthly_brief import local_server
+from scripts.wake_observer import observed
 from scripts.verify_regions import counts, data, PASSWORD
 from scripts.verify_views import snapshot
 
@@ -24,7 +23,7 @@ def probe(profile, row, baseline):
     url = owner.upload(pid, data["sample"](0), fmt)
     revision = url.split("/")[-2]
     sibling = owner.upload(pid, data["sample"](1), fmt).removesuffix("/briefs")
-    case = dict(pid=pid, revision=revision, baseline=baseline, page=row["page"])
+    case = dict(control=row["control"], pid=pid, revision=revision, baseline=baseline, page=row["page"])
     if row["page"] == "studio":
         uid = str(uuid4())
         response = owner.call(base+"/studio", dict(id=uid, revision=revision, question="销售趋势和异常月份"))
@@ -57,7 +56,23 @@ def probe(profile, row, baseline):
             reply(dict(studio=case, pwd=PASSWORD))
             for step in ([1, 4] if baseline else range(1, 7)):
                 msg = read_frame(proc.stdout)
+                if step == 2:
+                    diag = msg.get("diagnostics", {})
+                    assert set(diag) <= {"clear_ms","paused_ms","released_ms","failed_ms","stage","view","unsafe"}
+                    assert all(type(v) in (bool, int) or v in {
+                        "dispatch","intercept","mask","deadline","release","wake",
+                        "stopped","masked","visible","missing","unknown"} for v in diag.values())
+                    row["probe"] = diag
+                if msg["step"] == 0:
+                    raise RuntimeError("wake probe failed")
                 assert msg["step"] == step
+                if step == 2 and row["control"]:
+                    counts(profile, n)
+                    assert snapshot(profile) == before and msg["writes"] == 0
+                    reply("next")
+                    assert proc.wait(timeout=8) == 0
+                    row["safe_stop"] = True
+                    return
                 if step == 2:
                     row["wake_ms"] = int(msg["wake_ms"])
                     assert 0 < row["wake_ms"] <= 10000
@@ -113,18 +128,20 @@ def probe(profile, row, baseline):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("output", type=Path)
-    parser.add_argument("--baseline", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--baseline", action="store_true")
+    mode.add_argument("--deadline-control", action="store_true")
     args = parser.parse_args()
     if not __debug__:
         raise RuntimeError("Assertions required")
     total = 0
     with args.output.open("x") as log:
-        for fmt in (["csv"] if args.baseline else ["csv", "xlsx"]):
-            for page in ("workspace", "studio"):
-                row = dict(fmt=fmt, page=page, passed=[], baseline=args.baseline)
+        for fmt in (["csv"] if args.baseline or args.deadline_control else ["csv", "xlsx"]):
+            for page in (["workspace"] if args.deadline_control else ["workspace","studio"]):
+                row = dict(fmt=fmt, page=page, passed=[], baseline=args.baseline, control=args.deadline_control)
                 start = time.monotonic()
                 try:
-                    with fresh() as profile, local_server(SimpleNamespace(app=state.application(profile)), 8836):
+                    with fresh() as profile, observed(profile, row):
                         probe(profile, row, args.baseline)
                     assert time.monotonic()-start <= 240
                 except Exception as error:
@@ -134,10 +151,14 @@ def main():
                     if len(row["passed"]) == 6:
                         row["passed"].pop()
                 row["seconds"] = round(time.monotonic()-start, 3)
-                total += len(row["passed"])
+                if row["control"]:
+                    row["safe_stop"] = row.get("safe_stop", False) and "error" not in row
+                    total += int(row["safe_stop"])
+                else:
+                    total += len(row["passed"])
                 print(json.dumps(row), file=log, flush=True)
                 print(row, flush=True)
-    raise SystemExit(int(total != (4 if args.baseline else 24)))
+    raise SystemExit(int(total != (1 if args.deadline_control else 4 if args.baseline else 24)))
 
 
 if __name__ == "__main__":

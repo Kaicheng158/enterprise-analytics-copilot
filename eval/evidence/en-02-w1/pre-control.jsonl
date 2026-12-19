@@ -1,0 +1,1 @@
+{"fmt": "csv", "page": "workspace", "passed": [1], "baseline": false, "control": true, "server": [{"phase": "identity", "opens": 1, "connect_ms": 14, "status": 200, "elapsed_ms": 27}], "probe": {"paused_ms": 57, "clear_ms": 4047}, "safe_stop": true, "seconds": 34.91}
