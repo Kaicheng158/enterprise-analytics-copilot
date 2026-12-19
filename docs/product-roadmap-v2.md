@@ -1,5 +1,7 @@
 # Product Roadmap v2 — 阶段、依赖与验收
 
+2026-12-19 · [前期 Sprint](foundation-sprint.md) · US-06 映射与单位。双格式映射与原 D1 浏览器门槛通过，新建实例生效。 UX-01、PM-01 暂缓，MVP HOLD。
+
 2026-12-19 · [前期 Sprint](foundation-sprint.md) · US-11 与 F1 冻结。四项必做与必要依赖先行，订单明细对结算表为选定合成场景。 UX-01、PM-01 暂缓，MVP HOLD。
 
 2026-12-19 · 当前 Sprint 只做 [第三轮 UX-01](uat-round-three.md)。D 版双修订素材已在新库验真，无需一次性样表目录，未预填体验库。[U1 独立复验](upload-review.md#主会话独立复验) 48/48。8826 已由主会话切换 Web，保留 8816。待真人反馈再审 PM-01，整体 MVP HOLD。[EN-01 / EV-01](investigation-trial-draft.md) 仅盘点。

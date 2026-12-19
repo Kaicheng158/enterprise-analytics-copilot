@@ -53,6 +53,9 @@ module.exports=async ({send,dom,wait,delay,origin,pwd,studio,listen})=>{
       const tree=await send("DOM.getDocument");
       const {nodeId}=await send("DOM.querySelector",{nodeId:tree.root.nodeId,selector:"#file"});
       await send("DOM.setFileInputFiles",{nodeId,files:[file]});
+      await ready("dialog[open] #currency");
+      if(origin.endsWith(":8836"))await check('!document.querySelector("#currency").value && document.querySelector("#confirm").disabled && document.querySelectorAll(".map-field").length===4',"unit");
+      await dom('document.querySelector("#currency").value="USD";document.querySelector("#currency").dispatchEvent(new Event("change",{bubbles:true}))');
       await click("dialog[open] #confirm");
       await ready("#goal");
       await check('document.querySelector("main").innerText.includes("V'+(index+1)+'")',"version");

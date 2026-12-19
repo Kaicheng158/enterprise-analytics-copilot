@@ -596,12 +596,14 @@ def create_local_product_facade_app(
                 and expected_origin == (studio_profile.origin if studio_profile else "http://127.0.0.1:8816")):
             raise ValueError("Studio requires a scoped local profile")
         from backend.product_facade.studio import mount_studio
+        from backend.product_facade.studio_mapping import mount_inspection
+        mount_inspection(app, local_dataset_service, local_auth_settings.cookie_name, write_principal)
         mount_studio(app, local_dataset_service, local_auth_settings.cookie_name,
                      read_principal, write_principal, region_grant, persistent=studio_profile is not None,
                      report_read=report_read)
         # Existing UAT processes retain their original document and lifecycle policy.
         studio_shell = (PRODUCT_UPLOAD_DIR.parent / "studio" / "index.html").read_text(encoding="utf-8")
-        studio_shell = studio_shell.replace("</head>", marker + "</head>")
+        studio_shell = studio_shell.replace("</head>", marker + '<meta name="studio-foundation"></head>')
 
         @app.get("/studio/", include_in_schema=False)
         @app.get("/studio/index.html", include_in_schema=False)

@@ -140,30 +140,40 @@ def instrumented(h):
 def chrome(fmt, steps):
     with disposable(retention=True, studio=True) as h, instrumented(h), local_server(h, 8816), tempfile.TemporaryDirectory() as tmp:
         StudioClient(h)
-        files = []
-        for i in range(2):
-            rows = data["sample"](0)
-            for row in rows[1:]:
-                row[0] = "West" if row[0] == "岭南" else "East"
-                if i and row[0] == "West" and row[2] == "2024-01-01":
-                    row[1] = "710.15"
-            dest = Path(tmp)/str(i)/("trial."+fmt)
-            dest.parent.mkdir()
-            dest.write_bytes(data["encode"](rows, fmt))
-            files.append(str(dest))
-        config = dict(narrow=fmt=="xlsx", files=files, shots=os.environ.get("EAC_D1_SHOTS"))
-        result = subprocess.run(["node", "scripts/monthly_brief_browser.cjs", tmp, "studio"],
-                                text=True, capture_output=True, timeout=345,
-                                input=json.dumps(dict(pwd=PASSWORD, studio=config))+"\n")
-        for line in result.stdout.splitlines():
-            item = json.loads(line)
-            if "step" in item:
-                steps.append(item["step"])
-        if result.returncode:
-            print(result.stderr[-180:], flush=True)
-            raise RuntimeError("Chrome journey")
-        assert steps == ["upload", "insights", "linked", "rounds", "report", "compare", "history", "isolation"]
+        run_chrome(fmt, steps, tmp, "studio")
         counts(h, 2)
+
+
+def chrome_journey(profile, fmt, steps, scenario):
+    assert profile.origin == "http://127.0.0.1:8836"
+    with tempfile.TemporaryDirectory() as tmp:
+        run_chrome(fmt, steps, tmp, scenario)
+
+
+def run_chrome(fmt, steps, tmp, scenario):
+    files = []
+    for i in range(2):
+        rows = data["sample"](0)
+        for row in rows[1:]:
+            row[0] = "West" if row[0] == "岭南" else "East"
+            if i and row[0] == "West" and row[2] == "2024-01-01":
+                row[1] = "710.15"
+        dest = Path(tmp)/str(i)/("trial."+fmt)
+        dest.parent.mkdir()
+        dest.write_bytes(data["encode"](rows, fmt))
+        files.append(str(dest))
+    config = dict(narrow=fmt=="xlsx", files=files, shots=os.environ.get("EAC_D1_SHOTS"))
+    result = subprocess.run(["node", "scripts/monthly_brief_browser.cjs", tmp, scenario],
+                            text=True, capture_output=True, timeout=345,
+                            input=json.dumps(dict(pwd=PASSWORD, studio=config))+"\n")
+    for line in result.stdout.splitlines():
+        item = json.loads(line)
+        if "step" in item:
+            steps.append(item["step"])
+    if result.returncode:
+        print(result.stderr[-180:], flush=True)
+        raise RuntimeError("Chrome journey")
+    assert steps == ["upload", "insights", "linked", "rounds", "report", "compare", "history", "isolation"]
 
 
 def main():

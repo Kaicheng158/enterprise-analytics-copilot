@@ -78,7 +78,7 @@ class RegionalBrief(BriefService):
         self.grant = grant
         self.prefix = "reg1_" + self.sign("parent", str(parent))[:20] + "_"
         self.region = next((c.name for c in self.table.columns
-                            if c.name.casefold() in {"region", "地区"}), None)
+                            if (c.role or c.name.casefold()) in {"region", "地区"}), None)
         self.cells = {}
         if self.region:
             fields = [c.name for c in self.table.columns]

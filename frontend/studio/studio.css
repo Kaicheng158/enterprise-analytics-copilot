@@ -399,3 +399,7 @@ body.loading button:not([data-action="home"]){cursor:progress}
   .lab .talk .compose .box{padding:6px 9px}
   .lab .desk .plot{margin:0}
 }
+
+#modal .map-field {display:grid; gap:5px; margin:12px 0; overflow-wrap:anywhere}
+#modal .map-field select {max-width:100%; width:100%; min-height:36px}
+#modal #mapHelp {font-size:13px; line-height:1.5}

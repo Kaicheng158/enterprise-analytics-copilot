@@ -7,6 +7,7 @@ import {icon,wave,brand} from "./art.js";
 import {$,t,esc,button as btn,title,file,scope,describe,board,conversation,report,evidence,norm,money,errorText} from "./views.js";
 
 let auth, sessions;
+const foundation=!!document.querySelector('meta[name="studio-foundation"]');
 const projects="/product-api/v2/projects";
 const modal=$("modal"), app=$("app");
 const root=()=>projects+"/"+state.pid;
@@ -154,7 +155,7 @@ function columns(region,currency) {
 }
 async function upload(g,file,name,region,currency){
   if(!file || !/\.(csv|xlsx)$/.test(file.name) || !name.trim()) throw {code:"upload"};
-  const metadata={contract_version:"dataset-upload-v1",dataset_name:name.trim(),filename:file.name,columns:columns(region,currency)};
+  const metadata={contract_version:"dataset-upload-v1",dataset_name:name.trim(),filename:file.name,columns:Array.isArray(region)?region:columns(region,currency)};
   const header=btoa(Array.from(new TextEncoder().encode(JSON.stringify(metadata)),b=>String.fromCharCode(b)).join(""))
     .replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"");
   const mime=file.name.endsWith(".csv")?"text/csv":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -350,8 +351,21 @@ function render(){
   }
 }
 
-function fileDialog(file){
+function fileDialog(file,builtin=false){
   if(!file||pending||state.page!=="home"||!state.pid) return;
+  if(foundation)return run(async g=>{
+    const {confirmMapping}=await import("./mapping.js");
+    const fmt=file.name.split(".").pop();
+    if(!["csv","xlsx"].includes(fmt))throw {code:"upload"};
+    const {fields}=await api(g,root()+"/studio-inspect/"+fmt,{method:"POST",body:file});
+    await sameUser(g);
+    confirmMapping(dialog,file,fields,builtin,(name,selected)=>{
+      if(g!==generation||pending)return;
+      modal.close();
+      modal.replaceChildren();
+      run(next=>upload(next,file,name,selected));
+    });
+  });
   dialog(t("Check your file","确认文件"),`<p>${esc(file.name)}</p><form id="upload">
     <label>${t("Dataset name · reuse to add a revision","数据集名称 · 同名追加修订")}
     <input id="dataset" class="box" value="${esc(file.name.replace(/\.[^.]+$/,""))}" maxlength="120" required></label>
@@ -465,7 +479,7 @@ document.addEventListener("click",async e=>{
     return;
   }
   if(k==="sample"){
-    fileDialog(new File([sampleCSV(i==="1")],"studio-example.csv",{type:"text/csv"}));
+    fileDialog(new File([sampleCSV(i==="1")],"studio-example.csv",{type:"text/csv"}),true);
     return;
   }
   if(k==="browse"){$("file").value="";$("file").click();return;}

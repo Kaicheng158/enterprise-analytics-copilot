@@ -14,6 +14,11 @@ class Column(Contract):
     required: bool = False
     unit: str | None = Field(default=None, max_length=32)
 
+    # Omit absent roles from legacy digests and serialized contracts.
+    role: Literal["date", "region", "revenue", "order_id", "due", "paid"] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+
     @field_validator('name')
     @classmethod
     def canonical_name(cls, value):
@@ -25,6 +30,12 @@ class Column(Contract):
     def currency(self):
         if self.kind == 'money' and (not self.unit or len(self.unit) != 3 or not self.unit.isascii() or not self.unit.isalpha() or not self.unit.isupper()):
             raise ValueError('money requires explicit currency')
+        if self.role:
+            expected = {"date": "date", "region": "text", "order_id": "text"}.get(self.role, "money")
+            if self.kind != expected or not self.required or (
+                self.unit not in ("USD", "CNY", "EUR") if expected == "money" else self.unit is not None
+            ):
+                raise ValueError("role conflicts with type or unit")
         return self
 
 

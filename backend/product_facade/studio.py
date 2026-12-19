@@ -24,7 +24,7 @@ class Series(BriefService):
         super().__init__(ds, principal, project, revision)
         self.grant = grant
         self.region = next((c.name for c in self.table.columns
-                            if c.name.casefold() in {"region", "地区"}), None)
+                            if (c.role or c.name.casefold()) in {"region", "地区"}), None)
         fields = [c.name for c in self.table.columns]
         t, a = map(fields.index, (self.scope.period, self.scope.measure))
         self.cells = {}

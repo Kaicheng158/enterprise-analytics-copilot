@@ -109,7 +109,7 @@ def resolve(dataset, today: date):
     (table,) = dataset.tables
 
     def field(names, kind, optional=False):
-        found = [i for i, c in enumerate(table.columns) if c.name.casefold() in names]
+        found = [i for i, c in enumerate(table.columns) if (c.role or c.name.casefold()) in names]
         if optional and not found:
             return None
         if len(found) != 1 or table.columns[found[0]].kind != kind:
