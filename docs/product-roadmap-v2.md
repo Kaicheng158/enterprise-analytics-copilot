@@ -1,5 +1,7 @@
 # Product Roadmap v2 — 阶段、依赖与验收
 
+2026-12-19 · [EN-02](reliability.md) 独立复验 HOLD，W1 已冻结。R1 独立 19/24，Workspace CSV 唤醒失败。上传 10/10、前端 44/44。先分层取证，修正后固定两轮全量。 [第三轮](uat-round-three.md) 未签收，PM-01 和 MVP HOLD。
+
 2026-12-19 · [EN-02](reliability.md) 工程通过，待独立复验。双入口静置和恢复 20/24 → 24/24，上传 6/10 → 10/10。自然到期到观察清除 0.699–2.991 秒。L1 两套各 16/16、L2 12/12、H1 与 P1 各 16/16。保留 H1 历史 422 未定因。旧 UAT 不重启。 [第三轮](uat-round-three.md) 未签收，PM-01 和 MVP HOLD。
 
 2026-12-19 · [EN-02](reliability.md) 上传 10/10，双入口恢复待修复。上传故障 6/10 → 10/10。CSV 静置红测已在 Workspace 与 D 重现，未当作实时推送。 [第三轮](uat-round-three.md) 未签收，PM-01 和 MVP HOLD。

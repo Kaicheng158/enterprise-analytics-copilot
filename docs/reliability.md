@@ -74,3 +74,5 @@ node --test frontend/workspace/tests/*.test.js frontend/studio/tests/*.mjs
 
 - 启用保留区的 [L1 库](../eval/evidence/en-02/reg-l1db.jsonl) 与 [Chrome](../eval/evidence/en-02/reg-l1chrome.jsonl) 各 16/16。[导航](../eval/evidence/en-02/reg-navigation.jsonl) 双语宽窄屏 32/32。H1 和导航沿用原未开保留区的配置，只计兼容性。前端 44/44，包含未知上传、计时、迟到、换源、身份与父子关联反例。
 - 鉴权、项目、保留区、第二轮配置、产品上传与月报隔离库共 32/32，65.825 秒，含事务竞态 1/1。[P1](../eval/evidence/en-02/reg-p1.jsonl) 16/16，61.796 秒。离线 975/975，20.755 秒。
+
+独立复验补充 · 8629f10 为 HOLD 19/24，见 [W1 诊断与重验](wake-review.md)。此前工程通过记录保留。
