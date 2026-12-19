@@ -1,6 +1,6 @@
 """Local-only routes for the default-off monthly sales slice."""
 
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 import logging
 from uuid import UUID
 
@@ -39,7 +39,7 @@ def boundary():
         ) from None
 
 
-def mount_briefs(app, ds, cookie_name, read_principal, write_principal):
+def mount_briefs(app, ds, cookie_name, read_principal, write_principal, *, report_read=nullcontext):
     base = "/product-api/v2/projects/{project_id}/datasets/{revision_id}/briefs"
     session = Cookie(default=None, alias=cookie_name)
     csrf_header = Header(default=None, alias="X-CSRF-Token")
@@ -88,7 +88,7 @@ def mount_briefs(app, ds, cookie_name, read_principal, write_principal):
     def status(
         project_id: UUID, revision_id: UUID, task_id: UUID, token: str | None = session
     ):
-        with boundary():
+        with boundary(), report_read():
             return BriefService(
                 ds, read_principal(token), project_id, revision_id
             ).read(task_id)

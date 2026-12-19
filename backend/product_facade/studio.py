@@ -1,5 +1,6 @@
 """Local Analysis Studio. Only signed, owner-scoped navigation is stored here."""
 
+from contextlib import nullcontext
 from datetime import UTC, datetime
 from decimal import Decimal
 import hmac
@@ -174,7 +175,7 @@ def create_studio_table(conn):
     conn.execute("REVOKE ALL ON product_facade.studio_sessions FROM PUBLIC")
 
 
-def mount_studio(app, ds, cookie, reader, writer, grant, *, persistent=False):
+def mount_studio(app, ds, cookie, reader, writer, grant, *, persistent=False, report_read=nullcontext):
     base = "/product-api/v2/projects/{project_id}/studio"
     session = Cookie(default=None, alias=cookie)
     header = Header(default=None, alias="X-CSRF-Token")
@@ -293,7 +294,7 @@ def mount_studio(app, ds, cookie, reader, writer, grant, *, persistent=False):
 
     @app.get(base + "/{uid}")
     def reopen(project_id: UUID, uid: UUID, token: str | None = session):
-        with boundary():
+        with boundary(), report_read():
             return process(reader(token), project_id, uid)
 
     @app.post(base)

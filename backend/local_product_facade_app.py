@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import base64
 import binascii
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 import logging
 import os
 from pathlib import Path
@@ -294,7 +294,9 @@ def create_local_product_facade_app(
             raise ValueError("Monthly briefs require local authentication, project access and upload")
         from backend.product_facade.brief_routes import mount_briefs
 
-        mount_briefs(app, local_dataset_service, local_auth_settings.cookie_name, read_principal, write_principal)
+        report_read = studio_profile.report_read if studio_profile is not None else nullcontext
+        mount_briefs(app, local_dataset_service, local_auth_settings.cookie_name,
+                     read_principal, write_principal, report_read=report_read)
 
         # Only trusted, packaged markup. The feature flag is known before the first
         # render, so a slow or failed session lookup cannot fall back to sample data.
@@ -316,7 +318,7 @@ def create_local_product_facade_app(
             from backend.product_facade.regional_routes import mount_regions
 
             mount_regions(app, local_dataset_service, local_auth_settings.cookie_name,
-                          read_principal, write_principal, region_grant)
+                          read_principal, write_principal, region_grant, report_read=report_read)
             assets = PRODUCT_UPLOAD_DIR.parent / "monthly-regions"
             document = document.replace(
                 "</head>", '<link rel="stylesheet" href="/monthly-regions/panel.css"></head>'
@@ -595,7 +597,8 @@ def create_local_product_facade_app(
             raise ValueError("Studio requires a scoped local profile")
         from backend.product_facade.studio import mount_studio
         mount_studio(app, local_dataset_service, local_auth_settings.cookie_name,
-                     read_principal, write_principal, region_grant, persistent=studio_profile is not None)
+                     read_principal, write_principal, region_grant, persistent=studio_profile is not None,
+                     report_read=report_read)
         # Existing UAT processes retain their original document and lifecycle policy.
         studio_shell = (PRODUCT_UPLOAD_DIR.parent / "studio" / "index.html").read_text(encoding="utf-8")
         studio_shell = studio_shell.replace("</head>", marker + "</head>")

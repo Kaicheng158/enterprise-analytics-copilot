@@ -465,3 +465,5 @@ For synthetic data only, see the [monthly brief walkthrough and acceptance recor
 ### 本机故障演练
 
 [EN-02 双入口复核、恢复与上传错误](docs/reliability.md) 记录一次性合成实例的执行命令、证据和已知限制。新保护随新版保留区服务启用，已有 UAT 实例未重启。
+
+[EN-02 W1 复验](docs/wake-review.md) 补充恢复耗时、超时清屏验证及请求内连接隔离。独立首错和真人签收分别跟踪。

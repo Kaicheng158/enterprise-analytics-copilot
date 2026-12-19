@@ -76,3 +76,5 @@ node --test frontend/workspace/tests/*.test.js frontend/studio/tests/*.mjs
 - 鉴权、项目、保留区、第二轮配置、产品上传与月报隔离库共 32/32，65.825 秒，含事务竞态 1/1。[P1](../eval/evidence/en-02/reg-p1.jsonl) 16/16，61.796 秒。离线 975/975，20.755 秒。
 
 独立复验补充 · 8629f10 为 HOLD 19/24，见 [W1 诊断与重验](wake-review.md)。此前工程通过记录保留。
+
+2026-12-19 · [W1](wake-review.md) 已按原时限完成双轮 48/48 与隔离控制。工程结论待独立复验。独立首错仍缺当时的浏览器与请求分段证据。

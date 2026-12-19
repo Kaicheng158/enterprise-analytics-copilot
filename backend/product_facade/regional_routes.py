@@ -1,5 +1,6 @@
 """Only the server may select scope, grants, parent evidence and aggregate."""
 
+from contextlib import nullcontext
 from uuid import UUID
 
 from fastapi import BackgroundTasks, Cookie, Header
@@ -14,7 +15,7 @@ class FollowUp(ProductContract):
     question: str = Field(min_length=1, max_length=400)
 
 
-def mount_regions(app, ds, cookie_name, read_principal, write_principal, grant):
+def mount_regions(app, ds, cookie_name, read_principal, write_principal, grant, *, report_read=nullcontext):
     base = "/product-api/v2/projects/{project_id}/datasets/{revision_id}/briefs/{parent_id}/regions"
     session = Cookie(default=None, alias=cookie_name)
     csrf_header = Header(default=None, alias="X-CSRF-Token")
@@ -51,7 +52,7 @@ def mount_regions(app, ds, cookie_name, read_principal, write_principal, grant):
     @app.get(base + "/{task_id}")
     def status(project_id: UUID, revision_id: UUID, parent_id: UUID, task_id: UUID,
                token: str | None = session):
-        with boundary():
+        with boundary(), report_read():
             return RegionalBrief(ds, read_principal(token), project_id,
                                  revision_id, parent_id, grant).read(task_id)
 

@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 import stat
 from tempfile import gettempdir
+from threading import local
 
 import psycopg
 
@@ -17,6 +18,16 @@ import psycopg
 HOME = Path.home() / "Library/Application Support/EAC-Studio-UAT"
 HOST = "127.0.0.1"
 ROLE = "studio_runtime"
+
+
+# Handlers using this slot are synchronous. They never yield control to an event loop.
+_read = local()
+
+
+@dataclass(repr=False)
+class _ReportSlot:
+    profile: "StudioProfile"
+    idle: psycopg.Connection | None = None
 
 
 def require(condition):
@@ -96,19 +107,49 @@ class StudioProfile:
         return instance
 
     @contextmanager
+    def report_read(self):
+        """One spare connection per synchronous report request, never shared across requests."""
+        previous = getattr(_read, "slot", None)
+        slot = _read.slot = _ReportSlot(self)
+        try:
+            yield
+        finally:
+            _read.slot = previous
+            if slot.idle is not None:
+                slot.idle.close()
+
+    @contextmanager
     def connections(self):
-        kwargs = dict(host=HOST, hostaddr=HOST, dbname=self.database, port=self.port,
-                      user=ROLE, connect_timeout=4)
-        kwargs["password"] = self.login
-        conn = psycopg.connect(**kwargs)
+        slot = getattr(_read, "slot", None)
+        if slot is not None and slot.profile is not self:
+            slot = None
+        # Take it out before yielding. Nested transactions and fences use distinct sockets.
+        if slot is not None and slot.idle is not None:
+            conn, slot.idle = slot.idle, None
+        else:
+            kwargs = dict(host=HOST, hostaddr=HOST, dbname=self.database, port=self.port,
+                          user=ROLE, connect_timeout=4)
+            kwargs["password"] = self.login
+            if slot is not None:
+                # DISCARD ALL also drops server-side prepared statements.
+                kwargs["prepare_threshold"] = None
+            conn = psycopg.connect(**kwargs)
         try:
             with conn.transaction():
                 require(conn.info.host == HOST and conn.info.dbname == self.database)
                 record = conn.execute("SELECT binding FROM product_facade.studio_instance").fetchall()
                 require(len(record) == 1 and hmac.compare_digest(record[0][0], self.binding))
             yield conn
+            if slot is not None and slot.idle is None and not conn.closed:
+                # Match a fresh checkout, including implicit transactions and session locks.
+                conn.rollback()
+                conn.autocommit = True
+                conn.execute("DISCARD ALL", prepare=False)
+                conn.autocommit = False
+                slot.idle = conn
         finally:
-            conn.close()
+            if slot is None or slot.idle is not conn:
+                conn.close()
 
     def check_storage(self, ds, conn):
         require(StudioProfile.load(self.root) == self)

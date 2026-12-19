@@ -1,0 +1,2 @@
+{"fmt": "csv", "passed": [1, 2, 3, 4, 5, 6], "error": null, "idle": false, "autoReads": 3, "before_ms": 3874, "idlePreview": true, "autoDeadline": 0, "seconds": 43.284}
+{"fmt": "xlsx", "passed": [1, 2, 3, 4, 5, 6], "error": null, "idle": false, "autoReads": 3, "before_ms": 3872, "idlePreview": true, "autoDeadline": 0, "seconds": 43.367}

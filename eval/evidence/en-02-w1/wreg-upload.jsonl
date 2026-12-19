@@ -1,0 +1,2 @@
+{"fmt": "csv", "codes": ["product_file_invalid", "product_validation_unavailable", "product_persistence_parse_unavailable", "product_cross_site"], "passed": [1, 2, 3, 4, 5], "seconds": 8.112}
+{"fmt": "xlsx", "codes": ["product_file_invalid", "product_validation_unavailable", "product_persistence_parse_unavailable", "product_cross_site"], "passed": [1, 2, 3, 4, 5], "seconds": 7.655}
