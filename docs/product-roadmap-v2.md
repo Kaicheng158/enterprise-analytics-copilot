@@ -1,12 +1,14 @@
 # Product Roadmap v2 — 阶段、依赖与验收
 
-2026-12-19 · [前期 Sprint](offline-validation.md) · V0 金额角色修正。显式异类度量不能再以销售、应结或实付发布。新合成直调 28/28，Chrome 12/12，旧错误历史已阻断，关联回归中。 UX-01、PM-01 暂缓，MVP HOLD。
+2026-12-20 · [前期 Sprint](offline-validation.md) · V0 合成回归与范围决策。共性修正工程通过，未新增原生覆盖。独立留出仍封存。F2 待独立复验，历史 HOLD 不变。 UX-01、PM-01 暂缓，MVP HOLD。
 
-2026-12-19 · [前期 Sprint](offline-validation.md) · V0 合成红测。前后端各漏拒 18/26，两份错误合成报告实际发布，保留两份合法对照。 UX-01、PM-01 暂缓，MVP HOLD。
+2026-12-20 · [前期 Sprint](offline-validation.md) · V0 金额角色修正。显式异类度量不能再以销售、应结或实付发布。新合成直调 28/28，Chrome 12/12，旧错误历史已阻断，关联回归中。 UX-01、PM-01 暂缓，MVP HOLD。
 
-2026-12-19 · [前期 Sprint](offline-validation.md) · V0 基线与共性误绑定 HOLD。原生完整 0/17，离线月度代理 3/4 可正确解释。合成反例发现异类指标可被标为销售，优先修绑定。 UX-01、PM-01 暂缓，MVP HOLD。
+2026-12-20 · [前期 Sprint](offline-validation.md) · V0 合成红测。前后端各漏拒 18/26，两份错误合成报告实际发布，保留两份合法对照。 UX-01、PM-01 暂缓，MVP HOLD。
 
-2026-12-19 · [前期 Sprint](offline-validation.md) · V0 问题级冻结。EV-01 增加受限离线能力审计，先交基线。四组为开发观察，独立留出仍封存。 UX-01、PM-01 暂缓，MVP HOLD。
+2026-12-20 · [前期 Sprint](offline-validation.md) · V0 基线与共性误绑定 HOLD。原生完整 0/17，离线月度代理 3/4 可正确解释。合成反例发现异类指标可被标为销售，优先修绑定。 UX-01、PM-01 暂缓，MVP HOLD。
+
+2026-12-20 · [前期 Sprint](offline-validation.md) · V0 问题级冻结。EV-01 增加受限离线能力审计，先交基线。四组为开发观察，独立留出仍封存。 UX-01、PM-01 暂缓，MVP HOLD。
 
 2026-12-19 · [前期 Sprint](header-contract.md) · F2 关联回归与独立复验交接。US-06、12 工程通过，独立反例 HOLD 待复验。F1 68/68，前端 80/80，离线 997/997，隔离库 85/85，U1 双轮 48/48。 UX-01、PM-01 暂缓，MVP HOLD。
 

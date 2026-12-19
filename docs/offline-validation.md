@@ -45,3 +45,23 @@
 - [实体历史](../eval/evidence/offline-validation/upgrade.jsonl) 使用 c5b938c 的虚拟环境 python -B -m scripts.verify_measure_upgrade <新日志> 在全新 8836 合成实例执行，暂停临时 Web，仅切换本轮应用代码后继续一次。两份错误历史不可列出，重开、原请求和新号提交均被拒。正常销售与合法未知金额 2/2 原样重开，任务、绑定、回执、聚合、存储、写入账本、配额与会话计数不变。该跨版本验证不能在单一新版本上重演。
 - 运行 python -B -m unittest tests.test_measure_contract tests.test_header_contract tests.test_studio_mapping 共 12/12，node --test frontend/studio/tests/measures.mjs frontend/studio/tests/header_contract.mjs frontend/studio/tests/mapping.mjs 共 59/59。新增共用对照两端各 26/26，原 F2 各 30/30。
 - python -B -m scripts.verify_foundation measures <新日志> [直调 28/28](../eval/evidence/offline-validation/measures.a.jsonl)，两格式各 12 个禁止上传和 2 个合法发布再重开，拒绝无副作用。同命令 headers [8/8](../eval/evidence/offline-validation/headers.a.jsonl)，header-ui [6/6](../eval/evidence/offline-validation/header-ui.a.jsonl)，在原 conflicts 步骤前置英文 CSV 桌面和简中 XLSX 窄屏各六个手选并强制提交事件，12/12 均未发正式写入，另计且不重复计入 F2。
+
+## V0 合成回归与范围决策
+
+2026-12-20，产品代码 d0bc1e5。路线图本轮日期按实际提交日校正。原 503、原生未达、代理语义失败和红测不抵扣。
+
+| 合成回归 | 结果 | 证据 |
+| --- | --- | --- |
+| F1 七组 | 68/68 | [mapping](../eval/evidence/offline-validation/mapping.a.jsonl) 6、[browser](../eval/evidence/offline-validation/browser.a.jsonl) 16、[pairs](../eval/evidence/offline-validation/pairs.a.jsonl) 10、[pair-ui](../eval/evidence/offline-validation/pair-ui.a.jsonl) 4、[revoked](../eval/evidence/offline-validation/revoked.a.jsonl) 4、[period](../eval/evidence/offline-validation/period.a.jsonl) 10、[review](../eval/evidence/offline-validation/review.a.jsonl) 18 |
+| 全量前端、离线 | 106/106、999/999 | Node 无跳过，unittest 21.995 秒 |
+| 关联隔离库 | 85/85 | 新建锁定镜像，134.668 秒 |
+| 上传故障、持久重启 | 10/10、16/16 | [故障](../eval/evidence/offline-validation/upload.a.jsonl)、[重启](../eval/evidence/offline-validation/p1.a.jsonl) |
+| U1 | 4/4、1/1、48/48 | 连接专项、[清屏](../eval/evidence/offline-validation/control.jsonl) 4030 毫秒、[第一轮](../eval/evidence/offline-validation/first.jsonl) 与 [第二轮](../eval/evidence/offline-validation/second.jsonl) 各 24/24，16 次上传双端 201，32 次解析成功，无额外写入、任务、聚合或回执 |
+
+复验用 [F2 原命令与隔离条件](header-contract.md)，另运行上节 measures。所有合成夹具独立于私有核验，两个原体验进程与原容器清单保持一致，临时服务已释放。原始输入指纹在私有区复核一致，仓内只留脱敏结论及合成测试。原图表只支持销售口径，越界代理语义失败由入口拒绝隔离，未修改为任意度量渲染。
+
+### 后续方案，未实施
+
+1. 优先让证据声明指标、单位、时间粒度、可加性、缺期和分母，报告与图例从同一份已验证定义生成。先用合成同数异义、合计比与均值比、冲销配对和并列反例做独立复核。
+2. 大表和多表另立离线预处理方案。只读分块、逐段核对唯一键和行数、映射回源指纹，输出带期间覆盖和数据质量声明的有界聚合。存在一对多先分别汇总，缺少对齐证据即停止。当前文件与行数门槛不变。
+3. 预测另立时间评估，固定预测起点、业务日历、退回正负号和朴素对照，按期限分别记录覆盖、MAE 与 WAPE。先通过日月年加总恒等式，再讨论未来结果。独立留出、真人价值、模型收益与生产可用性均未验。
