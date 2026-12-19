@@ -1,5 +1,7 @@
 # Product Roadmap v2 — 阶段、依赖与验收
 
+2026-12-19 · [前期 Sprint](offline-validation.md) · V0 问题级冻结。EV-01 增加受限离线能力审计，先交基线。四组为开发观察，独立留出仍封存。 UX-01、PM-01 暂缓，MVP HOLD。
+
 2026-12-19 · [前期 Sprint](header-contract.md) · F2 关联回归与独立复验交接。US-06、12 工程通过，独立反例 HOLD 待复验。F1 68/68，前端 80/80，离线 997/997，隔离库 85/85，U1 双轮 48/48。 UX-01、PM-01 暂缓，MVP HOLD。
 
 2026-12-19 · [前期 Sprint](header-contract.md) · F2 映射修正与历史复核。两端原 30 条通过，API 8/8、Chrome 6/6。旧错误两条被拒，兼容两条不变。关联回归中。 UX-01、PM-01 暂缓，MVP HOLD。
