@@ -1,5 +1,7 @@
 # Product Roadmap v2 — 阶段、依赖与验收
 
+2026-12-19 · [EN-02](reliability.md) W1 独立 42/48 HOLD，U1 已冻结。首轮 Studio CSV 第二份上传中断，原码未知。[有限诊断](upload-review.md) 区分夹具重入、产品响应和未到。 [第三轮](uat-round-three.md) 未签收，PM-01 和 MVP HOLD。
+
 2026-12-19 · [EN-02](reliability.md) W1 工程双轮 48/48，待独立复验。原 19/24 HOLD 保留。仅在单次同步报告 GET 内复用已清理连接。Workspace 唤醒 958–1246 ms、D 568–628 ms，跨预算仍清屏。原首错未定因。 [第三轮](uat-round-three.md) 未签收，PM-01 和 MVP HOLD。
 
 2026-12-19 · [EN-02](reliability.md) W1 分段取证，仍 HOLD。原实现诊断 24/24，故意跨 4 秒清屏 1/1。地区结果每请求 119 次建连，原首错未定因。 [第三轮](uat-round-three.md) 未签收，PM-01 和 MVP HOLD。
