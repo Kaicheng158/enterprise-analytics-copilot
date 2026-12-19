@@ -39,3 +39,5 @@
 - `bash scripts/studio-local.sh verify` 口径 5/5、Studio 前端 6/6、D1 [隔离库](../eval/evidence/studio-auth/d1-database.jsonl) 16/16、[真实 Chrome](../eval/evidence/studio-auth/d1-chrome.jsonl) 16/16。含刷新、旧响应失效、版本对照、历史与报告。另在独立临时库执行 `analytics-agent-env/bin/python -B -m unittest tests.db.test_local_auth tests.db.test_project_authorization` 12/12。
 - `analytics-agent-env/bin/python -B -m scripts.verify_navigation <新路径>` 旧入口真实 Chrome 32/32。英文桌面、简中桌面、英文窄屏、简中窄屏各 8 项。离线 `-m unittest discover -s tests` 975/975，`node --test frontend/workspace/tests/*.test.js frontend/studio/tests/*.mjs` 36/36，包含上述 6 项。
 - `caffeinate -i bash scripts/studio-local.sh serve` 已前台实测。/studio/、两个入口模块和认证配置 200，未登录 session 401。第二次启动被端口保护拒绝，原页面仍 200。Ctrl+C 后仅本轮验证实例退出，8816 释放，原有三个运行中数据库容器启动时间不变。
+
+主会话在 2838238 独立复验 A1 40/40、旧基线 8/8。真人 UAT 尚未签收。后续 [持久入口](studio-persistent.md) 独立验证。
