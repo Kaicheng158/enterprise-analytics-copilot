@@ -1,5 +1,7 @@
 # Product Roadmap v2 — 阶段、依赖与验收
 
+2026-12-19 · [前期 Sprint](offline-validation.md) · V0 合成红测。前后端各漏拒 18/26，两份错误合成报告实际发布，保留两份合法对照。 UX-01、PM-01 暂缓，MVP HOLD。
+
 2026-12-19 · [前期 Sprint](offline-validation.md) · V0 基线与共性误绑定 HOLD。原生完整 0/17，离线月度代理 3/4 可正确解释。合成反例发现异类指标可被标为销售，优先修绑定。 UX-01、PM-01 暂缓，MVP HOLD。
 
 2026-12-19 · [前期 Sprint](offline-validation.md) · V0 问题级冻结。EV-01 增加受限离线能力审计，先交基线。四组为开发观察，独立留出仍封存。 UX-01、PM-01 暂缓，MVP HOLD。
