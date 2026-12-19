@@ -165,6 +165,11 @@ def test_api():
         with running(profile):
             assert owner.call(path + "/ask", {"text": "Sales trend"}) == report
             other.call(path, expected=(404,))
+            output = folder / "report"
+            before = output.read_bytes()
+            output.write_bytes(before + b" ")
+            owner.call(path + "/ask", {"text": "Sales trend"}, expected=(409,))
+            output.write_bytes(before)
             meta = json.loads((folder / "meta").read_text())
             meta["until"] = time.time() - 1
             (folder / "meta").write_text(json.dumps(meta))

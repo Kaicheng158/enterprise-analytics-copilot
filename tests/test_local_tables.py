@@ -102,3 +102,49 @@ class LocalTableTests(unittest.TestCase):
                 z.writestr(key, b)
             with self.assertRaises(Stop):
                 catalog(book)
+
+    def test_lineage_never_multiplies_parent_costs(self):
+        from backend.local_tables.engine import Analysis
+
+        a = Analysis()
+        a.consume(dict(item="P", declared="8"))
+        a.consume(dict(item="P", shipment="S", group="G", mode="Rail", inbound="15", units="3"))
+        for i in range(2):
+            a.consume(dict(item="P", group="G", shipment="S", stock=str(i), storage="5"))
+        for i in range(3):
+            a.consume(dict(item="P", group="G", stock="0", dispatch=str(i), carrier="A", delivery="4"))
+        panels = {(p["metric"], p["by"]): p["value"] for p in a.finish()["panels"]}
+        self.assertEqual(panels["linked_shipment", "mode"], "15.00")
+        self.assertEqual(panels["linked_stock", "mode"], "10.00")
+        self.assertEqual(panels["linked_dispatch", "mode"], "12.00")
+        with self.assertRaises(Stop):
+            a.consume(dict(item="P", group="G", shipment="S", stock="0", storage="4"))
+
+    def test_forecast_uses_only_observed_days(self):
+        from datetime import date, timedelta
+
+        rows = [["Date", "Quantity", "Unit Price"]]
+        for i in range(240):
+            d = date(2023, 1, 1) + timedelta(days=i)
+            if d.weekday() != 0:
+                rows.append([d.isoformat(), 1, 7])
+        data = self.run_case(rows)
+        panels = {p["metric"]: p for p in answer(data, "forecast")["panels"]}
+        self.assertEqual(len(panels["scenario_net"]["rows"]), 24)
+        for _, v, n, *_ in panels["scenario_net"]["rows"]:
+            self.assertEqual(float(v), n * 7)
+            self.assertLess(n, 30)
+        self.assertTrue(all(n == 72 and float(v) == 0 for _, v, n, *_ in panels["mae_net"]["rows"]))
+
+    def test_buyer_denominator(self):
+        result = self.run_case(
+            [
+                ["Date", "Customer ID", "Qty", "Price"],
+                ["2024-01-01", "C", 1, 90],
+                ["2024-01-01", "D", 1, 10],
+                ["2024-01-03", "D", -1, 10],
+            ]
+        )
+        panels = {p["metric"]: p["value"] for p in answer(result, "customers")["panels"]}
+        self.assertEqual(panels["buyer_pct"], "50.00")
+        self.assertEqual(panels["pooled_pct"], "10.00")

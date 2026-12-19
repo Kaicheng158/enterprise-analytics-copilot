@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import resource
+import signal
 import sys
 
 from .engine import analyze
@@ -34,12 +35,15 @@ def run(folder):
     result = analyze(path, json.loads(selected.read_text()), update)
     result["digest"] = meta["digest"]
     write(folder / "report", result)
-    update("ready", result["rows"])
+    with (folder / "report").open("rb") as source:
+        checksum = hashlib.file_digest(source, "sha256").hexdigest()
+    write(folder / "progress", dict(stage="ready", rows=result["rows"], checksum=checksum))
 
 
 if __name__ == "__main__":
     resource.setrlimit(resource.RLIMIT_CPU, (200, 200))
     resource.setrlimit(resource.RLIMIT_FSIZE, (8 * 1024**2, 8 * 1024**2))
+    signal.alarm(240)
     os.umask(0o077)
     folder = Path(sys.argv[1])
     try:

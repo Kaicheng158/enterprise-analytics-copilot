@@ -1,0 +1,17 @@
+{"case":"A1","initial":"rendered","selected_rows_complete":true,"rendered_panels":6,"compared":3,"reference_prefix_only":0,"followup":false,"business_signoff":false}
+{"case":"A2","initial":"rendered","selected_rows_complete":true,"rendered_panels":6,"compared":2,"reference_prefix_only":0,"followup":true,"business_signoff":false}
+{"case":"A3","initial":"rendered","selected_rows_complete":true,"rendered_panels":6,"compared":1,"reference_prefix_only":0,"followup":true,"business_signoff":false}
+{"case":"A4","initial":"rendered","selected_rows_complete":true,"rendered_panels":16,"compared":1,"reference_prefix_only":0,"followup":true,"business_signoff":false}
+{"case":"A5","initial":"rendered","selected_rows_complete":true,"rendered_panels":5,"compared":3,"reference_prefix_only":0,"followup":true,"business_signoff":false}
+{"case":"B1","initial":"rendered","selected_rows_complete":true,"rendered_panels":13,"compared":6,"reference_prefix_only":0,"followup":false,"business_signoff":false}
+{"case":"B2","initial":"rendered","selected_rows_complete":true,"rendered_panels":5,"compared":5,"reference_prefix_only":0,"followup":true,"business_signoff":false}
+{"case":"B3","initial":"rendered","selected_rows_complete":true,"rendered_panels":7,"compared":2,"reference_prefix_only":0,"followup":true,"business_signoff":false}
+{"case":"B4","initial":"rendered","selected_rows_complete":true,"rendered_panels":7,"compared":1,"reference_prefix_only":0,"followup":true,"business_signoff":false}
+{"case":"B5","initial":"answer_unavailable","selected_rows_complete":true,"rendered_panels":2,"compared":1,"reference_prefix_only":0,"followup":true,"business_signoff":false}
+{"case":"C1","initial":"rendered","selected_rows_complete":true,"rendered_panels":3,"compared":2,"reference_prefix_only":0,"followup":false,"business_signoff":false}
+{"case":"C2","initial":"rendered","selected_rows_complete":true,"rendered_panels":9,"compared":2,"reference_prefix_only":1,"followup":true,"business_signoff":false}
+{"case":"C3","initial":"rendered","selected_rows_complete":true,"rendered_panels":3,"compared":1,"reference_prefix_only":1,"followup":true,"business_signoff":false}
+{"case":"C4","initial":"rendered","selected_rows_complete":true,"rendered_panels":8,"compared":1,"reference_prefix_only":0,"followup":true,"business_signoff":false}
+{"case":"D1","initial":"rendered","selected_rows_complete":true,"rendered_panels":7,"compared":4,"reference_prefix_only":0,"followup":false,"business_signoff":false}
+{"case":"D2","initial":"rendered","selected_rows_complete":true,"rendered_panels":14,"compared":3,"reference_prefix_only":0,"followup":true,"business_signoff":false}
+{"case":"D3","initial":"rendered","selected_rows_complete":true,"rendered_panels":12,"compared":6,"reference_prefix_only":0,"followup":true,"business_signoff":false}

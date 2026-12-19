@@ -10,7 +10,7 @@ import subprocess
 import sys
 import threading
 import time
-from uuid import UUID, uuid4
+from uuid import UUID
 
 from fastapi import Cookie, Header, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
@@ -240,9 +240,15 @@ def mount(app, ds, cookie, reader, writer, profile):
     ):
         folder = root / uid.hex
         meta = owned(folder, authorize(project_id, token, header, True))
-        if status(folder)["stage"] != "ready":
+        state = status(folder)
+        if state["stage"] != "ready":
             raise HTTPException(409, "changed")
-        result = load(folder / "report")
+        payload = (folder / "report").read_bytes()
+        if hashlib.sha256(payload).hexdigest() != state.get("checksum"):
+            raise HTTPException(409, "changed")
+        result = json.loads(payload)
+        if [s["index"] for s in result["sources"]] != load(folder / "selection"):
+            raise HTTPException(409, "changed")
         if result["digest"] != meta["digest"]:
             raise HTTPException(409, "changed")
         try:

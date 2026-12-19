@@ -1,5 +1,6 @@
 """Evidence builders for additive, ratio, entity and time-series questions."""
 
+import calendar
 from collections import Counter, defaultdict
 from datetime import date, timedelta
 from decimal import Decimal, ROUND_HALF_UP
@@ -213,6 +214,15 @@ def backtest(days):
         for label, pred in zip(labels, estimate(cut, i)):
             for name, expected in zip(metrics, pred):
                 estimates.put("estimate_" + name, "method", label, expected)
+    # Model only days with comparable observations. Never impute missing days as zero.
+    for offset in range(24):
+        year, m = divmod(end.year * 12 + end.month + offset, 12)
+        for n in range(1, calendar.monthrange(year, m + 1)[1] + 1):
+            when = date(year, m + 1, n)
+            points = estimate(cut, (when - cut).days)
+            if points:
+                for metric, expected in zip(metrics, points[-1]):
+                    estimates.put("scenario_" + metric, "future", when.isoformat()[:7], expected)
     return scores.rows(), estimates.rows()
 
 
@@ -228,6 +238,8 @@ class Analysis:
         self.entities = {}
         self.edges = []
         self.monthly_keys = {}
+        self.lineage = {}
+        self.client_balance = defaultdict(lambda: [D(0), D(0)])
         self.count = 0
 
     def link(self, kind, identifier, item, group, parent=None):
@@ -261,10 +273,13 @@ class Analysis:
                 for dim in ("quarter", "group"):
                     put("part_" + str(index), dim, amount)
         if "dispatch" in r:
+            self.lineage["dispatch", r["dispatch"]] = (r["stock"], num("delivery"))
             self.link("dispatch", r["dispatch"], item, group, ("stock", r["stock"]))
         elif "stock" in r:
+            self.lineage["stock", r["stock"]] = (r["shipment"], num("storage"))
             self.link("stock", r["stock"], item, group, ("shipment", r["shipment"]))
         elif "shipment" in r:
+            self.lineage["shipment", r["shipment"]] = (r["mode"], num("inbound"))
             self.link("shipment", r["shipment"], item, group, ("item", item))
         elif "declared" in r and item:
             self.link("item", item, item, None)
@@ -318,6 +333,9 @@ class Analysis:
                     put("cost", dim, sum(expenses) * q)
                     put("unit_cost", dim, sum(expenses) * q, q)
                     put("profit", dim, (price - sum(expenses)) * q)
+                    put("margin_pct", dim, (price - sum(expenses)) * q * 100, price * q)
+                    for i, value in enumerate(expenses, 1):
+                        put("expense_" + str(i), dim, value * q)
             return
         if "amount" in r:
             x = num("amount")
@@ -346,8 +364,12 @@ class Analysis:
                 put("returns", dim, loss)
                 put("net", dim, x)
                 put("return_pct", dim, loss * 100, sale)
-            if r.get("client") and sale:
-                self.active[month].add(r["client"])
+            if r.get("client"):
+                balance = self.client_balance[r["client"]]
+                balance[0] += sale
+                balance[1] += loss
+                if sale:
+                    self.active[month].add(r["client"])
             if r.get("order") and r["order"].casefold().startswith("c") != (q < 0):
                 self.issues["sign_check"] += 1
             if not r.get("client"):
@@ -372,6 +394,13 @@ class Analysis:
             p, region = self.entities[parent]
             if p != item or (region and region != group):
                 self.issues["mismatch"] += 1
+        # Attribute each child exactly once. Never repeat a parent's cost per child.
+        if self.edges and not self.issues["orphan"] and not self.issues["mismatch"]:
+            for (kind, _), (parent, amount) in self.lineage.items():
+                if kind == "dispatch":
+                    parent = self.lineage["stock", parent][0]
+                mode = parent if kind == "shipment" else self.lineage["shipment", parent][0]
+                self.cube.put("linked_" + kind, "mode", mode, amount)
         if len(self.monthly_keys) == 2:
             check(self.monthly_keys["sale"] == self.monthly_keys["driver"], "mismatch")
         for name, members in self.people.items():
@@ -382,6 +411,12 @@ class Analysis:
             self.cube.put("new", "month", m, len(members - known))
             self.cube.put("repeat", "month", m, len(members & known))
             known.update(members)
+        for paid, returned in self.client_balance.values():
+            if paid:
+                self.cube.put("buyer_pct", "population", "buyers", 100 * returned / paid, 1)
+            else:
+                self.issues["zero_base"] += 1
+            self.cube.put("pooled_pct", "population", "identified", 100 * returned, paid)
         for amount, units in self.orders.values():
             band = next((str(v) for v in (1, 5, 10, 25, 50, 100) if units <= v), ">100")
             self.cube.put("orders", "band", band, 1)
@@ -393,7 +428,8 @@ class Analysis:
             sources=self.sources,
             issues=self.issues,
             rows=self.count,
-            links=len(self.edges),
+            links=len(self.edges)
+            + len(self.monthly_keys.get("driver", {})) * (len(self.monthly_keys) == 2),
             panels=panels,
         )
 
