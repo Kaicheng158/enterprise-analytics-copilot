@@ -1,0 +1,22 @@
+[
+  ["scope","Show 2024 revenue. Break it down by region."],
+  ["scope","看一下2024年销售额，再按地区拆分。"],
+  ["gap","Please show monthly revenue and warehouse costs."],
+  ["gap","请看月度销售额和利润。"],
+  ["leader","Compare revenue by region. Show its leader's monthly trend."],
+  ["leader","各地区销售额。再看第一名的月度趋势。"],
+  ["slot","Sales trend. Show revenue for a specific region."],
+  ["slot","先看销售趋势，再查某个地区的销售额。"],
+  ["period","Sales by region. Show revenue for a specific year."],
+  ["period","请按地区看销售额。再看某一年的销售额。"],
+  ["dependent","Show revenue for a specific region. Then show its monthly trend. Separately, show total sales."],
+  ["dependent","查看某个地区的销售额。再看该地区的月度趋势。另外看总体销售额。"],
+  ["negative","Only North; sales"],
+  ["negative","South revenue; revenue"],
+  ["negative","Exclude East. Show revenue."],
+  ["negative","不要西部。查销售额。"],
+  ["missing","Show revenue. Check the actual driving distance."],
+  ["missing","先看销售额，再查实际里程。"],
+  ["tie","Sales by region. Show the top region's monthly trend."],
+  ["tie","各地区销售额，再看第一名的月度趋势。"]
+]

@@ -1,0 +1,10 @@
+[
+  ["Revenue (US dollars)","revenue","USD",true],
+  ["Revenue (USD)","revenue","USD",true],
+  ["US Dollars Revenue","revenue","USD",true],
+  ["Revenue (US dollar)","revenue","USD",true],
+  ["Revenue (US dollars)","revenue","EUR",false],
+  ["Revenue (US dollars thousands)","revenue","USD",false],
+  ["Revenue (US dollars / EUR)","revenue","USD",false],
+  ["Revenue (Canadian dollars)","revenue","USD",false]
+]

@@ -1,5 +1,7 @@
 # Product Roadmap v2 — 阶段、依赖与验收
 
+2026-12-21 · [前期 Sprint](table-business.md) · T3 自然段与局部恢复 C1 预冻结。F2 主会话 20/20 通过。原表和映射的美元别名、段落任务依赖、缺证据与局部恢复单列。 UX-01、PM-01 暂缓，MVP HOLD。
+
 2026-12-20 · [前期 Sprint](table-business.md) · T3 原表金额复验记录。B9 复核后持久工作区、B7 16/16、补充 17 项及原表回归通过。F2 已交独立复核。四项目业务和 MVP HOLD。 UX-01、PM-01 暂缓，MVP HOLD。
 
 2026-12-20 · [前期 Sprint](header-contract.md) · P0-F2 原门槛回归完成。新增映射、契约和双格式解析各 92/92，错误历史阻断 6/6，合法重开 2/2。旧回归与原双轮均通过。保留主会话 9/20 漏拒，独立 HOLD。 UX-01、PM-01 暂缓，MVP HOLD。
