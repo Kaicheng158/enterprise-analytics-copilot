@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import suppress
 import fcntl
 import hashlib
+import hmac
 import json
 from pathlib import Path
 import subprocess
@@ -29,7 +30,7 @@ class Selection(BaseModel):
 class Question(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     text: str = Field(min_length=1, max_length=240)
-    previous: str | None = Field(default=None, max_length=24)
+    previous: str | None = Field(default=None, pattern="^[0-9a-f]{64}$")
 
 
 def load(path):
@@ -251,9 +252,35 @@ def mount(app, ds, cookie, reader, writer, profile):
             raise HTTPException(409, "changed")
         if result["digest"] != meta["digest"]:
             raise HTTPException(409, "changed")
+
+        def signature(entry):
+            data = json.dumps(
+                [uid.hex, meta["owner"], state["checksum"], entry], sort_keys=True
+            ).encode()
+            return hmac.digest(profile.signing.encode(), data, "sha256").hex()
+
+        with guard:
+            history = folder / "turns"
+            turns = load(history) if history.is_file() else {}
+            previous = None
+            if body.previous:
+                parent = turns.get(body.previous)
+                if not parent or signature(parent) != body.previous:
+                    raise HTTPException(409, "changed")
+                previous = parent["context"]
         try:
-            report = answer(result, body.text, body.previous)
+            report = answer(result, body.text, previous)
         except Stop:
             raise HTTPException(422, "clarify") from None
         owned(folder, authorize(project_id, token, header, True))
-        return dict(report, revision=meta["digest"][:12], until=meta["until"])
+        entry = dict(text=body.text, previous=body.previous, context=report["context"])
+        key = signature(entry)
+        with guard:
+            turns = load(history) if history.is_file() else {}
+            if key not in turns:
+                if len(turns) >= 128:
+                    raise HTTPException(413, "quota")
+                turns[key] = entry
+                write(history, turns)
+        owned(folder, authorize(project_id, token, header, True))
+        return dict(report, turn=key, revision=meta["digest"][:12], until=meta["until"])

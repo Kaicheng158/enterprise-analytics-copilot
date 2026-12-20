@@ -229,6 +229,21 @@ def backtest(days):
 class Analysis:
     def __init__(self):
         self.cube = Cube()
+        self.cells = {}
+        self.initialize()
+
+    def observe(self, labels, **metrics):
+        if "month" not in labels:
+            return
+        key = labels["month"], labels.get("group", "")
+        values, count = self.cells.get(key, ({}, 0))
+        check(not values or values.keys() == metrics.keys(), "ambiguous")
+        for name, amount in metrics.items():
+            values[name] = values.get(name, D(0)) + amount
+        self.cells[key] = values, count + 1
+        check(len(self.cells) <= 40000, "groups")
+
+    def initialize(self):
         self.issues = Counter()
         self.sources = []
         self.days = defaultdict(lambda: [D(0), D(0), D(0)])
@@ -324,6 +339,9 @@ class Analysis:
             price = p * math.prod(1 - x for x in discounts)
             expenses = [num(k) for k in r if k.startswith("expense")]
             self.track("sale", (month, item), q)
+            self.observe(
+                labels, sales=price * q, **({"profit": (price - sum(expenses)) * q} if expenses else {})
+            )
             for dim in ("month", "year", "item"):
                 put("sales", dim, price * q)
                 put("units", dim, q)
@@ -339,6 +357,7 @@ class Analysis:
             return
         if "amount" in r:
             x = num("amount")
+            self.observe(labels, sales=x)
             for dim in ("month", "segment", "item", "group", "category"):
                 put("sales", dim, x)
                 put("mean_row", dim, x, 1)
@@ -357,6 +376,7 @@ class Analysis:
             q = num("units")
             x = q * num("price")
             sale, loss = max(x, 0), max(-x, 0)
+            self.observe(labels, gross=sale, returns=loss, net=x)
             for i, value in enumerate((sale, loss, x)):
                 self.days[d][i] += value
             for dim in ("month", "group", "item"):
@@ -430,6 +450,10 @@ class Analysis:
             rows=self.count,
             links=len(self.edges)
             + len(self.monthly_keys.get("driver", {})) * (len(self.monthly_keys) == 2),
+            cells=[
+                [m, g, {k: str(v) for k, v in metrics.items()}, n]
+                for (m, g), (metrics, n) in self.cells.items()
+            ],
             panels=panels,
         )
 

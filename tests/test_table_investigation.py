@@ -109,6 +109,11 @@ East,2025-02-21,190
             [["East", "190.00"], ["北区", "65.00"], ["West", "15.00"]],
         )
 
+    def test_reason_and_latest(self):
+        totals = self.ask("Revenue over the last two months")
+        self.assertEqual(self.ask("为什么下降", totals)["netChange"], "-80.00")
+        self.assertEqual(self.points(self.ask("West revenue last month")), [["2025-02", "15.00"]])
+
     def test_correct(self):
         a = self.ask("2025年北区销售额")
         self.assertEqual(self.points(self.ask("改成2024年", a)), [["2024-12", "13.00"]])

@@ -1,6 +1,7 @@
 import {esc,t} from "./views.js";
 
 const terms={
+ comparison:["Comparison","比较"],
  population:["Population","人群"],identified:["Identified","已识别客户"],buyers:["Buyers","有正向销售的客户"],
  buyer_pct:["Mean buyer reversal rate","有购买客户的平均冲销率"],pooled_pct:["Pooled reversal rate","已识别客户总额冲销率"],
  zero_base:["Zero positive sales · excluded from mean rate","正向销售为零，不计个体平均比率"],
@@ -63,10 +64,12 @@ function panel(p,currency){
   const rows=p.rows.map(([x,y,n,v,d])=>{
     const length=50*Math.abs(Number(y))/abs;
     return `<tr data-point><th>${esc(name(x))}</th><td><div class="scale"><i style="left:${Number(y)<0?50-length:50}%;width:${length}%;background:${Number(y)<0?"#bd4932":"#315ccc"}"></i></div></td>
-     <td>${esc(y??"—")}</td><td>${n}</td><td>${d===null?"—":esc(v)+" / "+esc(d)}</td></tr>`;
+     <td>${esc(y??"—")}</td><td>${n}</td><td>${d===null?"—":esc(v)+(p.change?" → ":" / ")+esc(d)}</td></tr>`;
   }).join("");
   let detail="";
-  if(period&&points.length>=2){
+  if(p.change){
+    detail=p.rate?t("Change (%) · (end − start) / start × 100","变化率 (%) · (末期 − 基期) / 基期 × 100"):t("Change · end − start","差额 · 末期 − 基期");
+  }else if(period&&points.length>=2){
     const start=points[0],end=points.at(-1);
     const cents=x=>BigInt(x.replace(".",""));
     const delta=cents(end[1])-cents(start[1]);
@@ -76,7 +79,7 @@ function panel(p,currency){
   }
   return `<article class="card raw-panel" data-metric="${p.metric}" data-by="${p.by}">
     <h3>${label(p.metric)} · ${label(p.by)}</h3>
-    <strong>${detail}</strong><p>${unit(p.metric,currency)} · ${p.rows.length}/${p.groups}
+    <strong>${detail}</strong><p>${p.rate?"% · "+t("Basis","基数")+" ":""}${unit(p.metric,currency)} · ${p.rows.length}/${p.groups}
     ${p.groups>p.rows.length?t("Top 10 including ties · all rows aggregated","前十含并列 · 所有行参与计算"):""}</p>
     <div class="tableWrap"><table><thead><tr><th>${label(p.by)}</th><th>${t("Zero at center","中线为零")}</th><th>${t("Value","数值")}</th><th>N</th><th>${t("Basis","计算依据")}</th></tr></thead><tbody>${rows}</tbody></table></div></article>`;
 }
@@ -85,6 +88,22 @@ function moneyText(x){
   return (x<0n?"-":"")+a.slice(0,-2)+"."+a.slice(-2);
 }
 function explain(r){
+  const c=r.context;
+  if(c?.metric){
+    const period=[...new Set([c.months[0],c.months.at(-1)])].join(" → ");
+    const area=c.group||t("All regions","全部地区");
+    const p=r.panels[0],v=p.value;
+    let summary=v!==null?t("Total","合计")+" "+v+" "+unit(c.metric,r.currency):"";
+    if(c.change){
+      const names=r.leaders.join(", ");
+      const action=c.change==="down"?t("Largest decrease","下降最多"):t("Largest increase","上升最多");
+      summary=c.change==="delta"?t("Change","差额"):names?action+" · "+names:t("No matching change","未出现该方向变化");
+      if(c.change==="delta")summary=t("Regional contributions","分组贡献");
+      if(names||p.rows.length===1)summary+=" · "+p.rows[0][1]+" "+(c.rate?"%":unit(c.metric,r.currency));
+    }
+    if(r.netChange!==null&&c.grouped)summary+=" · "+t("Combined change","总体变化")+" "+r.netChange+" "+unit(c.metric,r.currency);
+    return [area,period,label(c.metric),summary,t("Observed rows only. No imputation or causal inference.","仅按已观测记录计算，缺失不补零，差异不证明因果。")].join(" · ");
+  }
   const notes={
     forecast:t("Three 28-day backtests. MAE and WAPE use shared observed days. N shows coverage. The next 24 full calendar months use the 8-week weekday mean only on supported days. Missing days are not zeros. These scenarios are not actuals.",
       "三个 28 日回测窗口。MAE 和 WAPE 仅评价共同观测日，N 为覆盖日数。未来 24 个自然月按八周同星期均值估计，仅合计有依据的日期，缺日不补零。情景不是真值。"),
@@ -129,6 +148,7 @@ export function bindTables(box,request){
   function fail(e){
     if(!box.isConnected)return;
     if(e.code!=="clarify")content().replaceChildren();
+    else el("#rawReport")?.replaceChildren();
     show(label(e.code||"error"));
   }
   async function poll(n){
@@ -157,7 +177,7 @@ export function bindTables(box,request){
         try{
           const result=await request(path()+"/ask",json({text:q,previous}));
           if(!current(n))return;
-          previous=result.topic;
+          previous=result.turn;
           show(q);
           el("#rawReport").innerHTML=report(result);
           el("#rawQuestion").value="";

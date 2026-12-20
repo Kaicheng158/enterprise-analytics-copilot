@@ -49,6 +49,11 @@ module.exports=async ({send,dom,delay,origin,studio,pwd,listen})=>{
     for(const [i,q] of studio.questions.entries()){
       await enter("#rawQuestion",q);
       await click("#rawAsk");
+      if(studio.refusals?.includes(i)){
+        await wait('!document.querySelector("#rawAsk")?.disabled&&!document.querySelector("#rawReport").children.length&&/当前字段|different field/.test(document.querySelector("#rawInfo").textContent)',"refusal");
+        console.log(JSON.stringify({question:i,refused:true}));
+        continue;
+      }
       await wait('!document.querySelector("#rawAsk")?.disabled&&document.querySelector("#rawInfo")?.textContent==='+JSON.stringify(q),"answer");
       const result=await dom(`(()=>{
         const el=document.querySelector("#rawReport");
@@ -67,7 +72,7 @@ module.exports=async ({send,dom,delay,origin,studio,pwd,listen})=>{
           return {key:p.dataset.metric+"."+p.dataset.by,marks:rows.length,
             ok:plotted&&rows.length>0&&labels.every((x,j)=>!j||labels[j-1]<x)&&
               !!p.querySelector("h3").textContent&&!!p.querySelector("p").textContent,
-            values:rows.map(number)};
+            labels:rows.map(r=>r.children[0].textContent),values:rows.map(number)};
         });
         return {panels,rows:parseInt(el.querySelector("small").textContent),width:document.documentElement.scrollWidth<=innerWidth+1};
       })()`);

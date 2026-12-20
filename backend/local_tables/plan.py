@@ -1,6 +1,7 @@
 """Select available evidence only. A question never supplies an expression or SQL."""
 
 import re
+from .investigation import compile_scope, investigate
 from .reader import Stop, check
 
 TOPICS = {
@@ -55,6 +56,11 @@ TOPICS = {
 def answer(result, question, previous=None):
     text = question.strip().lower()
     check(text and len(text) <= 240, "question")
+    scope = compile_scope(result, text, previous)
+    if scope:
+        return investigate(result, scope)
+    if isinstance(previous, dict):
+        previous = previous["topic"]
     check(
         not re.search(r"不要|排除|不含|扣除|仅看|excluding|except|without|only |[<>=%]|\d", text),
         "clarify",
@@ -116,6 +122,7 @@ def answer(result, question, previous=None):
     check(output, "clarify")
     return dict(
         topic=hits[0],
+        context={"topic": hits[0]},
         panels=output,
         currency=result["currency"],
         sources=result["sources"],
