@@ -1,5 +1,7 @@
 # Product Roadmap v2 — 阶段、依赖与验收
 
+2026-12-20 · [前期 Sprint](table-business.md) · T3 原表金额与价量冲突预冻结。核验同一表有单价、数量及原始销售额时，显式金额能否被错误忽略。仅合成，业务 HOLD。 UX-01、PM-01 暂缓，MVP HOLD。
+
 2026-12-20 · [前期 Sprint](header-contract.md) · P0-F2 量级、币种及方向修复检查点。双格式同库复验拒绝 6 份错误历史、保留 2 份合法历史。API 120/120，Chrome 8/8。原矩阵回归中，独立 HOLD。 UX-01、PM-01 暂缓，MVP HOLD。
 
 2026-12-20 · [前期 Sprint](header-contract.md) · P0-F2 修复前发布复现。前端与上传契约各漏拒 53/56，原始双格式内存解析各漏拒 56/56。两种格式均能发布三类错误配对，维持独立 HOLD。 UX-01、PM-01 暂缓，MVP HOLD。
