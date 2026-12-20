@@ -100,7 +100,7 @@ MONEY = {"amount", "price", "list", "storage", "inbound", "delivery", "declared"
 MONEY_NAMES = {alias for alias, role in ALIASES.items() if role in MONEY}
 # Strip only explicit currency affixes around a known measure. Other metadata
 # must never supply a currency for the entire report.
-_CURRENCY = rf"(?:{POLICY['compact_code']}|美元|美金|欧元|人民币)"
+_CURRENCY = rf"(?:usdollars?|{POLICY['compact_code']}|美元|美金|欧元|人民币)"
 CURRENCY_AFFIX = re.compile(rf"^{_CURRENCY}|{_CURRENCY}$")
 
 
@@ -109,7 +109,8 @@ def measure_key(name, normalized):
     monetary = bare in MONEY_NAMES or bare.endswith(("cost", "fee"))
     # Retain the currency evidence even when case folding obscures word boundaries.
     affixes = CURRENCY_AFFIX.findall(normalized) if monetary else []
-    hint = evidence(" ".join([name, *affixes]))
+    codes = ["usd" if a in ("usdollar", "usdollars") else a for a in affixes]
+    hint = evidence(" ".join([name, *codes]))
     # Inspect before discarding unrecognized headers. Otherwise an explicit
     # amount in thousands can disappear and the price × units path takes over.
     if not monetary and normalized not in ALIASES:
