@@ -83,6 +83,8 @@ FIELDS = {
     "dispatch": "deliveryid 配送编号",
     "mode": "transportmode shippingmode 运输方式",
     "carrier": "carrier carriername 承运商",
+    "surcharge": "fuelsurcharge fuelsurchargefee 燃油附加费",
+    "reported_unit_cost": "costperunit unitcost costperitem 单位成本 单件成本",
     "inbound": "totallandedcost totalinboundcost inboundcost totalshippingcost totaltransportcost 运输成本",
     "duty": "customsduty duty tariff 关税",
     "storage": "totalwarehousecost totalstoragecost 仓储成本",
@@ -96,7 +98,7 @@ FIELDS = {
 ALIASES = {word: role for role, words in FIELDS.items() for word in words.split()}
 
 
-MONEY = {"amount", "price", "list", "storage", "inbound", "delivery", "declared", "expense", "duty"}
+MONEY = {"surcharge", "reported_unit_cost", "amount", "price", "list", "storage", "inbound", "delivery", "declared", "expense", "duty"}
 MONEY_NAMES = {alias for alias, role in ALIASES.items() if role in MONEY}
 # Strip only explicit currency affixes around a known measure. Other metadata
 # must never supply a currency for the entire report.
@@ -147,14 +149,27 @@ def schema(names):
                 currencies.add(hint.unit)
             if role == "amount":
                 check(not hint.incompatible_amount and hint.role in ("", "revenue"), "schema")
-            elif role in ("delivery", "storage", "inbound", "price", "list"):
-                check("%" not in unicodedata.normalize("NFKC", name), "schema")
+            elif role in ("delivery", "storage", "inbound", "price", "list", "reported_unit_cost", "surcharge"):
+                check(not re.search("[%‰]", unicodedata.normalize("NFKC", name)), "schema")
         if role in ("discount", "expense"):
             role += str(i)
         if role:
             check(role not in fields, "ambiguous")
             fields[role] = i
     check(not {"amount", "list"} <= fields.keys(), "ambiguous")
+    if "storage" in fields:
+        for field, pos in list(fields.items()):
+            if field.startswith("expense"):
+                name = CURRENCY_AFFIX.sub("", key(names[pos]))
+                if name in ("longtermstoragefee", "longtermstoragecost", "长期仓储费"):
+                    check("expense_long" not in fields, "ambiguous")
+                    del fields[field]
+                    fields["expense_long"] = pos
+        fields = dict(sorted(fields.items(), key=lambda pair: pair[1]))
+    if "surcharge" in fields:
+        check("inbound" in fields, "schema")
+    if "reported_unit_cost" in fields:
+        check("units" in fields and len(fields.keys() & {"storage", "delivery", "inbound"}) == 1, "schema")
     check(len(currencies) <= 1, "currency")
     return fields, next(iter(currencies), "¤")
 
@@ -387,6 +402,11 @@ class Analysis:
             if cost not in r:
                 continue
             amount = num(cost)
+            # A stated rate is a cross-check, never an additive cost or a weight.
+            if "reported_unit_cost" in r:
+                units, rate = num("units"), num("reported_unit_cost")
+                if units <= 0 or abs(rate * units - amount) > D(".005") * units:
+                    self.issues["unit_cost_gap"] += 1
             if cost == "storage":
                 self.series.add("market_quarter", group, labels.get("quarter"), cost, amount)
             for dim in dims:
@@ -394,6 +414,11 @@ class Analysis:
                 put("mean_" + cost, dim, amount, 1)
                 if "units" in r:
                     put("unit_" + cost, dim, amount, num("units"))
+                if cost == "inbound" and "delay" in r:
+                    put("late_pct", dim, 100 * int(num("delay") > 0), 1)
+                if "surcharge" in r:
+                    put("surcharge", dim, num("surcharge"))
+                    put("surcharge_pct", dim, 100 * num("surcharge"), amount)
                 if "duty" in r:
                     put("duty_pct", dim, 100 * num("duty"), amount)
                     put("duty", dim, num("duty"))

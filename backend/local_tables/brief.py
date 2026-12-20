@@ -2,7 +2,7 @@
 
 import re
 
-from . import paragraph
+from . import operations, paragraph
 from .investigation import investigate
 from .objectives import compositional, diagnostic
 from .plan import answer
@@ -173,8 +173,11 @@ def investigate_brief(result, question, previous=None, *, prior_report=None):
         parents = brief["sections"]
         check(1 <= n <= len(parents) and parents[n-1], "clarify")
         if re.fullmatch(r"more(?: details)?|展开|依据|明细", reference[4], re.I):
-            if parents[n-1].get("depends_on") and prior_report and prior_report.get("sections"):
+            if prior_report and prior_report.get("sections"):
+                check(prior_report.get("context") == parent, "clarify")
                 replay = prior_report["sections"][n-1]["report"]
+            elif brief.get("operations"):
+                replay = operations.topic(result, brief["questions"][n-1])["report"]
             elif brief.get("nodes") and parents[n-1].get("metric"):
                 replay = investigate(result, parents[n-1])
             else:
@@ -186,6 +189,11 @@ def investigate_brief(result, question, previous=None, *, prior_report=None):
     if not previous:
         body = re.sub(r"^(?:instructions?|objectives?|questions?|tasks?|goals?)\s*\n", "", body, count=1, flags=re.I)
         body = re.sub(r"\be\.g\.", "for example", body, flags=re.I)
+        operations_plan = operations.document(result, body)
+        if operations_plan:
+            report = bundle(result, operations_plan)
+            report["context"]["operations"] = True
+            return report
     parts = [part.strip() for part in BREAK.split(body) if part.strip()]
     if parts and not previous and not any(NUMBER.match(part) for part in parts):
         clauses = paragraph.split(parts)

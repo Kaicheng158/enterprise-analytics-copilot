@@ -60,11 +60,15 @@ class Facets:
                 put("inbound", dim, name, num("inbound"))
                 if "units" in r:
                     put("unit_inbound", dim, name, num("inbound"), num("units"))
+                if "surcharge" in r:
+                    put("surcharge", dim, name, num("surcharge"))
+                    put("surcharge_pct", dim, name, num("surcharge") * 100, num("inbound"))
                 if "duty" in r:
                     put("duty", dim, name, num("duty"))
                     put("duty_pct", dim, name, num("duty") * 100, num("inbound"))
                 if "delay" in r:
                     put("delay", dim, name, num("delay"), 1)
+                    put("late_pct", dim, name, 100 * int(num("delay") > 0), 1)
                 if "ontime" in r:
                     put("on_time_pct", dim, name, num("ontime") * 100, 1)
         if "storage" in r and "season" in r:
@@ -79,7 +83,7 @@ class Facets:
                     if field in r:
                         put(field, dim, name, num(field), 1)
                 for i, k in enumerate((k for k in r if k.startswith("expense")), 1):
-                    put("part_" + str(i), dim, name, num(k))
+                    put("long_storage" if k == "expense_long" else "part_" + str(i), dim, name, num(k))
         if "delivery" in r and "prime" in r:
             flag = num("prime")
             check(flag in (0, 1), "number")

@@ -42,6 +42,10 @@ const terms={
  group:["Market / region","市场或地区"],segment:["Segment","客群"],carrier:["Carrier","承运商"],mode:["Transport","运输方式"],
  method:["Method","方法"],band:["Unit band · upper bound","件数区间上界"],
  last:["Last value","末值"],mean7:["7-day mean","近七日均值"],week:["Weekly naïve","上周同日"],weekday8:["8-week weekday mean","八周同星期均值"],
+  late_pct:["Late shipments (delay > 0 days)","延误率（延误天数大于零的运输记录占比）"],
+  long_storage:["Long-term storage fee","长期仓储费"],
+  surcharge:["Fuel surcharge","燃油附加费"],surcharge_pct:["Fuel surcharge / landed cost","燃油附加费占到岸成本比例"],
+  unit_cost_gap:["Unit rate cannot be reconciled to the reported total. Using totals and quantities.","原表单价无法与总费用核对，按总费用和总件数计算。"],
   cost_gap:["Cost components do not reconcile. Reported total retained.","成本分项与总额不符，保留原表总额。"],
   sign_check:["Some invoice prefixes and quantity signs differ. Reversals use signed amounts.","部分单号前缀与数量符号不一致。冲销按金额符号计算。"],
   cached:["Cached inputs used, formulas never executed. Verify the source.","使用输入缓存值，未运行公式。请核对来源。"],
@@ -164,7 +168,7 @@ function explain(r){
   const notes={
     drivers:t("Current minus prior year. Sales = volume effect + price effect. Profit = margin volume effect + price effect + cost effect. Volume uses prior unit economics. Price and cost use current quantities. Review adverse components before changing prices.","当年减上年。交易额变化＝数量影响＋成交价影响。利润变化＝利润数量影响＋成交价影响＋成本影响。数量用上年单价与单位利润，价和成本用当年销量。先核负向分项，再考虑调价。"),
     profiles:t("Only identified buyers. Positive orders count once per buyer. Reversals use signed amounts. Age and membership count distinct customers inside each group. Row spend is not order value. Verify repeated buyers before offering discounts.","客户数仅含有标识者。正向订单按人去重，冲销按金额符号识别。年龄与等级内去重人数不能跨组相加。行均消费不是客单价，先核复购再试优惠。"),
-    routes:t("Compare like routes before switching mode. Unit cost uses summed units. Duty share uses total landed cost. Declared value cannot establish realized margins. Delays are associations, not causes.","同一起运国和目的地内比较运输方式。单位成本按总量加权，关税占比以总到岸成本为分母。申报价值不足以计算实际利润。延误差异不证明因果。"),
+    routes:t("Compare like routes before switching mode. Unit cost uses summed units. Duty and fuel shares use total landed cost. Late share counts records with a positive delay. Declared value cannot establish realized margins. Delays are associations, not causes.","同一起运国和目的地内比较运输方式。单位成本按总量加权，关税和燃油附加费占比以总到岸成本为分母。延误率按延误天数大于零的记录占比计算。申报价值不足以计算实际利润。延误差异不证明因果。"),
     seasonality:t("Seasons come from source labels. Utilization and turnover are unweighted means on their original scales. Compare unit and total cost within market before adjusting capacity. Do not infer occupancy from costs.","旺淡季沿用原表标记。利用率和周转率按原量纲逐行平均。调仓前在同市场对照总费用与每件费用，不从成本倒推占用。"),
     service:t("Zones do not establish distance. Compare Prime within carrier and zone. Cost and time favor lower values, on-time and satisfaction favor higher. Scores normalize each to 0–100 (ties across all carriers give 50), equally weighted or cost 50% with others sharing the balance. Test the trade-off under a comparable mix before reallocating.","分区不能代替距离。分承运商或分区复核 Prime 差异。平均成本和时长越低越好，准时率与满意度越高越好。各项极差归一至 0–100，全相同记 50。对比等权和成本占一半、其余平分的结果。先同构成试验再调配，不推断因果。"),
     forecast:t("Three 28-day backtests. MAE and WAPE use shared observed days. N shows coverage. The next 24 full months compare four methods on supported days only. Missing days are not zeros. These scenarios are not actuals.",
@@ -250,6 +254,10 @@ function highlights(r){
 }
 function brief(r){
   const gaps={
+    mode:t("Not all requested modes are verified. Showing observed modes.","指定方式未全部核实，下列为观测到的运输方式。"),
+    market:t("No breakdown by market and season.","缺少按市场和季节交叉的费用。"),
+    marginal:t("Observed averages do not identify marginal effects. Check comparable inputs and outcomes.","均值不能推断边际贡献，需补足可比投入与产出依据。"),
+    carrier:t("Insufficient evidence to score carriers.","承运商评分证据不足。"),
     distance:t("No verified distance. A zone is not mileage.","没有可核验里程，不能用分区代替距离。"),
     realized_profit:t("No verified selling price or realized profit.","缺少可核验的售价及实际利润。"),
     storage:t("No matching storage costs. Check the warehouse records.","缺少对应的仓储费用，请核对仓储明细。"),
@@ -260,6 +268,7 @@ function brief(r){
     unbound:t("Cannot verify this request. Check the fields and specify the scope.","无法核验此项，请核对字段并明确范围。")
   };
   const actions={
+    routes:t("Compare overall results by mode","对照按运输方式汇总的结果"),
     business:t("Test a possible action against alternative evidence","核对行动建议与反例"),
     drivers:t("Separate price, volume and cost effects on profit","拆解价量成本对利润的影响"),
     profiles:t("Check the distribution behind the customer total","核对客户总数背后的分布"),
@@ -269,6 +278,7 @@ function brief(r){
   const item=a=>report({...a,revision:r.revision});
   const pending=r.sections.filter(s=>s.missing.length).length;
   return `<p>${t("Investigation steps","调查项")} · ${r.sections.length} · ${pending} ${t("with evidence gaps","项有证据缺口")}</p>
+    ${r.context?.operations?`<p>${t("All observed groups. Any schema diagram is descriptive only. Links use verified source keys.","展示已观测各组。结构图仅供说明，关联使用已核对的原表键。")}</p>`:""}
     <small>${r.rows} ${t("rows","行")} · ${esc(r.revision)}</small>
     ${r.delivery?`<p>${t("Use Export above to download the requested slides. Review any gaps first.","请先复查缺口，再用上方导出按钮下载所需演示。")}</p>`:""}
     <p>${t("Choose a missing value below or type it. Use #2 more details to inspect a specific result.",
