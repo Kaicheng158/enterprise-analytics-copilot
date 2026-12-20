@@ -20,7 +20,11 @@ def verify(root, reports):
             root_node = ET.fromstring(z.read("ppt/slides/slide" + str(i) + ".xml"))
             labels = [n.text for n in root_node.findall(".//{*}t")]
             assert any("Revision " in (s or "") for s in labels)
-            assert any(x in labels for p in report["panels"] for x in p["values"] if x != "—")
+            if report.get("gap"):
+                assert any("EVIDENCE GAP" in (s or "") for s in labels)
+                assert any("Not verified" in (s or "") for s in labels)
+            else:
+                assert any(x in labels for p in report["panels"] for x in p["values"] if x != "—")
     # The profile and PDF are discarded with the synthetic Chrome session.
     subprocess.run(
         [

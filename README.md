@@ -1,5 +1,7 @@
 # Enterprise Analytics Copilot
 
+[原表整份调查](docs/table-business.md) · 仅新版本独立原表实例可用。按行列出独立目标，例如「1. 月度销售额」「2. 按地区销售额」，追问时指定编号。
+
 [本机密码恢复](docs/auth-r1.md) · 须先在支持恢复的实例凭当前密码预领一次性码。旧实例需另行安排维护，未启用时不提供重设。
 
 [AUTH-D23 登录与注册](docs/studio-auth-line.md) · 持久 Studio 运行时打开 [本机资料库入口](http://127.0.0.1:8826/studio/)，沿用原账号。独立体验环境无需重新初始化。

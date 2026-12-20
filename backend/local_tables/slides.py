@@ -70,6 +70,12 @@ def page(entry, revision, index, total):
     def box(*args, **kw):
         parts.append(draw(args[0], len(parts) + 2, *args[1:], **kw))
 
+    if report["topic"] == "gap":
+        box("STUDIO     /     EVIDENCE GAP", 54, 36, 1160, 58, 20, "2259CE")
+        box(entry["text"], 54, 110, 1160, 205, 28, "132B50")
+        box("Not verified. Check scope and source fields. / 证据不足，请核对范围和字段。", 54, 340, 1160, 85, 22, "37577A")
+        box(f"Revision {revision}   /   {index} of {total}", 54, 655, 1165, 34, 13, "37577A")
+        return slide(parts)
     panels = report["panels"]
     preferred = {
         "outlook": "mae_gross",
@@ -169,6 +175,10 @@ def page(entry, revision, index, total):
         13,
         "37577A",
     )
+    return slide(parts)
+
+
+def slide(parts):
     return f'<p:sld {ATTR}><p:cSld><p:spTree>{TREE}{"".join(parts)}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>'
 
 
@@ -191,6 +201,21 @@ def theme():
 
 
 def export(entries, revision):
+    expanded = []
+    for entry in entries:
+        if entry["report"]["topic"] != "brief":
+            expanded.append(entry)
+            continue
+        for i, section in enumerate(entry["report"]["sections"], 1):
+            text = f'#{i} · {section["text"]}'
+            if section["report"]:
+                expanded.append(dict(text=text, report=section["report"]))
+            if section["missing"]:
+                expanded.append(dict(text=text + " · " + ", ".join(section["missing"]), report={"topic": "gap"}))
+            if section["extra"]:
+                extra = section["extra"]
+                expanded.append(dict(text=f'#{i} · {extra["text"]}', report=extra["report"]))
+    entries = expanded
     check(0 < len(entries) <= 128, "quota")
     stream = BytesIO()
     with ZipFile(stream, "w", ZIP_DEFLATED) as z:

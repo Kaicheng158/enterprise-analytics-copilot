@@ -243,7 +243,34 @@ function highlights(r){
   }
   return lines.length?lines.join(" / ")+" · ":"";
 }
+function brief(r){
+  const gaps={
+    distance:t("No verified distance. A zone is not mileage.","没有可核验里程，不能用分区代替距离。"),
+    realized_profit:t("No verified selling price or realized profit.","缺少可核验的售价及实际利润。"),
+    unbound:t("Cannot verify this request. Check the fields and specify the scope.","无法核验此项，请核对字段并明确范围。")
+  };
+  const actions={
+    drivers:t("Separate price, volume and cost effects on profit","拆解价量成本对利润的影响"),
+    profiles:t("Check the distribution behind the customer total","核对客户总数背后的分布"),
+    seasonality:t("Compare seasons within markets","核对市场内的季节差异"),
+    service:t("Compare carriers under two cost priorities","换两种成本偏好复核承运商")
+  };
+  const item=a=>report({...a,revision:r.revision});
+  const pending=r.sections.filter(s=>s.missing.length).length;
+  return `<p>${t("Independent questions","独立问题")} · ${r.sections.length} · ${pending} ${t("with evidence gaps","项有证据缺口")}</p>
+    <small>${r.rows} ${t("rows","行")} · ${esc(r.revision)}</small>
+    <p>${t("Reference a section, e.g. #2 more details. Start without filters for a new brief.",
+      "追问请指定编号，例如「#2 展开」。新任务请先清除条件。")}</p>
+    ${r.sections.map((s,i)=>`<article data-objective="${i+1}" style="overflow-wrap:anywhere">
+      <h2>#${i+1} · ${esc(s.text)}</h2>
+      ${s.missing.map(k=>`<p data-gap="${k}" role="status">${gaps[k]}</p>`).join("")}
+      ${s.report?item(s.report):""}
+      ${s.extra?`<section data-investigation><h3>${t("Follow-up check","主动查证")} · ${actions[s.extra.report.topic]}</h3>${item(s.extra.report)}</section>`:""}
+    </article>`).join("")}`;
+}
+
 function report(r){
+  if(r.topic==="brief")return brief(r);
   const derived=r.sources.some(s=>"list" in s.fields);
   return `<p>${esc(highlights(r)+explain(r))}${derived?t(" Assumption: discounts are fractional reductions, each cost column is per unit. Validate before relying on profit."," 假设折扣为扣减比例，各成本列按件计。使用推算利润前请确认。"):""}</p><small>${r.rows} ${t("rows","行")} · ${r.revision} · ${r.links} ${t("key checks","次关联检查")}</small>
     ${Object.entries(r.issues).map(([k,n])=>`<p role="status">${label(k)} (${n})</p>`).join("")}
@@ -321,9 +348,12 @@ export function bindTables(box,request){
       content().innerHTML=`<label>${t("Saved questions","已保存问题")} <select style="max-width:100%" id="rawTurns"></select></label>
         <button id="rawReset" class="border">${t("Start without filters","清除条件重新提问")}</button>
         <button id="rawDeck" class="border" type="button" disabled>${t("Export this revision’s saved questions · PPTX","导出本版已保存问题 · PPTX")}</button>
-        <small>${t("One chart per question. The downloaded copy remains after expiry.","每问一图。本地下载副本不会随过期删除。")}</small>
+        <small>${t("One evidence slide per question or check. Downloads remain after expiry.","每项问题或补查一页，下载副本不会随过期删除。")}</small>
         <form id="rawForm"><label>${t("What do you want to investigate?","你想调查什么？")}
-        <input class="box" id="rawQuestion" maxlength="240" required></label>
+        ${s.briefs?`<small>${t("Up to 12 independent questions, 240 characters each. Number each line 1. 2. … and repeat applicable filters.",
+          "最多 12 个独立问题，每项 240 字。每行以 1. 2. 等编号，各项单独写明筛选条件。")}</small>
+          <textarea rows="4" style="width:100%;max-width:100%;resize:vertical;box-sizing:border-box" class="box" id="rawQuestion" required></textarea>`:
+          '<input class="box" id="rawQuestion" maxlength="240" required>'}</label>
         <button class="primary" id="rawAsk">${t("Analyze","分析")}</button></form><section id="rawReport"></section>`;
       for(const [key,q] of h.turns)addTurn(key,q);
       if(h.reply)display(n,h.turns.find(([k])=>k===h.reply.turn)[1],h.reply);
@@ -356,6 +386,10 @@ export function bindTables(box,request){
         e.preventDefault();
         const q=el("#rawQuestion").value.trim(),ask=el("#rawAsk");
         if(!q||ask.disabled)return;
+        if(Array.from(q).length>2880){
+          show(t("The brief exceeds 2,880 characters. Split it before submitting.","整份要求超过 2880 字，请拆分后再提交。"));
+          return;
+        }
         ask.disabled=true;
         try{
           const result=await request(path()+"/ask",json({text:q,previous}));

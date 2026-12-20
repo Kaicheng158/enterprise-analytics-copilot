@@ -67,8 +67,22 @@ def chrome(client, case):
         reports=[json.loads(line) for line in result.stdout.splitlines()]
         if case.get("slides") and result.returncode==0:
             from scripts.verify_presentation import verify
-            verify(Path(folder),reports[:-1])
-            reports[-1]["slides"]=len(reports)-1
+            pages = []
+            for row in reports[:-1]:
+                if not row.get("objectives"):
+                    pages.append(row)
+                    continue
+                for item in row["objectives"]:
+                    extra = item["checks"]
+                    main = [v for v in item["indices"] if v not in extra]
+                    if main:
+                        pages.append(dict(panels=[row["panels"][v] for v in main]))
+                    if item["gaps"]:
+                        pages.append(dict(gap=True))
+                    if extra:
+                        pages.append(dict(panels=[row["panels"][v] for v in extra]))
+            verify(Path(folder), pages)
+            reports[-1]["slides"] = len(pages)
         return result.returncode,reports
 
 

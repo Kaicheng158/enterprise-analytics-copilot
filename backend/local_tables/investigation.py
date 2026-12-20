@@ -39,7 +39,7 @@ FILL = r"\b(?:over|what|was|were|is|are|it|its|had|has|how|much|did|show|give|me
 RANK = r"\b(?:biggest|most|greatest|largest|steepest|worst|fastest)\b|最多|最大|最厉害|最严重"
 DETAIL = r"(?:more(?: details?)?|details?|evidence|展开|继续|明细|依据)"
 # A domain report can only be selected by known domain terms. Free modifiers must be bound.
-DOMAIN = r"\b(?:forecasts?|predict|prediction|customers?|segments?|products?|sku|items?|rating|orders?|basket|warehouse|turnover|freight|transport|delivery|carrier|price|discount|volume|quantity|costs?|strategy|recommendations?|recommend|satisfaction|distribution|ranking|productivity|pricing|drivers?|countries|recommendation|customs|distance|cost|analysis)\b|预测|运输方式|运输|关税|运费|利润影响|仓储|季度|周转率?|配送|时效|承运商|满意度|距离|订单|每单|分布|新老|客户|用户|复购|客群|分群|商品|产品|品类|评分|排名|构成|折扣|单价|定价|成交|价格|销量|数量|件数|驱动|单位|成本|经营|建议|策略|各国|分析|各|影响|商"
+DOMAIN = r"\b(?:forecasts?|predict|prediction|customers?|segments?|products?|sku|items?|rating|orders?|basket|warehouse|turnover|freight|transport|delivery|carrier|prices?|discounts?|volume|quantity|costs?|strategy|recommendations?|recommend|satisfaction|distribution|ranking|productivity|pricing|drivers?|countries|recommendation|customs|distance|cost|analysis)\b|预测|运输方式|运输|关税|运费|利润影响|仓储|季度|周转率?|配送|时效|承运商|满意度|距离|订单|每单|分布|新老|客户|用户|复购|客群|分群|商品|产品|品类|评分|排名|构成|折扣|单价|定价|成交|价格|销量|数量|件数|驱动|单位|成本|经营|建议|策略|各国|分析|各|影响|商"
 
 
 def normalized(s):

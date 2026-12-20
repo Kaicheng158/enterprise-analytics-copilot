@@ -79,7 +79,13 @@ module.exports=async ({send,dom,delay,origin,studio,pwd,folder,listen})=>{
               !!p.querySelector("h3").textContent&&!!p.querySelector("p").textContent,
             labels:rows.map(r=>r.children[0].textContent),counts:rows.map(r=>Number(r.children[3].textContent)),unit:p.querySelector("p:last-of-type").textContent,heading:p.querySelector("h3").textContent,detail:p.querySelector("strong").textContent,values:rows.map(number)};
         });
-        return {panels,narrative:el.querySelector("p").textContent,rows:parseInt(el.querySelector("small").textContent),width:document.documentElement.scrollWidth<=innerWidth+1};
+        const objectives=[...el.querySelectorAll("article[data-objective]")].map(a=>{
+          const subset=s=>[...s.querySelectorAll("[data-metric]")].map(p=>[...el.querySelectorAll("[data-metric]")].indexOf(p));
+          const extra=a.querySelector("[data-investigation]");
+          return {title:a.querySelector("h2").textContent,indices:subset(a),checks:extra?subset(extra):[],
+            gaps:[...a.querySelectorAll("[data-gap]")].map(e=>e.dataset.gap)};
+        });
+        return {objectives,panels,narrative:el.querySelector("p").textContent,rows:parseInt(el.querySelector("small").textContent),width:document.documentElement.scrollWidth<=innerWidth+1};
       })()`);
       if(!result.panels.length||error||external)throw Error("render");
       console.log(JSON.stringify({question:i,...result}));

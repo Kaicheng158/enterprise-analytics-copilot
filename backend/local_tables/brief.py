@@ -1,0 +1,133 @@
+"""Bounded investigation of independent objectives on one authorized revision."""
+
+import re
+
+from .plan import answer
+from .reader import Stop, check
+
+MAX_TEXT = 2880
+NUMBER = re.compile(r"^(?:\(?(\d{1,2})[.)、．）]|第(\d{1,2})[项题][：:])\s*")
+REFERENCE = re.compile(r"^(?:#(\d+)|第(\d+)[项题]|(?:item|question)\s+(\d+))[\s：:,，]+(.+)$", re.I)
+BREAK = re.compile(r"[;\n；。?？]+|(?<!\d)\.(?=\s|$)|\s+(?=\d{1,2}[.、)]\s)")
+SHARED = re.compile(
+    r"\b(?:excluding|except|same|these|those|their|above|only|throughout|across all questions)\b"
+    r"|只看|仅限|只限|仅看|上述|这些|同一|排除|其中|所有问题|以下|[：:]",
+    re.I,
+)
+INTRO = re.compile(
+    r"^(?:(?:please|also|then|show|analyze|analyse|investigate|review|evaluate|examine|the)\s+"
+    r"|请|再|帮我|分析|研究|调查|评估|展示|查看|接着|最后|然后)+", re.I
+)
+
+
+def objective(text):
+    # Strip only presentation verbs. Never consume unknown qualifiers or filter values.
+    text = INTRO.sub("", text).strip()
+    return text
+
+
+def supplement(result, report):
+    """Seek one complementary grain, only when the input supports it."""
+    ctx = report["context"]
+    if ctx.get("restricted") or ctx.get("change") or ctx.get("grouped"):
+        return None
+    present = {(p["metric"], p["by"]) for p in report["panels"]}
+    available = {(p["metric"], p["by"]) for p in result["panels"]}
+    choices = (
+        ("sales", "profit", "profit_delta", "bridge", "profit bridge"),
+        ("profiles", "people", "per_buyer", "frequency", "order frequency"),
+        ("profiles", "people", "people", "age_segment", "age and loyalty"),
+        ("seasonality", "storage", "storage", "season_market", "seasons by market"),
+        ("service", "mean_delivery", "balanced", "carrier", "carrier scorecard"),
+    )
+    for topic, trigger, measure, grain, query in choices:
+        probe = (measure, grain)
+        if (report["topic"] == topic and any(m == trigger for m, _ in present)
+                and probe in available and probe not in present):
+            try:
+                extra = answer(result, query)
+            except Stop:
+                continue
+            if any((p["metric"], p["by"]) == probe for p in extra["panels"]):
+                return dict(text=query, report=extra)
+    return None
+
+
+def section(result, title):
+    query = objective(title)
+    missing = []
+    # Explicitly separate questions with a known missing measure from related evidence.
+    if re.search(r"距离|\bdistance\b", query, re.I):
+        missing.append("distance")
+    if re.search(r"利润影响|impact on profit", query, re.I):
+        missing.append("realized_profit")
+    try:
+        check(query, "clarify")
+        drivers = re.fullmatch(r"(?:quantity|volume) drivers?|(?:销量|数量)驱动(?:因素)?", query, re.I)
+        r = answer(result, "volume" if drivers else query)
+        if drivers:
+            check({"observed_units", "modeled_units", "residual"} <= {p["metric"] for p in r["panels"]}, "clarify")
+        # Broad domain selection must not substitute for a requested component.
+        metrics = {p["metric"] for p in r["panels"]}
+        for term, required in (
+            (r"折扣|discount", {"discount_pct"}),
+            (r"周转|turnover", {"turnover"}),
+            (r"时效|duration", {"duration"}),
+            (r"延误|delays?", {"delay"}),
+            (r"复购|repeat", {"repeat"}),
+            (r"销量|件数|quantity|units", {"units", "observed_units", "orders"}),
+        ):
+            if re.search(term, query, re.I):
+                check(metrics & required, "clarify")
+        if (r["topic"] == "seasonality" and not re.search(r"市场|markets?", query, re.I)
+                and any(p["by"] == "season" for p in r["panels"])):
+            # Bind the main comparison to seasons, then verify it within markets.
+            r = dict(r, panels=[p for p in r["panels"] if p["by"] == "season"])
+        return dict(text=title, report=r, missing=missing, extra=supplement(result, r))
+    except Stop as exc:
+        if str(exc) not in ("clarify", "question"):
+            raise
+        return dict(text=title, report=None, missing=missing or ["unbound"], extra=None)
+
+
+def investigate_brief(result, question, previous=None):
+    check(0 < len(question) <= MAX_TEXT, "question")
+    text = question.strip()
+    if previous and "sections" in previous:
+        reference = REFERENCE.fullmatch(text)
+        check(reference and len(text) <= 240, "clarify")
+        n = int(next(x for x in reference.groups()[:3] if x))
+        parents = previous["sections"]
+        check(1 <= n <= len(parents) and parents[n-1], "clarify")
+        if re.fullmatch(r"more(?: details)?|展开|依据|明细", reference[4], re.I):
+            replay = section(result, previous["questions"][n-1])["report"]
+            check(replay, "clarify")
+            return replay
+        return answer(result, reference[4], parents[n-1])
+    parts = [part.strip() for part in BREAK.split(text) if part.strip()]
+    if len(parts) <= 1:
+        return answer(result, text, previous)
+    check(len(parts) <= 12 and not previous, "clarify")
+    numbered = bool(NUMBER.match(parts[0]))
+    sections = []
+    for i, part in enumerate(parts, 1):
+        mark = NUMBER.match(part)
+        check(bool(mark) == numbered, "clarify")
+        if mark:
+            check(int(mark[1] or mark[2]) == i, "clarify")
+            part = part[mark.end():].strip()
+        check(0 < len(part) <= 240 and not SHARED.search(part), "clarify")
+        entry = section(result, part)
+        r = entry["report"]
+        # Without explicit independent numbering, never let a filter leak or disappear.
+        if not numbered:
+            check(r and not r["context"].get("restricted"), "clarify")
+        sections.append(entry)
+    contexts = [s["report"]["context"] if s["report"] else None for s in sections]
+    check(any(contexts), "clarify")
+    panels = [
+        p for s in sections for report in (s["report"], (s["extra"] or {}).get("report"))
+        if report for p in report["panels"]
+    ]
+    check(len(panels) <= 256 and sum(len(p["rows"]) for p in panels) <= 16000, "quota")
+    return dict(topic="brief", sections=sections, context=dict(sections=contexts, questions=[objective(s["text"]) for s in sections]), rows=result["rows"])

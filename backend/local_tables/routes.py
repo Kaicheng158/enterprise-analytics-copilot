@@ -20,7 +20,7 @@ from fastapi import Cookie, Header, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from backend.product_facade.brief_routes import boundary
-from .plan import answer
+from .brief import MAX_TEXT, investigate_brief
 from .reader import MAX_BYTES, MAX_SHEETS, Stop
 from .worker import write
 
@@ -37,7 +37,7 @@ class Snapshot(BaseModel):
 
 class Question(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
-    text: str = Field(min_length=1, max_length=240)
+    text: str = Field(min_length=1, max_length=MAX_TEXT)
     previous: str | None = Field(default=None, pattern="^[0-9a-f]{64}$")
 
 
@@ -228,7 +228,7 @@ def mount(app, ds, cookie, reader, writer, profile):
             meta = owned(folder, authorize(project_id, token))
             data = status(folder)
             owned(folder, authorize(project_id, token))
-            return dict(data, until=meta["until"])
+            return dict(data, until=meta["until"], briefs=True)
 
     @app.post(base + "/{uid}/select")
     def select(
@@ -366,8 +366,10 @@ def mount(app, ds, cookie, reader, writer, profile):
                     raise HTTPException(409, "changed")
                 previous = parent["context"]
         try:
-            report = answer(result, body.text, previous)
-        except Stop:
+            report = investigate_brief(result, body.text, previous)
+        except Stop as exc:
+            if str(exc) == 'quota':
+                raise HTTPException(413, 'quota') from None
             raise HTTPException(422, "clarify") from None
         owned(folder, authorize(project_id, token, header, True))
         entry = dict(text=body.text, previous=body.previous, context=report["context"], report=report)

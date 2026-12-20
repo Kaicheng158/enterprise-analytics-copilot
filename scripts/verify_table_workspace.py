@@ -49,6 +49,17 @@ def run():
             c.call(y + "/history?turn=" + r["turn"], expected=(404,))
             assert c.call(x + "/history")["reply"] == r
             print("T2 revisions, replay, concurrency and stale parent OK", flush=True)
+            task = dict(text="1. Delta revenue\n2. Warehouse costs")
+            with ThreadPoolExecutor(2) as pool:
+                brief, replay = list(pool.map(lambda _: c.call(x + "/ask", task), range(2)))
+            assert replay == brief and brief["sections"][1]["missing"] == ["unbound"]
+            reference = dict(text="#1 more", previous=brief["turn"])
+            c.call(y + "/ask", reference, expected=(409,))
+            c.call(x + "/ask", dict(reference, text="#2 more"), expected=(422,))
+            c.call(x + "/presentation", dict(keys=[r["turn"]]), expected=(409,))
+            keys = dict(keys=[r["turn"], brief["turn"]])
+            assert len(c.call(x + "/history")["turns"]) == 2
+            assert c.call(x + "/presentation", keys)["payload"].startswith("UEs")
         assert state.check_container(profile) == "running"
         state.docker("stop", profile.container)
         with running(profile):
@@ -56,10 +67,16 @@ def run():
             assert len(c.call(base)["ids"]) == 2
             assert c.call(y + "/history")["reply"] == s
             other = Account("reader@example.com")
+            assert c.call(x + "/history")["reply"] == brief
             other.call(x + "/history", expected=(404,))
+            other.call(x + "/presentation", keys, expected=(404,))
+            other.call(x + "/ask", reference, expected=(404,))
             other.call(x + "/delete", {}, expected=(404,))
             c.call(x + "/delete", {})
             c.call(x + "/history", expected=(404,))
+            c.call(x + "/presentation", keys, expected=(404,))
+            c.call(x + "/ask", reference, expected=(404,))
+            print("B7 signed history, restart, account, stale list and deletion OK", flush=True)
             assert c.call(y + "/history")["reply"] == s
             assert not (profile.root / "tables" / UUID(x.split("/")[-1]).hex).exists()
             print("T2 database and web restart, account isolation and deletion OK", flush=True)
