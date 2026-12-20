@@ -2,6 +2,7 @@
 
 import re
 
+from .objectives import compositional
 from .plan import answer
 from .reader import Stop, check
 
@@ -63,10 +64,13 @@ def section(result, title):
         missing.append("realized_profit")
     try:
         check(query, "clarify")
-        drivers = re.fullmatch(r"(?:quantity|volume) drivers?|(?:销量|数量)驱动(?:因素)?", query, re.I)
-        r = answer(result, "volume" if drivers else query)
-        if drivers:
-            check({"observed_units", "modeled_units", "residual"} <= {p["metric"] for p in r["panels"]}, "clarify")
+        binding = compositional(result, query)
+        if binding:
+            r, second = binding
+            if second:
+                return dict(text=title, report=r, missing=missing, extra=second)
+        else:
+            r = answer(result, query)
         # Broad domain selection must not substitute for a requested component.
         metrics = {p["metric"] for p in r["panels"]}
         for term, required in (
@@ -90,23 +94,42 @@ def section(result, title):
         return dict(text=title, report=None, missing=missing or ["unbound"], extra=None)
 
 
+def linked(report, brief):
+    # Carry only the root index, never a growing chain of user-controlled contexts.
+    return dict(report, context=dict(report["context"], brief=brief))
+
+
 def investigate_brief(result, question, previous=None):
     check(0 < len(question) <= MAX_TEXT, "question")
     text = question.strip()
-    if previous and "sections" in previous:
+    parent = previous if isinstance(previous, dict) else {}
+    brief = parent.get("brief") or (parent if "sections" in parent else None)
+    if brief:
         reference = REFERENCE.fullmatch(text)
-        check(reference and len(text) <= 240, "clarify")
+        check(len(text) <= 240, "clarify")
+        if not reference:
+            check("brief" in parent, "clarify")
+            prior = {k: v for k, v in parent.items() if k != "brief"}
+            return linked(answer(result, text, prior), brief)
         n = int(next(x for x in reference.groups()[:3] if x))
-        parents = previous["sections"]
+        parents = brief["sections"]
         check(1 <= n <= len(parents) and parents[n-1], "clarify")
         if re.fullmatch(r"more(?: details)?|展开|依据|明细", reference[4], re.I):
-            replay = section(result, previous["questions"][n-1])["report"]
+            replay = section(result, brief["questions"][n-1])["report"]
             check(replay, "clarify")
-            return replay
-        return answer(result, reference[4], parents[n-1])
+            return linked(replay, brief)
+        return linked(answer(result, reference[4], parents[n-1]), brief)
     parts = [part.strip() for part in BREAK.split(text) if part.strip()]
     if len(parts) <= 1:
-        return answer(result, text, previous)
+        check(len(text) <= 240, "clarify")
+        if previous or not parts or SHARED.search(text):
+            return answer(result, text, previous)
+        binding = compositional(result, objective(parts[0]))
+        if not binding:
+            return answer(result, text, previous)
+        if not binding[1]:
+            return binding[0]
+        # A compound request can have both a diagnostic and a separate recommendation.
     check(len(parts) <= 12 and not previous, "clarify")
     numbered = bool(NUMBER.match(parts[0]))
     sections = []

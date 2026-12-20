@@ -1,6 +1,7 @@
 import {esc,t} from "./views.js";
 
 const terms={
+  all_orders:["All positive orders","全部正向订单"],
   carry:["Monthly naïve","上月末值"],median3:["Three-month median","近三月中位数"],level:["Exponential smoothing","指数平滑"],damped:["Damped Holt trend","阻尼趋势"],
   mean_inbound:["Mean landed cost","平均到岸成本"],
   bridge:["Item × years","商品 × 年度"],sales_delta:["Change in sales","交易额变化"],profit_delta:["Change in profit","利润变化"],
@@ -250,6 +251,7 @@ function brief(r){
     unbound:t("Cannot verify this request. Check the fields and specify the scope.","无法核验此项，请核对字段并明确范围。")
   };
   const actions={
+    business:t("Test a possible action against alternative evidence","核对行动建议与反例"),
     drivers:t("Separate price, volume and cost effects on profit","拆解价量成本对利润的影响"),
     profiles:t("Check the distribution behind the customer total","核对客户总数背后的分布"),
     seasonality:t("Compare seasons within markets","核对市场内的季节差异"),

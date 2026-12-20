@@ -36,7 +36,14 @@ class BriefTests(TestCase):
         follow = investigate_brief(self.r, "#1 北部呢", b["context"])
         self.assertEqual(follow["panels"][0]["value"], "354.00")
         self.assertEqual(follow["context"]["months"][0], "2019-01")
-        self.assertEqual(investigate_brief(self.r, "第1项：展开", b["context"]), a["report"])
+        again = investigate_brief(self.r, "第1项：展开", b["context"])
+        self.assertEqual(again, dict(a["report"], context=dict(a["report"]["context"], brief=b["context"])))
+        self.assertEqual(again["context"]["brief"], b["context"])
+        changed = investigate_brief(self.r, "#2 South", follow["context"])
+        self.assertEqual(changed["context"]["brief"], b["context"])
+        self.assertEqual(len(changed["context"]["months"]), 24)
+        with self.assertRaises(Stop):
+            investigate_brief(self.r, "#3 more", changed["context"])
 
     def test_missing_or_ambiguous_reference(self):
         c = investigate_brief(self.r, self.q)["context"]
