@@ -319,7 +319,55 @@ def measures(profile, owner, fmt, steps):
         steps.append("allowed"+str(i))
 
 
-def header_ui(profile, owner, fmt, steps):
+def amounts(profile, owner, fmt, steps):
+    from scripts.studio_restart_checks import counts, project
+    from scripts.verify_header_upgrade import column_rows, snapshot
+    from tests.test_money_headers import cases, money_rows
+
+    pid = project(owner, "Basis")
+    root = "/product-api/v2/projects/" + pid
+    before = snapshot(profile)
+    for i, (label, role, unit, allowed) in enumerate(cases()):
+        if allowed:
+            continue
+        rows, cols = money_rows(label, role, unit)
+        result = upload(owner, pid, rows, fmt, "Blocked", [c.model_dump() for c in cols], 422)
+        assert result["detail"]["code"] == "product_contract_invalid"
+        assert before == snapshot(profile)
+        counts(profile, 0)
+        steps.append(i)
+    assert len(steps) == 56
+    rows, cols = column_rows("Amount Due", "18.75", "due")
+    rows[0][-1] = "Amount Due (USD cents)"
+    refused = upload(owner, pid, rows, fmt, "Mismatch", cols, 422)
+    assert refused["detail"]["code"] == "product_file_invalid"
+    assert before == snapshot(profile)
+    counts(profile, 0)
+    assert not owner.call(root+"/datasets")["revisions"]
+    steps.append("mismatch")
+
+    for i, unit in enumerate(("CNY", "EUR", "USD")):
+        refs = []
+        for side, header, value in (
+            ("due", unit+"AmountDue", "9.00"),
+            ("paid", "已支付金额（人民币元）" if unit == "CNY" else unit+"AmountPaid", "8.75"),
+        ):
+            rows, cols = column_rows(header, value, side, unit)
+            item = upload(owner, pid, rows, fmt, side+unit, cols)
+            refs.append(item["dataset_revision_id"])
+        body = dict(id=str(uuid4()), orders=refs[0], settlements=refs[1])
+        report = owner.call(root+"/reconciliation", body)
+        assert report["reconciliation"]["delta"] == "-25"
+        assert owner.call(root+"/studio/"+body["id"]) == report
+        counts(profile, (i+1)*2)
+        steps.append(unit)
+
+
+def money_ui(profile, owner, fmt, steps):
+    header_ui(profile, owner, fmt, steps, basis=True)
+
+
+def header_ui(profile, owner, fmt, steps, *, basis=False):
     from scripts.studio_restart_checks import data, counts, PASSWORD
     from scripts.verify_header_upgrade import column_rows, snapshot
     from tempfile import TemporaryDirectory
@@ -331,6 +379,14 @@ def header_ui(profile, owner, fmt, steps):
                                           "amount_paid (USD)", "Invoice value", "Remittance"]
     with TemporaryDirectory() as tmp:
         files = []
+        if basis:
+            conflicts = (["应结金额（万元）", "应结金额（分）", "EURAmountDue", "已支付金额"]
+                         if zh else ["Amount Due (USD thousands)", "AmountDueCents", "AUDAmountDue", "USDPaidAmount"])
+            for i, label in enumerate(conflicts):
+                rows, _ = column_rows(label, "10.00", "due", zh=zh)
+                path = Path(tmp)/("conflict"+str(i)+"."+fmt)
+                path.write_bytes(data["encode"](rows, fmt))
+                files.append(str(path))
         from scripts.verify_measure_upgrade import sample
         for i, label in enumerate(measure_names(zh)):
             rows, _ = sample(label)
@@ -345,13 +401,13 @@ def header_ui(profile, owner, fmt, steps):
         result = subprocess.run(["node", "scripts/monthly_brief_browser.cjs", tmp, "studio-f1"],
                                 text=True, capture_output=True, timeout=345,
                                 input=json.dumps(dict(pwd=PASSWORD, studio=dict(files=files, narrow=zh,
-                                                 headers=True, measures=6)))+"\n")
+                                                 headers=True, measures=6, basis=basis)))+"\n")
         for line in result.stdout.splitlines():
             if "step" in json.loads(line):
                 steps.append(json.loads(line)["step"])
         if result.returncode:
             print(result.stderr[-180:], flush=True)
-        assert result.returncode == 0 and steps == ["conflicts", "unknown", "direction"]
+        assert result.returncode == 0 and steps == (["basis"] if basis else []) + ["conflicts", "unknown", "direction"]
         assert snapshot(profile)[:5] == (2, 2, 2, 3, 1)
         counts(profile, 2)
 
@@ -363,6 +419,7 @@ def main():
     parser = argparse.ArgumentParser()
     modes = {"mapping": mapping, "browser": browser, "pairs": pairs, "pair-ui": pair_ui,
              "headers": headers, "header-ui": header_ui, "measures": measures,
+             "amounts": amounts, "money-ui": money_ui,
              "revoked": revoked, "period": period, "review": review}
     parser.add_argument("gate", choices=modes)
     parser.add_argument("out", type=Path)

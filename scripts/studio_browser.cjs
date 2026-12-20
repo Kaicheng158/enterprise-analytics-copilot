@@ -54,11 +54,26 @@ module.exports=async ({send,dom,wait,delay,origin,pwd,studio,listen})=>{
     if(studio.headers){
       const set=async (id,v)=>dom(`(()=>{const el=document.getElementById("${id}");el.value="${v}";el.dispatchEvent(new Event("change",{bubbles:true}));})()`);
       for(const [index,file] of files.entries()){
-        const i=index-studio.measures;
+        const i=index-studio.measures-(studio.basis?4:0);
         await dom('document.querySelector("#file").value=""');
         const tree=await send("DOM.getDocument");
         const {nodeId}=await send("DOM.querySelector",{nodeId:tree.root.nodeId,selector:"#file"});
         await send("DOM.setFileInputFiles",{nodeId,files:[file]});
+        if(studio.basis&&index<4){
+          await ready("#map2");
+          await set("map2","due");
+          await set("currency","USD");
+          await check('document.querySelector("#confirm").disabled',"basis");
+          const hint=await dom('document.querySelector("#mapHelp").innerText');
+          const words=narrow?[/量级/,/量级/,/币种/,/角色/]:[/scale/,/scale/,/Unsupported/,/role/];
+          if(!words[index].test(hint))throw Error("basis hint");
+          await dom('document.querySelector("#upload").dispatchEvent(new Event("submit",{cancelable:true}))');
+          await check('document.querySelector("dialog").open',"basis retained");
+          await act("close");
+          if(writes!==0)throw Error("basis upload");
+          if(index===3)await step("basis");
+          continue;
+        }
         if(i<0){
           await ready("#map1");
           await check('!document.querySelector("#map1").value',"no amount default");

@@ -1,0 +1,8 @@
+{"stage": "old", "fmt": "csv", "case": "scale", "published": true}
+{"stage": "old", "fmt": "csv", "case": "prefix", "published": true}
+{"stage": "old", "fmt": "csv", "case": "role", "published": true}
+{"stage": "old", "fmt": "csv", "case": "control", "published": true}
+{"stage": "old", "fmt": "xlsx", "case": "scale", "published": true}
+{"stage": "old", "fmt": "xlsx", "case": "prefix", "published": true}
+{"stage": "old", "fmt": "xlsx", "case": "role", "published": true}
+{"stage": "old", "fmt": "xlsx", "case": "control", "published": true}
