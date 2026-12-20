@@ -145,7 +145,7 @@ export function signIn(main, {join, locale, t, announce, go, snapshot, enterWork
     input.setAttribute('aria-invalid',String(Boolean(message)&&!ok));
   }
   const username=join && field('name',copy('Username','用户名'),copy('Your username','你的用户名'),'nickname');
-  const account=field('email',copy('Email','邮箱'),'you@example.com','username');
+  const account=field('email',copy('Email','邮箱'),'you@gmail.com','username');
   const password=field('password',copy('Password','密码'),join?copy('12–128 characters','12 至 128 个字符'):'',
     join?'new-password':'current-password',true);
   const confirmation=join && field('confirm',copy('Confirm password','确认密码'),'','new-password',true);
@@ -201,7 +201,7 @@ export function signIn(main, {join, locale, t, announce, go, snapshot, enterWork
   const foot=node('div','auth-foot');
   foot.append(node('span','',join?copy('Already have an account?','已有账号？'):copy('Don’t have an account?','还没有账号？')),
     button('link',join?login:create,()=>go(join?'login':'register')));
-  box.append(title,form,foot,node('p','local-note',t('auth.localNotice')));
+  box.append(title,form,foot);
   access.append(box);
   main.append(access);
   const clear=()=>{form.reset(); for(const input of form.querySelectorAll('.secret')) input.type='password';};

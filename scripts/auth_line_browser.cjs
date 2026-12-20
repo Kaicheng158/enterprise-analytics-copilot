@@ -38,7 +38,10 @@ module.exports=({send,dom,wait,delay,lang,narrow,click,check,ready,pwd})=>{
         , JSON.stringify(labels)===JSON.stringify(${register}?fields:fields.slice(1,3))
         , title===${JSON.stringify(register?(zh?"创建账号":"Create account"):(zh?"欢迎回来":"Welcome back"))}
         , !/Preview only|Open Studio|Back to preview/.test(document.body.innerText)
-        , /${zh?"合成":"synthetic"}/i.test(q(".local-note").innerText)
+        , !q(".local-note") && q("#demo-email").placeholder==="you@gmail.com"
+          && q(".box").lastElementChild===q(".auth-foot")
+          && !/synthetic|合成数据/i.test(q(".box").innerText)
+          && Math.abs(q(".box").getBoundingClientRect().bottom-q(".auth-foot").getBoundingClientRect().bottom)<1
         , q(".echo").querySelectorAll("path").length===3 && q(".echo circle").getAttribute("fill")==="#f2aa7d"
         , q("h1").children.length===3 && !!q(".phrase.current em")
         , style(".visual").backgroundImage.includes("255, 239, 230")
