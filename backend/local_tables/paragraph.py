@@ -56,6 +56,26 @@ def clean(text):
     return INTRO.sub("", text.strip()).strip(" ,，")
 
 
+def bind_constraints(clauses):
+    """Method clauses are constraints on the preceding forecast, not fresh tasks.
+
+    Keep even an unsupported method or qualifier attached: the tool must
+    validate the whole requirement before any default forecast can run.
+    """
+    bound = []
+    for clause in clauses:
+        modifier = re.search(
+            r"\b(?:methods?|algorithms?|models?|supervised|regression|arima|prophet)\b|方法|算法|模型|监督学习",
+            clause, re.I)
+        forecast = r"\bforecast(?:s|ing)?\b|预测"
+        if (modifier and bound and re.search(forecast, bound[-1], re.I)
+                and not re.search(forecast, clause, re.I) and not INDEPENDENT.match(clause)):
+            bound[-1] += " " + clause.strip()
+        else:
+            bound.append(clause)
+    return bound
+
+
 def split(parts):
     clauses = []
     for part in parts:
@@ -71,7 +91,9 @@ def split(parts):
                 clauses.extend(pieces)
             else:
                 clauses.append(title)
-    check(len(clauses) <= 12 and all(0 < len(c) <= 240 for c in clauses), "clarify")
+    check(len(clauses) <= 12, "clarify")
+    clauses = bind_constraints(clauses)
+    check(all(0 < len(c) <= 240 for c in clauses), "clarify")
     return clauses
 
 

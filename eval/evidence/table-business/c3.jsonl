@@ -9,3 +9,7 @@
 {"run":"interaction_initial","format":"xlsx","api":6,"browser":8,"slides":17}
 {"run":"interaction_final","format":"csv","api":6,"browser":8,"slides":17}
 {"run":"interaction_final","format":"xlsx","api":6,"browser":8,"slides":17}
+{"run":"first_original","version":"ef817b2","group":"A","panels":63,"positions":795,"slides":7,"differences":0}
+{"run":"first_original","version":"ef817b2","group":"B","result":"failed","panels":26,"wrong_split":2,"stage":"answer_detail","not_reached":["export","reopen","C","D"]}
+{"run":"method_red","failures":13}
+{"run":"method_repair","tests":3,"parity":96,"negative":24,"browser":16,"api":12,"offline":1101,"frontend":213}
