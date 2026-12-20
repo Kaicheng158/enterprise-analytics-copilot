@@ -58,6 +58,12 @@ class TimeTests(TestCase):
         a = self.ask("西区2024年1月同比增长率")
         self.assertEqual(a["panels"][0]["rows"][0][1], "45.45")
 
+    def test_switch_preserves_pair(self):
+        q = self.ask("West February 2024 vs January 2024 sales")
+        self.assertEqual(self.ask("东部呢", q)["netChange"], "1.00")
+        self.assertEqual(self.ask("2024年3月比2月收入")["netChange"], "2.00")
+        self.assertEqual(self.ask("Q2 vs Q1 2024 revenue")["netChange"], "18.00")
+
     def test_conflicts(self):
         for q in [
             "West vs East revenue in 2024",

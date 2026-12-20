@@ -5,6 +5,7 @@ from decimal import Decimal as D
 import re
 import unicodedata
 
+from .periods import compare, names
 from .engine import display
 from .reader import check
 
@@ -95,8 +96,10 @@ def extract_group(text, groups):
     lookup = {}
     for group in groups:
         key = normalized(group)
-        if key and key != "∅" and key in text:
-            lookup.setdefault(key, []).append(group)
+        if key and key != "∅":
+            for name in names(key):
+                if name in text:
+                    lookup.setdefault(name, []).append(group)
     selected = []
     for key in sorted(lookup, key=len, reverse=True):
         pat = (
@@ -125,7 +128,16 @@ def compile_scope(result, question, previous):
     text, reason = take(r"\b(?:why|drivers?|explain|contribution)\b|为什么|为何|原因|贡献|解释", text)
     if reason:
         check(groups and not group and not prior.get("group"), "clarify")
-    text, window, dated = periods(text, months, prior.get("months"))
+    comparison = compare(text, prior, months)
+    before, target = [], []
+    if comparison:
+        text, before, target = comparison
+        window, dated = before + target, True
+    else:
+        text, window, dated = periods(text, months, prior.get("target") or prior.get("months"))
+    if group and not dated and prior.get("base"):
+        before, target = prior["base"], prior["target"]
+        window = before + target
     text, all_groups = take(ALL, text)
     text, region = take(AREA, text)
     if reason:
@@ -148,7 +160,8 @@ def compile_scope(result, question, previous):
         down = prior.get("change") == "down"
         up = prior.get("change") == "up"
     change = bool(
-        reason
+        before
+        or reason
         or up
         or down
         or (delta and not (domain and re.search(r"价格|成本|单价|cost|price", question)))
@@ -184,7 +197,7 @@ def compile_scope(result, question, previous):
     if metric == "sales" and "sales" not in available:
         metric = "net"
     check(metric in available, "clarify")
-    if change:
+    if change and not before:
         if len(window) == 1 and "环比" in question and months.index(window[0]) > 0:
             window = [months[months.index(window[0]) - 1], window[0]]
         check(len(window) >= 2 and index(window[-1]) - index(window[-2]) == 1, "clarify")
@@ -195,6 +208,8 @@ def compile_scope(result, question, previous):
     return dict(
         group=group,
         grouped=grouped,
+        base=before,
+        target=target,
         metric=metric,
         months=window,
         restricted=bool(group or window != months),
@@ -243,7 +258,14 @@ def investigate(result, scope):
             "clarify",
         )
         for g in sorted(groups) if grouped else [""]:
-            (before, n), (after, k) = [get(m, g) for m in months]
+
+            def aggregate(period):
+                points = [get(m, g) for m in period]
+                return sum(v for v, n in points), sum(n for v, n in points)
+
+            (before, n), (after, k) = aggregate(scope.get("base") or months[:1]), aggregate(
+                scope.get("target") or months[1:]
+            )
             diff = after - before
             if scope["rate"]:
                 check(before > 0, "clarify")

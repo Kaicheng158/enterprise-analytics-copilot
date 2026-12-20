@@ -107,7 +107,8 @@ function numberText(x,scale){
 function explain(r){
   const c=r.context;
   if(c?.metric){
-    const period=[...new Set([c.months[0],c.months.at(-1)])].join(" → ");
+    const span=months=>[...new Set([months[0],months.at(-1)])].join(" … ");
+    const period=c.base?.length?span(c.base)+" → "+span(c.target):[...new Set([c.months[0],c.months.at(-1)])].join(" → ");
     const area=c.group||t("All regions","全部地区");
     const p=r.panels[0],v=p.value;
     let summary=v!==null?t("Total","合计")+" "+v+" "+unit(c.metric,r.currency):"";

@@ -18,3 +18,7 @@
 | D3 | Prime 差异、时效、满意度、距离证据和承运商综合取舍，注明评分假设和替代判断。分区不得当作里程 |
 
 全量输入经隔离持久配置登录上传，17 次主问与至少 17 次追问，演示另查，逐面板核算。独立复算仅在输出后参与验证。新增时间语义合成单测 8 组，旧版仅 2/8（两组拒答，六组正例失败），旧 30/30。目标 38/38 起，季度、半年、同比、双向比较、跨语言换地区和缺期拒绝必须通过。回归沿 T2，单列原生支持、证据不足与独立待验。
+
+## T3 时间方向与跨语言上下文
+
+periods.py 将指向性 A vs B 或 A 比 B 编译为基期 B、目标 A，日历索引逐月校验，缺分组期、不等长、重叠、同比环比冲突均拒绝。季度、半年度筛选可继承；明确换地区继承比较双方。双语别名只可解析到数据中的唯一标签。别名表有限，未识别不得退化为总体。聚焦 python -B -m unittest tests.test_table_business tests.test_table_investigation tests.test_local_tables tests.test_business_evidence 初修 38/38，补省略年份与切区后 39/39。隔离 scripts.verify_table_scope 真实窄屏 6/6，原 scripts.verify_table_investigation 7/7。
