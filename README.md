@@ -1,5 +1,7 @@
 # Enterprise Analytics Copilot
 
+[本机密码恢复](docs/auth-r1.md) · 须先在支持恢复的实例凭当前密码预领一次性码。旧实例需另行安排维护，未启用时不提供重设。
+
 [AUTH-D23 登录与注册](docs/studio-auth-line.md) · 持久 Studio 运行时打开 [本机资料库入口](http://127.0.0.1:8826/studio/)，沿用原账号。独立体验环境无需重新初始化。
 
 [原表业务复验与取证](docs/table-business.md) · 独立本机原表入口支持明确范围的预测、交叉分析、限期提问历史和 PPTX 摘要。业务 P0 待独立复验。

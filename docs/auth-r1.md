@@ -33,3 +33,11 @@ S 首次导入测试模块失败，原认证与项目授权 12 项通过，新�
 下一轮预定一次串行全矩阵。N1 启用本地脱敏解析观测和失败页面分类，A1 在合成前置上传启用 U1 双端计量。两项均将仅用于父进程的服务和浏览器夹具导入移入函数，避免每次启动限时解析子进程重新载入。保持全部产品限制、超时、断言与四种组合，不重试请求。成功只能说明串行可复核，不能据此认定并行失败的根因。
 
 已接通 Studio 与共享入口。通过会话及 CSRF 校验后原密码预领，未登录重设只发送邮箱、码和新密码。未启用的后端仅显示不可用说明。[四组 R](../eval/evidence/auth-r1/recovery.jsonl) 全部通过 32/32。前端 113/113、离线 1056/1056。联合回归仍 HOLD。
+
+## AUTH-R1 共享入口与隔离复核
+
+新建支持恢复的持久实例上，Studio 或 Workspace 的设置 → 恢复码，输入当前密码签发、换发或撤销。码与账号分开离线保管。忘记密码时填写邮箱、有效码和两次新密码。确认值不外发。成功后立即保存替换码，原码、旧密码和旧会话不再可用。切换页面、隐藏标签、关闭窗口或等待 90 秒后不再显示新码。请求结果不明时先尝试登录，确认后再签发，勿自动重试。两种凭证都失去时原账号保留，无安全自助路径。不会向未核验的邮箱发信。
+
+- 真实 Chrome + 临时 PG，`python -B -m scripts.verify_auth_recovery <新输出>`，中英、桌面与窄屏[恢复](../eval/evidence/auth-r1/recovery.jsonl)各 8/8，共 32/32。只核请求字段和来源，不保存口令、码或页面转储。
+- 同样四组，`python -B -m scripts.studio_auth_checks <新输出>`，能力启用后[旧入口与 Studio](../eval/evidence/auth-r1/serial.jsonl) A1 40/40、V 32/32。原 A1 与 D23 历史门槛及失败不改。独立锁定镜像上 `python -B -m scripts.verify_navigation <新输出>` [N1](../eval/evidence/auth-r1/nav2.jsonl) 32/32。`python -B -m scripts.studio_uat verify <新输出>` [重启](../eval/evidence/auth-r1/restart.jsonl) 16/16。
+- `node --test frontend/workspace/tests/*.test.js frontend/studio/tests/*.mjs` 113/113，`python -B -m unittest discover -s tests` 1056/1056。安全回归与升级演练见上。仅复查旧 8826 的公开静态内容及匿名能力标识，未开启恢复、加载账号或改动体验库，两个旧 Web 进程保持不变。页面仅在明确识别 saved-code-v1 后开放功能。浏览器清屏不等于系统级秘密擦除。串行 N1 四次故意提交错误结构均观测到拒绝与 HTTP 422，A1 四次前置上传均 201 且共八次解析成功。并发回归早期失败保留，不能由串行通过倒推原因。独立复验、实际升级和用户签收均未完成。
