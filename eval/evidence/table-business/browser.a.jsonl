@@ -1,0 +1,2 @@
+{"gate": "browser", "fmt": "csv", "steps": ["upload", "insights", "linked", "rounds", "report", "compare", "history", "isolation"], "seconds": 85.154}
+{"gate": "browser", "fmt": "xlsx", "steps": ["upload", "insights", "linked", "rounds", "report", "compare", "history", "isolation"], "seconds": 58.471}

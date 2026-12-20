@@ -76,6 +76,45 @@ class TimeTests(TestCase):
             with self.subTest(q=q), self.assertRaises(Stop):
                 self.ask(q)
 
+    def test_monthly_intersections(self):
+        q = self.ask("Monthly revenue by region in 2024")
+        panels = q["panels"]
+        self.assertEqual(
+            [(p["label"], len(p["rows"])) for p in panels[1:]], [("East", 12), ("West", 12)]
+        )
+        self.assertEqual(panels[0]["value"], "1164.00")
+        self.assertEqual(panels[1]["rows"][0][:3], ["2024-01", "70.00", 1])
+        self.assertEqual(self.ask("西部呢", q)["panels"][0]["rows"], panels[2]["rows"])
+
+    def test_drill_from_group_totals(self):
+        totals = self.ask("2024年各地区收入")
+        for query in ("按月呢", "By month?"):
+            with self.subTest(query=query):
+                r = self.ask(query, totals)
+                self.assertEqual([p.get("label") for p in r["panels"]], [None, "East", "West"])
+                self.assertEqual(r["panels"][1]["rows"][-1][:3], ["2024-12", "81.00", 1])
+        self.assertNotIn("split", totals["context"])
+
+    def test_unbounded_grid_does_not_fall_back_to_totals(self):
+        self.result["cells"] = [
+            [f"{2000+i//12}-{i%12+1:02}", f"G{g}", {"sales": "1"}, 1]
+            for i in range(81)
+            for g in range(100)
+        ]
+        with self.assertRaises(Stop):
+            self.ask("Monthly sales by region")
+
+    def test_intersections_keep_gaps(self):
+        self.result["cells"] = [r for r in self.result["cells"] if r[:2] != ["2023-03", "West"]]
+        w = self.ask("2023年各地区按月收入趋势")["panels"][2]
+        self.assertEqual(w["rows"][2][:3], ["2023-03", None, 0])
+        self.assertEqual(w["rows"][3][:3], ["2023-04", "14.00", 1])
+
+    def test_rate_word_boundary(self):
+        r = self.ask("Which region had the largest percentage decrease in 2024 vs 2023?")
+        self.assertEqual(r["leaders"], ["East"])
+        self.assertEqual(r["panels"][0]["rows"][0][1], "-1.31")
+
     def test_gap(self):
         self.result["cells"] = [row for row in self.result["cells"] if row[:2] != ["2023-04", "East"]]
         with self.assertRaises(Stop):
@@ -167,6 +206,33 @@ class FacetTests(TestCase):
         self.assertEqual(
             self.values(r, "按年龄和会员等级", "people", "age_segment"), {"25–34 × E": "1.00"}
         )
+
+    def test_comparative_facets(self):
+        r = self.build(
+            *(
+                dict(storage=v, units="2", group="A", season=k)
+                for k, v in [("High", "10"), ("Low", "12")]
+            )
+        )
+        for q in ("Peak vs off-peak storage costs by market", "按市场比较旺季和淡季仓储费用"):
+            with self.subTest(q=q):
+                self.assertEqual(
+                    self.values(r, q, "unit_storage", "season_market"),
+                    {"A × High": "5.00", "A × Low": "6.00"},
+                )
+        with self.assertRaises(Stop):
+            answer(r, "Peak storage only")
+
+    def test_prime_pair_not_filter(self):
+        r = self.build(*(dict(prime=str(i), delivery=str(i + 2)) for i in (0, 1)))
+        for q in ("Prime vs non-Prime delivery costs", "非Prime与Prime配送成本"):
+            with self.subTest(q=q):
+                self.assertEqual(
+                    self.values(r, q, "delivery", "service"), {"Prime": "3.00", "Non-Prime": "2.00"}
+                )
+        for q in ("non-Prime delivery costs", "只看非Prime成本", "non-Prime vs non-Prime"):
+            with self.assertRaises(Stop):
+                answer(r, q)
 
     def test_no_unbound_facets(self):
         r = self.build(dict(amount="1", group="West", date="2024-01-01"))

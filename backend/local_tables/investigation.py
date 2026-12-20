@@ -32,7 +32,7 @@ METRICS = {
     "profit": r"\bprofit\b|利润",
     "sales": r"\b(?:sales|revenue|gmv)\b|销售额?|营收|交易额|收入",
 }
-TREND = r"\b(?:trend|monthly|over time|trends)\b|月度|每月|趋势|按月"
+TREND = r"\b(?:trend|monthly|by month|over time|trends)\b|月度|每月|趋势|按月"
 RESET = r"全期|全部时间|\ball time\b"
 ALL = r"(?:所有|全部|各)(?:地区|区域|国家|市场)|\ball (?:regions|markets|countries)\b"
 FILL = r"\b(?:over|what|was|were|is|are|it|its|had|has|how|much|did|show|give|me|with|that|please|which|about|and|the|for|of|in|during|from|to|between|by|vs|versus|compare|compared|only|instead|now|then|switch|at|a|an|amount|total)\b|请问|请|帮我|看一下|看看|多少|哪个|哪一|哪|金额|总额|合计|总计|上呢|改成|改为|换成|只看|仅看|对比|比较|如何|怎么样|情况|从|到|至|和|与|的|呢|那|再|看|按|是|在|了|吗|有|为"
@@ -174,7 +174,9 @@ def compile_scope(result, question, previous):
         or not matrix
         or (
             region
-            and not (metrics or change or dated or group or all_groups or prior.get("restricted"))
+            and not (
+                metrics or trend or change or dated or group or all_groups or prior.get("restricted")
+            )
             and matrix
             and "net" in matrix[0][2]
         )
@@ -189,7 +191,7 @@ def compile_scope(result, question, previous):
         check(not metrics, "clarify")
     if not (group or region or all_groups):
         group = prior.get("group")
-    grouped = bool(not group and (region or all_groups or (prior.get("grouped") and not trend)))
+    grouped = bool(not group and (region or all_groups or prior.get("grouped")))
     check(not grouped or groups, "clarify")
     check(not (rank and not grouped), "clarify")
     metric = metrics[0] if metrics else prior.get("metric", "sales")
@@ -204,10 +206,11 @@ def compile_scope(result, question, previous):
         # Never collapse an explicit long range into only the final pair.
         check(not dated or len(window) == 2, "clarify")
         window = window[-2:]
-    check(not (trend and grouped), "clarify")
+    check(not (trend and grouped and change), "clarify")
     return dict(
         group=group,
         grouped=grouped,
+        **({"split": True} if grouped and trend else {}),
         base=before,
         target=target,
         metric=metric,
@@ -300,11 +303,33 @@ def investigate(result, scope):
         change=change,
         rate=scope["rate"],
     )
+    panels = [panel]
+    if scope.get("split"):
+        check(len(rows) * len(months) <= 8000, "groups")
+        for g, total, *_ in rows:
+            series = []
+            for m in months:
+                x, n = cells.get((m, g), (None, 0))
+                value = display(x) if n else None
+                series.append([m, value, n, value, None])
+            panels.append(
+                dict(
+                    metric=metric,
+                    by="month",
+                    series="group",
+                    label=g,
+                    shown=len(rows),
+                    population=len(rows),
+                    rows=series,
+                    groups=len(months),
+                    value=total,
+                )
+            )
     return dict(
         context=scope,
         topic="region" if grouped else "sales",
         leaders=leaders,
         netChange=display(sum(exact.values())) if change and not scope["rate"] else None,
-        panels=[panel],
+        panels=panels,
         **{k: result[k] for k in ("currency", "sources", "rows", "links", "issues")},
     )

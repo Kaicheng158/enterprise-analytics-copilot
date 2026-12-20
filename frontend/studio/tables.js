@@ -136,7 +136,7 @@ function explain(r){
       const names=r.leaders.join(", ");
       const action=c.change==="down"?t("Largest decrease","下降最多"):t("Largest increase","上升最多");
       summary=c.change==="delta"?t("Change","差额"):names?action+" · "+names:t("No matching change","未出现该方向变化");
-      if(c.change==="delta")summary=t("Regional contributions","分组贡献");
+      if(c.change==="delta"&&c.grouped)summary=c.rate?t("Regional changes","分组变化率"):t("Regional contributions","分组贡献");
       if(names||p.rows.length===1)summary+=" · "+p.rows[0][1]+" "+(c.rate?"%":unit(c.metric,r.currency));
     }
     if(r.netChange!==null&&c.grouped)summary+=" · "+t("Combined change","总体变化")+" "+r.netChange+" "+unit(c.metric,r.currency);

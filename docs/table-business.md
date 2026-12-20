@@ -63,3 +63,34 @@ Studio 选择原表修订，点击导出本版已保存问题。routes.py 重新
 ### 首次失败和复核
 
 B 首轮历史和预测、回测共 519 点已核。第三次提问因同一订单号跨客户出现，整个频次功能停用，其余未到，未算通过。合成反例再现原逻辑将不同客户的同号订单合并，47/48。调整为有客户列时将客户与单号作为联合键，正向明细缺键不进分布和购买频次，保留总金额口径。记录共用单号数和不完整行数，不把联合键视作真实履约关系。无客户列沿用单号并披露可用范围。重新全量上传后 B 与演示均完成，按联合键重新独立分组。A 同轮复核通过，另补缺期商品拒绝部分分解。C 原轮通过。D 补平均到岸成本标题后重新上传，标签、值与记录数和首轮完全相同。利用率按原量纲四位核对排序，独立按源记录重新计算后两处差异均消除，未改产品数值、没有扩大容差。
+
+## T3 分组趋势与复验交接
+
+### 适用边界与合成复验
+
+把原始任务拆为业务要求后分别向产品提问。核对范围是已绑定指标、时间、维度及可用证据。没有验证一次粘贴整份说明能自动拆解，也未将这四组视作独立留出。每次提问由确定性程序选择、计算和解释。未验证真实模型增益、人工可用性、预测未来效果或实际经营回报。前面分阶段记录保留在各自版本，最新原表逐项核对截至 8a9273a。以下是补充的通用语义和隔离合成回归。
+
+例：先问「2024年各地区收入」，再问 “By month?” 和「西部呢」。全地区和各地区逐月的总额须一致，地区名称应与各自序列对应。单个地区在某月无记录，显示空值和 N=0，只对已观测月份求和。原表所有地区都没有的月份不凭空生成。跨期比较缺必要观测就拒答。上限为 200 组和 8,000 个组月交叉点，超限停止，不退回总体。单项变化、分组贡献及百分比区分标注。单个词内部的 age 不能把 percentage 或 storage 误派给客户年龄。明确的旺淡季与 Prime/非 Prime 对照使用数据中的分组，不能把单独指定非 Prime 放宽到全部配送。
+
+保留失败：新增 5 个方法首次均有失败，共 7 个出错子例。修复后旧例“旺淡季”被误拆成单一淡季，54/55。修正复合词后 55/55。再补两项时发生跨轮丢失分组、英文追问拒答和非交叉上下文多写字段，保留超限通过。按原口径修复，最终 57/57。
+
+按 [本机入口](local-tables.md) 的依赖配置执行下面命令。每个验证模块自己建临时配置和本机库，端口须空闲。不得将四组原件、私有复算结果或下载演示放入合成回归、仓库或现有体验库。
+
+```sh
+py=analytics-agent-env/bin/python
+"$py" -B -m unittest tests.test_table_business tests.test_table_investigation tests.test_local_tables tests.test_business_evidence
+"$py" -B -m unittest discover -s tests
+node --test frontend/workspace/tests/*.test.js frontend/studio/tests/*.mjs
+for check in table_scope table_precision table_investigation tables table_variants table_workspace table_outlook
+do
+    "$py" -B -m "scripts.verify_$check" || exit 1
+done
+```
+
+合成回归结果如下。聚焦 57/57、完整离线 1056/1056、双端 106/106。窄屏原 6/6，补充逐月地区与换语言下钻 2/2（组名、月序、样本量、数值、几何、宽度）。精度 2/2、调查 7/7、原表 Chrome 3/3、混合符号 XLSX 3/3、无效输入拒绝 3/3。工作进程中断、重试、重放、授权与过期保护，重启数据库和 Web 后重开历史、并发与跨账号隔离通过。预测与演示回归见上文 4/4 + 4/4。
+
+按 [F2 复验说明](header-contract.md) 使用单独的锁定镜像与随机回环端口。关联 PG 85/85、上传故障 10/10、持久重启 16/16、读取 4/4、超时安全停止 1/1、R1 两轮各 24/24。两轮恢复耗时 679–2993 毫秒，16 次上传两端均返回 201，32 次解析成功，重复写入、任务、聚合、回执均为零。没有验证真实系统休眠，历史 422 原因仍未知。F1 七组分别 6/16/10/4/4/10/18 项，共 68/68。F2 8/8 + 6/6。合成脱敏记录见 [mapping.a](../eval/evidence/table-business/mapping.a.jsonl)、[browser.a](../eval/evidence/table-business/browser.a.jsonl)、[pairs.a](../eval/evidence/table-business/pairs.a.jsonl)、[pair-ui.a](../eval/evidence/table-business/pair-ui.a.jsonl)、[revoked.a](../eval/evidence/table-business/revoked.a.jsonl)、[period.a](../eval/evidence/table-business/period.a.jsonl)、[review.a](../eval/evidence/table-business/review.a.jsonl)、[headers.a](../eval/evidence/table-business/headers.a.jsonl)、[header-ui.a](../eval/evidence/table-business/header-ui.a.jsonl)、[upload.a](../eval/evidence/table-business/upload.a.jsonl)、[p1.a](../eval/evidence/table-business/p1.a.jsonl)、[control](../eval/evidence/table-business/control.jsonl)、[first](../eval/evidence/table-business/first.jsonl)、[second](../eval/evidence/table-business/second.jsonl)。
+
+### 交独立复核
+
+逐题独立验收建议先检查每组的证据边界，再用未共享的新合成变体检查方向反转、双语换区、缺月、同号异人及费用与准时率反向排序。复核者另算分母，保留备选决策和信息不足，不以图表数代签业务通过。最后一轮仅增加合成泛化回归，未以新版本重跑四份原件。8816/8826 进程与原有容器标识保持一致，未部署。历史 FAIL/HOLD、PV2-05c 真实长链待办及累计预留 USD 0.245 不变。仅交 P0 独立复验，未签收前业务 HOLD，未启动 P1/P2，UX-01、PM-01 仍暂停。

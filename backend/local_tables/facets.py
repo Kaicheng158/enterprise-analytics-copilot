@@ -169,16 +169,16 @@ SLOTS = {
         "age age_segment age_payment frequency segment month population",
         "people",
     ),
-    "age": ("年龄|age", "age", "people"),
+    "age": (r"年龄|(?<![a-z])age(?![a-z])", "age", "people"),
     "segment": ("会员等级|loyalty", "age_segment", "people"),
     "frequency": ("订单频次|order frequency", "frequency", "per_buyer"),
-    "origin": ("起运国|原产地|起运地|origin", "origin", "inbound"),
+    "origin": (r"起运国|原产地|起运地|(?<![a-z])origins?(?![a-z])", "origin", "inbound"),
     "destination": ("目的地|目的市场|destination", "destination", "inbound"),
     "mode": ("运输方式|运输模式|transport modes?|by mode", "mode", "unit_inbound"),
-    "season": ("旺淡季|季节|旺季与淡季|seasons?|peak and off-peak", "season", "storage"),
+    "season": ("旺淡季|季节|seasons?", "season", "storage"),
     "market": ("市场|markets?", "season_market", "storage"),
     "util": ("利用率|utili[sz]ation", "season season_market", "util"),
-    "prime": ("prime", "service service_carrier service_zone", "mean_delivery"),
+    "prime": (r"(?<![a-z])prime(?![a-z])", "service service_carrier service_zone", "mean_delivery"),
     "carrier": ("承运商|carriers?", "carrier", "mean_delivery"),
     "ranking": (
         "综合评估|综合评价|综合排名|综合评分|overall assessment|scorecard",
@@ -201,6 +201,14 @@ DETAILS = {
 
 def request(result, text, prior):
     slots = set()
+    # Remove the negated category first so it cannot count as both sides.
+    text, off = re.subn(r"(?<!旺)淡季|(?<![a-z])off[- ]?peak(?![a-z])", " ", text)
+    text, peak = re.subn(r"旺季|(?<![a-z])peak(?![a-z])", " ", text)
+    if off or peak:
+        check(off == peak == 1, "clarify")
+        slots.add("season")
+    text, other = re.subn(r"(?:非\s*|(?<![a-z])non[- ]?)prime(?![a-z])", " ", text)
+    check(not other or other == 1 and re.search(r"(?<![a-z])prime(?![a-z])", text), "clarify")
     for slot, (expr, _, _) in SLOTS.items():
         text, n = re.subn(expr, " ", text)
         if n:
