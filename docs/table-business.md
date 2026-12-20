@@ -194,3 +194,11 @@ done
 ## C1 美元别名修正与段落基线
 
 1ca1027 产品在[逐行独立判据](../tests/test_paragraph.py)首个种子仅 4/20，16 个非负例全部拒绝。已冻结第二组，基线不读取。原表 CSV、XLSX 的 8 项货币对照各 4/8，美元全称在剥离单位时只识别短前缀。普通映射连原组 100/100、合同与绑定解析全部通过。原表现在先匹配完整货币名称，再核实同一币种证据，不对金额换算。手动错选 EUR 必须拒绝，自动原表不接收覆盖且应保留 USD。运行 `node --test frontend/studio/tests/money_headers.mjs` 及 `python -B -m unittest tests.test_paragraph_currency tests.test_table_amounts tests.test_money_headers tests.test_measure_contract tests.test_header_contract tests.test_studio_mapping` 18/18。浏览器实测列入下步。
+
+## C1 段落调查与局部补证
+
+[自然段执行](../backend/local_tables/paragraph.py)先分析句界、相邻目标、局部筛选与前项引用。按地区拆分继承前项指标和月份。第一名用同一时间范围内的源值比较，不用图表位置决定，并列只允许从并列成员中选择。缺年份可依据有观测的月份发问。已完成项直接沿用签名父报告，补选成功只执行目标及其依赖，未选择不自动提交。单个待选项可直接回复；多项候选值重合时选择器会带上目标编号。缺少字段时显示缺口，不能用分区代替距离或臆测利润。旧编号路径及显式范围歧义继续安全停止。
+
+- [脱敏验证](../eval/evidence/table-business/c1.jsonl)。首次两组 26/40，8 项核验器用 region 调用 group 参数，另 6 项涉及单独任务起始副词、中文总体及未识别地区范围被丢弃。修正实参与句界，未降低判据。第二轮 40/40。另用原 B7 和补充目标形成八段跨域复核，首轮年份后句号和历史加预测被切错，歧义月份未澄清。修正后八段均能按原证据要求展开，补充年份后直接换地区保留原月份。比较开发样本，不代签独立留出。
+- 运行 `python -B -m unittest tests.test_paragraph tests.test_paragraph_currency tests.test_table_amounts tests.test_table_objectives tests.test_table_brief tests.test_table_business tests.test_table_investigation tests.test_local_tables tests.test_business_evidence` 最终 75/75，全离线 1076/1076、前端 213/213。[C1 真实浏览器与隔离 PG](../scripts/verify_paragraph.py) 用 `python -B -m scripts.verify_paragraph` 各修正版一次，双格式每轮 API 10/10、Chrome 12/12，含原结果保留、错误回复不写历史、并发同答、跨版与账号拒绝、删除后阻断，使用美元全称与代码分别测量。更换年份后直接换地区的补充测试为单元层。原关联 PG 85/85。
+- 语言理解受规则限制，含混否定、未知范围或不能证明互相独立时可能整段拒绝。历史与导出保留每轮当时的缺口，补充后以前轮为依据生成新轮，不回写旧版。未验证任意自然语言、真人和模型增益。

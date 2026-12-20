@@ -52,6 +52,16 @@ module.exports=async ({send,dom,delay,origin,studio,pwd,folder,listen})=>{
     }
     await wait(visible("#rawAsk"),"import",260);
     for(const [i,q] of studio.questions.entries()){
+      if(studio.selection&&i===1){
+        const chosen=await dom(`(()=>{
+          const s=document.querySelector("[data-resolve]");
+          if(!s||s.options.length<2)return false;
+          s.selectedIndex=1;
+          s.dispatchEvent(new Event("change",{bubbles:true}));
+          return document.querySelector("#rawQuestion").value==="#2 "+s.options[1].textContent;
+        })()`);
+        if(!chosen)throw Error("selection");
+      }
       await enter("#rawQuestion",q);
       await click("#rawAsk");
       if(studio.refusals?.includes(i)){

@@ -370,7 +370,7 @@ def mount(app, ds, cookie, reader, writer, profile):
                     raise HTTPException(409, "changed")
                 previous = parent["context"]
         try:
-            report = investigate_brief(result, body.text, previous)
+            report = investigate_brief(result, body.text, previous, prior_report=parent["report"] if body.previous else None)
         except Stop as exc:
             if str(exc) == 'quota':
                 raise HTTPException(413, 'quota') from None

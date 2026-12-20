@@ -102,7 +102,7 @@ def verify(case, q, rows, data):
     selected = "2024" if case == "period" else winners[0] if case == "tie" else "West"
     resolved = investigate_brief(data, selected, reply["context"], prior_report=reply)["sections"]
     assert resolved[-1 if idx == 0 else 0] == items[-1 if idx == 0 else 0]
-    match(resolved[idx], **{ask["ask"]["slot"]: selected})
+    match(resolved[idx], **{"year" if case == "period" else "group": selected})
     if idx == 0:
         match(resolved[1], group=selected)
 
@@ -115,3 +115,37 @@ class ParagraphTests(TestCase):
                     rows = fixture(seed, case == "tie")
                     path = source(Path(tmp)/"input.csv", rows, "Revenue (USD)")
                     verify(case, question, rows, analyze(path, [0], lambda *_: None))
+
+    def test_cross_domain_prose(self):
+        from tests.test_table_objectives import CASES as goals, REQUIRED
+        from scripts.verify_table_brief import inputs
+
+        with TemporaryDirectory() as tmp:
+            for i, (f, indexes, original, _, required, *_) in enumerate(inputs(Path(tmp))):
+                data = analyze(f, indexes or [0], lambda *_: None)
+                for questions, checks in ((goals[i], REQUIRED[i]), (original, required)):
+                    with self.subTest(group=i, first=questions is original):
+                        report = investigate_brief(data, ". ".join(questions))
+                        self.assertEqual(len(report["sections"]), len(questions))
+                        for unit, keys in zip(report["sections"], checks, strict=True):
+                            self.assertTrue(unit["report"])
+                            panels = unit["report"]["panels"] + (
+                                unit["extra"]["report"]["panels"] if unit["extra"] else [])
+                            seen = {p["metric"]+"."+p["by"] for p in panels}
+                            self.assertLessEqual(set(keys.split()), seen)
+
+    def test_ambiguous_month(self):
+        with TemporaryDirectory() as tmp:
+            rows = fixture(9351)
+            data = analyze(source(Path(tmp)/"t.csv", rows), [0], lambda *_: None)
+            for q in ("Sales trend. How much revenue in March?", "看销售趋势。三月的销售额呢？"):
+                parent = investigate_brief(data, q)
+                self.assertEqual(parent["sections"][1]["ask"]["choices"], ["2023", "2024"])
+                child = investigate_brief(data, "2023", parent["context"], prior_report=parent)
+                self.assertEqual(parent["sections"][0], child["sections"][0])
+                scoped = child["sections"][1]["report"]
+                self.assertEqual(scoped["context"]["months"], ["2023-03"])
+                self.assertEqual(scoped["panels"][0]["value"], expected(rows)["2023-03"])
+                follow = investigate_brief(data, "West", child["context"], prior_report=child)
+                self.assertEqual(follow["context"]["months"], ["2023-03"])
+                self.assertEqual(follow["panels"][0]["value"], expected(rows, "West")["2023-03"])

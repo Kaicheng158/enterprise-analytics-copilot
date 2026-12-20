@@ -1,0 +1,8 @@
+{"run": "paragraph.a", "format": "csv", "api": 5, "chrome": 6}
+{"run": "paragraph.a", "format": "xlsx", "api": 5, "chrome": 6}
+{"run": "paragraph.b", "format": "csv", "api": 5, "chrome": 6}
+{"run": "paragraph.b", "format": "xlsx", "api": 5, "chrome": 6}
+{"phase": "first", "failures_and_errors": 14}
+{"phase": "second", "failures_and_errors": 0}
+{"phase": "prose.red", "failures_and_errors": 2}
+{"phase": "prose.follow", "failures_and_errors": 0}

@@ -249,6 +249,11 @@ function brief(r){
   const gaps={
     distance:t("No verified distance. A zone is not mileage.","没有可核验里程，不能用分区代替距离。"),
     realized_profit:t("No verified selling price or realized profit.","缺少可核验的售价及实际利润。"),
+    storage:t("No matching storage costs. Check the warehouse records.","缺少对应的仓储费用，请核对仓储明细。"),
+    customer:t("Check customer identifiers and the requested attributes.","请核对客户标识和所需的属性。"),
+    period:t("Check the requested period and coverage.","请核对所需期间和数据覆盖。"),
+    dependency:t("Waiting for evidence from the preceding step.","等待前一项的证据。"),
+    selection:t("Choose a value to continue.","选择一个值继续。"),
     unbound:t("Cannot verify this request. Check the fields and specify the scope.","无法核验此项，请核对字段并明确范围。")
   };
   const actions={
@@ -260,13 +265,16 @@ function brief(r){
   };
   const item=a=>report({...a,revision:r.revision});
   const pending=r.sections.filter(s=>s.missing.length).length;
-  return `<p>${t("Independent questions","独立问题")} · ${r.sections.length} · ${pending} ${t("with evidence gaps","项有证据缺口")}</p>
+  return `<p>${t("Investigation steps","调查项")} · ${r.sections.length} · ${pending} ${t("with evidence gaps","项有证据缺口")}</p>
     <small>${r.rows} ${t("rows","行")} · ${esc(r.revision)}</small>
-    <p>${t("Reference a section, e.g. #2 more details. Start without filters for a new brief.",
-      "追问请指定编号，例如「#2 展开」。新任务请先清除条件。")}</p>
+    <p>${t("Choose a missing value below or type it. Use #2 more details to inspect a specific result.",
+      "可在下方选择缺少的条件，或直接回复。查看某项依据可输入「#2 展开」。")}</p>
     ${r.sections.map((s,i)=>`<article data-objective="${i+1}" style="overflow-wrap:anywhere">
       <h2>#${i+1} · ${esc(s.text)}</h2>
       ${s.missing.map(k=>`<p data-gap="${k}" role="status">${gaps[k]}</p>`).join("")}
+      ${s.ask?`<label>${s.ask.slot==="year"?t("Which year?","哪一年？"):t("Which region?","哪个地区？")}
+        <select class="box" data-resolve="${i+1}"><option value="">${t("Choose…","请选择…")}</option>
+        ${s.ask.choices.map((v,j)=>`<option value="${j}">${esc(v)}</option>`).join("")}</select></label>`:""}
       ${s.report?item(s.report):""}
       ${s.extra?`<section data-investigation><h3>${t("Follow-up check","主动查证")} · ${actions[s.extra.report.topic]}</h3>${item(s.extra.report)}</section>`:""}
     </article>`).join("")}`;
@@ -293,7 +301,7 @@ export function bindTables(box,request){
   function fail(e){
     if(!box.isConnected||e.name==="AbortError")return;
     if(e.code!=="clarify")content().replaceChildren();
-    else el("#rawReport")?.replaceChildren();
+    else if(!el("[data-resolve]"))el("#rawReport")?.replaceChildren();
     show(label(typeof e.code==="string"?e.code:"error"));
   }
   function display(n,q,r){
@@ -302,6 +310,15 @@ export function bindTables(box,request){
     previous=r.turn;
     show(q);
     el("#rawReport").innerHTML=report(r);
+    for(const select of el("#rawReport").querySelectorAll("[data-resolve]")){
+      select.onchange=()=>{
+        if(!current(n)||!select.value||el("#rawAsk").disabled)return;
+        const i=Number(select.dataset.resolve);
+        const input=el("#rawQuestion");
+        input.value="#"+i+" "+r.sections[i-1].ask.choices[Number(select.value)];
+        input.focus();
+      };
+    }
     el("#rawAsk").textContent=t("Follow up","继续追问");
   }
   function expire(n){
@@ -353,8 +370,8 @@ export function bindTables(box,request){
         <button id="rawDeck" class="border" type="button" disabled>${t("Export this revision’s saved questions · PPTX","导出本版已保存问题 · PPTX")}</button>
         <small>${t("One evidence slide per question or check. Downloads remain after expiry.","每项问题或补查一页，下载副本不会随过期删除。")}</small>
         <form id="rawForm"><label>${t("What do you want to investigate?","你想调查什么？")}
-        ${s.briefs?`<small>${t("Up to 12 independent questions, 240 characters each. Number each line 1. 2. … and repeat applicable filters.",
-          "最多 12 个独立问题，每项 240 字。每行以 1. 2. 等编号，各项单独写明筛选条件。")}</small>
+        ${s.briefs?`<small>${t("Describe your goals in a paragraph. Up to 12 steps, 240 characters each. Mark independent changes of scope explicitly.",
+          "可直接写一段业务需求，无需编号。最多 12 项，每项 240 字。另换范围时请明确说明。")}</small>
           <textarea rows="4" style="width:100%;max-width:100%;resize:vertical;box-sizing:border-box" class="box" id="rawQuestion" required></textarea>`:
           '<input class="box" id="rawQuestion" maxlength="240" required>'}</label>
         <button class="primary" id="rawAsk">${t("Analyze","分析")}</button></form><section id="rawReport"></section>`;
