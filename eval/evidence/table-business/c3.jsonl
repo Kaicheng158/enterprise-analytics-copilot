@@ -13,3 +13,7 @@
 {"run":"first_original","version":"ef817b2","group":"B","result":"failed","panels":26,"wrong_split":2,"stage":"answer_detail","not_reached":["export","reopen","C","D"]}
 {"run":"method_red","failures":13}
 {"run":"method_repair","tests":3,"parity":96,"negative":24,"browser":16,"api":12,"offline":1101,"frontend":213}
+{"run":"verified_original","version":"3ec651f","group":"A","seconds":20,"objectives":5,"panels":63,"positions":795,"missing_markers":0,"differences":0,"detail_positions":222,"slides":7,"reopened":true,"gaps":[],"independent":"pending"}
+{"run":"verified_original","version":"3ec651f","group":"B","seconds":43,"objectives":5,"panels":47,"positions":910,"missing_markers":17,"differences":0,"detail_positions":495,"slides":6,"reopened":true,"gaps":[],"independent":"pending"}
+{"run":"verified_original","version":"3ec651f","group":"C","seconds":91,"objectives":4,"panels":34,"positions":314,"missing_markers":0,"differences":0,"detail_positions":130,"slides":5,"reopened":true,"gaps":[],"independent":"pending"}
+{"run":"verified_original","version":"3ec651f","group":"D","seconds":144,"objectives":3,"panels":70,"positions":1910,"missing_markers":0,"differences":0,"detail_positions":1350,"slides":10,"reopened":true,"gaps":["realized_profit","marginal","distance"],"independent":"pending"}
