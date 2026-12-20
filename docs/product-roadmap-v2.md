@@ -1,5 +1,7 @@
 # Product Roadmap v2 — 阶段、依赖与验收
 
+2026-12-20 · [前期 Sprint](table-business.md) · T3 原始要求复核与冻结。9dff7a4 基础工程独立通过，业务 P0 仍 HOLD。按四份说明拆为 18 项，单列演示交付。 UX-01、PM-01 暂缓，MVP HOLD。
+
 2026-12-20 · [前期 Sprint](local-tables.md) · T2 逐题工程复验。17 主问及 17 追问分别按用户入口、实际渲染、逐标签数值和追问复核。保留数量精度失败，建议价值与独立判定另列。 UX-01、PM-01 暂缓，MVP HOLD。
 
 2026-12-20 · [前期 Sprint](local-tables.md) · T2 独立持久原表工作区。新增隔离持久配置，历史按项目和授权版本复核，未迁移或重启旧实例。独立验收仍待。 UX-01、PM-01 暂缓，MVP HOLD。
