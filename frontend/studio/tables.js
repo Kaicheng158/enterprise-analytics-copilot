@@ -281,11 +281,12 @@ function brief(r){
     ${r.context?.operations?`<p>${t("All observed groups. Any schema diagram is descriptive only. Links use verified source keys.","展示已观测各组。结构图仅供说明，关联使用已核对的原表键。")}</p>`:""}
     <small>${r.rows} ${t("rows","行")} · ${esc(r.revision)}</small>
     ${r.delivery?`<p>${t("Use Export above to download the requested slides. Review any gaps first.","请先复查缺口，再用上方导出按钮下载所需演示。")}</p>`:""}
-    <p>${t("Choose a missing value below or type it. Use #2 more details to inspect a specific result.",
-      "可在下方选择缺少的条件，或直接回复。查看某项依据可输入「#2 展开」。")}</p>
+    <p>${t("Choose a missing value or type it. With several questions, use #2 West to answer step 2 or #2 more details to inspect it.",
+      "可直接选择或回复缺少的条件。多项待确认时，可用「#2 西部」回答第 2 项，或用「#2 展开」查看依据。")}</p>
     ${r.sections.map((s,i)=>`<article data-objective="${i+1}" style="overflow-wrap:anywhere">
       <h2>#${i+1} · ${esc(s.text)}</h2>
       ${s.missing.map(k=>`<p data-gap="${k}" role="status">${gaps[k]}</p>`).join("")}
+      ${s.bound?.year?`<p>${t("Selected year","已选年份")} · ${esc(s.bound.year)}</p>`:""}
       ${s.ask?`<label>${s.ask.slot==="year"?t("Which year?","哪一年？"):t("Which region?","哪个地区？")}
         <select class="box" data-resolve="${i+1}"><option value="">${t("Choose…","请选择…")}</option>
         ${s.ask.choices.map((v,j)=>`<option value="${j}">${esc(v)}</option>`).join("")}</select></label>`:""}

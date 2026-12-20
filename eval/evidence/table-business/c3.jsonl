@@ -1,0 +1,11 @@
+{"run":"independent","version":"7323bee","passed":12,"total":24,"status":"HOLD","source":"reported"}
+{"run":"development_baseline","by_style":[6,9,8,8],"total":48,"negative_fail":2}
+{"run":"unified","by_seed":[44,44],"total":96,"legacy_passed":86,"legacy_total":87}
+{"run":"normalized","by_seed":[48,48],"total":96,"unsafe_passed":24,"legacy_passed":87}
+{"run":"continuity_red","subtest_failures":21,"subtest_errors":4}
+{"run":"scope_guard","by_seed":[48,48],"total":96,"legacy_passed":86,"legacy_total":87}
+{"run":"scope_repair","by_seed":[48,48],"total":96,"legacy_passed":87,"negative_passed":24,"new_methods":10}
+{"run":"interaction_initial","format":"csv","api":6,"browser":8,"slides":17}
+{"run":"interaction_initial","format":"xlsx","api":6,"browser":8,"slides":17}
+{"run":"interaction_final","format":"csv","api":6,"browser":8,"slides":17}
+{"run":"interaction_final","format":"xlsx","api":6,"browser":8,"slides":17}

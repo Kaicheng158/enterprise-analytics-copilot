@@ -113,7 +113,7 @@ module.exports=async ({send,dom,delay,origin,studio,pwd,folder,listen})=>{
     await wait(visible("#rawAsk"),"reload");
     if(studio.audit)await wait(visible("#rawReport [data-point]")+"&&"+el("#rawTurns")+".options.length==="+studio.questions.length,"restore");
     if(studio.reopen){
-      await wait(visible("#rawReport [data-point]")+"&&"+el("#rawTurns")+".options.length===2","saved");
+      await wait(visible("#rawReport [data-point]")+"&&"+el("#rawTurns")+".options.length==="+studio.questions.length,"saved");
       await dom('(()=>{const s=document.querySelector("#rawTurns"); s.selectedIndex=0;s.dispatchEvent(new Event("change",{bubbles:true}))})()');
       await wait(visible("#rawReport [data-point]")+"&&"+el("#rawInfo")+".textContent==="+JSON.stringify(studio.questions[0]),"reopen");
     }

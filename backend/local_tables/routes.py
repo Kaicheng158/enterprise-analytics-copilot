@@ -363,14 +363,33 @@ def mount(app, ds, cookie, reader, writer, profile):
             state, result = evidence(folder, meta)
             history = folder / "turns"
             turns = load(history) if history.is_file() else {}
-            previous = None
+            previous = root_report = None
             if body.previous:
                 parent = turns.get(body.previous)
                 if not parent or signature(uid, meta, state, parent) != body.previous:
                     raise HTTPException(409, "changed")
                 previous = parent["context"]
+                if "brief" in previous:
+                    # Recover only the signed ancestor on this exact branch. Never
+                    # substitute the latest turn or trust a context from the client.
+                    cursor = parent
+                    for _ in range(len(turns)):
+                        key = cursor["previous"]
+                        cursor = turns.get(key)
+                        if not cursor or signature(uid, meta, state, cursor) != key:
+                            raise HTTPException(409, "changed")
+                        if "brief" not in cursor["context"]:
+                            if (cursor["context"] != previous["brief"]
+                                    or not cursor["report"].get("sections")):
+                                raise HTTPException(409, "changed")
+                            root_report = cursor["report"]
+                            break
+                    else:
+                        raise HTTPException(409, "changed")
         try:
-            report = investigate_brief(result, body.text, previous, prior_report=parent["report"] if body.previous else None)
+            report = investigate_brief(result, body.text, previous,
+                                       prior_report=parent["report"] if body.previous else None,
+                                       root_report=root_report)
         except Stop as exc:
             if str(exc) == 'quota':
                 raise HTTPException(413, 'quota') from None

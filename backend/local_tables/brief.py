@@ -4,7 +4,7 @@ import re
 
 from . import operations, paragraph
 from .investigation import investigate
-from .objectives import compositional, diagnostic
+from .objectives import compositional
 from .plan import answer
 from .reader import Stop, check
 
@@ -74,6 +74,15 @@ def section(result, title, previous=()):
         if action["report"]:
             grains = {p["by"] for s in previous for p in s["report"]["panels"]}
             related = [p for p in action["report"]["panels"] if p["by"] in grains]
+            # A recommendation that relies on several findings needs evidence
+            # from each supported perspective, including regional comparisons.
+            used = {p["by"] for p in related}
+            for step in previous:
+                for panel in step["report"]["panels"]:
+                    if (panel["by"] not in used and panel["by"] == "group"
+                            and panel["metric"] in ("sales", "net", "profit")):
+                        related.append(panel)
+                        used.add(panel["by"])
             if not related:
                 return dict(text=title, report=None, missing=["dependency"], extra=None)
             action["report"]["panels"] = related
@@ -81,7 +90,7 @@ def section(result, title, previous=()):
         return dict(action, text=title)
     missing = []
     # Explicitly separate questions with a known missing measure from related evidence.
-    if re.search(r"距离|\bdistance\b", query, re.I):
+    if re.search(r"距离|里程|\b(?:distance|mileage)\b", query, re.I):
         missing.append("distance")
     if re.search(r"利润影响|impact on profit", query, re.I):
         missing.append("realized_profit")
@@ -122,7 +131,7 @@ def linked(report, brief):
     return dict(report, context=dict(report["context"], brief=brief))
 
 
-def bundle(result, sections, nodes=None, focus=None):
+def bundle(result, sections, nodes=None, focus=None, delivery=False):
     contexts = [s["report"]["context"] if s["report"] else None for s in sections]
     check(any(contexts) or any(s.get("ask") for s in sections), "clarify")
     panels = [
@@ -135,10 +144,20 @@ def bundle(result, sections, nodes=None, focus=None):
         context["nodes"] = nodes
     if focus is not None:
         context["focus_index"] = focus
-    return dict(topic="brief", sections=sections, context=context, rows=result["rows"])
+    report = dict(topic="brief", sections=sections, context=context, rows=result["rows"])
+    if delivery:
+        report["delivery"] = "presentation"
+        context["delivery"] = True
+    return report
 
 
-def investigate_brief(result, question, previous=None, *, prior_report=None):
+def resume(result, brief, old, target, choice):
+    nodes = brief["nodes"]
+    items = paragraph.execute(result, nodes, section, old, target, choice)
+    return bundle(result, items, nodes, target, brief.get("delivery"))
+
+
+def investigate_brief(result, question, previous=None, *, prior_report=None, root_report=None):
     check(0 < len(question) <= MAX_TEXT, "question")
     text = question.strip()
     parent = previous if isinstance(previous, dict) else {}
@@ -146,21 +165,23 @@ def investigate_brief(result, question, previous=None, *, prior_report=None):
     if brief:
         reference = REFERENCE.fullmatch(text)
         check(len(text) <= 240, "clarify")
-        if brief.get("nodes") and "brief" not in parent and prior_report:
-            check(prior_report.get("context") == parent, "clarify")
-            old = prior_report["sections"]
-            if any(s.get("ask") for s in old):
+        root = root_report if "brief" in parent else prior_report
+        if root is not None:
+            check(root.get("context") == brief, "clarify")
+        if root and brief.get("nodes"):
+            old = root["sections"]
+            # After a drill-down, a bare place may be a new filter on that drill.
+            # Only a targeted answer can resume a different pending objective.
+            if any(s.get("ask") for s in old) and (reference or "brief" not in parent):
                 if reference:
                     n = int(next(x for x in reference.groups()[:3] if x))
                     check(1 <= n <= len(old), "clarify")
                     if old[n-1].get("ask"):
                         _, choice = paragraph.response([old[n-1]], reference[4])
-                        return bundle(result, paragraph.execute(
-                            result, brief["nodes"], section, old, n-1, choice), brief["nodes"], n-1)
+                        return resume(result, brief, old, n-1, choice)
                 else:
                     target, choice = paragraph.response(old, text)
-                    return bundle(result, paragraph.execute(
-                        result, brief["nodes"], section, old, target, choice), brief["nodes"], target)
+                    return resume(result, brief, old, target, choice)
         if not reference:
             if "brief" not in parent and "focus_index" in brief:
                 focused = brief["sections"][brief["focus_index"]]
@@ -173,9 +194,8 @@ def investigate_brief(result, question, previous=None, *, prior_report=None):
         parents = brief["sections"]
         check(1 <= n <= len(parents) and parents[n-1], "clarify")
         if re.fullmatch(r"more(?: details)?|展开|依据|明细", reference[4], re.I):
-            if prior_report and prior_report.get("sections"):
-                check(prior_report.get("context") == parent, "clarify")
-                replay = prior_report["sections"][n-1]["report"]
+            if root:
+                replay = root["sections"][n-1]["report"]
             elif brief.get("operations"):
                 replay = operations.topic(result, brief["questions"][n-1])["report"]
             elif brief.get("nodes") and parents[n-1].get("metric"):
@@ -185,62 +205,66 @@ def investigate_brief(result, question, previous=None, *, prior_report=None):
             check(replay, "clarify")
             return linked(replay, brief)
         return linked(answer(result, reference[4], parents[n-1]), brief)
-    body = HEADING.sub("", text, count=1) if not previous else text
-    if not previous:
-        body = re.sub(r"^(?:instructions?|objectives?|questions?|tasks?|goals?)\s*\n", "", body, count=1, flags=re.I)
-        body = re.sub(r"\be\.g\.", "for example", body, flags=re.I)
-        operations_plan = operations.document(result, body)
-        if operations_plan:
-            report = bundle(result, operations_plan)
-            report["context"]["operations"] = True
-            return report
-    parts = [part.strip() for part in BREAK.split(body) if part.strip()]
-    if parts and not previous and not any(NUMBER.match(part) for part in parts):
-        clauses = paragraph.split(parts)
-        if (len(clauses) > 1 or paragraph.month_only(text.rstrip(".?？。"))
-                or any(rx.search(text) for rx in paragraph.SLOTS.values())):
-            nodes = paragraph.plan(clauses)
-            return bundle(result, paragraph.execute(result, nodes, section), nodes)
-    if len(parts) <= 1:
-        check(len(text) <= 240, "clarify")
-        if previous or not parts or SHARED.search(text):
-            return answer(result, body, previous)
-        binding = compositional(result, objective(parts[0]))
-        if not binding:
-            return answer(result, body, previous)
-        if not binding[1]:
-            return binding[0]
-        # A compound request can have both a diagnostic and a separate recommendation.
-    check(len(parts) <= 12 and not previous, "clarify")
+    if previous:
+        return answer(result, text, previous)
+    body = HEADING.sub("", text, count=1)
+    body = re.sub(r"^(?:instructions?|objectives?|questions?|tasks?|goals?)\s*\n", "", body, count=1, flags=re.I)
+    body = re.sub(r"\be\.g\.", "for example", body, flags=re.I)
+    main, *diagram = operations.SCHEMA.split(body)
+    parts = [part.strip() for part in BREAK.split(main) if part.strip()]
+    check(parts, "clarify")
     numbered = bool(NUMBER.match(parts[0]))
-    sections = []
-    delivery = False
+    titles = []
     for i, part in enumerate(parts, 1):
         mark = NUMBER.match(part)
         check(bool(mark) == numbered, "clarify")
         if mark:
             check(int(mark[1] or mark[2]) == i, "clarify")
             part = part[mark.end():].strip()
-        check(0 < len(part) <= 240, "clarify")
-        if SHARED.search(part) and not paragraph.needs_results(objective(part)):
-            # A possessive within one explicit comparison can have a local antecedent.
-            words = part.casefold()
-            check(re.search(r"\btheir (?:drivers|factors)\b", words)
-                  and not SHARED.search(re.sub(r"\btheir (?=drivers|factors)", "", words))
-                  and {"profit", "sales", "drivers"} <= diagnostic(words), "clarify")
-        if re.fullmatch(r"(?:(?:create|prepare|generate|a|the|in|present|slides?|deck|pptx?|powerpoint|"
-                        r"presentation|to|your|results?|findings|report)\s*)+", part, re.I) and re.search(
-                            r"ppt|powerpoint|slides?|deck|presentation", part, re.I):
-            check(not delivery and i == len(parts), "clarify")
-            delivery = True
-            continue
-        entry = section(result, part, sections)
-        r = entry["report"]
-        # Without explicit independent numbering, never let a filter leak or disappear.
-        if not numbered:
-            check(r and not r["context"].get("restricted"), "clarify")
-        sections.append(entry)
-    report = bundle(result, sections)
+        else:
+            part = re.sub(r"^[-•*]\s+", "", part)
+        check(part, "clarify")
+        titles.append(part)
+
+    # A schema diagram has its own strict grammar. Its lines are never tasks.
+    if diagram:
+        check(len(diagram) == 1, "clarify")
+        operations.diagram(diagram[0])
+    check(len(titles) <= 12 and all(len(t) <= 240 for t in titles), "clarify")
+    plan = operations.document(result, "\n".join(titles))
+    check(not diagram or plan, "clarify")
+    if plan:
+        return operations_bundle(result, plan)
+
+    # Numbering checks sequence integrity. It supplies no scope or permissions.
+    delivery = is_delivery(titles[-1])
     if delivery:
-        report["delivery"] = "presentation"
+        titles.pop()
+    check(titles and not any(map(is_delivery, titles)), "clarify")
+    clauses = paragraph.split(titles)
+    if (len(clauses) == 1 and not numbered and not delivery and not paragraph.month_only(clauses[0])
+            and not any(rx.search(clauses[0]) for rx in paragraph.SLOTS.values())):
+        query = clauses[0]
+        if SHARED.search(query):
+            return answer(result, query)
+        binding = compositional(result, objective(query))
+        if not binding:
+            return answer(result, query)
+        if not binding[1]:
+            return binding[0]
+    nodes = paragraph.plan(clauses)
+    return bundle(result, paragraph.execute(result, nodes, section), nodes, delivery=delivery)
+
+
+def operations_bundle(result, plan):
+    report = bundle(result, plan)
+    report["context"]["operations"] = True
+    report["context"]["questions"] = [s["text"] for s in plan]
     return report
+
+
+def is_delivery(text):
+    return bool(re.fullmatch(
+        r"(?:(?:create|prepare|generate|a|the|in|present|slides?|deck|pptx?|powerpoint|"
+        r"presentation|to|your|results?|findings|report)\s*)+", text, re.I)
+        and re.search(r"ppt|powerpoint|slides?|deck|presentation", text, re.I))

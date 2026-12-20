@@ -1,17 +1,18 @@
-"""A bounded, forward-only dependency graph for unnumbered business requests."""
+"""A bounded, forward-only dependency graph for multi-objective business requests."""
 
 from decimal import Decimal
 import re
 
-from .investigation import DATE, MONTHS, compile_scope, investigate, normalized
-from .periods import names
+from .investigation import DATE, METRICS, MONTHS, compile_scope, investigate, normalized
+from .periods import PERIOD, VS, names
+from .objectives import diagnostic
 from .reader import Stop, check
 
 NEXT = re.compile(
     r"(?:[,，]\s*|\s+)(?:and\s+)?(?=(?:then|separately|also|next|finally)\b|再|然后|另外|同时|最后)"
     r"|[,，]\s*(?=(?:please\s+)?(?:show|compare|analyze|check|calculate|forecast|review)\b|请|分析|对比|查看)"
     r"|\s+and\s+(?=(?:show(?! counterexamples)|check|calculate|compare|analyze|review|give)\b)"
-    r"|(?:然后|并且|同时)(?=查|看|按|分析|比较|计算)", re.I
+    r"|(?<=[^,，\s])(?:然后|并且|同时)(?=查|看|按|分析|比较|计算)", re.I
 )
 JOIN = re.compile(r"\s+and\s+|和|以及|及", re.I)
 SIMPLE = re.compile(
@@ -89,12 +90,18 @@ def month_only(query):
 def plan(clauses):
     nodes = []
     for i, title in enumerate(clauses):
-        check(not UNSAFE.search(title) or needs_results(title), "clarify")
         reset = bool(INDEPENDENT.match(title))
         query = clean(INDEPENDENT.sub("", title))
         if reset:
             query = re.sub(r"^总体(?=销售|营收|收入)", "", query)
         check(query, "clarify")
+        if not needs_results(query):
+            scope_text = query
+            if {"profit", "sales", "drivers"} <= diagnostic(query.casefold()):
+                # The possessive belongs to an explicit pair in this clause.
+                scope_text = re.sub(r"\btheir (?=drivers|factors)", "", query, flags=re.I)
+            ambiguous = re.search(r"\b(?:their|same|throughout)\b|同一", SAME.sub("", scope_text), re.I)
+            check(not UNSAFE.search(scope_text) and (not ambiguous or TREND.fullmatch(query)), "clarify")
         link = ""
         if LEADER.fullmatch(query):
             link = "leader"
@@ -107,15 +114,25 @@ def plan(clauses):
             query = SAME.sub("", query)
         check(not link or (i and not reset), "clarify")
         slots = [key for key, rx in SLOTS.items() if rx.search(query)]
-        check(len(slots) <= 1, "clarify")
-        slot = slots[0] if slots else ""
-        month = month_only(query)
-        if month and not slot and not link:
-            slot, query = "month", month
-        elif slot:
+        for slot in slots:
             query, count = SLOTS[slot].subn(" ", query)
             check(count == 1 and not link, "clarify")
-        nodes.append(dict(title=title, query=query.strip(), slot=slot, link=link, reset=reset))
+        month = month_only(query)
+        if month and not link:
+            query = month
+            slots = ["month"] + [s for s in slots if s != "year"]
+        if slots and not reset and i:
+            # The nearest usable scope can precede an intervening evidence gap.
+            start = next((j for j in reversed(range(i)) if nodes[j]["reset"]), 0)
+            parents = list(range(start, i))
+        elif needs_results(query):
+            parents = list(range(i))
+        elif link:
+            parents = [i-1]
+        else:
+            parents = []
+        nodes.append(dict(title=title, query=query.strip(), slot=slots[0] if slots else "",
+                          slots=slots, link=link, reset=reset, parents=parents))
     return nodes
 
 
@@ -134,76 +151,113 @@ def choose(node, slot, values, value):
     return wait(node, "selection", ask=dict(slot=slot, choices=choices))
 
 
-def resolve(result, node, last, value):
-    link, slot = node["link"], node["slot"]
-    if link:
-        if not last["report"]:
-            return wait(node, "dependency")
-        prior = last["report"]["context"]
-        check(prior.get("metric") and not prior.get("change"), "clarify")
-        scope = dict(prior)
-        scope.pop("split", None)
-        if link == "group":
-            check(not prior["group"], "clarify")
-            scope.update(grouped=True)
-        elif link == "leader":
-            check(prior["grouped"], "clarify")
-            if re.search("sales|revenue|销售额", node["query"], re.I):
-                check(prior["metric"] in ("sales", "net"), "clarify")
-            totals = {}
-            for m, g, amounts, _ in result["cells"]:
-                if m in prior["months"]:
-                    totals[g] = totals.get(g, Decimal(0)) + Decimal(amounts[prior["metric"]])
-            check(totals and "∅" not in totals, "clarify")
-            top = max(totals.values())
-            selected = choose(node, "region", [g for g in totals if totals[g] == top], value)
-            if isinstance(selected, dict):
-                return selected
-            scope.update(group=selected, grouped=False, restricted=True)
-        elif link == "period":
-            scope = compile_scope(result, node["query"], prior)
-            check(scope and scope["months"] == prior["months"], "clarify")
-        else:
-            check(not prior["grouped"], "clarify")
-            if re.search("地区|区域|region|market", node["query"], re.I):
-                check(prior["group"], "clarify")
-            if re.search("sales|revenue|销售额", node["query"], re.I):
-                check(prior["metric"] in ("sales", "net"), "clarify")
-    elif slot == "month":
-        candidates = {}
-        months = sorted({m for m, *_ in result.get("cells", [])})
-        match = DATE.search(node["query"])
+def bind_slots(result, node, last, value, bound):
+    """Select a time before offering regions. Choices come only from that intersection."""
+    prior = (last.get("report") or {}).get("context", {}) if last and not node["reset"] else {}
+    if last and not node["reset"] and (last.get("ask") or "dependency" in last["missing"]):
+        return wait(node, "dependency")
+    slots = node.get("slots", [node["slot"]])
+    query = node["query"]
+    cells = result.get("cells", [])
+    months = sorted({m for m, *_ in cells})
+    inherited = {}
+    if prior.get("metric"):
+        check(not prior.get("change"), "clarify")
+        inherited["metric"] = prior["metric"]
+        if "region" not in slots:
+            inherited["group"] = prior.get("group")
+        if "year" not in slots:
+            inherited["months"] = prior["months"]
+    selected = dict(bound)
+    pending = value
+
+    def pick(field, options):
+        nonlocal pending
+        supplied = selected.get(field)
+        if supplied is None:
+            supplied, pending = pending, None
+        chosen = choose(node, field, options, supplied)
+        if isinstance(chosen, dict):
+            return dict(chosen, bound=selected)
+        selected[field] = chosen
+        return chosen
+
+    if "month" in slots:
+        match = DATE.search(query)
         number = int(match["cn"] or MONTHS.get(match["en"]))
-        options = {m[:4] for m in months if int(m[5:]) == number}
-        check(0 < len(options) <= 200, "clarify")
-        for year in sorted(options):
+        years = {m[:4] for m in inherited.get("months", months)}
+        candidates = {}
+        for m in months:
+            if m[:4] not in years or int(m[5:]) != number:
+                continue
             try:
-                scope = compile_scope(result, node["query"], {"months": [f"{year}-{number:02d}"]})
-                if scope and len(scope["months"]) == 1 and scope["months"][0].startswith(year):
-                    candidates[year] = scope
-            except Stop as exc:
-                if str(exc) != "clarify":
+                scope = compile_scope(result, query, dict(inherited, months=[m]))
+                if (scope and scope["months"] == [m] and not scope["change"] and
+                        any(t == m and (not scope["group"] or g == scope["group"]) for t,g,*_ in cells)):
+                    candidates[m[:4]] = scope
+            except Stop as error:
+                if str(error) != "clarify":
                     raise
-        selected = choose(node, "year", candidates, value)
-        if isinstance(selected, dict):
-            return selected
-        scope = candidates[selected]
+        year = pick("year", candidates)
+        if isinstance(year, dict):
+            return year
+        scope = candidates[year]
     else:
-        scope = compile_scope(result, node["query"], None)
+        scope = compile_scope(result, query, inherited)
         check(scope and not scope["change"], "clarify")
-        if slot == "region":
-            check(not scope["group"] and not scope["grouped"], "clarify")
-            options = [g for m, g, _, _ in result["cells"] if m in scope["months"] and g and g != "∅"]
-        else:
-            check(scope["months"] == sorted({m for m, *_ in result["cells"]}), "clarify")
-            options = [m[:4] for m, g, _, _ in result["cells"] if not scope["group"] or g == scope["group"]]
-        selected = choose(node, slot, options, value)
+        if "year" in slots:
+            check(scope["months"] == months, "clarify")
+            year = pick("year", {m[:4] for m,g,*_ in cells if not scope["group"] or g == scope["group"]})
+            if isinstance(year, dict):
+                return year
+            scope.update(months=[m for m in months if m.startswith(year)], restricted=True)
+    if "region" in slots:
+        check(not scope["group"] and not scope["grouped"], "clarify")
+        window = set(scope["months"])
+        region = pick("region", {g for m,g,*_ in cells if m in window and g and g != "∅"})
+        if isinstance(region, dict):
+            return region
+        scope.update(group=region, restricted=True)
+    check(pending is None, "clarify")
+    return dict(text=node["title"], report=investigate(result, scope), extra=None, missing=[])
+
+
+def resolve(result, node, last, value, bound):
+    if not node["link"]:
+        return bind_slots(result, node, last, value, bound)
+    link = node["link"]
+    if not last["report"]:
+        return wait(node, "dependency")
+    prior = last["report"]["context"]
+    check(prior.get("metric") and not prior.get("change"), "clarify")
+    scope = dict(prior)
+    scope.pop("split", None)
+    if link == "group":
+        check(not prior["group"], "clarify")
+        scope.update(grouped=True)
+    elif link == "leader":
+        check(prior["grouped"], "clarify")
+        if re.search("sales|revenue|销售额", node["query"], re.I):
+            check(prior["metric"] in ("sales", "net"), "clarify")
+        totals = {}
+        for m, g, amounts, _ in result["cells"]:
+            if m in prior["months"]:
+                totals[g] = totals.get(g, Decimal(0)) + Decimal(amounts[prior["metric"]])
+        check(totals and "∅" not in totals, "clarify")
+        top = max(totals.values())
+        selected = choose(node, "region", [g for g in totals if totals[g] == top], value)
         if isinstance(selected, dict):
             return selected
-        if slot == "region":
-            scope.update(group=selected, restricted=True)
-        else:
-            scope.update(months=[m for m in scope["months"] if m[:4] == selected], restricted=True)
+        scope.update(group=selected, grouped=False, restricted=True)
+    elif link == "period":
+        scope = compile_scope(result, node["query"], prior)
+        check(scope and scope["months"] == prior["months"], "clarify")
+    else:
+        check(not prior["grouped"], "clarify")
+        if re.search("地区|区域|region|market", node["query"], re.I):
+            check(prior["group"], "clarify")
+        if re.search("sales|revenue|销售额", node["query"], re.I):
+            check(prior["metric"] in ("sales", "net"), "clarify")
     return dict(text=node["title"], report=investigate(result, scope), extra=None, missing=[])
 
 
@@ -220,35 +274,90 @@ def missing(query):
     return "unbound"
 
 
+def independent(prior, current, query):
+    """Do not infer a reset from a line break, punctuation or an item number."""
+    if not current:
+        return False
+    # Both clauses name their own filters. A missing filter could still be inherited.
+    if current.get("metric"):
+        if prior.get("group") and not current.get("group"):
+            return bool(current.get("split") and re.search(r"monthly|月度|每月", query, re.I))
+        if DATE.search(query):
+            return True
+        return bool(current.get("group") and prior.get("group")
+                    and current["months"] == prior["months"])
+    return False
+
+
+def closed_comparison(text):
+    """A complete comparison has two local operands and no free filter."""
+    periods = list(PERIOD.finditer(text))
+    if len(periods) != 2 or not re.fullmatch(
+        rf"\s*(?:{VS})\s*", text[periods[0].end():periods[1].start()]
+    ):
+        return False
+    remaining = (text[:periods[0].start()] + text[periods[1].end():]).strip()
+    return any(re.fullmatch(metric, remaining) for metric in METRICS.values())
+
+
+def protect_scope(items, nodes, current, query):
+    # A gap is not an instruction to reset a filter. Look back through gaps to
+    # the last usable scope, or stop at an explicit change of scope.
+    if not current:
+        return
+    for i in reversed(range(len(items))):
+        step, node = items[i], nodes[i]
+        if step["report"]:
+            prior = step["report"]["context"]
+            if prior.get("restricted"):
+                check(independent(prior, current["context"], query), "clarify")
+            break
+        if current["context"].get("metric"):
+            previous = node["query"].casefold()
+            bare = SIMPLE.fullmatch(query)
+            if bare and not closed_comparison(previous):
+                check(not step.get("ask") and not any(
+                    re.search(pattern, previous) and re.search(pattern, query.casefold())
+                    for pattern in METRICS.values()), "clarify")
+            if step.get("ask") or "dependency" in step["missing"]:
+                check(current["context"].get("restricted"), "clarify")
+        if node["reset"]:
+            break
+
+
 def execute(result, nodes, section, old=(), target=None, value=None):
     items = []
     active = set()
     for i, node in enumerate(nodes):
         last = items[-1] if i else None
         dependent = needs_results(node["query"])
-        if old and i != target and not (node["link"] and i-1 in active) and not dependent:
+        parents = node.get("parents")
+        if parents is None:  # Pre-C3 signed plans have only implicit edges.
+            parents = range(i) if dependent else [i-1] if node["link"] else []
+        if old and i != target and not active.intersection(parents):
             items.append(old[i])
             continue
         active.add(i)
         if node["link"] or node["slot"]:
             try:
-                item = resolve(result, node, last, value if target == i else None)
+                bound = old[i].get("bound", {}) if old and target == i else {}
+                context = last
+                if node["slot"] and not node["reset"]:
+                    for pos in reversed(range(i)):
+                        context = items[pos]
+                        if (context["report"] or context.get("ask") or "dependency" in context["missing"]
+                                or nodes[pos]["reset"]):
+                            break
+                item = resolve(result, node, context, value if target == i else None, bound)
             except Stop as error:
                 if str(error) not in ("question", "clarify"):
                     raise
                 item = wait(node, missing(node["query"]))
         else:
-            # A bare second objective after an explicit filter has ambiguous scope.
-            if last and not node["reset"] and last["report"]:
-                check(not last["report"]["context"].get("restricted"), "clarify")
-            if last and not node["reset"] and not last["report"]:
-                # Unknown filters must not turn a repeated measure into an all-data answer.
-                term = node["query"].casefold()
-                check(not SIMPLE.fullmatch(term) or term not in nodes[i-1]["query"].casefold(), "clarify")
             item = section(result, node["query"], items)
             item["text"] = node["title"]
-            if not item["report"] and not dependent:
-                item = wait(node, missing(node["query"]))
+            if last and not node["reset"] and not dependent:
+                protect_scope(items, nodes, item["report"], node["query"])
         items.append(item)
     return items
 
@@ -256,6 +365,10 @@ def execute(result, nodes, section, old=(), target=None, value=None):
 def response(items, text):
     pending = [(i, s["ask"]) for i, s in enumerate(items) if "ask" in s]
     word = normalized(text)
+    # Exact values take priority over a small, fully consumed reply envelope.
+    if not any(word in names(normalized(v)) for _, ask in pending for v in ask["choices"]):
+        word = re.sub(r"^(?:i meant |please use |use |choose |选择|就选|改为|请用|选)\s*", "", word)
+        word = re.sub(r"(?:,? please|年|吧|。|[.!])$", "", word).strip()
     matches = [(i, choice) for i, ask in pending for choice in ask["choices"]
                if word in names(normalized(choice))]
     check(len(matches) == 1, "clarify")
