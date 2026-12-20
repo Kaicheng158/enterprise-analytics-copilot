@@ -1,5 +1,7 @@
 # Enterprise Analytics Copilot
 
+[AUTH-D23 登录与注册](docs/studio-auth-line.md) · 持久 Studio 运行时打开 [本机资料库入口](http://127.0.0.1:8826/studio/)，沿用原账号。独立体验环境无需重新初始化。
+
 [原表业务复验与取证](docs/table-business.md) · 独立本机原表入口支持明确范围的预测、交叉分析、限期提问历史和 PPTX 摘要。业务 P0 待独立复验。
 
 2026-12-20 · [本机原表工作区与启动方式](docs/local-tables.md) 支持独立一次性和持久模式，原表可读一小时。业务验收 HOLD。

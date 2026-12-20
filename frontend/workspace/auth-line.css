@@ -1,0 +1,143 @@
+/* The real sign-in surface shares a document with the legacy Workspace. */
+#app .auth-main.d23 {
+  all: revert;
+  --gutter: clamp(30px,5.2vw,106px);
+  display: grid;
+  grid-template-columns: 52.5% 47.5%;
+  min-height: max(100svh,590px);
+  color: #142441;
+  background: #fffefa;
+  font: 16px -apple-system,BlinkMacSystemFont,"Inter","Segoe UI",Arial,sans-serif;
+  -webkit-font-smoothing: antialiased;
+
+  & :where(section,div,form,label,button,input,p,h1,h2,span,em,canvas) {all:revert;box-sizing:border-box;margin:0}
+  & button, & input {color:inherit;font:inherit}
+  & button {cursor:pointer;border:0;background:none;padding:0;touch-action:manipulation}
+  & button:focus-visible {outline:3px solid #7698ff;outline-offset:2px}
+  & button svg {display:block;pointer-events:none}
+  & .visual {
+    background:radial-gradient(ellipse at 100% 93%,#eff4ff,transparent 51%),
+               radial-gradient(ellipse at 0 94%,#ffefe6,transparent 46%),
+               linear-gradient(140deg,#f8fbff 3%,#f3f8fe 39%,#f5faff 75%,#f6f7ff);
+    isolation:isolate;position:relative;overflow:hidden;
+  }
+  & .echo {position:absolute;top:clamp(28px,5.6svh,75px);left:var(--gutter);z-index:3;display:flex;align-items:center;gap:12px;letter-spacing:-.047em;font-size:clamp(21px,1.83vw,32px);font-weight:655;line-height:1.1;white-space:nowrap}
+  & .echo svg {width:1.56em;height:1.56em}
+  & .copy {position:absolute;left:var(--gutter);right:5%;top:22%;pointer-events:none;z-index:1}
+  & h1 {display:grid;font-size:clamp(40px,min(4.87vw,8.7svh),92px);line-height:1.03;font-weight:610;letter-spacing:-.061em}
+  & h1 em {color:#5279a1;font:italic 1.104em/1.01 Georgia,'Times New Roman',serif;letter-spacing:-.058em}
+  & .phrase {display:block;grid-area:1/1}
+  & .phrase > * {display:block;white-space:nowrap;opacity:0;transform:translateY(.17em)}
+  & .phrase.current > * {opacity:1;transform:none}
+  & .cycling .arrive > * {animation:d23-in .68s cubic-bezier(.18,.7,.26,1) .27s both}
+  & .cycling .leave > * {animation:d23-out .44s cubic-bezier(.4,0,.7,.55) both}
+  & .cycling .arrive em {animation-delay:.40s}
+  & .cycling .leave em {animation-delay:.11s}
+  & .copy p {font-size:clamp(15px,1.24vw,22px);line-height:1.54;font-weight:416;letter-spacing:-.008em;color:#536680;margin-top:clamp(15px,2.4vh,28px);width:93%;max-width:23em;text-wrap:pretty}
+  & .landscape {position:absolute;left:0;right:0;bottom:0;height:52%;pointer-events:none}
+  & canvas {height:100%;width:100%;display:block}
+  & .motion {position:absolute;display:grid;place-items:center;z-index:4;border-radius:50%;bottom:16px;left:var(--gutter);color:#52769a;background:#ffffff54;backdrop-filter:blur(7px);width:32px;height:32px;padding:6px;opacity:.8;border:1px solid #c8d7eb70}
+  & .motion svg {width:16px;height:16px}
+  & .motion:hover, & .motion:focus-visible {opacity:1;background:white}
+  & .access {background:#fffefa;display:flex;align-items:center;justify-content:center;min-width:0;padding:clamp(34px,6svh,76px) clamp(30px,5.7vw,105px)}
+  & .box {margin:auto;width:100%;max-width:clamp(347px,28.6vw,402px);color:#162943;letter-spacing:-.012em}
+  & h2 {color:#142844;font:400 clamp(42px,3.65vw,56px)/1.12 Georgia,'Times New Roman',serif;letter-spacing:-.057em;margin-bottom:clamp(34px,5.7svh,58px);text-wrap:balance;outline:none}
+  & h2::after {content:'.';color:#df966f}
+  & form {display:flex;flex-direction:column}
+  & .field {position:relative;margin-bottom:29px}
+  & .caption {display:flex;align-items:center;justify-content:space-between;line-height:1.4;margin-bottom:2px;gap:5px}
+  & label {font-weight:500;font-size:13px;color:#536781;letter-spacing:-.012em}
+  & .link {font-weight:545;color:#36597f;line-height:1.4;letter-spacing:-.01em}
+  & .link:hover {color:#142fbe;text-decoration:underline;text-underline-offset:4px}
+  & .forgot {padding:5px 0;margin:-5px 0;color:#405c78;font-weight:450;font-size:13px}
+  & .input {position:relative}
+  & input {display:block;width:100%;height:44px;border-radius:0;border:0;border-bottom:1px solid #bec9d5;padding:0 0 4px;background:transparent;color:#162943;font-size:16px;line-height:1.4;letter-spacing:-.008em;transition:border-color .2s,box-shadow .2s}
+  & input::placeholder {color:#8291a8;font-weight:400}
+  & input:focus-visible {outline:none;border-color:#29496d;box-shadow:0 1px 0 #29496d}
+  & input[aria-invalid=true] {border-color:#af474e}
+  & input.match {border-color:#7ba89d}
+  & input.secret {padding-right:42px}
+  & .password-toggle {position:absolute;display:grid;place-items:center;right:-10px;top:-2px;width:41px;height:41px;color:#72859d}
+  & .password-toggle:hover {color:#36597f}
+  & .password-toggle svg {width:19px;height:19px}
+  & .feedback {display:block;font-size:12px;font-weight:450;letter-spacing:-.003em;line-height:1.35;color:#a24048;margin:5px 0 -3px}
+  & .caption .feedback {margin:0;text-align:right;line-height:1.2}
+  & .feedback.ok {color:#326f63}
+  & .feedback:empty {display:none}
+  & .wide {display:flex;align-items:center;justify-content:space-between;gap:12px;margin:5px 0 0;height:49px;width:100%;font-size:15px;letter-spacing:-.014em;color:white;font-weight:540;border-radius:7px;background:#203955;padding:0 20px;transition:filter .22s,transform .22s}
+  & .wide:hover {filter:brightness(1.14);transform:translateY(-1px)}
+  & .wide:active {transform:none}
+  & .wide svg {width:22px;height:22px;transition:transform .22s}
+  & .wide:hover svg {transform:translateX(3px)}
+  & .auth-foot {display:flex;align-items:baseline;flex-wrap:wrap;line-height:1.45;margin-top:25px;letter-spacing:-.013em;font-size:14px;color:#63748b;gap:5px}
+  & .auth-foot button {text-decoration:underline;text-underline-offset:4px;text-decoration-color:#a6b9ce}
+  & .local-note {margin-top:20px;font-size:12px;color:#586c83;line-height:1.45;letter-spacing:0}
+  & .field-error {margin-bottom:14px;font-size:14px;line-height:1.45;color:#a24048}
+  &:lang(zh-CN) :is(h1,h2,em) {letter-spacing:0;line-height:1.24}
+  &:lang(zh-CN) h2 {font-family:"Songti SC",serif}
+  &[data-view="signup"] h2 {margin-bottom:clamp(23px,4.15svh,44px)}
+  &[data-view="signup"] .field {margin-bottom:clamp(19px,3.05svh,29px)}
+  @media(max-width:960px) {
+    & .access {padding-inline:4.4vw}
+    & h2 {font-size:4.1vw}
+    & .copy p {max-width:19em}
+  }
+  @media(max-width:905px) {
+    --gutter:33px;
+    & .copy {top:23%}
+    & .copy p {font-size:15px}
+    & h1 {font-size:4.9vw}
+  }
+  @media(max-height:730px) and (min-width:741px) {
+    & .copy {top:20%}
+    & .echo {top:24px}
+    & h1 {font-size:min(4.8vw,7.65vh)}
+    & .copy p {font-size:15px}
+    & .landscape {height:48%}
+    &[data-view="signup"] .access {padding-block:26px}
+    &[data-view="signup"] input {height:40px}
+    &[data-view="signup"] .field {margin-bottom:18px}
+  }
+  @media(min-width:741px) and (min-height:730px) and (min-aspect-ratio:17/10) {
+    & h1 {font-size:min(4.87vw,7.3vh)}
+    & .copy {top:19%}
+    & .landscape {height:48%}
+  }
+  @media(max-width:740px) {
+    --gutter:max(24px,calc((100vw - 430px)/2));
+    min-height:100svh;display:flex;flex-direction:column;
+    & .visual {flex:none;height:clamp(157px,26.5svh,260px)}
+    & .echo {top:21px;font-size:21px;gap:9px}
+    & .copy {top:43%;right:0}
+    & .copy p {display:none}
+    & h1 {font-size:clamp(21px,5.35vw,34px)}
+    & h1 em {margin-top:3px}
+    & .landscape {height:80%;left:40%;right:-7%;mask-image:linear-gradient(90deg,transparent,#000 27%)}
+    & .motion {width:28px;height:28px;bottom:auto;top:20px;left:auto;right:19px;padding:5px}
+    & .access {flex:1 0 auto;padding:32px max(25px,calc((100vw - 390px)/2)) 38px}
+    & .box {max-width:380px}
+    & h2 {font-size:clamp(31px,8.7vw,39px);margin-bottom:28px}
+    & .field {margin-bottom:23px}
+    & .auth-foot {margin-top:20px}
+    &[data-view="signup"] h2 {margin-bottom:23px}
+    &[data-view="signup"] .field {margin-bottom:17px}
+    &[data-view="signup"] input {height:40px}
+  }
+  @media(max-height:770px) and (max-width:740px) {
+    & .visual {height:clamp(147px,24.5svh,200px)}
+    &[data-view="signup"] .access {padding-block:22px 28px}
+    &[data-view="signup"] .field {margin-bottom:14px}
+  }
+  @media(max-width:360px) {
+    & .access {padding-inline:22px}
+    & h2 {font-size:30px}
+    & .echo {left:21px;font-size:18px}
+    & .auth-foot {font-size:13px}
+    & .caption .feedback {font-size:10.5px}
+  }
+  @media(prefers-reduced-motion:reduce) {
+    & * {animation:none!important;transition:none!important}
+  }
+}
+@keyframes d23-in {from{opacity:0;transform:translateY(.25em);filter:blur(3px)}to{opacity:1;transform:none;filter:blur(0)}}
+@keyframes d23-out {from{opacity:1;transform:none}to{opacity:0;transform:translateY(-.19em);filter:blur(2px)}}

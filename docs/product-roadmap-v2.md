@@ -1,5 +1,7 @@
 # Product Roadmap v2 — 阶段、依赖与验收
 
+2026-12-20 · [前期 Sprint](studio-auth-line.md) · AUTH-D23 共用认证交付。Studio 与真实 Workspace 已采用回响标识、星轨与细线表单。原 A1 40/40，D23 32/32，隔离重启 16/16。待独立复验，T3 业务 P0 HOLD。 UX-01、PM-01 暂缓，MVP HOLD。
+
 2026-12-20 · [前期 Sprint](studio-auth-line.md) · AUTH-D23 视觉与认证冻结。保留旧 A1，另冻双入口视觉、交互和真实认证判据。T3 业务 P0 仍 HOLD。 UX-01、PM-01 暂缓，MVP HOLD。
 
 2026-12-20 · [前期 Sprint](table-business.md) · T3 分组趋势与复验交接。按月下钻保留原地区分组，修复百分比、仓储和服务类型的歧义。四组逐题计算、追问、演示及关联回归已记录。业务 P0 保持 HOLD 待独立复验，不进入 P1/P2。 UX-01、PM-01 暂缓，MVP HOLD。

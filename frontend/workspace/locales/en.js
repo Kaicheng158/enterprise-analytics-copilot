@@ -145,7 +145,7 @@ export default {
   'errors.pollLimit': 'Automatic status checks stopped at the local safety limit. Retry the status check manually.', 'errors.unknown': 'The request could not be confirmed.',
   'errors.authInvalid': 'Account or password is incorrect.', 'errors.authRateLimited': 'Too many attempts. Try again later.',
   'errors.authRegistration': 'Registration could not be completed.',
-  'errors.authValidation': 'Use a valid email and a password of at least 12 characters.',
+  'errors.authValidation': 'Check the account details and try again.',
   'errors.authRequired': 'Sign in to continue.', 'errors.authCsrf': 'The request could not be verified. Refresh and try again.',
   'errors.authUnavailable': 'Local authentication is unavailable.',
   'errors.authUnknown': 'The authentication request could not be completed.', 'errors.authConfirm': 'Passwords do not match.',

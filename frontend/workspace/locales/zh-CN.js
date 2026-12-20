@@ -121,7 +121,7 @@ export default {
   'errors.planner': '规划未通过校验。', 'errors.unavailable': '服务不可用，请保留原请求。',
   'errors.pollLimit': '自动状态查询已达到本地安全上限，请手动重试状态查询。', 'errors.unknown': '无法确认请求结果。',
   'errors.authInvalid': '账号或密码错误。', 'errors.authRateLimited': '尝试次数过多，请稍后再试。',
-  'errors.authRegistration': '无法完成注册。', 'errors.authValidation': '请输入有效邮箱，密码至少 12 个字符。',
+  'errors.authRegistration': '无法完成注册。', 'errors.authValidation': '请检查账号信息后重试。',
   'errors.authRequired': '请先登录。', 'errors.authCsrf': '无法验证本次请求，请刷新后重试。',
   'errors.authUnavailable': '本地认证服务暂不可用。', 'errors.authUnknown': '无法完成认证请求。',
   'errors.authConfirm': '两次输入的密码不一致。',

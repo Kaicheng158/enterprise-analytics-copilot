@@ -1,3 +1,4 @@
+import { signIn } from './auth-line.js';
 import { translate, readLocale, saveLocale, LOCALE_KEY } from './i18n.js';
 import { createState, navigation, routes, sampleRows, setUiLocale } from './state.js';
 import { createAgentClient, TERMINAL_STATUSES } from './agent-client.js';
@@ -156,7 +157,22 @@ function field(id, key, type = 'text') {
   return wrapper;
 }
 function auth(main, page) {
-  const realAuth = Boolean(authClient?.enabled);
+  const realAuth = authClient.enabled;
+  async function enterWorkspace(payload) {
+    if (!realAuth) { go('overview'); return; }
+    if (await authClient.authenticate(page, payload)) {
+      sessions?.postMessage('changed');
+      if (!studio) go('overview');
+    }
+  }
+  if (realAuth) {
+    disposeSource = signIn(main, {
+      join:page==='register', locale:state.locale, t, announce, go,
+      snapshot:authClient.snapshot, enterWorkspace
+    });
+    return;
+  }
+  // Only the original offline sample can reach this branch. It never reads input.
   const header = el('header', 'auth-header'); header.append(brand());
   if (!monthly) header.append(localeSelect('auth-locale'));
   const layout = el('div', 'auth-layout');
@@ -173,70 +189,30 @@ function auth(main, page) {
   insight.classList.add('auth-float-insight'); floating.append(metricCard, chartCard, insight); art.append(floating);
   layout.append(art);
   const pane = card(); pane.classList.add('auth-pane');
-  const headingKey = realAuth && page === 'register' ? 'auth.localRegister' : (page === 'register' ? 'auth.register' : 'auth.login');
-  const subtitleKey = realAuth
-    ? (page === 'register' ? 'auth.localRegisterSubtitle' : 'auth.localLoginSubtitle')
-    : (page === 'register' ? 'auth.registerSubtitle' : 'ui.authSubtitle');
-  heading(pane, headingKey, subtitleKey);
+  heading(pane, page === 'register' ? 'auth.register' : 'auth.login',
+    page === 'register' ? 'auth.registerSubtitle' : 'ui.authSubtitle');
   const fields = el('div', 'auth-fields');
   if (page === 'register') fields.append(field('demo-name', 'auth.name'));
   const account = field('demo-email', 'auth.email', 'text');
   const accountInput = account.querySelector('input'); accountInput.inputMode = 'email';
-  accountInput.autocomplete = realAuth ? 'username' : 'off';
+  accountInput.autocomplete = 'off';
   accountInput.placeholder = 'demo@example.com';
-  bindings.push(() => { accountInput.placeholder = realAuth ? t('auth.localAccountPlaceholder') : 'demo@example.com'; });
-  const hint = text('p', realAuth ? 'auth.localAccountHint' : 'auth.accountHint', 'small muted'); hint.id = 'account-hint';
+  const hint = text('p','auth.accountHint','small muted'); hint.id = 'account-hint';
   accountInput.setAttribute('aria-describedby', hint.id); account.append(hint);
   const password = field('demo-password', 'auth.password', 'password');
-  password.querySelector('input').autocomplete = realAuth ? (page === 'register' ? 'new-password' : 'current-password') : 'off';
+  password.querySelector('input').autocomplete = 'off';
   fields.append(account, password);
-  if (page === 'register') {
-    const confirmation = field('demo-confirm', 'auth.confirm', 'password');
-    confirmation.querySelector('input').autocomplete = realAuth ? 'new-password' : 'off';
-    fields.append(confirmation);
-  }
-  if (realAuth) {
-    for (const input of fields.querySelectorAll('input:not(#demo-email)')) {
-      bindings.push(() => { input.placeholder = t('auth.localCredentialPlaceholder'); });
-    }
-  }
-  // Demo mode never reads values. Local-auth mode is a separate default-off service.
+  if (page === 'register') fields.append(field('demo-confirm','auth.confirm','password'));
   pane.append(fields);
   if (page === 'login') { const forgot = button('auth.forgot', () => announce('auth.reset'), true); forgot.classList.add('text-button', 'forgot'); pane.append(forgot); }
-  const enter = button(realAuth ? (page === 'register' ? 'auth.createLocal' : 'auth.signInLocal') : 'auth.enter', async () => {
-    if (!realAuth) { go('overview'); return; }
-    const accountValue = document.querySelector('#demo-email').value;
-    const passwordValue = document.querySelector('#demo-password').value;
-    const payload = {account:accountValue,password:passwordValue};
-    if (page === 'register') {
-      if (passwordValue !== document.querySelector('#demo-confirm').value) { announce('errors.authConfirm'); return; }
-      payload.display_name = document.querySelector('#demo-name').value;
-    }
-    const accepted = await authClient.authenticate(page, payload);
-    payload.password = '';
-    if (accepted) {
-      sessions?.postMessage('changed');
-      if (!studio) go('overview');
-    }
-  });
-  enter.classList.add('wide'); enter.disabled = Boolean(authClient?.snapshot.busy); pane.append(enter);
-  if (realAuth) fields.addEventListener('keydown', event => {
-    if (event.key === 'Enter') { event.preventDefault(); enter.click(); }
-  });
-  if (realAuth && authClient.snapshot.errorKey) pane.append(text('p', authClient.snapshot.errorKey, 'field-error'));
-  const foot = el('div', 'auth-foot');
-  const switchKey = realAuth
-    ? (page === 'register' ? 'auth.localSwitchLogin' : 'auth.localSwitchRegister')
-    : (page === 'register' ? 'auth.switchLogin' : 'auth.switchRegister');
-  const switcher = link(switchKey, page === 'register' ? 'login' : 'register', true); switcher.classList.add('text-button');
-  const footKey = realAuth
-    ? (page === 'register' ? 'auth.localHaveAccount' : 'auth.localNeedAccount')
-    : (page === 'register' ? 'ui.already' : 'ui.newHere');
-  foot.append(text('span', footKey), switcher);
-  pane.append(foot, text('p', realAuth ? 'auth.localNotice' : 'auth.notice', 'auth-safety-note'));
-  if (monthly) {
-    art.replaceChildren(text('p','badge','kicker'),text('h2','intro'),text('p','lead'));
-  }
+  const enter = button('auth.enter', () => enterWorkspace());
+  enter.classList.add('wide'); pane.append(enter);
+  const foot = el('div','auth-foot');
+  const switchKey = page === 'register' ? 'auth.switchLogin' : 'auth.switchRegister';
+  const switcher = link(switchKey, page === 'register' ? 'login' : 'register', true);
+  switcher.classList.add('text-button');
+  foot.append(text('span', page === 'register' ? 'ui.already' : 'ui.newHere'), switcher);
+  pane.append(foot, text('p','auth.notice','auth-safety-note'));
   layout.append(pane); main.append(header, layout);
 }
 function shell(page) {
@@ -576,7 +552,7 @@ function render(focus = true) {
     else { renderPage(main, page); main.append(text('p', 'common.boundary', 'footer')); }
   }
   const notice = el('div', 'notice'); notice.id = 'notice'; notice.setAttribute('role', 'status'); root.append(notice);
-  localize(); if (focus) document.querySelector('#page-title')?.focus();
+  localize(); if (focus) document.querySelector('#page-title,.d23 #welcome')?.focus();
   root.dataset.page = page;
 }
 function navigate() {
@@ -592,6 +568,7 @@ function navigate() {
 window.addEventListener("hashchange",navigate);
 // Rebuild navigation accessibility when crossing the mobile breakpoint, preserving draft state.
 matchMedia('(max-width: 760px)').addEventListener('change', media => {
+  if (root.querySelector('.d23')) return;
   if (!liveView) return render(false);
   if (document.body.classList.contains("drawer-open")) root.querySelector(".mobile-close").click();
   root.querySelector("#navigation").inert = media.matches;

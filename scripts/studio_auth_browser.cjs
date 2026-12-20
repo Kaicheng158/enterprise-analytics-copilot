@@ -4,9 +4,11 @@ const fs=require("node:fs"),path=require("node:path");
 module.exports=async ({send,dom,wait,delay,origin,pwd,studio,input,listen})=>{
   const {lang,narrow,baseline,pid,uid,shots}=studio;
   let fault="", products=0, stage="init";
+  let probe;
   listen(({method,params})=>{
     if(method==="Runtime.exceptionThrown")fault="script";
     if(method==="Network.requestWillBeSent"){
+      probe?.request(params.request);
       const url=params.request.url;
       if(/^https?:/.test(url)&&new URL(url).origin!==origin)fault="external";
       if(url.startsWith(origin+"/product-api/"))products++;
@@ -28,6 +30,13 @@ module.exports=async ({send,dom,wait,delay,origin,pwd,studio,input,listen})=>{
   const ready=async s=>wait(q(s)+" && !document.body.classList.contains('loading')","ready");
   const click=async s=>{await ready(s);await dom(q(s)+".click()");};
   const check=async expr=>{if(!await dom(expr))throw Error("check");};
+  if(studio.d23){
+    probe=require("./auth_line_browser.cjs")({send,dom,wait,delay,lang,narrow,click,check,ready,pwd});
+    await probe.media("reduce");
+  }else if(!baseline){
+    // Freeze only the motion for same-frame A1 comparisons.
+    await send("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"reduce"}]});
+  }
   const mark=async step=>{
     if(fault)throw Error(fault);
     await check("document.documentElement.scrollWidth<=innerWidth+1");
@@ -86,24 +95,30 @@ module.exports=async ({send,dom,wait,delay,origin,pwd,studio,input,listen})=>{
     }
     if(await capture("login","new")!==login||products)throw Error("login");
     await mark("login");
+    if(probe){await probe.layout(false);await probe.motion();}
     await click(".forgot");
     await ready("#notice button");
+    if(probe)await check('/No email was sent|没有发送邮件/.test(document.querySelector("#notice").innerText)');
     await click("#notice button");
+    if(probe)await dom('document.querySelector("#demo-password").value="temporary";void 0');
     await click(".password-toggle");
     await check('document.querySelector("#demo-password").type==="text"');
     await click(".auth-foot button");
     if(await capture("register","new")!==register||products)throw Error("register");
     await mark("register");
+    if(probe){await probe.layout(true);await probe.privacy();}
     await credentials(second,true);
     await dom('document.querySelector("#demo-confirm").value=""');
     await click(".auth-pane>.wide");
     await ready("#notice button");
     await check('document.querySelector("#demo-confirm").type==="password"');
     await mark("controls");
+    if(probe)await probe.invalid();
     await credentials(second,true);
     await click(".auth-pane>.wide");
     await ready(library);
     await check('location.pathname==="/studio/" && !document.querySelector("#project")');
+    if(probe)await probe.created();
     for(const expected of [lang==="en"?"zh-CN":"en",lang]){
       await click('[data-action="settings"]');
       await click('dialog[open] [data-action="language"]');
@@ -113,6 +128,7 @@ module.exports=async ({send,dom,wait,delay,origin,pwd,studio,input,listen})=>{
     await mark("create");
     await logout();
     await mark("exit");
+    if(probe)await probe.reenter(second,credentials,logout,go,library);
     await enter(owner);
     await ready(library);
     await check('location.pathname==="/studio/" && document.querySelector("#project").textContent.includes("A1-private")');
@@ -159,6 +175,7 @@ module.exports=async ({send,dom,wait,delay,origin,pwd,studio,input,listen})=>{
     await enter(owner);
     await ready('#app[data-page="overview"] #sign-out');
     await check('location.pathname==="/"');
+    if(probe)await probe.cleanup();
     await mark("legacy");
   }catch(error){
     console.error("A1 stopped after",stage,/^[a-z_ ]+$/.test(error.message)?error.message:"driver");

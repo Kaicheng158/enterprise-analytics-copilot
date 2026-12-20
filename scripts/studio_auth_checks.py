@@ -1,6 +1,8 @@
 """Compare the real Workspace and Studio in fresh local Chrome profiles."""
 
+from contextlib import contextmanager
 from datetime import timedelta
+from types import SimpleNamespace
 import json
 import os
 from pathlib import Path
@@ -13,20 +15,34 @@ from scripts.studio_checks import (StudioClient, PASSWORD, counts, data, disposa
                                    local_server, project)
 
 
-def journey(narrow, lang, baseline, record):
-    with disposable(retention=True, studio=True) as h, local_server(h, 8816), tempfile.TemporaryDirectory() as tmp:
+@contextmanager
+def instance(d23):
+    if not d23:
+        with disposable(retention=True, studio=True) as h, local_server(h, 8816):
+            yield h, lambda: StudioClient(h)
+        return
+    from scripts.studio_restart_checks import Fixtures, Session, fresh, state
+    state.free(8836)
+    with fresh() as profile, state.exclusive(profile.root):
+        h = SimpleNamespace(app=state.application(profile), connections=profile.connections)
+        with local_server(h, 8836):
+            yield h, lambda: Session(Fixtures)
+
+
+def journey(narrow, lang, baseline, record, d23=False):
+    with instance(d23) as (h, client), tempfile.TemporaryDirectory() as tmp:
         auth = h.app.state.auth_service
         clock = auth._clock
-        options = dict(lang=lang, narrow=narrow, baseline=baseline, shots=os.getenv("EAC_AUTH_SHOTS"))
+        options = dict(lang=lang, narrow=narrow, baseline=baseline, d23=d23, shots=os.getenv("EAC_AUTH_SHOTS"))
         if not baseline:
-            owner = StudioClient(h)
+            owner = client()
             pid = project(owner, "A1-private")
             rid = owner.upload(pid, data["sample"](0), "csv").split("/")[-2]
             key = str(uuid4())
             owner.call(f"/product-api/v2/projects/{pid}/studio",
                        dict(id=key, revision=rid, question="Sales trend"))
             options.update(pid=pid, uid=key)
-        with subprocess.Popen(["node", "scripts/monthly_brief_browser.cjs", tmp, "studio-auth"],
+        with subprocess.Popen(["node", "scripts/monthly_brief_browser.cjs", tmp, "auth-line" if d23 else "studio-auth"],
                               text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as proc:
             try:
                 print(json.dumps(dict(pwd=PASSWORD, studio=options)), file=proc.stdin, flush=True)
@@ -36,6 +52,8 @@ def journey(narrow, lang, baseline, record):
                         # Exercise the actual expiry check without changing host or PG time.
                         auth._clock = (lambda: clock()+timedelta(days=2)) if msg["clock"] else clock
                         print("ready", file=proc.stdin, flush=True)
+                    elif "line" in msg:
+                        record.setdefault("line", []).append(msg["line"])
                     elif "step" in msg:
                         record["steps"].append(msg["step"])
                     elif "digest" in msg:
@@ -52,10 +70,13 @@ def journey(narrow, lang, baseline, record):
         else:
             assert record["steps"] == ["login", "register", "controls", "create", "exit",
                                        "enter", "resume", "expired", "isolation", "legacy"]
+            if d23:
+                assert record["line"] == ["login", "motion", "register", "privacy", "invalid",
+                                          "wire", "relogin", "cleanup"]
             counts(h, 1)
 
 
-def verify(output: Path, baseline=False):
+def verify(output: Path, baseline=False, *, d23=False):
     if not __debug__:
         raise RuntimeError("Require assertions")
     failed = False
@@ -65,7 +86,7 @@ def verify(output: Path, baseline=False):
                 start = time.monotonic()
                 result = dict(narrow=narrow, lang=lang, steps=[], screens={})
                 try:
-                    journey(narrow, lang, baseline, result)
+                    journey(narrow, lang, baseline, result, d23)
                     assert time.monotonic()-start <= 300
                 except Exception as error:
                     failed = True
@@ -75,3 +96,11 @@ def verify(output: Path, baseline=False):
                 print(lang, narrow, len(result["steps"]), result.get("error"), result["seconds"], flush=True)
     if failed:
         raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Verify AUTH-D23 in disposable Studio profiles.")
+    parser.add_argument("output", type=Path)
+    verify(parser.parse_args().output, d23=True)

@@ -18,3 +18,37 @@
 8. 页面跳转后释放动画，账户、密码、令牌不进入 URL 或浏览器持久存储。控制台、截图和提交证据均不留凭据。
 
 回归 [持久 P1](studio-persistent.md) 16 项，含 Web 与数据库重启、历史及账号隔离。执行原认证和项目授权库测、全前端和离线测试，复核暂存差异和敏感内容。失败及未到项单列，查证后只复跑受影响矩阵。旧端口不重启，不操作旧库，不迁移。工程验收与用户签收分开。T3 业务 P0 继续 HOLD，不启动 P1/P2 产品工作，不合 main。
+
+## 实施和复现
+
+[表单](../frontend/workspace/auth-line.js)、[运动控制](../frontend/workspace/auth-scene.js)和[局部样式](../frontend/workspace/auth-line.css)由 [Workspace](../frontend/workspace/app.js) 统一加载。Studio 的认证页与根入口共用实现。原始静态示例仍与真实认证分离。保留英文默认、已有简中偏好及登录后的设置。桌面按 52.5% 分栏，窄屏改为星轨顶栏。标题按 5.4 秒动画时间切换，系统减少动态时静止，手动暂停或恢复。页面隐藏时暂停调度，离开时释放帧、尺寸和媒体监听。表单外保留本机合成限制。
+
+注册将用户名去首尾空白后写入 display_name，Email 对应 account，口令不裁剪。输入框使用已有账号兼容的邮箱键盘提示，长度按 Unicode 码点检查，服务端仍为最终校验方。确认框只作前端核对，不设表单传输名。显示与隐藏独立，切页清空。会话仍由原 AuthClient、同源接口和原 Cookie 管理。未改鉴权、CSRF、限流、权限检查、数据库或容器配置。忘记密码不产生请求。注册失败不枚举已有账号。合法深链继续重新授权。没有重建账号和数据。
+
+[原 A1 驱动](../scripts/studio_auth_browser.cjs) 继续检查两入口同一环境的 DOM 和空态全页截图摘要。用 Chrome 减少动态模拟固定初始帧，原基线资产未改。[新增检查](../scripts/auth_line_browser.cjs) 单独切换运动偏好，验证画布和标题。只比较合成请求的键、值和计数，不打印正文。旧 8816 不可占用，改用带全新实例标识的 8836 临时持久配置、应用内时钟及合成测试账号。每组合清理前复核临时配置和容器归属。
+
+在原仓使用已有本机锁定镜像、虚拟环境、Node 和 Chrome。8836 须空闲。输出目录每轮新建，必须串行使用该端口。
+
+```sh
+d=$(mktemp -d)
+py=analytics-agent-env/bin/python
+mkdir -m 700 "$d/shots"
+EAC_AUTH_SHOTS="$d/shots" "$py" -B -m scripts.studio_auth_checks "$d/line.jsonl"
+"$py" -B -m scripts.studio_uat verify "$d/restart.jsonl"
+node --test frontend/workspace/tests/*.test.js frontend/studio/tests/*.mjs
+"$py" -B -m unittest discover -s tests
+```
+
+按 [隔离库说明](header-contract.md) 另建一次性随机端口本机 PostgreSQL，使用同一虚拟环境运行 `-B -m unittest tests.db.test_local_auth tests.db.test_project_authorization`。再用新隔离库和空闲 8796 运行 `-B -m scripts.verify_navigation "$d/nav.jsonl"`。禁止指向原 UAT 数据库。
+
+### 首次失败
+
+- [第一轮](../eval/evidence/auth-line/line1.jsonl) A1 4/40，D23 0/32。两入口登录截图一致，样式检查提前结束。右侧背景仅由父层透出，面板自身为透明。补显式米白底及细项诊断后四组通过该处。
+- [第二轮](../eval/evidence/auth-line/line2.jsonl) A1 20/40，D23 28/32。各组真实注册、点击重登与刷新均成功，旧回车登录等待超时。在空白 Chrome 表单单独对照，原驱动的按下与抬起未产生 keypress 和 submit，带回车文本的原生事件提交一次。恢复显式键盘提交，排除长按重复、输入法组字和非输入控件，保留原驱动与时限。
+- 首次前端 110/110，离线 1055/1056。原演示分支断言未满足。将演示入口与真实认证的分流恢复到共用入口函数，保留旧断言，并补长字段错误定位。
+
+### 最终工程结果
+
+- [第三轮](../eval/evidence/auth-line/line3.jsonl) 原 A1 40/40，新 D23 32/32。桌面英文 44.046 秒、简中 45.484 秒，窄屏英文 51.912 秒、简中 41.837 秒。登录和注册合计八对截图与 DOM 一致。已对照定稿抽看空表单，截图仅本机保留。两入口对照不等同于原型逐像素比对。注册请求无确认字段，真实重登、错误拒绝、刷新、深链、过期、第二标签退出及换号均通过。
+- [重启恢复](../eval/evidence/auth-line/restart.jsonl) 16/16，[导航](../eval/evidence/auth-line/nav.jsonl) 32/32。原认证及授权数据库 12/12，前端 111/111，离线 1056/1056。重启演练使用独立合成账号及历史，与 D23 交互组合分开计数。
+- 体验地址 [本机持久 Studio](http://127.0.0.1:8826/studio/)。未登录时可直接查看，已有会话可用独立无痕窗口查看空表单。可使用原本机账号，不要使用真实业务凭据。已只读核对 8826 公共页面及五份静态资源，未调用在用实例认证或数据接口。原账号、文件和历史未在旧库上重测，8816、8826 未停机。仅核验本机 Chrome，未验证其他浏览器、辅助技术实机或用户满意度。待独立复验与真人签收。T3 业务 P0 HOLD、历史 FAIL/HOLD、05c 真实长链待办、USD 0.245 预留及 UX-01/PM-01 暂缓不变。
