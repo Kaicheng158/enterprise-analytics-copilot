@@ -1,5 +1,7 @@
 # Product Roadmap v2 — 阶段、依赖与验收
 
+2026-12-20 · [前期 Sprint](header-contract.md) · P0-F2 量级、币种及方向修复检查点。双格式同库复验拒绝 6 份错误历史、保留 2 份合法历史。API 120/120，Chrome 8/8。原矩阵回归中，独立 HOLD。 UX-01、PM-01 暂缓，MVP HOLD。
+
 2026-12-20 · [前期 Sprint](header-contract.md) · P0-F2 修复前发布复现。前端与上传契约各漏拒 53/56，原始双格式内存解析各漏拒 56/56。两种格式均能发布三类错误配对，维持独立 HOLD。 UX-01、PM-01 暂缓，MVP HOLD。
 
 2026-12-20 · [前期 Sprint](header-contract.md) · P0-F2 金额量纲及方向冻结。独立追加 20 组有 9 组漏拒，US-06/12 HOLD。另冻 80 条合成映射和双格式历史判据。 UX-01、PM-01 暂缓，MVP HOLD。

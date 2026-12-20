@@ -9,7 +9,7 @@ import math
 import re
 import unicodedata
 
-from backend.product_facade.column_roles import evidence
+from backend.datasets.column_roles import evidence
 from .series import Series
 from .facets import Facets, ROLES
 from .reader import MAX_COLS, MAX_ROWS, Stop, check, tables

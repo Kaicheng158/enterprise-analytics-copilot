@@ -5,6 +5,9 @@ import {mapping} from "../mapping.js";
 
 const rows=JSON.parse(readFileSync(new URL("../../../tests/money_headers.json", import.meta.url)));
 assert.equal(rows.length,80);
+const extra=JSON.parse(readFileSync(new URL("../../../tests/money_combinations.json", import.meta.url)));
+assert.equal(extra.length,12);
+rows.push(...extra);
 for (const [index,[name,role,unit,expected]] of rows.entries()) {
   test("F2 monetary basis "+index,()=>{
     const roles=role==="revenue"?["date",role]:["order_id","date",role];

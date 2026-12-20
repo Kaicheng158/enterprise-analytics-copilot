@@ -1,0 +1,14 @@
+[
+  ["USDOrderAmount", "due", "EUR", false],
+  ["CNYTransactionAmount", "paid", "USD", false],
+  ["HKDSettlementAmount", "paid", "USD", false],
+  ["ABCAmountDue", "due", "USD", false],
+  ["Amount (CNY fen)", "due", "CNY", false],
+  ["amountPaidInCents", "paid", "USD", false],
+  ["CNYAmountInFen", "due", "CNY", false],
+  ["USDReceivable", "due", "USD", true],
+  ["CNYOrderAmount", "due", "CNY", true],
+  ["分期支付金额（元）", "paid", "CNY", true],
+  ["Settlement value", "paid", "EUR", true],
+  ["未支付金额", "paid", "CNY", false]
+]

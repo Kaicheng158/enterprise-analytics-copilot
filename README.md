@@ -1,5 +1,7 @@
 # Enterprise Analytics Copilot
 
+[金额映射](docs/header-contract.md) · 订单与结算须使用核实的基础金额。分币或倍数需在来源处确认，程序不换算。已保存的冲突结果不能再用于核对。
+
 [原表整份调查](docs/table-business.md) · 仅新版本独立原表实例可用。按行列出独立目标，例如「1. 月度销售额」「2. 按地区销售额」，追问时指定编号。也可询问 “Calculate average order value” 等单问，缺少正向订单明细时需补证。
 
 [本机密码恢复](docs/auth-r1.md) · 须先在支持恢复的实例凭当前密码预领一次性码。旧实例需另行安排维护，未启用时不提供重设。

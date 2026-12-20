@@ -3,15 +3,33 @@ import {$,esc,t} from "./views.js";
 // Mirrored from the server-owned policy. A contract test detects drift.
 import policy from "./header-policy.json" with {type:"json"};
 
+function words(name){
+  const exact=pattern=>new RegExp("^(?:"+pattern+")$");
+  const code=exact(policy.compact_code), compound=exact(policy.word+'+');
+  const roles=word=>compound.test(word)?word.match(new RegExp(policy.word,"g")).join(" "):word;
+  return (name||"").normalize("NFKC").replace(new RegExp(policy.acronym,"g"),"$1 ").replace(/([a-z])([A-Z])/g,"$1 $2")
+    .toLowerCase().replace(/[a-z]+/g,token=>{
+      if(code.test(token.slice(0,3))&&compound.test(token.slice(3)))
+        return token.slice(0,3)+" "+roles(token.slice(3));
+      if(code.test(token.slice(-3))&&compound.test(token.slice(0,-3)))
+        return roles(token.slice(0,-3))+" "+token.slice(-3);
+      return roles(token);
+    }).trim();
+}
+
 function header(name){
-  const text=(name||"").normalize("NFKC").replace(/([a-z])([A-Z])/g,"$1 $2").toLowerCase().trim();
+  const text=words(name);
   const keys=rules=>Object.keys(rules).filter(key=>new RegExp(rules[key]).test(text));
   const roles=keys(policy.roles),units=keys(policy.units);
   const unknown=Array.from(text.matchAll(new RegExp(policy.code,"g"))).some(
-    ([,a,b])=>!policy.ordinary.includes(a||b));
+    ([,a,b])=>!policy.ordinary.includes(a||b))||
+    Array.from((name||"").normalize("NFKC").matchAll(new RegExp(policy.prefix,"g")))
+      .some(([,code])=>!policy.ordinary.includes(code.toLowerCase()));
   const symbol=text.includes("$")?"USD":text.includes("¥")?"CNY":"";
   let issue="";
-  if(new RegExp(policy.unsupported).test(text)||unknown)issue="unsupported";
+  if(new RegExp(policy.scale).test(text))issue="scale";
+  else if(new RegExp(policy.unconfirmed).test(text))issue="role";
+  else if(new RegExp(policy.unsupported).test(text)||unknown)issue="unsupported";
   else if(units.length>1||(text.includes("$")&&text.includes("¥"))||
           (symbol&&units.length&&symbol!==units[0]))issue="currency";
   else if(roles.length>1)issue="role";
@@ -33,6 +51,8 @@ function conflict(fields,roles,unit){
 
 function explain(issue){
   return ({
+    scale:t("Check the amount scale. Use verified base units, not cents or multiples. No conversion is performed.",
+      "请核对金额量级。请提供按基础货币单位计价的原表，分币或倍数金额不会自动换算。"),
     measure:t("This measure cannot be used as sales, amount due or amount paid. Check the source column.",
       "此指标不能用作销售额、应结或实付金额。请核对原表的金额列。"),
     role:t("The role conflicts with a header. Match the header or correct the source.",

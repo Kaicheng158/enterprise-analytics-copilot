@@ -1,0 +1,2 @@
+{"gate": "money-ui", "fmt": "csv", "steps": ["basis", "conflicts", "unknown", "direction"], "seconds": 50.453}
+{"gate": "money-ui", "fmt": "xlsx", "steps": ["basis", "conflicts", "unknown", "direction"], "seconds": 47.134}

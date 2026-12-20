@@ -1,0 +1,16 @@
+{"stage": "old", "fmt": "csv", "case": "scale", "published": true}
+{"stage": "old", "fmt": "csv", "case": "prefix", "published": true}
+{"stage": "old", "fmt": "csv", "case": "role", "published": true}
+{"stage": "old", "fmt": "csv", "case": "control", "published": true}
+{"stage": "old", "fmt": "xlsx", "case": "scale", "published": true}
+{"stage": "old", "fmt": "xlsx", "case": "prefix", "published": true}
+{"stage": "old", "fmt": "xlsx", "case": "role", "published": true}
+{"stage": "old", "fmt": "xlsx", "case": "control", "published": true}
+{"stage": "new", "fmt": "csv", "case": "scale", "readable": false, "unchanged": true}
+{"stage": "new", "fmt": "csv", "case": "prefix", "readable": false, "unchanged": true}
+{"stage": "new", "fmt": "csv", "case": "role", "readable": false, "unchanged": true}
+{"stage": "new", "fmt": "csv", "case": "control", "readable": true, "unchanged": true}
+{"stage": "new", "fmt": "xlsx", "case": "scale", "readable": false, "unchanged": true}
+{"stage": "new", "fmt": "xlsx", "case": "prefix", "readable": false, "unchanged": true}
+{"stage": "new", "fmt": "xlsx", "case": "role", "readable": false, "unchanged": true}
+{"stage": "new", "fmt": "xlsx", "case": "control", "readable": true, "unchanged": true}

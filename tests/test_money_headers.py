@@ -14,6 +14,10 @@ def cases():
     return json.loads(Path(__file__).with_name("money_headers.json").read_text())
 
 
+def extra():
+    return json.loads(Path(__file__).with_name("money_combinations.json").read_text())
+
+
 def money_rows(header, role, unit):
     rows = [["date", header], ["2023-11-02", "18.75"]]
     cols = [Column(name="date", role="date", kind="date", required=True),
@@ -29,7 +33,7 @@ class MoneyHeaderTests(TestCase):
     def test_contract(self):
         vectors = cases()
         self.assertEqual((len(vectors), sum(v[-1] for v in vectors)), (80, 24))
-        for i, (name, role, unit, allowed) in enumerate(vectors):
+        for i, (name, role, unit, allowed) in enumerate(vectors + extra()):
             with self.subTest(case=i):
                 _, cols = money_rows(name, role, unit)
                 try:
@@ -42,7 +46,7 @@ class MoneyHeaderTests(TestCase):
 
     def test_parse(self):
         for fmt in ("csv", "xlsx"):
-            for i, (name, role, unit, allowed) in enumerate(cases()):
+            for i, (name, role, unit, allowed) in enumerate(cases() + extra()):
                 with self.subTest(fmt=fmt, case=i):
                     rows, cols = money_rows(name, role, unit)
                     spec = FileSpec(project_id="test", dataset_id="trial", filename="trial."+fmt, columns=cols)

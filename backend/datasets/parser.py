@@ -312,6 +312,13 @@ def parse_core(data: bytes, spec: FileSpec, limits: ParseSettings) -> Dataset:
         columns = spec.columns or tuple(Column(name=h) for h in headers)
         if [c.name for c in columns] != headers:
             raise ParseFailure('schema_mismatch')
+        # Inspection has no binding. A typed import must also satisfy the real headers.
+        if spec.columns:
+            from .column_roles import validate_mapping
+            try:
+                validate_mapping(columns)
+            except ValueError:
+                raise ParseFailure('invalid_contract') from None
         output = []
         for ri, values, line_start, line_end in rows:
             cells += len(values)
