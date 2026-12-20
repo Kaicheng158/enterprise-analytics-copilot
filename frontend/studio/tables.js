@@ -55,7 +55,8 @@ const terms={
  number:["Missing or invalid numeric input.","数值缺失或格式不正确。"],calendar:["Date not recognized. Use ISO or month/day/year.","日期无法识别，请用 ISO 或月/日/年。"],
  clarify:["This question needs a different field or scope. Try one available measure.","当前字段或范围不足，请选择一个已有指标。"],
  groups:["Too many groups or periods. No partial totals.","分组或期间过多，未发布不完整结果。"],
- currency:["Currencies conflict. No automatic conversion.","币种冲突，不自动换算。"],resource:["Worker limit reached.","处理资源超限。"],interrupted:["Worker interrupted.","处理已中断。"]
+ basis:["This report predates the amount checks. Upload the source again to verify it.","旧报告缺少金额口径验证，请重新上传原表核验。"],
+ currency:["Check the currency and amount scale. No automatic conversion.","请核对币种和金额量级，系统不会自动换算。"],resource:["Worker limit reached.","处理资源超限。"],interrupted:["Worker interrupted.","处理已中断。"]
 };
 function label(k){
   if(k.startsWith("projection_")){

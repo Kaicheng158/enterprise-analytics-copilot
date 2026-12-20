@@ -22,7 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from backend.product_facade.brief_routes import boundary
 from .brief import MAX_TEXT, investigate_brief
 from .reader import MAX_BYTES, MAX_SHEETS, Stop
-from .worker import write
+from .worker import BASIS, write
 
 
 class Selection(BaseModel):
@@ -150,6 +150,8 @@ def mount(app, ds, cookie, reader, writer, profile):
     def status(folder):
         with guard:
             data = load(folder / "progress")
+            if data["stage"] == "ready" and data.get("basis") != BASIS:
+                return dict(stage="failed", reason="basis")
             if folder not in busy and data["stage"] not in ("choose", "ready", "failed"):
                 with (folder / "lock").open("a") as lock:
                     try:
@@ -276,6 +278,8 @@ def mount(app, ds, cookie, reader, writer, profile):
         if hashlib.sha256(payload).hexdigest() != state.get("checksum"):
             raise HTTPException(409, "changed")
         result = json.loads(payload)
+        if result.get("basis") != BASIS:
+            raise HTTPException(409, "changed")
         if [s["index"] for s in result["sources"]] != load(folder / "selection") or result[
             "digest"
         ] != meta["digest"]:

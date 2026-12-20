@@ -71,3 +71,17 @@ class TableAmountTests(TestCase):
                     self.assertEqual(result["issues"]["price_gap"], 2)
                     months = [p for p in result["panels"] if p["metric"] == "sales" and p["by"] == "month"]
                     self.assertEqual([p["value"] for p in months], ["24.75"])
+
+    def test_compact_price_and_cost_currency(self):
+        from backend.local_tables.engine import schema
+
+        for name in ("usdunitprice", "USDLISTPRICE", "USDmaterialcost", "ordERAmountusd"):
+            with self.subTest(name=name):
+                fields, currency = schema([name])
+                self.assertEqual(list(fields.values()), [0])
+                self.assertEqual(currency, "USD")
+        for name in ("AUDmaterialcost", "JPYUNITPRICE", "CNYunitpriceEUR"):
+            with self.subTest(name=name), self.assertRaises(Stop):
+                schema([name])
+        self.assertEqual(schema(["Note (EUR)", "Revenue"])[1], "¤")
+        self.assertEqual(schema(["SalesCount", "Currency note USD", "Sales"])[1], "¤")

@@ -9,7 +9,7 @@ import math
 import re
 import unicodedata
 
-from backend.datasets.column_roles import evidence
+from backend.datasets.column_roles import POLICY, evidence
 from .series import Series
 from .facets import Facets, ROLES
 from .reader import MAX_COLS, MAX_ROWS, Stop, check, tables
@@ -96,17 +96,40 @@ FIELDS = {
 ALIASES = {word: role for role, words in FIELDS.items() for word in words.split()}
 
 
+MONEY = {"amount", "price", "list", "storage", "inbound", "delivery", "declared", "expense", "duty"}
+MONEY_NAMES = {alias for alias, role in ALIASES.items() if role in MONEY}
+# Strip only explicit currency affixes around a known measure. Other metadata
+# must never supply a currency for the entire report.
+_CURRENCY = rf"(?:{POLICY['compact_code']}|美元|美金|欧元|人民币)"
+CURRENCY_AFFIX = re.compile(rf"^{_CURRENCY}|{_CURRENCY}$")
+
+
+def measure_key(name, normalized):
+    bare = CURRENCY_AFFIX.sub("", normalized)
+    monetary = bare in MONEY_NAMES or bare.endswith(("cost", "fee"))
+    # Retain the currency evidence even when case folding obscures word boundaries.
+    affixes = CURRENCY_AFFIX.findall(normalized) if monetary else []
+    hint = evidence(" ".join([name, *affixes]))
+    # Inspect before discarding unrecognized headers. Otherwise an explicit
+    # amount in thousands can disappear and the price × units path takes over.
+    if not monetary and normalized not in ALIASES:
+        candidate = (
+            hint.role == "revenue" or "cost" in bare or "fee" in bare
+            or any(bare.startswith(word) or bare.endswith(word) for word in MONEY_NAMES)
+        )
+        if candidate:
+            check(not hint.issue and not hint.symbol, "currency")
+            check(not hint.unit, "schema")
+    return (bare if monetary else normalized), hint
+
+
 def schema(names):
     fields, currencies = {}, set()
     for i, name in enumerate(names):
         k = key(name)
         if not k:
             continue
-        for unit in ("usd", "cny", "eur"):
-            if k.endswith(unit):
-                k = k[:-3]
-                currencies.add(unit.upper())
-                break
+        k, hint = measure_key(name, k)
         role = ALIASES.get(k)
         if not role:
             if k.endswith("discount"):
@@ -117,8 +140,7 @@ def schema(names):
                 role = "units"
             elif k.endswith("cost") or k.endswith("fee"):
                 role = "expense"
-        if role in ("amount", "price", "list", "storage", "inbound", "delivery", "declared", "expense"):
-            hint = evidence(name)
+        if role in MONEY:
             check(not hint.issue and (not hint.symbol or hint.unit), "currency")
             if hint.unit:
                 currencies.add(hint.unit)
@@ -131,6 +153,7 @@ def schema(names):
         if role:
             check(role not in fields, "ambiguous")
             fields[role] = i
+    check(not {"amount", "list"} <= fields.keys(), "ambiguous")
     check(len(currencies) <= 1, "currency")
     return fields, next(iter(currencies), "¤")
 
