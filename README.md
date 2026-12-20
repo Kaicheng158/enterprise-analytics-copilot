@@ -1,5 +1,7 @@
 # Enterprise Analytics Copilot
 
+[原表业务复验与取证](docs/table-business.md) · 独立本机原表入口支持明确范围的预测、交叉分析、限期提问历史和 PPTX 摘要。业务 P0 待独立复验。
+
 2026-12-20 · [本机原表工作区与启动方式](docs/local-tables.md) 支持独立一次性和持久模式，原表可读一小时。业务验收 HOLD。
 
 2026-12-19 · [前期 Sprint 与复验](docs/foundation-sprint.md) · 新 D 版支持按列确认、订单与结算双表核对、全期筛查及反例。仅本机合成，使用离线确定性策略。旧体验 Web 未切换。

@@ -463,12 +463,16 @@ class Analysis:
                 self.issues["sign_check"] += 1
             if not r.get("client"):
                 self.issues["anonymous"] += 1
-            if r.get("order") and sale:
+            if sale and "order" in r and (not r["order"] or ("client" in r and not r["client"])):
+                self.issues["unkeyed_sale"] += 1
+            elif sale and r.get("order"):
                 if r.get("client"):
-                    if self.facets.owner.setdefault(r["order"], r["client"]) != r["client"]:
+                    owner = self.facets.owner.setdefault(r["order"], r["client"])
+                    if owner and owner != r["client"]:
                         self.issues["order_conflict"] += 1
+                        self.facets.owner[r["order"]] = None
                     self.facets.customers[r["client"]].add(r["order"])
-                order = self.orders[r["order"]]
+                order = self.orders[r.get("client"), r["order"]]
                 order[0] += sale
                 order[1] += q
             return
@@ -496,8 +500,6 @@ class Analysis:
                 self.cube.put("linked_" + kind, "mode", mode, amount)
         if len(self.monthly_keys) == 2:
             check(self.monthly_keys["sale"] == self.monthly_keys["driver"], "mismatch")
-        if self.issues["order_conflict"]:
-            self.facets.customers.clear()
         self.facets.finish(self.client_balance)
         for name, members in self.people.items():
             self.cube.put("people", "segment", name, len(members))

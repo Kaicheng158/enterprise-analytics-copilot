@@ -274,8 +274,16 @@ def request(result, text, prior):
         panels = [p for p in panels if not p["metric"].startswith("linked_")]
     if "mode" in slots and ("origin" in slots or "destination" in slots):
         check(any(p["by"] == "route" for p in panels), "clarify")
+    if "age" in slots:
+        check(any(p["by"] in ("age", "age_segment", "age_payment") for p in panels), "clarify")
+    if "frequency" in slots:
+        check(any(p["by"] == "frequency" for p in panels), "clarify")
     if topic == "drivers":
         check(len({m[:4] for m, _, _, _ in result["cells"]}) == 2, "clarify")
+        all_items = next(
+            (p["groups"] for p in result["panels"] if p["metric"] == "profit" and p["by"] == "item"), 0
+        )
+        check(all_items and panels and all(p["groups"] == all_items for p in panels), "clarify")
     measures = {p["metric"] for p in panels}
     if "distance" in required:
         check(topic == "service", "clarify")

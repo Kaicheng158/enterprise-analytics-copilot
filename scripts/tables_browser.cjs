@@ -1,5 +1,5 @@
 // Exercise the disposable Studio using the visible upload and question controls only.
-module.exports=async ({send,dom,delay,origin,studio,pwd,listen})=>{
+module.exports=async ({send,dom,delay,origin,studio,pwd,folder,listen})=>{
   let external=false,error=false, stage="browser";
   listen(({method,params})=>{
     if(method==="Runtime.exceptionThrown"){
@@ -83,6 +83,14 @@ module.exports=async ({send,dom,delay,origin,studio,pwd,listen})=>{
       })()`);
       if(!result.panels.length||error||external)throw Error("render");
       console.log(JSON.stringify({question:i,...result}));
+    }
+    if(studio.slides){
+      stage="presentation";
+      await send("Browser.setDownloadBehavior",{behavior:"allow",downloadPath:folder});
+      await click("#rawDeck");
+      const dest=require("node:path").join(folder,"Studio-evidence.pptx");
+      for(let i=0;i<100&&!require("node:fs").existsSync(dest);i++)await delay(150);
+      if(!require("node:fs").existsSync(dest))throw Error("no export");
     }
     await send("Page.reload",{ignoreCache:true});
     await delay(750);

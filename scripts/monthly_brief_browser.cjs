@@ -39,7 +39,7 @@ async function run(){
  sid=(await send('Target.attachToTarget',{targetId,flatten:true})).sessionId;
  if(["local-tables","local-persistent"].includes(scenario)){
    stage="local_tables";
-   return require("./tables_browser.cjs")({send,dom,delay,origin,studio,pwd,listen:fn=>{listener=fn}});
+   return require("./tables_browser.cjs")({send,dom,delay,origin,studio,pwd,folder,listen:fn=>{listener=fn}});
  }
  if(scenario==="reliability"){
    return require("./reliability_browser.cjs")({send,dom,delay,origin,studio,pwd,input,listen:fn=>{listener=fn}});

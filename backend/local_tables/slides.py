@@ -1,0 +1,253 @@
+"""Self-contained DrawingML snapshots. No macros, formulas, external objects or URLs."""
+
+from io import BytesIO
+from zipfile import ZipFile, ZIP_DEFLATED
+from xml.sax.saxutils import escape
+from decimal import Decimal as D
+import re
+
+from .reader import check
+
+NS = "http://schemas.openxmlformats.org/"
+REL = NS + "officeDocument/2006/relationships"
+P = NS + "presentationml/2006/main"
+A = NS + "drawingml/2006/main"
+ATTR = f'xmlns:p="{P}" xmlns:a="{A}" xmlns:r="{REL}"'
+TREE = '<p:nvGrpSpPr><p:cNvPr id="1" name="Canvas"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>'
+
+
+def relationships(*pairs):
+    body = "".join(
+        f'<Relationship Id="rId{i}" Type="{REL}/{kind}" Target="{target}"/>'
+        for i, (kind, target) in enumerate(pairs, 1)
+    )
+    return f'<Relationships xmlns="{NS}package/2006/relationships">{body}</Relationships>'
+
+
+def draw(text, idx, x, y, w, h, size, color, fill=None):
+    def emu(px):
+        return round(px * 9525)
+
+    check(not re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]", str(text)), "format")
+    value = escape(str(text))
+    background = f'<a:solidFill><a:srgbClr val="{fill}"/></a:solidFill>' if fill else "<a:noFill/>"
+    return f"""<p:sp><p:nvSpPr><p:cNvPr id="{idx}" name="Evidence {idx}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>
+<p:spPr><a:xfrm><a:off x="{emu(x)}" y="{emu(y)}"/><a:ext cx="{emu(w)}" cy="{emu(h)}"/></a:xfrm>
+<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>{background}<a:ln><a:noFill/></a:ln></p:spPr>
+<p:txBody><a:bodyPr anchor="ctr" lIns="0" rIns="0" tIns="0" bIns="0"><a:normAutofit/></a:bodyPr><a:lstStyle/>
+<a:p><a:r><a:rPr lang="en-US" sz="{size*100}"><a:solidFill><a:srgbClr val="{color}"/></a:solidFill><a:latin typeface="Arial"/></a:rPr><a:t>{value}</a:t></a:r></a:p></p:txBody></p:sp>"""
+
+
+def unit(p, currency):
+    m = p["metric"]
+    if p.get("rate") or m.endswith("_pct") or m.startswith("wape_"):
+        return "%"
+    if m in (
+        "units",
+        "orders",
+        "people",
+        "active",
+        "new",
+        "repeat",
+        "observed_units",
+        "modeled_units",
+        "residual",
+    ):
+        return "count"
+    if m in ("duration", "delay"):
+        return "days"
+    if m in ("balanced", "budget"):
+        return "points"
+    if m in ("score", "turnover", "util") or m.startswith("driver_"):
+        return "source scale"
+    return currency if currency != "¤" else "source amount"
+
+
+def page(entry, revision, index, total):
+    report = entry["report"]
+    parts = []
+
+    def box(*args, **kw):
+        parts.append(draw(args[0], len(parts) + 2, *args[1:], **kw))
+
+    panels = report["panels"]
+    preferred = {
+        "outlook": "mae_gross",
+        "drivers": "profit_delta",
+        "service": "balanced",
+        "business": "sales",
+        "profiles": "per_buyer",
+        "seasonality": "unit_storage",
+        "routes": "unit_inbound",
+    }
+    p = next((x for x in panels if x["metric"] == preferred.get(report["topic"])), panels[0])
+    if report.get("coverage") and p["by"] == "method" and p["metric"] == "mae_gross":
+        errors = [D(r[1]) for r in p["rows"] if r[1] is not None]
+        winners = [r[0] for r in p["rows"] if r[1] is not None and D(r[1]) == min(errors)]
+        if len(winners) == 1:
+            # Keep a tied comparison intact. Never use future values to rank methods.
+            wanted = "projection_" + winners[0] + "_gross"
+            p = next((s for s in panels if s["metric"] == wanted), p)
+    rows = [row for row in p["rows"] if row[1] is not None]
+    if p["by"] == "method":
+        rows.sort(key=lambda x: D(x[1]) if p["metric"].startswith(("mae_", "wape_")) else -D(x[1]))
+    selected = rows[:6] if len(rows) <= 6 else [*rows[:3], *rows[-3:]]
+    peak = max([abs(D(x[1])) for x in selected] + [D(".01")])
+    box("", 0, 0, 1280, 720, 1, "000000", "F4F7FB")
+    box("", 0, 0, 1280, 9, 1, "000000", "2259CE")
+    box(
+        "STUDIO     /     "
+        + report["topic"].upper()
+        + f"                       {index:02} / {total:02}",
+        54,
+        30,
+        1170,
+        35,
+        14,
+        "2259CE",
+    )
+    box(entry["text"], 54, 75, 1170, 85, 26, "132B50")
+    desc = (
+        p["metric"].replace("_", " ")
+        + "   /   "
+        + p["by"].replace("_", " ")
+        + "   /   "
+        + unit(p, report["currency"])
+    )
+    if p.get("label"):
+        desc += "   /   " + p["label"]
+    if p.get("change"):
+        desc += "   /   Δ"
+    if rows:
+        if p["by"] in ("month", "quarter", "future", "year"):
+            delta = D(rows[-1][1]) - D(rows[0][1])
+            desc += f"    |    First to last Δ {delta:+}"
+        elif p["by"] == "method" and p["metric"].startswith(("mae_", "wape_")):
+            desc += "    |    Lower error is better"
+        elif p["by"] == "frequency" or p["by"] == "band":
+            desc += "    |    Positive lines only for order counts"
+    box(desc, 54, 160, 1170, 45, 19, "132B50")
+    box("", 715, 216, 2, 308, 1, "000000", "94A8C6")
+    for i, row in enumerate(selected):
+        y = 218 + i * 51
+        v = D(row[1])
+        width = float(abs(v) / peak) * 271
+        box(row[0], 55, y, 360, 46, 15, "152D53")
+        if width:
+            box(
+                "",
+                716 - width if v < 0 else 716,
+                y + 13,
+                width,
+                19,
+                1,
+                "000000",
+                "C94F36" if v < 0 else "235CCF",
+            )
+        box(row[1], 1010, y, 216, 46, 15, "152D53")
+    note = f"Showing {len(selected)} of {p['groups']} groups · one chart of {len(panels)}"
+    if len(rows) > 6:
+        note += " · first and last three values"
+    box(note, 55, 538, 1170, 30, 13, "37577A")
+    note = "Observed data only. Association does not establish cause."
+    if report.get("coverage"):
+        a, b, c, d, e, f = report["coverage"]
+        note = f"History {a} to {b} · test {e} to {f} · scenarios {report['forecast'][0]}–{report['forecast'][1]} are not actuals."
+    elif report["topic"] in ("profiles", "orders"):
+        note = "Order counts use positive lines and complete references. Check shared IDs and anonymous lines before targeting buyers."
+    elif report["topic"] in ("region", "item"):
+        note = "Compare reversal rates and sales volume before reallocating resources. A ranking does not establish cause."
+    elif report.get("issues"):
+        note = "Check source limitations in Studio before acting. No causal or profit guarantee."
+    box(note, 55, 583, 1165, 54, 15, "132B50")
+    box(
+        f"Revision {revision}   /   {report['rows']} input rows   /   local snapshot   /   reopen Studio for full evidence",
+        55,
+        655,
+        1165,
+        34,
+        13,
+        "37577A",
+    )
+    return f'<p:sld {ATTR}><p:cSld><p:spTree>{TREE}{"".join(parts)}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>'
+
+
+def theme():
+    colors = "".join(
+        f'<a:{name}><a:srgbClr val="{color}"/></a:{name}>'
+        for name, color in zip(
+            "dk1 lt1 dk2 lt2 accent1 accent2 accent3 accent4 accent5 accent6 hlink folHlink".split(),
+            "132B50 FFFFFF 37577A F4F7FB 235CCF C94F36 368578 6B49A2 4798C8 E49443 2259CE 6B49A2".split(),
+        )
+    )
+    fonts = "".join(
+        f'<a:{tag}><a:latin typeface="Arial"/><a:ea typeface=""/><a:cs typeface=""/></a:{tag}>'
+        for tag in ("majorFont", "minorFont")
+    )
+    fill = '<a:solidFill><a:schemeClr val="phClr"/></a:solidFill>'
+    line = f'<a:ln w="12700">{fill}<a:prstDash val="solid"/></a:ln>'
+    style = "<a:effectStyle><a:effectLst/></a:effectStyle>"
+    return f'<a:theme xmlns:a="{A}" name="Studio"><a:themeElements><a:clrScheme name="Studio">{colors}</a:clrScheme><a:fontScheme name="Studio">{fonts}</a:fontScheme><a:fmtScheme name="Studio"><a:fillStyleLst>{fill*3}</a:fillStyleLst><a:lnStyleLst>{line*3}</a:lnStyleLst><a:effectStyleLst>{style*3}</a:effectStyleLst><a:bgFillStyleLst>{fill*3}</a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>'
+
+
+def export(entries, revision):
+    check(0 < len(entries) <= 128, "quota")
+    stream = BytesIO()
+    with ZipFile(stream, "w", ZIP_DEFLATED) as z:
+        overrides = []
+
+        def add(path, xml, kind=None):
+            if kind:
+                overrides.append(
+                    f'<Override PartName="/{path}" ContentType="application/vnd.openxmlformats-officedocument.presentationml.{kind}+xml"/>'
+                )
+            z.writestr(path, '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' + xml)
+
+        add("_rels/.rels", relationships(("officeDocument", "ppt/presentation.xml")))
+        ids = ""
+        rels = [("slideMaster", "slideMasters/slideMaster1.xml")]
+        for i, entry in enumerate(entries, 1):
+            add(f"ppt/slides/slide{i}.xml", page(entry, revision, i, len(entries)), "slide")
+            add(
+                f"ppt/slides/_rels/slide{i}.xml.rels",
+                relationships(("slideLayout", "../slideLayouts/slideLayout1.xml")),
+            )
+            ids += f'<p:sldId id="{255+i}" r:id="rId{i+1}"/>'
+            rels.append(("slide", f"slides/slide{i}.xml"))
+        add("ppt/_rels/presentation.xml.rels", relationships(*rels))
+        add(
+            "ppt/presentation.xml",
+            f'<p:presentation {ATTR}><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:sldIdLst>{ids}</p:sldIdLst><p:sldSz cx="12192000" cy="6858000"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>',
+            "presentation.main",
+        )
+        empty = f"<p:cSld><p:spTree>{TREE}</p:spTree></p:cSld>"
+        add(
+            "ppt/slideLayouts/slideLayout1.xml",
+            f'<p:sldLayout {ATTR} type="blank">{empty}</p:sldLayout>',
+            "slideLayout",
+        )
+        add(
+            "ppt/slideLayouts/_rels/slideLayout1.xml.rels",
+            relationships(("slideMaster", "../slideMasters/slideMaster1.xml")),
+        )
+        add(
+            "ppt/slideMasters/_rels/slideMaster1.xml.rels",
+            relationships(
+                ("slideLayout", "../slideLayouts/slideLayout1.xml"), ("theme", "../theme/theme1.xml")
+            ),
+        )
+        add("ppt/theme/theme1.xml", theme())
+        overrides.append(
+            '<Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>'
+        )
+        color = '<p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/>'
+        add(
+            "ppt/slideMasters/slideMaster1.xml",
+            f'<p:sldMaster {ATTR}>{empty}{color}<p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst></p:sldMaster>',
+            "slideMaster",
+        )
+        add(
+            "[Content_Types].xml",
+            f'<Types xmlns="{NS}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>{"".join(overrides)}</Types>',
+        )
+    return stream.getvalue()

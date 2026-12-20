@@ -1,6 +1,7 @@
 import {esc,t} from "./views.js";
 
 const terms={
+  carry:["Monthly naïve","上月末值"],median3:["Three-month median","近三月中位数"],level:["Exponential smoothing","指数平滑"],damped:["Damped Holt trend","阻尼趋势"],
   mean_inbound:["Mean landed cost","平均到岸成本"],
   bridge:["Item × years","商品 × 年度"],sales_delta:["Change in sales","交易额变化"],profit_delta:["Change in profit","利润变化"],
   volume_effect:["Sales · volume effect","交易额 · 数量影响"],margin_volume:["Profit · volume effect","利润 · 数量影响"],
@@ -11,7 +12,8 @@ const terms={
   service:["Service","配送服务"],service_carrier:["Service × carrier","服务 × 承运商"],service_zone:["Service × zone","服务 × 分区"],
   balanced:["Balanced score","均衡评分"],budget:["Cost-priority score","成本优先评分"],frequency:["Positive orders per buyer","每位买家正向订单数"],
   per_buyer:["Net amount per buyer","人均净额"],age:["Age range","年龄段"],age_segment:["Age × membership","年龄 × 会员等级"],
-  age_payment:["Age × payment method","年龄 × 支付方式"],order_conflict:["Order ownership conflict · frequency withheld","同一订单客户冲突，停用订单频次"],
+  age_payment:["Age × payment method","年龄 × 支付方式"],order_conflict:["Shared references · positive orders keyed by customer and reference","跨客户复用单号数 · 正向订单按客户与单号联合识别"],
+  unkeyed_sale:["Positive lines without a complete order key · excluded from order counts only","缺完整订单键的正向记录数 · 不计入订单分组及频次"],
 
  discount_pct:["Effective discount","实际折扣率"],share_pct:["Share of amount","金额占比"],duty:["Duty","关税"],
  driver_audience:["Mean audience per row","每行平均人数"],driver_conversion:["Mean conversion fraction","行均转化比例"],
@@ -55,6 +57,10 @@ const terms={
  currency:["Currencies conflict. No automatic conversion.","币种冲突，不自动换算。"],resource:["Worker limit reached.","处理资源超限。"],interrupted:["Worker interrupted.","处理已中断。"]
 };
 function label(k){
+  if(k.startsWith("projection_")){
+    const [,method,metric]=k.split("_");
+    return label(method)+" · "+label(metric);
+  }
   if(k.startsWith("scenario_")){
     const parts=k.split("_");
     return label(parts.length===3?parts[1]:"weekday8")+" · "+label(parts.at(-1));
@@ -136,6 +142,20 @@ function explain(r){
     if(r.netChange!==null&&c.grouped)summary+=" · "+t("Combined change","总体变化")+" "+r.netChange+" "+unit(c.metric,r.currency);
     return [area,period,label(c.metric),summary,t("Observed rows only. No imputation or causal inference.","仅按已观测记录计算，缺失不补零，差异不证明因果。")].join(" · ");
   }
+  if(r.topic==="outlook"){
+    const [lo,hi,first,last,start,end]=r.coverage;
+    const scores=r.panels.find(p=>p.metric==="mae_gross");
+    const best=scores?Number(scores.rows.at(-1)[1]):null;
+    const bestNames=scores?scores.rows.filter(x=>Number(x[1])===best).map(x=>label(x[0])).join(" / "):"";
+    return [
+      t("Observed GMV = positive sales","观测 GMV 按正向销售计算")+" "+lo+" … "+hi,
+      t("Boundary months excluded from final fit","拟合剔除首尾月")+" "+first+" … "+last,
+      t("Three forward tests of two months","三段两月前向回测")+" "+start+" … "+end,
+      scores?t("Lowest GMV MAE","GMV 平均绝对误差最低")+" "+bestNames+" ("+best+" "+unit("gross",r.currency)+")":"",
+      t("Scenario years","情景年份")+" "+r.forecast.join("–"),
+      t("Compare gross and reversals separately. Six validation months cannot establish long-range accuracy or seasonality. No missing day is assumed zero.","正向与冲销分开估计。六个月的回测不能证明长期准确性或季节性，缺日不补零。")
+    ].filter(Boolean).join(" · ");
+  }
   const notes={
     drivers:t("Current minus prior year. Sales = volume effect + price effect. Profit = margin volume effect + price effect + cost effect. Volume uses prior unit economics. Price and cost use current quantities. Review adverse components before changing prices.","当年减上年。交易额变化＝数量影响＋成交价影响。利润变化＝利润数量影响＋成交价影响＋成本影响。数量用上年单价与单位利润，价和成本用当年销量。先核负向分项，再考虑调价。"),
     profiles:t("Only identified buyers. Positive orders count once per buyer. Reversals use signed amounts. Age and membership count distinct customers inside each group. Row spend is not order value. Verify repeated buyers before offering discounts.","客户数仅含有标识者。正向订单按人去重，冲销按金额符号识别。年龄与等级内去重人数不能跨组相加。行均消费不是客单价，先核复购再试优惠。"),
@@ -154,7 +174,7 @@ function explain(r){
     price:t("Listed price weighted by units. Discounts are applied sequentially.","按件数加权，多个折扣依次相乘。"),
     region:t("Compare the amount with the share and check reversals where available.","先核对金额和占比，有冲销时同时复核冲销额。"),
     item:t("Rankings use separate measures. A leading item by volume may not lead on value or ratings.","各指标独立排名。销量领先不代表金额或评分领先。"),
-    orders:t("Positive sales lines grouped by order. No assumed link to refunds.","按订单汇总正向销售，不推断退款对应的原单。")
+    orders:t("Positive lines use customer + reference where the customer field exists. Incomplete keys are excluded from baskets. No assumed link to refunds.","有客户列时按客户与单号联合汇总正向销售，键不全的行不计入订单分布。不推断退款对应的原单。")
   };
   if(r.topic==="business"){
     const priorities=r.panels.filter(p=>["profit","sales","score","units"].includes(p.metric));
@@ -275,6 +295,7 @@ export function bindTables(box,request){
     const choice=el("#rawTurns");
     if(![...choice.options].some(o=>o.value===key))choice.add(new Option(q,key));
     choice.value=key;
+    el("#rawDeck").disabled=false;
   }
   async function poll(n,turn){
 
@@ -299,12 +320,30 @@ export function bindTables(box,request){
       if(!current(n))return;
       content().innerHTML=`<label>${t("Saved questions","已保存问题")} <select style="max-width:100%" id="rawTurns"></select></label>
         <button id="rawReset" class="border">${t("Start without filters","清除条件重新提问")}</button>
+        <button id="rawDeck" class="border" type="button" disabled>${t("Export this revision’s saved questions · PPTX","导出本版已保存问题 · PPTX")}</button>
+        <small>${t("One chart per question. The downloaded copy remains after expiry.","每问一图。本地下载副本不会随过期删除。")}</small>
         <form id="rawForm"><label>${t("What do you want to investigate?","你想调查什么？")}
         <input class="box" id="rawQuestion" maxlength="240" required></label>
         <button class="primary" id="rawAsk">${t("Analyze","分析")}</button></form><section id="rawReport"></section>`;
       for(const [key,q] of h.turns)addTurn(key,q);
       if(h.reply)display(n,h.turns.find(([k])=>k===h.reply.turn)[1],h.reply);
       if(!current(n))return;
+      el("#rawDeck").onclick=async e=>{
+        const button=e.currentTarget;
+        if(button.disabled)return;
+        button.disabled=true;
+        const keys=Array.from(el("#rawTurns").options,o=>o.value);
+        try{
+          const deck=await request(path()+"/presentation",json({keys}));
+          if(!current(n))return;
+          if(Date.now()>=deck.until*1000){expire(n);return;}
+          const bytes=Uint8Array.from(atob(deck.payload),s=>s.charCodeAt(0));
+          const url=URL.createObjectURL(new Blob([bytes],{type:"application/vnd.openxmlformats-officedocument.presentationml.presentation"}));
+          const link=document.createElement("a");
+          link.href=url;link.download="Studio-evidence.pptx";link.click();
+          setTimeout(()=>URL.revokeObjectURL(url),1000);
+        }catch(error){if(current(n))fail(error);}finally{button.disabled=false;}
+      };
       el("#rawTurns").onchange=e=>start("",null,e.target.value);
       el("#rawReset").onclick=()=>{
         if(el("#rawAsk").disabled)return;

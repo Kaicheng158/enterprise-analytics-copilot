@@ -3,6 +3,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import suppress
 import fcntl
+import base64
 import hashlib
 import hmac
 import json
@@ -27,6 +28,11 @@ from .worker import write
 class Selection(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     indexes: list[int] = Field(min_length=1, max_length=MAX_SHEETS)
+
+
+class Snapshot(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    keys: list[str] = Field(min_length=1, max_length=128)
 
 
 class Question(BaseModel):
@@ -310,6 +316,34 @@ def mount(app, ds, cookie, reader, writer, profile):
             )
             owned(folder, authorize(project_id, token))
             return dict(turns=[[k, v["text"]] for k, v in turns.items()], reply=reply)
+
+    @app.post(base + "/{uid}/presentation")
+    def presentation(
+        project_id: UUID,
+        uid: UUID,
+        body: Snapshot,
+        token: str | None = session,
+        header: str | None = csrf,
+    ):
+        from .slides import export
+
+        folder = root / uid.hex
+        with guard:
+            meta = owned(folder, authorize(project_id, token, header, True))
+            state, _ = evidence(folder, meta)
+            path = folder / "turns"
+            turns = load(path) if path.is_file() else {}
+            if list(turns) != body.keys or any(
+                signature(uid, meta, state, v) != k for k, v in turns.items()
+            ):
+                raise HTTPException(409, "changed")
+        try:
+            deck = export(list(turns.values()), meta["digest"][:12])
+        except Stop:
+            raise HTTPException(422, "format") from None
+        with guard:
+            owned(folder, authorize(project_id, token, header, True))
+        return dict(payload=base64.b64encode(deck).decode("ascii"), until=meta["until"])
 
     @app.post(base + "/{uid}/ask")
     def ask(

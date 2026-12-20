@@ -64,7 +64,12 @@ def chrome(client, case):
             timeout=510,
             input=json.dumps(dict(pwd=client.login_key, studio=case)) + "\n",
         )
-        return result.returncode, [json.loads(line) for line in result.stdout.splitlines()]
+        reports=[json.loads(line) for line in result.stdout.splitlines()]
+        if case.get("slides") and result.returncode==0:
+            from scripts.verify_presentation import verify
+            verify(Path(folder),reports[:-1])
+            reports[-1]["slides"]=len(reports)-1
+        return result.returncode,reports
 
 
 def test_browser():

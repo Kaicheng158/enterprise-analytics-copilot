@@ -107,6 +107,19 @@ class FacetTests(TestCase):
         self.assertEqual(vals["sales_delta"], 84)
         self.assertEqual(vals["cost_effect"], -36)
 
+    def test_partial_year_must_not_drop_a_product(self):
+        r = self.build(
+            *(
+                dict(date=f"{year}-{m:02d}-01", item=item, units="1", list="3", expense1="1")
+                for year in (2021, 2022)
+                for m in range(1, 13)
+                for item in ["A", "B"]
+                if item == "A" or m != 2
+            )
+        )
+        with self.assertRaises(Stop):
+            answer(r, "年度驱动分解")
+
     def test_route(self):
         r = self.build(
             *(
@@ -167,3 +180,78 @@ class FacetTests(TestCase):
         ):
             with self.subTest(q=q), self.assertRaises(Stop):
                 answer(r, q)
+
+
+class OutlookTests(TestCase):
+    def data(self, skip=False):
+        a = Analysis()
+        for i in range(25):
+            if skip and i == 8:
+                continue
+            d = f"{2020+(i+11)//12}-{(i+11)%12+1:02d}-01"
+            a.consume(dict(date=d, units="1", price="100" if i != 24 else "7000"))
+            a.consume(dict(date=d, units="-1", price="30"))
+        return dict(a.finish(), currency="USD")
+
+    def test_validation_and_coverage(self):
+        r = self.data()
+        a = answer(r, "2020-2022 GMV trend and forecast 2023-2025")
+        future = [p for p in a["panels"] if p["by"] == "future"]
+        self.assertEqual(len(future), 12)
+        for p in future:
+            self.assertEqual(len(p["rows"]), 36)
+            self.assertEqual(p["rows"][0][0], "2023-01")
+            self.assertEqual(p["rows"][-1][0], "2025-12")
+            if p["metric"].endswith("_net"):
+                self.assertEqual({r[1] for r in p["rows"]}, {"70.00"})
+        b = answer(r, "compare backtests", a["context"])
+        self.assertEqual(len(b["panels"]), 6)
+        self.assertTrue(
+            all(
+                len(p["rows"]) == 4 and all(v == "0.00" and n == 6 for _, v, n, *_ in p["rows"])
+                for p in b["panels"]
+            )
+        )
+
+    def test_validation_is_out_of_sample(self):
+        r = self.data()
+        a = answer(r, "forecast 2023-2024")
+        for m, g, v, n in r["cells"]:
+            if m == "2022-10":
+                v["gross"] = "130"
+        b = answer(r, "forecast 2023-2024")
+
+        def error(x):
+            return next(p for p in x["panels"] if p["metric"] == "mae_gross")["rows"]
+
+        self.assertTrue(all(row[1] == "0.00" for row in error(a)))
+        self.assertTrue(all(row[1] == "5.00" for row in error(b)))
+
+    def test_wrong_ranges(self):
+        for q in (
+            "forecast 2023-2029",
+            "West forecast 2023-2025",
+            "forecast 2022-2024",
+            "forecast 2025-2023",
+            "forecast 2017-2019",
+            "forecast 2023-2024 excluding returns",
+        ):
+            with self.subTest(q=q), self.assertRaises(Stop):
+                answer(self.data(), q)
+        with self.assertRaises(Stop):
+            answer(self.data(True), "forecast 2023-2025")
+
+
+class OrderIdentityTests(TestCase):
+    def test_owner_collision_and_anonymous(self):
+        a = Analysis()
+        for client, q in (("one", "1"), ("two", "4"), ("two", "2"), ("", "4")):
+            a.consume(dict(client=client, date="2024-01-01", order="X", units=q, price="7"))
+        r = dict(a.finish(), currency="USD")
+        self.assertEqual(answer(r, "订单件数分布")["panels"][0]["value"], "2.00")
+        self.assertEqual(r["issues"]["order_conflict"], 1)
+        self.assertEqual(r["issues"]["unkeyed_sale"], 1)
+        p = answer(r, "按订单频次")["panels"]
+        self.assertEqual(next(x["value"] for x in p if x["metric"] == "people"), "2.00")
+        self.assertEqual(next(x["value"] for x in p if x["metric"] == "net"), "49.00")
+        self.assertEqual(answer(r, "Sales")["panels"][0]["value"], "77.00")
