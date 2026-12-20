@@ -1,5 +1,7 @@
 # Product Roadmap v2 — 阶段、依赖与验收
 
+2026-12-20 · [前期 Sprint](auth-r1.md) · AUTH-R1 差异冻结。仅变更认证页示例与提示，另冻离线恢复、并发和兼容门槛。 UX-01、PM-01 暂缓，MVP HOLD。
+
 2026-12-20 · [前期 Sprint](studio-auth-line.md) · AUTH-D23 共用认证交付。Studio 与真实 Workspace 已采用回响标识、星轨与细线表单。原 A1 40/40，D23 32/32，隔离重启 16/16。待独立复验，T3 业务 P0 HOLD。 UX-01、PM-01 暂缓，MVP HOLD。
 
 2026-12-20 · [前期 Sprint](studio-auth-line.md) · AUTH-D23 视觉与认证冻结。保留旧 A1，另冻双入口视觉、交互和真实认证判据。T3 业务 P0 仍 HOLD。 UX-01、PM-01 暂缓，MVP HOLD。
