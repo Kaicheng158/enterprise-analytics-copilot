@@ -139,22 +139,57 @@ function report(r){
 }
 
 export function bindTables(box,request){
-  let id="",serial=0,previous=null;
+  let id="",serial=0,previous=null,timer;
+  const durable=document.querySelector('meta[name="local-tables"]')?.content==="persistent";
   const el=sel=>box.querySelector(sel),path=()=>"/"+id;
   const current=n=>box.isConnected&&n===serial;
   const json=data=>({method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});
   const info=()=>el("#rawInfo"), content=()=>el("#rawContent");
   const show=s=>{info().textContent=s;};
   function fail(e){
-    if(!box.isConnected)return;
+    if(!box.isConnected||e.name==="AbortError")return;
     if(e.code!=="clarify")content().replaceChildren();
     else el("#rawReport")?.replaceChildren();
-    show(label(e.code||"error"));
+    show(label(typeof e.code==="string"?e.code:"error"));
   }
-  async function poll(n){
+  function display(n,q,r){
+    if(!current(n))return;
+    if(Date.now()>=r.until*1000){expire(n);return;}
+    previous=r.turn;
+    show(q);
+    el("#rawReport").innerHTML=report(r);
+    el("#rawAsk").textContent=t("Follow up","继续追问");
+  }
+  function expire(n){
+    if(!current(n))return;
+    ++serial;
+    previous=null;
+    content().replaceChildren();
+    el("#rawJobs").replaceChildren();
+    show(t("Access expired. Refresh the library.","已过期，请刷新资料库。"));
+  }
+  function list(data){
+    const select=el("#rawJobs");
+    select.replaceChildren();
+    for(const [until,uid,digest,format] of data.jobs){
+      select.add(new Option(format.toUpperCase()+" · "+digest+" · "+new Date(until*1000).toLocaleTimeString(),uid,false,uid===id));
+    }
+    select.disabled=!data.jobs.length;
+    el("#rawDelete").disabled=!data.ids.includes(id);
+  }
+  function addTurn(key,q){
+    const choice=el("#rawTurns");
+    if(![...choice.options].some(o=>o.value===key))choice.add(new Option(q,key));
+    choice.value=key;
+  }
+  async function poll(n,turn){
+
     if(!current(n))return;
     const s=await request(path());
     if(!current(n))return;
+    clearTimeout(timer);
+    if(s.until*1000<=Date.now()){expire(n);return;}
+    timer=setTimeout(()=>expire(n),s.until*1000-Date.now());
     if(s.stage==="choose"){
       show(t("Choose raw tables only. Exclude notes, summaries and answers.","仅选择原始表，排除说明、汇总和答案。"));
       content().innerHTML=s.sheets.map((x,i)=>`<label><input type="checkbox" value="${i}"> ${esc(x)}</label>`).join("")+
@@ -166,9 +201,24 @@ export function bindTables(box,request){
       };
     }else if(s.stage==="ready"){
       show(t("Ready · ","已就绪 · ")+s.rows+t(" rows"," 行"));
-      content().innerHTML=`<form id="rawForm"><label>${t("What do you want to investigate?","你想调查什么？")}
+      const h=await request(path()+"/history"+(turn?"?turn="+encodeURIComponent(turn):""));
+      if(!current(n))return;
+      content().innerHTML=`<label>${t("Saved questions","已保存问题")} <select style="max-width:100%" id="rawTurns"></select></label>
+        <button id="rawReset" class="border">${t("Start without filters","清除条件重新提问")}</button>
+        <form id="rawForm"><label>${t("What do you want to investigate?","你想调查什么？")}
         <input class="box" id="rawQuestion" maxlength="240" required></label>
         <button class="primary" id="rawAsk">${t("Analyze","分析")}</button></form><section id="rawReport"></section>`;
+      for(const [key,q] of h.turns)addTurn(key,q);
+      if(h.reply)display(n,h.turns.find(([k])=>k===h.reply.turn)[1],h.reply);
+      if(!current(n))return;
+      el("#rawTurns").onchange=e=>start("",null,e.target.value);
+      el("#rawReset").onclick=()=>{
+        if(el("#rawAsk").disabled)return;
+        previous=null;
+        el("#rawTurns").selectedIndex=-1;
+        el("#rawReport").replaceChildren();
+        show(t("New question · no filters","新问题 · 未继承条件"));
+      };
       el("#rawForm").onsubmit=async e=>{
         e.preventDefault();
         const q=el("#rawQuestion").value.trim(),ask=el("#rawAsk");
@@ -177,12 +227,12 @@ export function bindTables(box,request){
         try{
           const result=await request(path()+"/ask",json({text:q,previous}));
           if(!current(n))return;
-          previous=result.turn;
-          show(q);
-          el("#rawReport").innerHTML=report(result);
+          addTurn(result.turn,q);
+          display(n,q,result);
+          if(!current(n))return;
           el("#rawQuestion").value="";
           ask.textContent=t("Follow up","继续追问");
-          setTimeout(()=>{if(current(n))content().replaceChildren();},Math.max(0,result.until*1000-Date.now()));
+
         }catch(e){if(current(n))fail(e);}finally{ask.disabled=false;}
       };
     }else if(s.stage==="failed"){
@@ -196,30 +246,59 @@ export function bindTables(box,request){
       setTimeout(()=>poll(n).catch(e=>{if(current(n))fail(e);}),1200);
     }
   }
-  async function start(url,opts){
+  async function start(url,opts,turn){
     const n=++serial;
     previous=null;
     content().replaceChildren();
     show(t("Reading…","读取中…"));
     try{
       if(opts)await request(path()+url,opts);
-      if(current(n))await poll(n);
+      if(opts&&current(n)){
+        const data=await request("");
+        if(current(n))list(data);
+      }
+      if(current(n))await poll(n,turn);
     }catch(e){if(current(n))fail(e);}
   }
   box.innerHTML=`<h2>${t("Explore a raw file","分析原始文件")}</h2>
-    <p>${t("Local session only · readable for one hour. End the instance to erase temporary data.","仅限本机当前会话，可读一小时。关闭实例清理临时数据。")}</p>
+    <p>${durable?t("Private workspace · sign back in within one hour of upload. Expired files are removed on the next library visit or upload once processing stops.","私有工作区 · 上传后一小时内可重新登录查看。过期后拒读，处理结束后下次访问资料库或上传时清理。"):t("Local session only · readable for one hour. End the instance to erase temporary data.","仅限本机当前会话，可读一小时。关闭实例清理临时数据。")}</p>
     <small>CSV / XLSX · 64 MiB · 750,000 ${t("rows","行")} · 64 ${t("columns","列")} · 8 ${t("sheets","表")}</small>
     <p><input type="file" id="rawFile" aria-label="${t("Raw file","原始文件")}" accept=".csv,.xlsx"></p>
+    <label>${t("Source · expires at","原表 · 到期时间")} <select id="rawJobs" style="max-width:100%" disabled></select></label>
+    <button id="rawDelete" class="border" disabled>${t("Delete file and reports","删除文件与报告")}</button>
     <p id="rawInfo" role="status"></p><div id="rawContent"></div>`;
+  el("#rawJobs").onchange=e=>{
+    id=e.target.value;
+    el("#rawFile").value="";
+    start("");
+  };
+  el("#rawDelete").onclick=async()=>{
+    if(!id||!confirm(t("Delete this revision, its questions and reports?","删除这个版本及关联提问与报告？")))return;
+    const n=++serial;
+    content().replaceChildren();
+    el("#rawDelete").disabled=true;
+    try{
+      const result=await request(path()+"/delete",json({}));
+      const jobs=await request("");
+      if(!current(n))return;
+      id="";
+      el("#rawFile").value="";
+      list(jobs);
+      el("#rawJobs").selectedIndex=-1;
+      show(result.pending?t("Access blocked · cleanup pending","已禁止读取，等待清理"):t("Deleted","已删除"));
+    }catch(e){if(current(n))fail(e);}
+  };
   el("#rawFile").onchange=e=>{
     const f=e.target.files[0];
     if(!f)return;
     id=crypto.randomUUID();
+    el("#rawJobs").selectedIndex=-1;
+    el("#rawDelete").disabled=true;
     const ext=f.name.split(".").pop().toLowerCase();
     if(f.size>64*1024**2||!["csv","xlsx"].includes(ext)){serial++;fail({code:"limit"});return;}
     start("/upload/"+ext,{method:"POST",body:f,headers:{"Content-Type":"application/octet-stream"}});
   };
   request("").then(data=>{
-    if(!serial&&box.isConnected&&data.ids.length){id=data.ids[0];start("");}
+    if(!serial&&box.isConnected&&data.ids.length){id=data.ids[0];list(data);start("");}
   }).catch(e=>{if(!serial)fail(e);});
 }

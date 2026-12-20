@@ -1,4 +1,4 @@
-"""Local-only, session-bound staging. No raw or derived rows go into the project DB."""
+"""Local-only, session or dedicated workspace staging. No raw or derived rows go into the project DB."""
 
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import suppress
@@ -6,6 +6,8 @@ import fcntl
 import hashlib
 import hmac
 import json
+import re
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -79,6 +81,9 @@ def process(folder):
 
 
 def mount(app, ds, cookie, reader, writer, profile):
+    from backend.product_facade.studio_profile import profile_port
+
+    durable = profile_port(profile.root) == 8846
     root = profile.root / "tables"
     root.mkdir(mode=0o700, exist_ok=True)
     if root.is_symlink() or root.stat().st_mode & 0o077:
@@ -94,17 +99,32 @@ def mount(app, ds, cookie, reader, writer, profile):
         with boundary():
             user = writer(token, header) if write_access else reader(token)
             access = ds.get_project(user, project)
+            binding = "workspace" if durable else user.session_id
             return hashlib.sha256(
-                f"{access.authorization_version}/{project}/{user.user_id}/{user.session_id}".encode()
+                f"{access.authorization_version}/{project}/{user.user_id}/{binding}".encode()
             ).hexdigest()
 
     def owned(folder, owner):
-        if not (folder / "meta").is_file():
+        if folder.is_symlink() or not (folder / "meta").is_file():
             raise HTTPException(404)
         meta = load(folder / "meta")
         if meta["owner"] != owner or time.time() >= meta["until"]:
             raise HTTPException(404)
         return meta
+
+    def sweep():
+        # Logical expiry is synchronous. Physical removal waits for the child lock.
+        for folder in root.iterdir():
+            if folder in busy or folder.is_symlink() or not re.fullmatch("[a-f0-9]{32}", folder.name):
+                continue
+            if not (folder / "meta").is_file() or time.time() < load(folder / "meta")["until"]:
+                continue
+            with (folder / "lock").open("a") as lock:
+                try:
+                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    continue
+                shutil.rmtree(folder)
 
     def launch(folder):
         if folder in busy:
@@ -147,6 +167,7 @@ def mount(app, ds, cookie, reader, writer, profile):
             raise HTTPException(422, "format")
         folder = root / uid.hex
         with guard:
+            sweep()
             if folder.exists():
                 raise HTTPException(409, "duplicate")
             if len(list(root.iterdir())) >= 8:
@@ -184,20 +205,24 @@ def mount(app, ds, cookie, reader, writer, profile):
         owner = authorize(project_id, token)
         jobs = []
         with guard:
+            sweep()
             for f in root.iterdir():
                 with suppress(HTTPException):
                     m = owned(f, owner)
-                    jobs.append([m["until"], str(UUID(f.name))])
-        authorize(project_id, token)
-        return dict(ids=[x[1] for x in sorted(jobs, reverse=True)])
+                    jobs.append([m["until"], str(UUID(f.name)), m["digest"][:12], m["format"]])
+        if authorize(project_id, token) != owner:
+            raise HTTPException(404)
+        jobs = sorted((r for r in jobs if r[0] > time.time()), reverse=True)
+        return dict(ids=[x[1] for x in jobs], jobs=jobs)
 
     @app.get(base + "/{uid}")
     def get(project_id: UUID, uid: UUID, token: str | None = session):
         folder = root / uid.hex
-        owned(folder, authorize(project_id, token))
-        data = status(folder)
-        owned(folder, authorize(project_id, token))
-        return data
+        with guard:
+            meta = owned(folder, authorize(project_id, token))
+            data = status(folder)
+            owned(folder, authorize(project_id, token))
+            return dict(data, until=meta["until"])
 
     @app.post(base + "/{uid}/select")
     def select(
@@ -210,6 +235,7 @@ def mount(app, ds, cookie, reader, writer, profile):
         folder = root / uid.hex
         owned(folder, authorize(project_id, token, header, True))
         with guard:
+            owned(folder, authorize(project_id, token, header, True))
             state = status(folder)
             if state["stage"] != "choose" or (folder / "selection").exists():
                 raise HTTPException(409, "changed")
@@ -226,10 +252,64 @@ def mount(app, ds, cookie, reader, writer, profile):
         folder = root / uid.hex
         owned(folder, authorize(project_id, token, header, True))
         with guard:
+            owned(folder, authorize(project_id, token, header, True))
             if status(folder).get("reason") not in ("resource", "interrupted") or folder in busy:
                 raise HTTPException(409, "changed")
             launch(folder)
         return dict(started=True)
+
+    def signature(uid, meta, state, entry):
+        data = json.dumps([uid.hex, meta["owner"], state["checksum"], entry], sort_keys=True).encode()
+        return hmac.digest(profile.signing.encode(), data, "sha256").hex()
+
+    def evidence(folder, meta):
+        state = status(folder)
+        if state["stage"] != "ready":
+            raise HTTPException(409, "changed")
+        payload = (folder / "report").read_bytes()
+        if hashlib.sha256(payload).hexdigest() != state.get("checksum"):
+            raise HTTPException(409, "changed")
+        result = json.loads(payload)
+        if [s["index"] for s in result["sources"]] != load(folder / "selection") or result[
+            "digest"
+        ] != meta["digest"]:
+            raise HTTPException(409, "changed")
+        return state, result
+
+    @app.post(base + "/{uid}/delete")
+    def remove(project_id: UUID, uid: UUID, token: str | None = session, header: str | None = csrf):
+        folder = root / uid.hex
+        with guard:
+            meta = owned(folder, authorize(project_id, token, header, True))
+            write(folder / "meta", dict(meta, until=0))
+            sweep()
+            return dict(pending=folder.exists())
+
+    @app.get(base + "/{uid}/history")
+    def history(project_id: UUID, uid: UUID, turn: str | None = None, token: str | None = session):
+        folder = root / uid.hex
+        with guard:
+            meta = owned(folder, authorize(project_id, token))
+            state, _ = evidence(folder, meta)
+            path = folder / "turns"
+            turns = load(path) if path.is_file() else {}
+            if turn and turn not in turns:
+                raise HTTPException(404)
+            if any(signature(uid, meta, state, v) != k for k, v in turns.items()):
+                raise HTTPException(409, "changed")
+            selected = turn or next(reversed(turns), None)
+            reply = (
+                None
+                if not selected
+                else dict(
+                    turns[selected]["report"],
+                    turn=selected,
+                    revision=meta["digest"][:12],
+                    until=meta["until"],
+                )
+            )
+            owned(folder, authorize(project_id, token))
+            return dict(turns=[[k, v["text"]] for k, v in turns.items()], reply=reply)
 
     @app.post(base + "/{uid}/ask")
     def ask(
@@ -240,32 +320,15 @@ def mount(app, ds, cookie, reader, writer, profile):
         header: str | None = csrf,
     ):
         folder = root / uid.hex
-        meta = owned(folder, authorize(project_id, token, header, True))
-        state = status(folder)
-        if state["stage"] != "ready":
-            raise HTTPException(409, "changed")
-        payload = (folder / "report").read_bytes()
-        if hashlib.sha256(payload).hexdigest() != state.get("checksum"):
-            raise HTTPException(409, "changed")
-        result = json.loads(payload)
-        if [s["index"] for s in result["sources"]] != load(folder / "selection"):
-            raise HTTPException(409, "changed")
-        if result["digest"] != meta["digest"]:
-            raise HTTPException(409, "changed")
-
-        def signature(entry):
-            data = json.dumps(
-                [uid.hex, meta["owner"], state["checksum"], entry], sort_keys=True
-            ).encode()
-            return hmac.digest(profile.signing.encode(), data, "sha256").hex()
-
         with guard:
+            meta = owned(folder, authorize(project_id, token, header, True))
+            state, result = evidence(folder, meta)
             history = folder / "turns"
             turns = load(history) if history.is_file() else {}
             previous = None
             if body.previous:
                 parent = turns.get(body.previous)
-                if not parent or signature(parent) != body.previous:
+                if not parent or signature(uid, meta, state, parent) != body.previous:
                     raise HTTPException(409, "changed")
                 previous = parent["context"]
         try:
@@ -273,14 +336,17 @@ def mount(app, ds, cookie, reader, writer, profile):
         except Stop:
             raise HTTPException(422, "clarify") from None
         owned(folder, authorize(project_id, token, header, True))
-        entry = dict(text=body.text, previous=body.previous, context=report["context"])
-        key = signature(entry)
+        entry = dict(text=body.text, previous=body.previous, context=report["context"], report=report)
+        key = signature(uid, meta, state, entry)
         with guard:
+            owned(folder, authorize(project_id, token, header, True))
             turns = load(history) if history.is_file() else {}
             if key not in turns:
                 if len(turns) >= 128:
                     raise HTTPException(413, "quota")
                 turns[key] = entry
+                if len(json.dumps(turns, ensure_ascii=False).encode()) > 8 * 1024**2:
+                    raise HTTPException(413, "quota")
                 write(history, turns)
         owned(folder, authorize(project_id, token, header, True))
         return dict(report, turn=key, revision=meta["digest"][:12], until=meta["until"])

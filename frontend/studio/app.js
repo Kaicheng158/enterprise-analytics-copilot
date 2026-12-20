@@ -8,6 +8,7 @@ import {icon,wave,brand} from "./art.js";
 import {$,t,esc,button as btn,title,file,scope,describe,board,conversation,report,evidence,norm,money,errorText} from "./views.js";
 
 let auth, sessions;
+const durableTables=document.querySelector('meta[name="local-tables"]')?.content==="persistent";
 const localTables=!!document.querySelector('meta[name="local-tables"]');
 const foundation=!!document.querySelector('meta[name="studio-foundation"]');
 const projects="/product-api/v2/projects";
@@ -68,6 +69,7 @@ async function sameUser(g) {
 async function run(action,interrupt=false) {
   if(pending&&!interrupt) return;
   const g=++generation;
+  if(localTables)$("localTables")?.replaceChildren();
   pending=true;
   app.setAttribute("aria-busy","true");
   document.body.classList.add("loading");
@@ -135,7 +137,7 @@ async function workspace(g,pid,id,tab) {
     if(data) return replace(data,["report","work"].includes(tab)?tab:"insights");
     notify(errorText());
   }
-  history.replaceState(null,"",location.pathname);
+  history.replaceState(null,"",localTables?"#"+state.pid:location.pathname);
   await list(g,2);
 }
 async function chooseRevision(g,id){
@@ -338,6 +340,7 @@ function results(){
   $("reader").querySelector(".match")?.scrollIntoView({block:"nearest"});
 }
 function archive(){
+  if(localTables)return `<h1>${t("Analysis history","分析历史")}</h1><section id="localTables"></section>`;
   const options=new Map(state.history.flatMap(({sources})=>sources.map(s=>[s.asset,s.name])));
   return `<div class="between"><h1>${t("Analysis history","分析历史")} · <span id="count"></span></h1><small>${t("Read only","只读")}</small></div>
     <div class="row filters"><input type="search" id="search" class="box" value="${esc(state.query)}"
@@ -356,7 +359,7 @@ function render(){
     ${btn("history",icon("clock",20)+t("History","历史"),page==="history"?"on":"","","",!pid)}
     ${btn("settings",icon("expand",17)+t("Settings","设置"))}<b>LOCAL</b></nav>
     <header class="between"><div class="row"><strong>${heading}</strong>
-    <small>${localTables?t("Isolated temporary session","本机隔离临时会话"):t("Local · Synthetic only","本机 · 仅合成数据")}</small></div>
+    <small>${durableTables?t("Private local workspace","本机私有工作区"):localTables?t("Isolated temporary session","本机隔离临时会话"):t("Local · Synthetic only","本机 · 仅合成数据")}</small></div>
     ${btn("home",icon("plus")+t("New analysis","新建分析"),"primary")}</header>
     <main>${({home,goal,history:archive,lab})[page]()}</main>`;
   if(localTables&&$("localTables")){
@@ -370,7 +373,7 @@ function render(){
       });
     });
   }
-  if(page==="history") results();
+  if(page==="history"&&!localTables) results();
   if(page==="lab" && state.tab==="work") window.scrollTo(0,0);
   if($("msgs")){
     const i=active.doc.logs.at(-1).focus?active.doc.cursor:active.doc.logs.length-1;
@@ -428,6 +431,7 @@ async function action(g,k,i) {
     return;
   }
   if(k==="analysis"){
+    if(localTables)return workspace(g,pid);
     const uid=data?.doc.id||state.last||state.history[0]?.doc.id;
     if(uid) return action(g,"resume",uid);
     return workspace(g,pid);
@@ -588,7 +592,8 @@ export function startStudio(client,channel,destination){
   const expires=Date.parse(auth.session.expires_at);
   if(!Number.isFinite(expires))throw Error("Missing expiry");
   const timer=setTimeout(()=>changed(true),Math.max(0,expires-Date.now()));
-  run(g=>workspace(g,...(link?link.slice(1).map(x=>x.toLowerCase()):[])));
+  const projectLink=localTables&&new RegExp("^#"+uuid+"$","i").test(destination)?[destination.slice(1)]:[];
+  run(g=>workspace(g,...(link?link.slice(1).map(x=>x.toLowerCase()):projectLink)));
   return watchAccess(auth.session,()=>{
     const {pid,page,revision,history,active}=state;
     const current=page==="lab"?active:null;

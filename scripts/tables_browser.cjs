@@ -2,7 +2,12 @@
 module.exports=async ({send,dom,delay,origin,studio,pwd,listen})=>{
   let external=false,error=false, stage="browser";
   listen(({method,params})=>{
-    if(method==="Runtime.exceptionThrown")error=true;
+    if(method==="Runtime.exceptionThrown"){
+      error=true;
+      const d=params.exceptionDetails;
+      const frames=d.stackTrace?.callFrames||[];
+      if(studio.reopen)console.log(JSON.stringify({stage:"js",location:frames.slice(0,3).map(f=>[["app.js","tables.js","views.js"].find(k=>f.url.endsWith("/"+k))||"other",f.lineNumber+1])}));
+    }
     if(method==="Network.requestWillBeSent"&&/^https?:/.test(params.request.url)
       && new URL(params.request.url).origin!==origin)external=true;
   });
@@ -36,7 +41,7 @@ module.exports=async ({send,dom,delay,origin,studio,pwd,listen})=>{
     await click('[data-action="create"]');
     await enter("#name","Local analysis");
     await click("#save");
-    await wait(visible("#rawFile"),"picker");
+    await wait(visible("#rawFile")+"&&!document.body.classList.contains('loading')&&document.querySelector('#project')?.selectedOptions[0]?.textContent==='Local analysis'","picker");
     const tree=await send("DOM.getDocument");
     const {nodeId}=await send("DOM.querySelector",{nodeId:tree.root.nodeId,selector:"#rawFile"});
     await send("DOM.setFileInputFiles",{nodeId,files:[studio.file]});
@@ -82,6 +87,11 @@ module.exports=async ({send,dom,delay,origin,studio,pwd,listen})=>{
     await send("Page.reload",{ignoreCache:true});
     await delay(750);
     await wait(visible("#rawAsk"),"reload");
+    if(studio.reopen){
+      await wait(visible("#rawReport [data-point]")+"&&"+el("#rawTurns")+".options.length===2","saved");
+      await dom('(()=>{const s=document.querySelector("#rawTurns"); s.selectedIndex=0;s.dispatchEvent(new Event("change",{bubbles:true}))})()');
+      await wait(visible("#rawReport [data-point]")+"&&"+el("#rawInfo")+".textContent==="+JSON.stringify(studio.questions[0]),"reopen");
+    }
     await click('[data-action="settings"]');
     await click('[data-action="logout"]');
     await wait(visible("#demo-email"),"logout");

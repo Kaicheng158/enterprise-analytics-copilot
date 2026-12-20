@@ -16,6 +16,7 @@ import psycopg
 
 
 HOME = Path.home() / "Library/Application Support/EAC-Studio-UAT"
+TABLE_HOME = HOME.with_name("EAC-Studio-Tables")
 HOST = "127.0.0.1"
 ROLE = "studio_runtime"
 
@@ -43,6 +44,11 @@ def private(path, directory=False):
 
 
 def profile_port(path):
+    if path == TABLE_HOME or (
+        path.parent == Path(gettempdir()).resolve()
+        and re.fullmatch(r"eac-studio-tables-[a-z0-9_]{8,32}", path.name)
+    ):
+        return 8846
     if path == HOME:
         return 8826
     require(path.parent == Path(gettempdir()).resolve()

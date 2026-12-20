@@ -17,7 +17,7 @@ import psycopg
 from psycopg import sql
 
 from backend.product_facade.studio_profile import (
-    HOME, HOST, ROLE, StudioProfile, private, profile_port, require,
+    HOME, TABLE_HOME, HOST, ROLE, StudioProfile, private, profile_port, require,
 )
 from scripts.migrate import ROOT, apply_migrations, migration_files
 
@@ -111,7 +111,7 @@ def initialize(root):
     image, = [line.split()[1] for line in (ROOT/"compose.yaml").read_text().splitlines()
               if line.strip().startswith("image: pgvector/pgvector:") and "@sha256:" in line]
     docker("image", "inspect", "--format", "{{.Id}}", image)
-    if root == HOME:
+    if root in (HOME, TABLE_HOME):
         root.mkdir(mode=0o700)
     private(root, True)
     require(not any(root.iterdir()))

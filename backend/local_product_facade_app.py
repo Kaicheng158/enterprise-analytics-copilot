@@ -609,11 +609,12 @@ def create_local_product_facade_app(
         if local_tables:
             from backend.local_tables.routes import mount
             from backend.product_facade.studio_profile import profile_port
-            if studio_profile is None or profile_port(studio_profile.root) != 8836:
-                raise ValueError("Only disposable profiles support local tables")
+            if studio_profile is None or profile_port(studio_profile.root) not in (8836, 8846):
+                raise ValueError("Dedicated local profiles required")
             mount(app, local_dataset_service, local_auth_settings.cookie_name,
                   read_principal, write_principal, studio_profile)
-            studio_shell = studio_shell.replace("</head>", '<meta name="local-tables"></head>')
+            mode = "persistent" if profile_port(studio_profile.root) == 8846 else "temporary"
+            studio_shell = studio_shell.replace("</head>", f'<meta name="local-tables" content="{mode}"></head>')
 
         @app.get("/studio/", include_in_schema=False)
         @app.get("/studio/index.html", include_in_schema=False)

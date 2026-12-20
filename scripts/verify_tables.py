@@ -23,7 +23,7 @@ def running(profile):
     try:
         for _ in range(120):
             assert proc.is_alive()
-            c = HTTPConnection("127.0.0.1", 8836, timeout=2)
+            c = HTTPConnection("127.0.0.1", int(profile.origin.split(":")[-1]), timeout=2)
             try:
                 c.request("GET", "/studio/")
                 res = c.getresponse()
@@ -58,7 +58,7 @@ class LocalSession(Session):
 def chrome(client, case):
     with TemporaryDirectory() as folder:
         result = subprocess.run(
-            ["node", "scripts/monthly_brief_browser.cjs", folder, "local-tables"],
+            ["node", "scripts/monthly_brief_browser.cjs", folder, "local-persistent" if client.port==8846 else "local-tables"],
             text=True,
             capture_output=True,
             timeout=510,
