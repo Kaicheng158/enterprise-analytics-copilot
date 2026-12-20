@@ -19,6 +19,7 @@ from .models import (
 from .passwords import Argon2PasswordService
 from .settings import LocalAuthSettings
 from .store import PostgresAuthStore
+from .recovery import SavedCodes
 
 
 class LocalAuthService:
@@ -35,6 +36,8 @@ class LocalAuthService:
         self._passwords = passwords or Argon2PasswordService()
         self._clock = clock or (lambda: datetime.now(UTC))
 
+        self.codes = SavedCodes(store, settings, self._passwords, lambda: self._clock())
+
     def _require_enabled(self) -> None:
         if not self._settings.enabled:
             raise AuthServiceError("auth_disabled")
@@ -44,13 +47,14 @@ class LocalAuthService:
         material = f"{account}\0{client_address}".encode()
         return hmac.new(secret, material, hashlib.sha256).hexdigest()
 
-    def _new_session(self, user) -> tuple[SessionView, str]:
+    def _new_session(self, user, verified_hash) -> tuple[SessionView, str]:
         now = self._clock()
         token = secrets.token_urlsafe(32)
         csrf_token = secrets.token_urlsafe(32)
         expires_at = now + timedelta(seconds=self._settings.session_ttl_seconds)
         session = self._store.create_session(
             user=user,
+            verified_hash=verified_hash,
             token=token,
             csrf_token=csrf_token,
             now=now,
@@ -67,14 +71,15 @@ class LocalAuthService:
         self._require_enabled()
         now = self._clock()
         password = request.password.get_secret_value()
+        encoded = self._passwords.hash(password)
         user = self._store.create_user(
             account=request.account,
             display_name=request.display_name,
-            password_hash=self._passwords.hash(password),
+            password_hash=encoded,
             password_policy_version=self._passwords.algorithm_version,
             now=now,
         )
-        return self._new_session(user)
+        return self._new_session(user, encoded)
 
     def login(self, request: LoginRequest, *, client_address: str) -> tuple[SessionView, str]:
         self._require_enabled()
@@ -95,9 +100,10 @@ class LocalAuthService:
                 block_seconds=self._settings.login_block_seconds,
             )
             raise AuthServiceError("auth_rate_limited" if blocked else "auth_invalid_credentials")
+        session = self._new_session(user, stored_hash)
         self._store.clear_login_failures(rate_key)
         self._store.record_login_success(user_id=user.user_id, now=now)
-        return self._new_session(user)
+        return session
 
     def current(self, token: str | None) -> SessionView:
         self._require_enabled()

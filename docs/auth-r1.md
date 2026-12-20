@@ -13,3 +13,15 @@
 ## AUTH-R1 表单差异
 
 [V 首轮](../eval/evidence/auth-r1/visual.jsonl) 经 8836 新配置逐组运行 `python -B -m scripts.studio_auth_checks`，原 A1 40/40 和 D23 差异 32/32。八对根入口与 Studio 的 DOM 及减动画空态截图摘要一致。邮箱示例 you@gmail.com，实际用其他域合成账号注册、重登。页脚为表单末项且其底边与容器一致。上传警示、配置和认证策略未改。此时后端仍返回 hold。
+
+## AUTH-R1 恢复事务
+
+[恢复服务](../backend/auth/recovery.py) 使用 192 位随机码。按服务私钥、账号及码做分域 HMAC，数据库只保存摘要及时间。与登录失败计数分开，在查凭证之前用 PostgreSQL 事务锁串行扣减尝试预算，默认每 300 秒按账号每类 5 次、实例共 30 次，成功也占用。未知邮箱和错误码均只查摘要，返回相同。凭原密码及活跃会话、CSRF 签发或撤销。重设使用新 Argon2id 哈希，锁定凭证和恢复记录，在等待旧会话锁之后重验有效期。密码更新、撤销所有旧会话和换码同事务完成。并发登录创建会话之前锁内复核实际验过的密码哈希。原权限、身份、历史和数据过期时间不变。
+
+S 首次导入测试模块失败，原认证与项目授权 12 项通过，新项未跑。修正导入后 27/28，锁测试在同一事务反复读取旧统计快照，未观察到新连接。每轮清除统计快照并只看同库阻塞者，原等待次数和时限未改。新临时锁定镜像中执行 `analytics-agent-env/bin/python -B -m unittest tests.db.test_local_auth tests.db.test_project_authorization tests.db.test_auth_recovery`，最终 28/28（新增 16）。包含真实锁等待跨期、三路同码只有一次成功、旧密码在途登录、回滚注入、限流并发及服务重启。见[测试](../tests/db/test_auth_recovery.py)。
+
+### 运维边界
+
+当前 8826 未升级。普通启动不建表，原 014 迁移清单不变。新建持久实例显式创建[附加表](../backend/auth/recovery.sql)，按表存在性决定是否发布 saved-code-v1，其他旧实例维持 hold。独立认证服务还需安装表、配置运行角色权限及显式开启 LOCAL_AUTH_OFFLINE_RECOVERY。仅限本机受信用户和合成环境。拥有本机管理员或数据库写权限的攻击者、设备键盘记录、截屏、离线备份泄露不属于此边界。无带外通知渠道，不声称达到特定认证等级。
+
+以下为以后另行授权维护窗口的方案，禁止作为日常启动步骤。先确认无人使用，核对归属与备份可恢复性，保留原配置、实例密钥、数据卷和私有文件一致快照。仅暂停专属 Web，数据库保持运行。用原虚拟环境执行 `python -B -m scripts.studio_recovery enable`，只对已绑定的 8826 配置生效，独占锁、端口、容器卷、身份绑定或迁移不符即停。其后按[原启动方式](studio-persistent.md)恢复 Web，核对 config、授权修订及历史计数。回退时同样先停 Web，执行 `python -B -m scripts.studio_recovery suspend`，撤销运行角色对码表的权限并隔离存档，回到 hold，再启动。不会恢复旧口令、旧会话或旧码，重新启用须重新领码。不要用旧备份直接覆盖当前用户库。仅在隔离 8836 用 `python -B -m scripts.verify_recovery_upgrade` 验证无扩展旧结构、已有账号和报告、在用拒绝、停机启用、数据库及 Web 重启、重设后历史一致、停用再启用及旧码拒绝。

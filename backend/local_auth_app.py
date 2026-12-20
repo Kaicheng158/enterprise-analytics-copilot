@@ -21,6 +21,7 @@ import psycopg
 
 from backend.auth.models import AuthServiceError, LoginRequest, RegisterRequest, SessionView, WorkspaceIdentity
 from backend.auth.service import LocalAuthService
+from backend.auth.recovery import ManageCode, Recover
 from backend.auth.settings import LocalAuthSettings, load_local_auth_settings
 from backend.auth.store import PostgresAuthStore
 
@@ -30,6 +31,8 @@ WORKSPACE_DIR = Path(__file__).resolve().parents[1] / "frontend" / "workspace"
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
 SAFE_ERRORS = {
+    "auth_recovery_invalid": (400, "Recovery details could not be verified"),
+    "auth_recovery_reuse": (422, "Choose a different password"),
     "auth_disabled": (503, "Local authentication is not enabled"),
     "auth_registration_unavailable": (409, "Registration could not be completed"),
     "auth_invalid_credentials": (401, "Account or password is incorrect"),
@@ -85,6 +88,8 @@ def create_local_auth_app(
 
     @app.exception_handler(RequestValidationError)
     async def safe_validation_error(_request: Request, error: RequestValidationError):
+        if _request.url.path.startswith("/auth-api/recovery/"):
+            return _error("auth_request_invalid", "Invalid recovery request", 422)
         fields = sorted({str(item["loc"][-1]) for item in error.errors() if item.get("loc")})
         return JSONResponse(
             status_code=422,
@@ -149,9 +154,29 @@ def create_local_auth_app(
             "mode": "local-auth" if auth_settings.enabled else "demo-only",
             "account_format": "email",
             "password_min_length": 12,
-            "recovery": "hold",
+            "recovery": "saved-code-v1" if auth_settings.enabled and auth_settings.offline_recovery else "hold",
             "email_verification": "hold",
         }
+
+    if auth_settings.enabled and auth_settings.offline_recovery:
+        @app.post("/auth-api/recovery/manage")
+        def manage_code(
+            body: ManageCode,
+            token: str | None = Cookie(default=None, alias=auth_settings.cookie_name),
+            csrf: str | None = Header(default=None, alias="X-CSRF-Token"),
+        ):
+            try:
+                principal = auth_service.require_write_principal(token, csrf)
+                return auth_service.codes.manage(principal, csrf, body)
+            except AuthServiceError as error:
+                raise _safe_service_error(error) from None
+
+        @app.post("/auth-api/recovery/reset")
+        def recover(body: Recover):
+            try:
+                return auth_service.codes.reset(body)
+            except AuthServiceError as error:
+                raise _safe_service_error(error) from None
 
     @app.post("/auth-api/register", response_model=SessionView, status_code=status.HTTP_201_CREATED)
     def register(request_body: RegisterRequest, request: Request, response: Response):

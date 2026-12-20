@@ -32,6 +32,11 @@ class PostgresAuthStore:
         except (psycopg.Error, KeyError, OSError):
             raise AuthServiceError("auth_storage_unavailable") from None
 
+    @contextmanager
+    def recovery_transaction(self):
+        with self._connection() as connection, connection.transaction():
+            yield connection
+
     def create_user(
         self,
         *,
@@ -144,6 +149,7 @@ class PostgresAuthStore:
         self,
         *,
         user: UserRecord,
+        verified_hash: str,
         token: str,
         csrf_token: str,
         now: datetime,
@@ -151,6 +157,15 @@ class PostgresAuthStore:
     ) -> SessionRecord:
         session_id = uuid.uuid4()
         with self._connection() as connection, connection.transaction():
+            # A login verified just before a reset cannot mint a session afterwards.
+            proof = connection.execute(
+                """SELECT c.password_hash FROM product_auth.credentials c
+                   JOIN product_auth.users u USING(user_id)
+                   WHERE c.user_id=%s AND u.state='active' FOR UPDATE OF c,u""",
+                (user.user_id,),
+            ).fetchone()
+            if not proof or not hmac.compare_digest(proof[0], verified_hash):
+                raise AuthServiceError("auth_invalid_credentials")
             row = connection.execute(
                 """INSERT INTO product_auth.sessions
                    (session_id,user_id,token_hash,csrf_token_hash,state,created_at,expires_at,last_seen_at)

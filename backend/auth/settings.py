@@ -21,6 +21,7 @@ def _boolean(name: str, default: bool = False) -> bool:
 
 class LocalAuthSettings(StrictModel):
     enabled: bool = False
+    offline_recovery: bool = False
     deployment_mode: Literal["local", "production"] = "local"
     allowed_origin: str = "http://127.0.0.1:8775"
     cookie_name: str = Field(default="eac_local_session", pattern=r"^[a-z][a-z0-9_]{2,63}$")
@@ -57,6 +58,7 @@ class LocalAuthSettings(StrictModel):
 def load_local_auth_settings() -> LocalAuthSettings:
     return LocalAuthSettings(
         enabled=_boolean("LOCAL_AUTH_ENABLED"),
+        offline_recovery=_boolean("LOCAL_AUTH_OFFLINE_RECOVERY"),
         deployment_mode=os.getenv("LOCAL_AUTH_DEPLOYMENT_MODE", "local"),
         allowed_origin=os.getenv("LOCAL_AUTH_ALLOWED_ORIGIN", "http://127.0.0.1:8775"),
         cookie_name=os.getenv("LOCAL_AUTH_COOKIE_NAME", "eac_local_session"),

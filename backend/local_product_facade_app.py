@@ -219,6 +219,8 @@ def create_local_product_facade_app(
 
     @app.exception_handler(RequestValidationError)
     async def safe_validation_error(request: Request, error: RequestValidationError):
+        if request.url.path.startswith("/auth-api/recovery/"):
+            return _error("auth_request_invalid", "Invalid recovery request", 422)
         if not request.url.path.startswith("/product-api/"):
             fields = sorted({str(item["loc"][-1]) for item in error.errors() if item.get("loc")})
             return _error(

@@ -87,6 +87,8 @@ def provision(profile, bootstrap):
         require(conn.execute("SELECT current_database()").fetchone() == (profile.database,))
         apply_migrations(conn)
         with conn.transaction():
+            from backend.auth.recovery import enable_schema
+            enable_schema(conn)
             create_studio_table(conn)
             conn.execute("CREATE TABLE product_facade.studio_instance(binding text PRIMARY KEY)")
             conn.execute("INSERT INTO product_facade.studio_instance VALUES (%s)", (profile.binding,))
@@ -157,8 +159,11 @@ def application(profile, *, local_tables=False):
     with profile.connections() as conn:
         require(conn.execute("SELECT name,sha256 FROM app_migrations.applied ORDER BY name").fetchall()
                 == [(n, digest) for n, _, digest in migration_files(ROOT/"migrations")])
+        recovery = conn.execute(
+            "SELECT to_regclass('product_auth.saved_codes_v1') IS NOT NULL"
+        ).fetchone()[0]
     return create_local_product_facade_app(
-        auth_settings=LocalAuthSettings(enabled=True, allowed_origin=profile.origin,
+        auth_settings=LocalAuthSettings(enabled=True, offline_recovery=recovery, allowed_origin=profile.origin,
             cookie_name=profile.cookie, rate_limit_secret=SecretStr(profile.rate)),
         authorization_settings=ProjectAuthorizationSettings(enabled=True),
         product_settings=ProductFacadeSettings(enabled=True, allowed_origin=profile.origin),

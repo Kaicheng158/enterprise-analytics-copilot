@@ -97,3 +97,7 @@ T2 复验补充。边际总量不能验证交叉筛选。新问题须保留受�
 ### 月报 v1 的运行边界
 
 [FastAPI Background Tasks](https://fastapi.tiangolo.com/tutorial/background-tasks/) 支持响应后执行任务。本机仅用作已入库任务的派发信号，不将进程存活视为完成证明。[PostgreSQL 17 SELECT](https://www.postgresql.org/docs/17/sql-select.html#SQL-FOR-UPDATE-SHARE) 对 SKIP LOCKED 的说明适用于队列抢占，跳过锁定行产生的视图不适合当作完整业务结果。沿用原项目队列，额外收窄到本次授权任务。发布检查独立重读修订与回执。[验收](monthly-brief.md) 用进程退出、错误金额但回执一致、撤权和漏末期分别反证派发、计算、访问与回答覆盖。
+
+## 本机离线恢复
+
+2026-12-20 查 [NIST SP 800-63B-4 §4.2.1.1](https://pages.nist.gov/800-63-4/sp800-63b.html#savedrecoverycodes) 和 [OWASP Forgot Password](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html)。采用离线随机码、限流、摘要存储、消费后替换及重新登录。邮箱未经验证，不能承担身份核验或发送通知。未实现独立通知，未声称合规。产品取舍及风险见 [AUTH-R1](auth-r1.md)。
