@@ -166,3 +166,18 @@ B9 是 F2 在原表自动识别侧的补查。只用[公开合成输入](../test
 - 首修两格式各 16/16。追加紧连币种时 4 个价额字段丢失已知币种，3 个异币或冲突未拒，2 个备注对照通过。将已匹配的金额字段前后代码显式交给同一规则检查，不按大小写猜测。最终 32/32 加 9/9。项目环境运行 `python -B -m unittest tests.test_table_amounts tests.test_table_objectives tests.test_table_brief tests.test_table_business tests.test_table_investigation tests.test_local_tables tests.test_business_evidence` 71/71，全离线 1072/1072、前端 205/205。
 - [隔离演练](../scripts/verify_table_amounts.py) `python -B -m scripts.verify_table_amounts` 在两次修正后各执行一轮。各轮 CSV、XLSX 分别 3/3 拒绝，问答、历史及导出均阻断，未生成报告与问答文件。分别在新建夹具中移除进度标记，2/2 阻断且历史字节不变。此为故障注入，非旧版原表现场升级。英文桌面和中文窄屏各 2/2，Chrome 逐月验证 13.25、11.50、币种与实际图形，刷新后恢复两轮，回到首问。
 - 本轮没有向四项目或独立留出新增通过数。原表自动绑定仍受支持词汇和表结构限制，不能判断列名与业务事实是否一致。任意币种换算、真值预测与真人决策收益均未验证。
+
+## T3 原表金额复验记录
+
+[B9 合成复核记录](../eval/evidence/table-business/b9.jsonl)按组保存通过数。第二轮修复后单独运行以下脚本，不共享用户配置。无需访问原件。持久工作区脚本新建临时 8846，普通原表脚本新建临时 8836，各端口串行使用。
+
+```sh
+py=analytics-agent-env/bin/python
+for name in table_amounts table_workspace table_brief table_objectives table_outlook table_variants table_scope table_precision table_investigation tables; do
+  "$py" -B -m "scripts.verify_$name" || break
+done
+```
+
+- 真实 Chrome B7 四组各 4/4。主报告面板 53、42、20、41，含追问的演示页数 7、6、5、8。补充目标按组 4/4、5/5、4/4、4/4，编号追问两轮均与所选分项相符。预测与演示 4/4，权限、错版及删除 4/4。
+- 混合符号 XLSX 3/3、无效输入 3/3、范围及月度追问 6/6 与 2/2、精度 2/2、多轮 7/7、原表浏览器 3/3。中断恢复、幂等与并发、过期、数据库及 Web 重启、跨账号、删除和重开通过。已核原监听进程和五个原容器未换，临时端口均释放。未在原实例启用本版本。
+- 四项目上次实际输入结论仍限 B7。本轮只做合成工程验收，无新增原件、独立留出、真实模型或真人评审结果。验收时另选未公开的币种、量级、角色和价量矛盾组合，检查合法原金额、冲突停止和历史再授权。F2 独立 20 组待复核。保留所有 FAIL/HOLD、真实长链待办和预算，未进入后续优先级。

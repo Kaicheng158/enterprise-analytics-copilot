@@ -1,0 +1,8 @@
+{"run": "first", "fmt": "csv", "refused": 3, "expired_policy_injection": 1, "rendered_turns": 2}
+{"run": "first", "fmt": "xlsx", "refused": 3, "expired_policy_injection": 1, "rendered_turns": 2}
+{"run": "second", "fmt": "csv", "refused": 3, "expired_policy_injection": 1, "rendered_turns": 2}
+{"run": "second", "fmt": "xlsx", "refused": 3, "expired_policy_injection": 1, "rendered_turns": 2}
+{"group": 1, "brief": 4, "panels": 53, "pages": 7, "objectives": 4}
+{"group": 2, "brief": 4, "panels": 42, "pages": 6, "objectives": 5}
+{"group": 3, "brief": 4, "panels": 20, "pages": 5, "objectives": 4}
+{"group": 4, "brief": 4, "panels": 41, "pages": 8, "objectives": 4}
