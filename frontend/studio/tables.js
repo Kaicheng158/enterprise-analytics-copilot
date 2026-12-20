@@ -2,6 +2,7 @@ import {esc,t} from "./views.js";
 
 const terms={
   all_orders:["All positive orders","全部正向订单"],
+  linear:["Lag regression","滞后线性回归"],neighbors:["Nearest neighbors","近邻回归"],stump:["Regression stump","单层回归树"],
   carry:["Monthly naïve","上月末值"],median3:["Three-month median","近三月中位数"],level:["Exponential smoothing","指数平滑"],damped:["Damped Holt trend","阻尼趋势"],
   mean_inbound:["Mean landed cost","平均到岸成本"],
   bridge:["Item × years","商品 × 年度"],sales_delta:["Change in sales","交易额变化"],profit_delta:["Change in profit","利润变化"],
@@ -150,6 +151,8 @@ function explain(r){
     const best=scores?Number(scores.rows.at(-1)[1]):null;
     const bestNames=scores?scores.rows.filter(x=>Number(x[1])===best).map(x=>label(x[0])).join(" / "):"";
     return [
+      ...(c.supervised?[t("Three supervised methods use the previous month to predict the next. Forecasts are bounded by zero and the training maximum. Carry-forward is the baseline.",
+        "三种监督算法用上月预测下月，结果限制在零与训练最大值之间。另列末值朴素基线。")]:[]),
       t("Observed GMV = positive sales","观测 GMV 按正向销售计算")+" "+lo+" … "+hi,
       t("Boundary months excluded from final fit","拟合剔除首尾月")+" "+first+" … "+last,
       t("Three forward tests of two months","三段两月前向回测")+" "+start+" … "+end,
@@ -267,6 +270,7 @@ function brief(r){
   const pending=r.sections.filter(s=>s.missing.length).length;
   return `<p>${t("Investigation steps","调查项")} · ${r.sections.length} · ${pending} ${t("with evidence gaps","项有证据缺口")}</p>
     <small>${r.rows} ${t("rows","行")} · ${esc(r.revision)}</small>
+    ${r.delivery?`<p>${t("Use Export above to download the requested slides. Review any gaps first.","请先复查缺口，再用上方导出按钮下载所需演示。")}</p>`:""}
     <p>${t("Choose a missing value below or type it. Use #2 more details to inspect a specific result.",
       "可在下方选择缺少的条件，或直接回复。查看某项依据可输入「#2 展开」。")}</p>
     ${r.sections.map((s,i)=>`<article data-objective="${i+1}" style="overflow-wrap:anywhere">

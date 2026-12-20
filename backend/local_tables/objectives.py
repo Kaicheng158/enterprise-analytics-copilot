@@ -86,6 +86,26 @@ def compositional(result, query):
             check(re.search(r"\d", text), "clarify")
             return answer(result, text.strip()), None
         return None
+    # A perspective selects a validated dimension, never a specific customer or market.
+    perspective = re.fullmatch(
+        r"(?:extract|provide|give|find|show)?\s*(?:additional |other )?insights?\s+"
+        r"(?:from|by|for|on)\s+(?:a |the )?(customers?|products?|items?|countries|country|markets?)"
+        r"(?:\s+perspective)?", text)
+    if not perspective:
+        perspective = re.fullmatch(r"(?:show |provide )?(customer|product|item|country|market) insights?", text)
+    if perspective:
+        subject = perspective[1]
+        if subject.startswith("customer"):
+            return answer(result, "customers"), None
+        if subject.startswith(("product", "item")):
+            return answer(result, "products"), None
+        return answer(result, "market"), None
+    if re.fullmatch(r"(?:(?:any|other|analysis|that|you|can|make|think|of|find|insights?)\s*)+", text) and re.search(
+            r"\bother\b", text):
+        for key, request in (("basket", "orders"), ("margin_pct", "cost"), ("score", "products")):
+            if any(p["metric"] == key for p in result["panels"]):
+                return answer(result, request), None
+        check(False, "clarify")
     diagnostic_roles = diagnostic(text)
     if "drivers" in diagnostic_roles:
         if diagnostic_roles == {"price", "drivers"}:

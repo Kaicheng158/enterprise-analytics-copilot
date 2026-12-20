@@ -167,6 +167,9 @@ def investigate_brief(result, question, previous=None, *, prior_report=None):
             return linked(replay, brief)
         return linked(answer(result, reference[4], parents[n-1]), brief)
     body = HEADING.sub("", text, count=1) if not previous else text
+    if not previous:
+        body = re.sub(r"^(?:instructions?|objectives?|questions?|tasks?|goals?)\s*\n", "", body, count=1, flags=re.I)
+        body = re.sub(r"\be\.g\.", "for example", body, flags=re.I)
     parts = [part.strip() for part in BREAK.split(body) if part.strip()]
     if parts and not previous and not any(NUMBER.match(part) for part in parts):
         clauses = paragraph.split(parts)
@@ -187,6 +190,7 @@ def investigate_brief(result, question, previous=None, *, prior_report=None):
     check(len(parts) <= 12 and not previous, "clarify")
     numbered = bool(NUMBER.match(parts[0]))
     sections = []
+    delivery = False
     for i, part in enumerate(parts, 1):
         mark = NUMBER.match(part)
         check(bool(mark) == numbered, "clarify")
@@ -200,10 +204,19 @@ def investigate_brief(result, question, previous=None, *, prior_report=None):
             check(re.search(r"\btheir (?:drivers|factors)\b", words)
                   and not SHARED.search(re.sub(r"\btheir (?=drivers|factors)", "", words))
                   and {"profit", "sales", "drivers"} <= diagnostic(words), "clarify")
+        if re.fullmatch(r"(?:(?:create|prepare|generate|a|the|in|present|slides?|deck|pptx?|powerpoint|"
+                        r"presentation|to|your|results?|findings|report)\s*)+", part, re.I) and re.search(
+                            r"ppt|powerpoint|slides?|deck|presentation", part, re.I):
+            check(not delivery and i == len(parts), "clarify")
+            delivery = True
+            continue
         entry = section(result, part)
         r = entry["report"]
         # Without explicit independent numbering, never let a filter leak or disappear.
         if not numbered:
             check(r and not r["context"].get("restricted"), "clarify")
         sections.append(entry)
-    return bundle(result, sections)
+    report = bundle(result, sections)
+    if delivery:
+        report["delivery"] = "presentation"
+    return report

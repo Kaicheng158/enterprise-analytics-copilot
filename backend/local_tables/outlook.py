@@ -5,6 +5,7 @@ import re
 from .engine import Cube
 from .reader import check
 from .periods import seq
+from .lag import paths
 
 METHODS = ("carry", "median3", "level", "damped")
 METRICS = ("gross", "returns", "net")
@@ -35,6 +36,32 @@ def models(history, horizon):
     return {method: (gross, loss, gross - loss) for method, gross, loss in zip(METHODS, a, b)}
 
 
+
+def requested_models(text):
+    # Illustrative alternatives never override a mandatory method or a filter.
+    supervised = bool(re.search(r"\bsupervised\b|监督学习", text))
+    if not supervised:
+        return text, False
+    text = re.sub(
+        r"\(\s*(?:e\.?g\.?|for example|例如)[\s,:：]*(?:(?:s?arima|prophet|holt|winters|"
+        r"linear regression|moving average|etc\.?|and|or|[ ,，、./-]))+\)", "", text)
+    text, n = re.subn(
+        r"\b(?:(?:at least )?(?:three|3) )?(?:different )?supervised (?:ml |machine learning |learning )?"
+        r"(?:algorithms?|methods?|models?)(?: (?:at|of|by) (?:your|our) choice)?\b"
+        r"|(?:至少)?(?:三|3)种(?:不同的?)?监督学习(?:模型|算法|方法)", "", text)
+    check(n == 1, "clarify")
+    text = re.sub(r"\b(?:company|make|a|of|using|use|your|analyze)\b|使用|比较", "", text)
+    return text, True
+
+
+def trajectory(history, steps, supervised):
+    if supervised:
+        yield from paths(history, steps)
+    else:
+        for horizon in range(1, steps+1):
+            yield models(history, horizon)
+
+
 def annual(result, text, previous):
     if (
         isinstance(previous, dict)
@@ -45,11 +72,13 @@ def annual(result, text, previous):
         )
     ):
         years = previous["annual"]
+        supervised = previous.get("supervised", False)
         mode = "outlook" if re.search("情景|scenario", text) else "validation"
     else:
         if not re.search("forecast|预测", text) or not re.search(r"\d", text):
             return None
         check(not (isinstance(previous, dict) and previous.get("restricted")), "clarify")
+        text, supervised = requested_models(text)
         ranges = list(
             re.finditer(
                 r"(?<!\d)([12]\d{3})年?\s*(?:to|through|至|到|[-–—])\s*([12]\d{3})年?(?!\d)", text
@@ -105,23 +134,28 @@ def annual(result, text, previous):
     # Boundary months may be partial. Show both in history but use only interior months for fitting.
     training = [data[m][:2] for m in months[1:-1]]
     for cut in range(len(training) - 6, len(training), 2):
-        for i in range(2):
+        for i, estimates in enumerate(trajectory(training[:cut], 2, supervised)):
             g, r = training[cut + i]
-            for method, values in models(training[:cut], i + 1).items():
+            for method, values in estimates.items():
                 for key, actual, v in zip(METRICS, (g, r, g - r), values):
                     errors.put("mae_" + key, "method", method, abs(actual - v), 1)
                     errors.put("wape_" + key, "method", method, abs(actual - v) * 100, abs(actual))
     start = lo * 12
-    for j, m in enumerate(seq(start, 12 * (hi - lo + 1))):
-        horizon = start + j - (origin + len(months) - 2)
-        for method, values in models(training, horizon).items():
+    offset = start - (origin + len(months) - 2)
+    check(offset >= 1, "clarify")
+    requested = seq(start, 12 * (hi - lo + 1))
+    for step, estimates in enumerate(trajectory(training, offset + len(requested) - 1, supervised), 1):
+        if step < offset:
+            continue
+        m = requested[step-offset]
+        for method, values in estimates.items():
             for key, v in zip(METRICS, values):
                 future.put("projection_" + method + "_" + key, "future", m, v)
     score, estimate = errors.rows(), future.rows()
     panels = {"annual": hist + score + estimate, "validation": score, "outlook": estimate}[mode]
     return dict(
         topic="outlook",
-        context=dict(topic="outlook", annual=years, restricted=len(months) != len(data)),
+        context=dict(topic="outlook", annual=years, supervised=supervised, restricted=len(months) != len(data)),
         coverage=[months[0], months[-1], months[1], months[-2], months[-7], months[-2]],
         forecast=[lo, hi],
         panels=panels,
