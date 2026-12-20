@@ -1,5 +1,7 @@
 # Product Roadmap v2 — 阶段、依赖与验收
 
+2026-12-21 · [前期 Sprint](table-business.md) · C1 工程门槛完成，C2 原始任务预冻结。原表恢复、B7、补充目标、B9 及导出授权复核通过。进入 C2，按原始要求逐组核验，不代签。 UX-01、PM-01 暂缓，MVP HOLD。
+
 2026-12-21 · [前期 Sprint](table-business.md) · C1 段落调查与局部补证。40/40 逐行核算、双格式 API 10/10 和 Chrome 12/12，PG 85/85。原表完整回归中，原件暂未进入。 UX-01、PM-01 暂缓，MVP HOLD。
 
 2026-12-21 · [前期 Sprint](table-business.md) · C1 美元别名修正与段落基线。原段落 4/20，仅拒绝类正确。美元别名修正后双格式一致。 UX-01、PM-01 暂缓，MVP HOLD。
