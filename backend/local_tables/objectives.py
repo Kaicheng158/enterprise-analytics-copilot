@@ -10,9 +10,9 @@ ROLES = {
     "list": r"list prices?|标价",
     "paid": r"(?:actual |realized )?selling prices?|成交价",
     "year": r"year[ -]over[ -]year|annual change|年度变化|年度同比",
-    "sales": r"sales|revenue|销售额|营收",
+    "sales": r"sales|revenue|gmv|销售额|营收",
     "profit": r"profits?|利润",
-    "drivers": r"drivers?|驱动因素|驱动",
+    "drivers": r"drivers?|factors?|驱动因素|驱动|因素",
     "volume": r"quantity|volume|销量|数量",
     "components": r"components?|breakdown|分项|构成",
     "cost": r"costs?|费用|成本",
@@ -22,7 +22,7 @@ ROLES = {
     "item": r"items?|products?|商品|产品",
     "trend": r"trends?|over time|趋势",
     "score": r"ratings?|satisfaction|评分|满意度",
-    "price": r"prices?|价格|单价",
+    "price": r"prices?|pricing|价格|单价",
     "age": r"ages?|年龄",
     "membership": r"loyalty(?: levels?)?|membership|会员等级",
     "region": r"regions?|regional|markets?|地区|市场",
@@ -56,6 +56,27 @@ def consume(text):
     return slots if not GLUE.sub("", text) else set()
 
 
+COMMENTARY = re.compile(
+    r"\b(?:explain|review|evaluate|identify|examine|discuss|explore|analy[sz]e|please|comment|insights?|"
+    r"what|how|you|we|can|could|get|their|these|both|draw|find|gain|change[sd]?|changing|"
+    r"the|a|and|of|on|in|from|with|by|about|provide|make|give|for|to|management)\b"
+    r"|[,\s?，。？、]|分析|如何|有哪些|哪些|变化|趋势变化|获得|洞察|从|的|和|与|及|建议给管理层"
+)
+
+
+def diagnostic(text):
+    """Interpret analytical roles only when all other words are grammatical framing."""
+    roles = set()
+    for key in ("sales", "profit", "volume", "drivers", "price", "cost", "trend", "action"):
+        text, n = re.subn(r"(?<![a-z])(?:" + ROLES[key] + r")(?![a-z])", " ", text)
+        if n:
+            roles.add(key)
+    # A stated count must agree with the requested measures.
+    if "drivers" in roles and len(roles - {"drivers", "trend"}) == 2:
+        text = re.sub(r"\btwo\b", " ", text)
+    return roles if not COMMENTARY.sub("", text) else set()
+
+
 def compositional(result, query):
     text = query.casefold()
     if re.search(r"\bforecast\b|预测", text):
@@ -65,6 +86,23 @@ def compositional(result, query):
             check(re.search(r"\d", text), "clarify")
             return answer(result, text.strip()), None
         return None
+    diagnostic_roles = diagnostic(text)
+    if "drivers" in diagnostic_roles:
+        if diagnostic_roles == {"price", "drivers"}:
+            return resolve(result, {"price", "drivers"})
+        if diagnostic_roles == {"cost", "drivers"}:
+            return resolve(result, {"cost", "drivers"})
+        if diagnostic_roles == {"volume", "drivers"}:
+            return resolve(result, {"volume", "drivers"})
+        if {"sales", "profit", "drivers"} <= diagnostic_roles:
+            check(diagnostic_roles <= {"sales", "profit", "trend", "drivers"}, "clarify")
+            r = answer(result, "sales and profit")
+            keys = {(p["metric"], p["by"]) for p in r["panels"]}
+            check({("sales", "month"), ("profit", "month")} <= keys, "clarify")
+            extra, _ = resolve(result, {"year", "sales", "profit"})
+            return r, dict(text="Annual decomposition / 年度分解", report=extra)
+    if diagnostic_roles == {"action"}:
+        return answer(result, "recommendations"), None
     roles = consume(text)
     if not roles:
         return None
@@ -85,6 +123,10 @@ def resolve(result, roles):
         return tool("profit bridge", "sales_delta.bridge profit_delta.bridge")
     if roles and roles <= {"list", "paid"}:
         return tool("price", "list_price.month real_price.month")
+    if roles == {"cost", "drivers"}:
+        return tool("cost", "cost.month unit_cost.month expense_1.month")
+    if roles == {"price", "drivers"}:
+        return tool("price", "list_price.month real_price.month discount_pct.month")
     if roles == {"cost", "components"}:
         return tool("cost", "expense_1.month", "components")
     if "action" in roles and len(roles) > 1 and "contrast" not in roles:

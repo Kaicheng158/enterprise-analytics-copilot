@@ -4,7 +4,7 @@ import re
 
 from . import paragraph
 from .investigation import investigate
-from .objectives import compositional
+from .objectives import compositional, diagnostic
 from .plan import answer
 from .reader import Stop, check
 
@@ -20,6 +20,13 @@ SHARED = re.compile(
 INTRO = re.compile(
     r"^(?:(?:please|also|then|show|analyze|analyse|investigate|review|evaluate|examine|the)\s+"
     r"|请|再|帮我|分析|研究|调查|评估|展示|查看|接着|最后|然后)+", re.I
+)
+
+
+HEADING = re.compile(
+    r"^(?:(?:business|key|main|research|analysis|project)\s+)?"
+    r"(?:questions?|tasks?|objectives?|goals?|requirements?|instructions?|deliverables?)"
+    r"\s*[:：]\s*|^(?:业务|核心|分析)?(?:问题|任务|目标|要求)\s*[:：]\s*", re.I
 )
 
 
@@ -159,7 +166,8 @@ def investigate_brief(result, question, previous=None, *, prior_report=None):
             check(replay, "clarify")
             return linked(replay, brief)
         return linked(answer(result, reference[4], parents[n-1]), brief)
-    parts = [part.strip() for part in BREAK.split(text) if part.strip()]
+    body = HEADING.sub("", text, count=1) if not previous else text
+    parts = [part.strip() for part in BREAK.split(body) if part.strip()]
     if parts and not previous and not any(NUMBER.match(part) for part in parts):
         clauses = paragraph.split(parts)
         if (len(clauses) > 1 or paragraph.month_only(text.rstrip(".?？。"))
@@ -169,10 +177,10 @@ def investigate_brief(result, question, previous=None, *, prior_report=None):
     if len(parts) <= 1:
         check(len(text) <= 240, "clarify")
         if previous or not parts or SHARED.search(text):
-            return answer(result, text, previous)
+            return answer(result, body, previous)
         binding = compositional(result, objective(parts[0]))
         if not binding:
-            return answer(result, text, previous)
+            return answer(result, body, previous)
         if not binding[1]:
             return binding[0]
         # A compound request can have both a diagnostic and a separate recommendation.
@@ -185,7 +193,13 @@ def investigate_brief(result, question, previous=None, *, prior_report=None):
         if mark:
             check(int(mark[1] or mark[2]) == i, "clarify")
             part = part[mark.end():].strip()
-        check(0 < len(part) <= 240 and not SHARED.search(part), "clarify")
+        check(0 < len(part) <= 240, "clarify")
+        if SHARED.search(part):
+            # A possessive within one explicit comparison can have a local antecedent.
+            words = part.casefold()
+            check(re.search(r"\btheir (?:drivers|factors)\b", words)
+                  and not SHARED.search(re.sub(r"\btheir (?=drivers|factors)", "", words))
+                  and {"profit", "sales", "drivers"} <= diagnostic(words), "clarify")
         entry = section(result, part)
         r = entry["report"]
         # Without explicit independent numbering, never let a filter leak or disappear.
