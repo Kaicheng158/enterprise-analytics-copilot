@@ -1,0 +1,13 @@
+{"group":"A","round":"first","stage":"answer","result":"stopped","seconds":49}
+{"group":"B","round":"first","stage":"answer","result":"stopped","seconds":73}
+{"group":"C","round":"first","stage":"answer","result":"stopped","seconds":106}
+{"group":"D","round":"first","stage":"import","result":"stopped","seconds":49}
+{"group":"A","round":"first_repair","seconds":20,"pairs_checked":179,"pair_errors":0}
+{"group":"B","round":"first_repair","seconds":41,"pairs_checked":666,"pair_errors":0}
+{"group":"C","round":"first_repair","seconds":76,"pairs_checked":106,"pair_errors":0}
+{"group":"D","round":"first_repair","seconds":151,"pairs_checked":651,"pair_errors":0,"remaining":["late_rate","composite_mode_coverage"]}
+{"group":"B","round":"extended_checker","status":"stopped","reason":"localized_population_label_not_bound"}
+{"group":"A","round":"final_engineering","input":"whole","seconds":23,"panels_per_goal":[18,8,16,16,5],"main_positions":795,"missing_markers":0,"differences":0,"detail_panels":12,"detail_positions":222,"first_section_detail_matches":true,"reopen":true,"slides":7,"gaps":[],"independent_acceptance":"pending"}
+{"group":"B","round":"final_engineering","input":"whole","seconds":41,"panels_per_goal":[21,5,5,14,2],"main_positions":910,"missing_markers":17,"differences":0,"detail_panels":21,"detail_positions":495,"first_section_detail_matches":true,"reopen":true,"slides":6,"gaps":[],"independent_acceptance":"pending"}
+{"group":"C","round":"final_engineering","input":"whole","seconds":80,"panels_per_goal":[16,8,1,8],"main_positions":294,"missing_markers":0,"differences":0,"detail_panels":16,"detail_positions":130,"first_section_detail_matches":true,"reopen":true,"slides":5,"gaps":[],"independent_acceptance":"pending"}
+{"group":"D","round":"final_engineering","input":"whole","seconds":156,"panels_per_goal":[28,16,26],"main_positions":1910,"missing_markers":0,"differences":0,"detail_panels":18,"detail_positions":1350,"first_section_detail_matches":true,"reopen":true,"slides":10,"gaps":["realized_profit","marginal","distance"],"independent_acceptance":"pending"}
