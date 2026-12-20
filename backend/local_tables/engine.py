@@ -11,6 +11,7 @@ import unicodedata
 
 from backend.product_facade.column_roles import evidence
 from .series import Series
+from .facets import Facets, ROLES
 from .reader import MAX_COLS, MAX_ROWS, Stop, check, tables
 
 D = Decimal
@@ -59,6 +60,7 @@ def key(name):
 
 
 FIELDS = {
+    **ROLES,
     "date": "day date month period orderdate invoicedate recorddate shipdate 日期 月份 订单日期",
     "group": "region area country market destinationmarket customerstate state 地区 区域 国家 市场",
     "item": "product productsku sku skuid stockcode productid productcode item 商品 产品 商品编号",
@@ -168,7 +170,17 @@ class Cube:
             def point(label, c):
                 v, denom, n = c
                 y = v if denom is None else v / denom if denom else None
-                return [label, render(y), n, render(v), weight(denom)]
+                return [
+                    label,
+                    (
+                        str(y.quantize(D(".0001"), rounding=ROUND_HALF_UP))
+                        if measure == "util" and y is not None
+                        else render(y)
+                    ),
+                    n,
+                    render(v),
+                    weight(denom),
+                ]
 
             data = [point(k, c) for k, c in groups.items()]
             if dimension == "band":
@@ -182,7 +194,21 @@ class Cube:
             ratio = next(iter(groups.values()))[1] is not None
             denom = sum(c[1] for c in groups.values()) if ratio else None
             count = len(data)
-            if count > 40 and dimension not in ("month", "year", "quarter"):
+            if dimension in (
+                "origin",
+                "destination",
+                "lane",
+                "route",
+                "season_market",
+                "age_segment",
+                "age_payment",
+                "service_carrier",
+                "service_zone",
+                "carrier",
+                "bridge",
+            ):
+                check(count <= 500, "groups")
+            elif count > 40 and dimension not in ("month", "year", "quarter"):
                 data = [r for i, r in enumerate(data) if i < 10 or r[1] == data[9][1]]
                 check(len(data) <= 200, "groups")
             out.append(
@@ -253,6 +279,7 @@ class Analysis:
         self.cube = Cube()
         self.cells = {}
         self.series = Series()
+        self.facets = Facets(self.cube)
         self.initialize()
 
     def observe(self, labels, **metrics):
@@ -287,8 +314,12 @@ class Analysis:
             self.edges.append((parent, item, group))
 
     def consume(self, r):
+        cache = {}
+
         def num(field):
-            return number(r[field])
+            if field not in cache:
+                cache[field] = number(r[field])
+            return cache[field]
 
         def put(metric, dim, val, denom=None):
             if dim in labels:
@@ -303,6 +334,7 @@ class Analysis:
             month = labels["month"] = d.isoformat()[:7]
             labels["year"] = str(d.year)
             labels["quarter"] = f"{d.year} Q{(d.month-1)//3+1}"
+        self.facets.observe(r, num, labels)
         if "storage" in r:
             parts = [num(k) for k in r if k.startswith("expense")]
             if parts and abs(sum(parts) - num("storage")) > D(".01"):
@@ -370,6 +402,7 @@ class Analysis:
             self.track("sale", (month, item), q)
             self.series.add("item", item, month, "sales", price * q)
             if expenses:
+                self.facets.annual[item][month] = (q, price * q, sum(expenses) * q)
                 self.series.add("item", item, month, "profit", (price - sum(expenses)) * q)
             self.observe(
                 labels, sales=price * q, **({"profit": (price - sum(expenses)) * q} if expenses else {})
@@ -431,6 +464,10 @@ class Analysis:
             if not r.get("client"):
                 self.issues["anonymous"] += 1
             if r.get("order") and sale:
+                if r.get("client"):
+                    if self.facets.owner.setdefault(r["order"], r["client"]) != r["client"]:
+                        self.issues["order_conflict"] += 1
+                    self.facets.customers[r["client"]].add(r["order"])
                 order = self.orders[r["order"]]
                 order[0] += sale
                 order[1] += q
@@ -459,6 +496,9 @@ class Analysis:
                 self.cube.put("linked_" + kind, "mode", mode, amount)
         if len(self.monthly_keys) == 2:
             check(self.monthly_keys["sale"] == self.monthly_keys["driver"], "mismatch")
+        if self.issues["order_conflict"]:
+            self.facets.customers.clear()
+        self.facets.finish(self.client_balance)
         for name, members in self.people.items():
             self.cube.put("people", "segment", name, len(members))
         known = set()

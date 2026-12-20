@@ -80,3 +80,90 @@ class TimeTests(TestCase):
         self.result["cells"] = [row for row in self.result["cells"] if row[:2] != ["2023-04", "East"]]
         with self.assertRaises(Stop):
             self.ask("East revenue 2024 Q2 vs 2023 Q2")
+
+
+class FacetTests(TestCase):
+    def build(self, *rows):
+        a = Analysis()
+        for row in rows:
+            a.consume(row)
+        return dict(a.finish(), currency="USD")
+
+    def values(self, data, q, metric, dimension):
+        p = next(x for x in answer(data, q)["panels"] if x["metric"] == metric and x["by"] == dimension)
+        return {r[0]: r[1] for r in p["rows"]}
+
+    def test_volume_margin_bridge(self):
+        r = self.build(
+            *(
+                dict(date=f"{year}-{m:02d}-01", item="S", units=q, list=p, expense1=c)
+                for year, q, p, c in ((2022, "2", "10", "6"), (2023, "3", "9", "7"))
+                for m in range(1, 13)
+            )
+        )
+        a = answer(r, "年度驱动分解")
+        vals = {p["metric"]: Decimal(p["rows"][0][1]) for p in a["panels"]}
+        self.assertEqual(vals["profit_delta"], -24)
+        self.assertEqual(vals["sales_delta"], 84)
+        self.assertEqual(vals["cost_effect"], -36)
+
+    def test_route(self):
+        r = self.build(
+            *(
+                dict(inbound=str(c), origin=g, group="Y", mode=m, units="2", delay="1", duty="1")
+                for c, g, m in ((4, "L", "A"), (10, "K", "B"), (6, "L", "A"))
+            )
+        )
+        self.assertEqual(
+            self.values(r, "起运国和目的地按运输方式比较关税、延误和利润影响", "unit_inbound", "route"),
+            {"L × Y × A": "2.50", "K × Y × B": "5.00"},
+        )
+        self.assertEqual(self.values(r, "按起运国和目的地", "inbound", "lane")["L × Y"], "10.00")
+
+    def test_service(self):
+        r = self.build(
+            *(
+                dict(prime=str(i), carrier=k, delivery=c, duration=d, ontime=str(i), score=s)
+                for i, k, c, d, s in ((0, "A", "3", "2", "4"), (1, "B", "5", "1", "5"))
+            )
+        )
+        self.assertEqual(
+            self.values(r, "Prime 配送成本、时效、距离与满意度", "delivery", "service")["Prime"], "5.00"
+        )
+        self.assertEqual(
+            self.values(r, "承运商综合评估", "balanced", "carrier"), {"B": "75.00", "A": "25.00"}
+        )
+        self.assertEqual(
+            self.values(r, "承运商综合评估", "budget", "carrier"), {"A": "50.00", "B": "50.00"}
+        )
+
+    def test_storage(self):
+        r = self.build(dict(storage="10", units="2", util=".25", turnover="4", group="A", season="Q"))
+        self.assertEqual(
+            self.values(r, "旺淡季仓储成本、利用率和周转率", "util", "season"), {"Q": "0.2500"}
+        )
+        self.assertEqual(
+            self.values(r, "分市场按季节", "unit_storage", "season_market"), {"A × Q": "5.00"}
+        )
+
+    def test_profiles(self):
+        r = self.build(
+            *(dict(date="2024-01-01", amount="3", client="x", segment="E", age="29") for _ in range(3))
+        )
+        self.assertEqual(self.values(r, "Customer profiles", "sales", "age"), {"25–34": "9.00"})
+        self.assertEqual(
+            self.values(r, "按年龄和会员等级", "people", "age_segment"), {"25–34 × E": "1.00"}
+        )
+
+    def test_no_unbound_facets(self):
+        r = self.build(dict(amount="1", group="West", date="2024-01-01"))
+        for q in (
+            "Prime 配送成本",
+            "按年龄和会员等级",
+            "承运商综合评估",
+            "West customer profiles",
+            "Q2 2024 profiles",
+            "起运国和目的地",
+        ):
+            with self.subTest(q=q), self.assertRaises(Stop):
+                answer(r, q)

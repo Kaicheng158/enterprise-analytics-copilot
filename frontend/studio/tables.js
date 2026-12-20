@@ -1,6 +1,18 @@
 import {esc,t} from "./views.js";
 
 const terms={
+  mean_inbound:["Mean landed cost","平均到岸成本"],
+  bridge:["Item × years","商品 × 年度"],sales_delta:["Change in sales","交易额变化"],profit_delta:["Change in profit","利润变化"],
+  volume_effect:["Sales · volume effect","交易额 · 数量影响"],margin_volume:["Profit · volume effect","利润 · 数量影响"],
+  price_effect:["Price effect","成交价影响"],cost_effect:["Cost effect on profit","单位成本对利润的影响"],
+  origin:["Origin","起运国"],destination:["Destination","目的地"],lane:["Origin × destination","起运国 × 目的地"],
+  route:["Origin × destination × mode","起运国 × 目的地 × 运输方式"],season:["Reported season","原表季节"],
+  season_market:["Market × season","市场 × 季节"],util:["Mean reported utilization","原报利用率均值"],
+  service:["Service","配送服务"],service_carrier:["Service × carrier","服务 × 承运商"],service_zone:["Service × zone","服务 × 分区"],
+  balanced:["Balanced score","均衡评分"],budget:["Cost-priority score","成本优先评分"],frequency:["Positive orders per buyer","每位买家正向订单数"],
+  per_buyer:["Net amount per buyer","人均净额"],age:["Age range","年龄段"],age_segment:["Age × membership","年龄 × 会员等级"],
+  age_payment:["Age × payment method","年龄 × 支付方式"],order_conflict:["Order ownership conflict · frequency withheld","同一订单客户冲突，停用订单频次"],
+
  discount_pct:["Effective discount","实际折扣率"],share_pct:["Share of amount","金额占比"],duty:["Duty","关税"],
  driver_audience:["Mean audience per row","每行平均人数"],driver_conversion:["Mean conversion fraction","行均转化比例"],
  driver_frequency:["Mean frequency","行均频次"],driver_basket:["Mean units per order field","每行的每单件数均值"],residual:["Reported − modeled units","原表数量 − 推算数量"],
@@ -56,6 +68,8 @@ function label(k){
 }
 function unit(k,currency){
   if(k.endsWith("_pct")||k.startsWith("wape_"))return "%";
+  if(["budget","balanced"].includes(k))return t("points out of 100","分（满分100）");
+  if(k==="util")return t("source scale","原表量纲");
   if(k==="residual")return t("units","件");
   if(k.startsWith("driver_")||["score","turnover"].includes(k))return t("source scale","原表量纲");
   if(["duration","delay"].includes(k))return t("days","天");
@@ -123,6 +137,11 @@ function explain(r){
     return [area,period,label(c.metric),summary,t("Observed rows only. No imputation or causal inference.","仅按已观测记录计算，缺失不补零，差异不证明因果。")].join(" · ");
   }
   const notes={
+    drivers:t("Current minus prior year. Sales = volume effect + price effect. Profit = margin volume effect + price effect + cost effect. Volume uses prior unit economics. Price and cost use current quantities. Review adverse components before changing prices.","当年减上年。交易额变化＝数量影响＋成交价影响。利润变化＝利润数量影响＋成交价影响＋成本影响。数量用上年单价与单位利润，价和成本用当年销量。先核负向分项，再考虑调价。"),
+    profiles:t("Only identified buyers. Positive orders count once per buyer. Reversals use signed amounts. Age and membership count distinct customers inside each group. Row spend is not order value. Verify repeated buyers before offering discounts.","客户数仅含有标识者。正向订单按人去重，冲销按金额符号识别。年龄与等级内去重人数不能跨组相加。行均消费不是客单价，先核复购再试优惠。"),
+    routes:t("Compare like routes before switching mode. Unit cost uses summed units. Duty share uses total landed cost. Declared value cannot establish realized margins. Delays are associations, not causes.","同一起运国和目的地内比较运输方式。单位成本按总量加权，关税占比以总到岸成本为分母。申报价值不足以计算实际利润。延误差异不证明因果。"),
+    seasonality:t("Seasons come from source labels. Utilization and turnover are unweighted means on their original scales. Compare unit and total cost within market before adjusting capacity. Do not infer occupancy from costs.","旺淡季沿用原表标记。利用率和周转率按原量纲逐行平均。调仓前在同市场对照总费用与每件费用，不从成本倒推占用。"),
+    service:t("Zones do not establish distance. Compare Prime within carrier and zone. Cost and time favor lower values, on-time and satisfaction favor higher. Scores normalize each to 0–100 (ties across all carriers give 50), equally weighted or cost 50% with others sharing the balance. Test the trade-off under a comparable mix before reallocating.","分区不能代替距离。分承运商或分区复核 Prime 差异。平均成本和时长越低越好，准时率与满意度越高越好。各项极差归一至 0–100，全相同记 50。对比等权和成本占一半、其余平分的结果。先同构成试验再调配，不推断因果。"),
     forecast:t("Three 28-day backtests. MAE and WAPE use shared observed days. N shows coverage. The next 24 full months compare four methods on supported days only. Missing days are not zeros. These scenarios are not actuals.",
       "三个 28 日回测窗口。MAE 和 WAPE 仅评价共同观测日，N 为覆盖日数。未来 24 个自然月对比四种方法，仅合计有依据的日期，缺日不补零。情景不是真值。"),
     cost:t("Cost components follow source column order. Per-unit expenses are multiplied by units.","分项按原表成本列顺序排列，按单位成本乘以数量计算。"),
@@ -155,7 +174,7 @@ function explain(r){
         break;
       }
     }
-    return [...leaders,...contrast,notes.business,t("Validate with a small controlled comparison before reallocating. Incremental returns are unknown.","先小范围对照核验，再考虑调整资源。增量收益未知。")].join(" / ");
+    return [...leaders,...contrast,notes.business,t("Run a small price test on the leading group against the alternative. Monitor margin or, if costs are missing, recorded sales and satisfaction. Stop if the guard metric worsens. Incremental returns are unknown.","对上述领先组与备选组小范围对照试价。跟踪利润率，成本缺失时改核原报销售额和评分；指标恶化即停。增量收益未知。")].join(" / ");
   }
   if(r.topic==="forecast"){
     const scores=r.panels.find(p=>p.metric==="mae_net");
@@ -170,6 +189,9 @@ function highlights(r){
   if(r.context?.metric||r.topic==="business")return "";
   const seen=new Set(),lines=[];
   const preferred={
+    drivers:["profit_delta","sales_delta","cost_effect"],profiles:["people","per_buyer","mean_row","sales"],
+    routes:["unit_inbound","duty_pct","delay"],seasonality:["unit_storage","util","turnover"],
+    service:["balanced","budget","mean_delivery","duration","score"],
     sales:["sales","profit","net"],price:["list_price","real_price","discount_pct"],
     volume:["observed_units","modeled_units","residual"],cost:["cost","unit_cost","profit"],
     shipping:["unit_inbound","duty_pct","on_time_pct"],delivery:["mean_delivery","on_time_pct","score"],

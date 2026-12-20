@@ -1,5 +1,7 @@
 # Product Roadmap v2 — 阶段、依赖与验收
 
+2026-12-20 · [前期 Sprint](table-business.md) · T3 多维分析检查点。增加年度驱动、客户年龄与订单频次、运输路线、仓储季节、Prime 服务与承运商评分证据。保留初次标题和排序差异。 UX-01、PM-01 暂缓，MVP HOLD。
+
 2026-12-20 · [前期 Sprint](table-business.md) · T3 时间方向与跨语言上下文。支持明确的季度、半年、年度和多月同比比较。用两期实际覆盖检查继承与撤销，歧义或不等长拒答。 UX-01、PM-01 暂缓，MVP HOLD。
 
 2026-12-20 · [前期 Sprint](table-business.md) · T3 原始要求复核与冻结。9dff7a4 基础工程独立通过，业务 P0 仍 HOLD。按四份说明拆为 18 项，单列演示交付。 UX-01、PM-01 暂缓，MVP HOLD。

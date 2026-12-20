@@ -1,6 +1,7 @@
 """Select available evidence only. A question never supplies an expression or SQL."""
 
 import re
+from .facets import request as facet_request
 from .investigation import compile_scope, investigate
 from .reader import Stop, check
 
@@ -100,6 +101,9 @@ def followup(text, previous):
 def answer(result, question, previous=None):
     text = question.strip().lower()
     check(text and len(text) <= 240, "question")
+    custom = facet_request(result, text, previous)
+    if custom:
+        return custom
     focus = followup(text, previous)
     scope = None if focus else compile_scope(result, text, previous)
     if scope:
