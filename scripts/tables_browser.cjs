@@ -72,14 +72,14 @@ module.exports=async ({send,dom,delay,origin,studio,pwd,listen})=>{
             return a.width>0&&b.height>0&&Math.abs(b.width-a.width*Math.abs(y)/max/2)<1&&
               Math.abs((y<0?b.right:b.left)-a.left-a.width/2)<1&&!!row.children[0].textContent;
           });
-          const period=["year","quarter","month"].includes(p.dataset.by);
+          const period=["year","quarter","month","future"].includes(p.dataset.by);
           const labels=period?rows.map(r=>r.children[0].textContent):[];
           return {key:p.dataset.metric+"."+p.dataset.by,marks:rows.length,
             ok:plotted&&rows.length>0&&labels.every((x,j)=>!j||labels[j-1]<x)&&
               !!p.querySelector("h3").textContent&&!!p.querySelector("p").textContent,
-            labels:rows.map(r=>r.children[0].textContent),values:rows.map(number)};
+            labels:rows.map(r=>r.children[0].textContent),counts:rows.map(r=>Number(r.children[3].textContent)),unit:p.querySelector("p:last-of-type").textContent,heading:p.querySelector("h3").textContent,detail:p.querySelector("strong").textContent,values:rows.map(number)};
         });
-        return {panels,rows:parseInt(el.querySelector("small").textContent),width:document.documentElement.scrollWidth<=innerWidth+1};
+        return {panels,narrative:el.querySelector("p").textContent,rows:parseInt(el.querySelector("small").textContent),width:document.documentElement.scrollWidth<=innerWidth+1};
       })()`);
       if(!result.panels.length||error||external)throw Error("render");
       console.log(JSON.stringify({question:i,...result}));
@@ -87,6 +87,7 @@ module.exports=async ({send,dom,delay,origin,studio,pwd,listen})=>{
     await send("Page.reload",{ignoreCache:true});
     await delay(750);
     await wait(visible("#rawAsk"),"reload");
+    if(studio.audit)await wait(visible("#rawReport [data-point]")+"&&"+el("#rawTurns")+".options.length==="+studio.questions.length,"restore");
     if(studio.reopen){
       await wait(visible("#rawReport [data-point]")+"&&"+el("#rawTurns")+".options.length===2","saved");
       await dom('(()=>{const s=document.querySelector("#rawTurns"); s.selectedIndex=0;s.dispatchEvent(new Event("change",{bubbles:true}))})()');

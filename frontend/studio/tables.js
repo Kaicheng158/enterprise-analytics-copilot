@@ -1,6 +1,10 @@
 import {esc,t} from "./views.js";
 
 const terms={
+ discount_pct:["Effective discount","实际折扣率"],share_pct:["Share of amount","金额占比"],duty:["Duty","关税"],
+ driver_audience:["Mean audience per row","每行平均人数"],driver_conversion:["Mean conversion fraction","行均转化比例"],
+ driver_frequency:["Mean frequency","行均频次"],driver_basket:["Mean units per order field","每行的每单件数均值"],residual:["Reported − modeled units","原表数量 − 推算数量"],
+ mix:["Region","地区"],market_quarter:["Market","市场"],
  comparison:["Comparison","比较"],
  population:["Population","人群"],identified:["Identified","已识别客户"],buyers:["Buyers","有正向销售的客户"],
  buyer_pct:["Mean buyer reversal rate","有购买客户的平均冲销率"],pooled_pct:["Pooled reversal rate","已识别客户总额冲销率"],
@@ -39,7 +43,10 @@ const terms={
  currency:["Currencies conflict. No automatic conversion.","币种冲突，不自动换算。"],resource:["Worker limit reached.","处理资源超限。"],interrupted:["Worker interrupted.","处理已中断。"]
 };
 function label(k){
-  if(k.startsWith("scenario_"))return t("Weekday scenario · ","同星期情景 · ")+label(k.slice(9));
+  if(k.startsWith("scenario_")){
+    const parts=k.split("_");
+    return label(parts.length===3?parts[1]:"weekday8")+" · "+label(parts.at(-1));
+  }
   if(k.startsWith("expense_"))return t("Cost component ","成本分项 ")+k.slice(8);
   if(k.startsWith("part_"))return t("Cost component ","成本分项 ")+k.slice(5);
   if(terms[k])return t(...terms[k]);
@@ -49,16 +56,25 @@ function label(k){
 }
 function unit(k,currency){
   if(k.endsWith("_pct")||k.startsWith("wape_"))return "%";
-  if(["score","turnover"].includes(k))return t("source scale","原表量纲");
+  if(k==="residual")return t("units","件");
+  if(k.startsWith("driver_")||["score","turnover"].includes(k))return t("source scale","原表量纲");
   if(["duration","delay"].includes(k))return t("days","天");
   if(["active","new","repeat","people","units","orders","observed_units","modeled_units"].includes(k))return t("count","数量");
   return currency==="¤"?t("source units · currency unspecified","原金额单位 · 币种未注明"):currency;
 }
+function exact(values){
+  const scale=Math.max(2,...values.map(v=>v.split(".")[1]?.length||0));
+  return {scale,integers:values.map(v=>{
+    const [whole,fraction=""]=v.split(".");
+    return BigInt(whole+fraction.padEnd(scale,"0"));
+  })};
+}
 function panel(p,currency){
   const points=p.rows.filter(a=>a[1]!==null);
   const abs=Math.max(...points.map(a=>Math.abs(Number(a[1]))),.01);
-  const peak=Math.max(...points.map(a=>Number(a[1])));
-  const leaders=points.filter(a=>Number(a[1])===peak).map(a=>esc(a[0])).join(", ");
+  const {integers}=exact(points.map(a=>a[1]));
+  const peak=integers.reduce((a,b)=>a===null||a<b?b:a,null);
+  const leaders=points.filter((a,i)=>integers[i]===peak).map(a=>esc(a[0])).join(", ");
   const period=["month","quarter","year","future"].includes(p.by);
   const name=s=>["method","population"].includes(p.by)?label(s):s;
   const rows=p.rows.map(([x,y,n,v,d])=>{
@@ -71,21 +87,22 @@ function panel(p,currency){
     detail=p.rate?t("Change (%) · (end − start) / start × 100","变化率 (%) · (末期 − 基期) / 基期 × 100"):t("Change · end − start","差额 · 末期 − 基期");
   }else if(period&&points.length>=2){
     const start=points[0],end=points.at(-1);
-    const cents=x=>BigInt(x.replace(".",""));
-    const delta=cents(end[1])-cents(start[1]);
-    detail=`${esc(start[0])} → ${esc(end[0])} · Δ ${delta>0?"+":""}${moneyText(delta)}`;
+    const {scale,integers:[a,b]}=exact([start[1],end[1]]);
+    const delta=b-a;
+    detail=`${esc(start[0])} → ${esc(end[0])} · Δ ${delta>0?"+":""}${numberText(delta,scale)}`;
   }else if(points.length&&!["method","population"].includes(p.by)){
     detail=t("Highest","最高")+" · "+leaders;
   }
   return `<article class="card raw-panel" data-metric="${p.metric}" data-by="${p.by}">
-    <h3>${label(p.metric)} · ${label(p.by)}</h3>
+    <h3>${label(p.metric)} · ${label(p.by)}${p.series?" · "+label(p.series)+" "+esc(p.label):""}</h3>
+    ${p.series?`<p>${p.shown}/${p.population} ${t("groups · ranked by total, ties retained. Dashes mean no observations.","组 · 按合计排序，保留并列。横线表示无观测。")}</p>`:""}
     <strong>${detail}</strong><p>${p.rate?"% · "+t("Basis","基数")+" ":""}${unit(p.metric,currency)} · ${p.rows.length}/${p.groups}
     ${p.groups>p.rows.length?t("Top 10 including ties · all rows aggregated","前十含并列 · 所有行参与计算"):""}</p>
     <div class="tableWrap"><table><thead><tr><th>${label(p.by)}</th><th>${t("Zero at center","中线为零")}</th><th>${t("Value","数值")}</th><th>N</th><th>${t("Basis","计算依据")}</th></tr></thead><tbody>${rows}</tbody></table></div></article>`;
 }
-function moneyText(x){
-  const a=(x<0n?-x:x).toString().padStart(3,"0");
-  return (x<0n?"-":"")+a.slice(0,-2)+"."+a.slice(-2);
+function numberText(x,scale){
+  const a=(x<0n?-x:x).toString().padStart(scale+1,"0");
+  return (x<0n?"-":"")+a.slice(0,-scale)+"."+a.slice(-scale);
 }
 function explain(r){
   const c=r.context;
@@ -105,16 +122,18 @@ function explain(r){
     return [area,period,label(c.metric),summary,t("Observed rows only. No imputation or causal inference.","仅按已观测记录计算，缺失不补零，差异不证明因果。")].join(" · ");
   }
   const notes={
-    forecast:t("Three 28-day backtests. MAE and WAPE use shared observed days. N shows coverage. The next 24 full calendar months use the 8-week weekday mean only on supported days. Missing days are not zeros. These scenarios are not actuals.",
-      "三个 28 日回测窗口。MAE 和 WAPE 仅评价共同观测日，N 为覆盖日数。未来 24 个自然月按八周同星期均值估计，仅合计有依据的日期，缺日不补零。情景不是真值。"),
+    forecast:t("Three 28-day backtests. MAE and WAPE use shared observed days. N shows coverage. The next 24 full months compare four methods on supported days only. Missing days are not zeros. These scenarios are not actuals.",
+      "三个 28 日回测窗口。MAE 和 WAPE 仅评价共同观测日，N 为覆盖日数。未来 24 个自然月对比四种方法，仅合计有依据的日期，缺日不补零。情景不是真值。"),
     cost:t("Cost components follow source column order. Per-unit expenses are multiplied by units.","分项按原表成本列顺序排列，按单位成本乘以数量计算。"),
     customers:t("Distinct buyers use positive sales. First observed is relative to this file. Row means are not order means.","购买客户按正向销售去重。首次出现以本文件为限，行均值不能代替客单价。"),
-    shipping:t("Costs are weighted by units. Declared value does not establish profit.","按数量加权。申报价值不能证明实际利润。"),
-    delivery:t("Compare cost with reliability. A carrier difference is not a causal effect.","结合费用与准时率比较，差异不证明因果。"),
+    shipping:t("Unit cost uses total cost divided by total units. Declared value does not establish profit.","单位运输成本按总费用除以总件数计算。申报价值不能证明实际利润。"),
+    delivery:t("Compare cost with reliability. No verified distance measure or causal effect.","结合费用与准时率比较，距离口径未经验证，差异不证明因果。"),
     warehouse:t("Compare total and per-unit cost. Turnover is a mean of supplied rates.","同时核对总成本和单位成本，周转为原表比率的均值。"),
     volume:t("Model = audience × conversion × frequency × basket size where supplied.","可用时按人数 × 转化 × 频次 × 件数复核。"),
     business:t("Compare the leaders across measures. Check margins and sample size before reallocating resources.","对照各指标领先组，先核对利润率与样本量再调整投入。"),
     price:t("Listed price weighted by units. Discounts are applied sequentially.","按件数加权，多个折扣依次相乘。"),
+    region:t("Compare the amount with the share and check reversals where available.","先核对金额和占比，有冲销时同时复核冲销额。"),
+    item:t("Rankings use separate measures. A leading item by volume may not lead on value or ratings.","各指标独立排名。销量领先不代表金额或评分领先。"),
     orders:t("Positive sales lines grouped by order. No assumed link to refunds.","按订单汇总正向销售，不推断退款对应的原单。")
   };
   if(r.topic==="business"){
@@ -125,13 +144,65 @@ function explain(r){
       const names=p.rows.filter(x=>x[1]===peak).map(x=>x[0]).join(", ");
       return label(p.by)+" · "+label(p.metric)+" → "+names+" ("+peak+" "+unit(p.metric,r.currency)+")";
     }).filter(Boolean);
-    return leaders.join(" / ")+" · "+notes.business;
+    const pairs=r.panels.filter(p=>["profit","margin_pct","score","sales","units"].includes(p.metric)&&p.rows.length>1);
+    const contrast=[];
+    for(const a of pairs){
+      const b=pairs.find(x=>x.by===a.by&&x.metric!==a.metric&&x.rows[0][0]!==a.rows[0][0]&&x.rows.some(r=>r[0]===a.rows[0][0]&&Number(r[1])<Number(x.rows[0][1])));
+      if(b){
+        const alt=b.rows.find(x=>x[0]===a.rows[0][0]);
+        contrast.push(t("Check the trade-off","复核取舍")+" · "+label(a.by)+" · "+label(a.metric)+" ↑ "+a.rows[0][0]+" · "+label(b.metric)+" "+alt[1]+" < "+b.rows[0][0]+" "+b.rows[0][1]+" "+unit(b.metric,r.currency));
+        break;
+      }
+    }
+    return [...leaders,...contrast,notes.business,t("Validate with a small controlled comparison before reallocating. Incremental returns are unknown.","先小范围对照核验，再考虑调整资源。增量收益未知。")].join(" / ");
+  }
+  if(r.topic==="forecast"){
+    const scores=r.panels.find(p=>p.metric==="mae_net");
+    if(scores){
+      const min=Math.min(...scores.rows.map(x=>Number(x[1])));
+      return t("Lowest observed net MAE","净额回测平均绝对误差最低")+" · "+scores.rows.filter(x=>Number(x[1])===min).map(x=>label(x[0])).join(", ")+" · "+min+" "+unit("net",r.currency)+" · "+notes.forecast;
+    }
   }
   return notes[r.topic]||t("Inspect the values and denominators below. Associations are not causes.","请查证下方数值与分母。相关性不能证明因果。");
 }
+function highlights(r){
+  if(r.context?.metric||r.topic==="business")return "";
+  const seen=new Set(),lines=[];
+  const preferred={
+    sales:["sales","profit","net"],price:["list_price","real_price","discount_pct"],
+    volume:["observed_units","modeled_units","residual"],cost:["cost","unit_cost","profit"],
+    shipping:["unit_inbound","duty_pct","on_time_pct"],delivery:["mean_delivery","on_time_pct","score"],
+    warehouse:["storage","unit_storage","turnover"],forecast:["gross","returns","net"],
+    customers:["active","people","new","repeat","sales","buyer_pct","pooled_pct"],
+    item:["net","sales","units","score","returns","list_price"],region:["net","sales","share_pct","returns"],
+    orders:["orders","basket"]
+  }[r.topic]||[];
+  const picks=preferred.map(m=>r.panels.find(p=>p.metric===m&&!p.series)).filter(Boolean);
+  for(const p of picks.length?picks:r.panels){
+    const pts=p.rows.filter(row=>row[1]!==null);
+    if(!pts.length||seen.has(p.metric)||p.by==="method")continue;
+    const name=label(p.metric)+" · "+(p.series?p.label+" · ":"")+label(p.by);
+    const u=unit(p.metric,r.currency);
+    if(["month","quarter","year","future"].includes(p.by)&&pts.length>1){
+      const a=pts[0],b=pts.at(-1);
+      lines.push(name+" "+a[0]+" ("+a[1]+") → "+b[0]+" ("+b[1]+") "+u);
+    }else{
+      const low=["unit_inbound","mean_delivery","unit_storage","delay","duration"].includes(p.metric);
+      if(low&&pts.length<p.groups)continue;
+      const {integers:order}=exact(pts.map(x=>x[1]));
+      const v=order.reduce((a,b)=>(low?a<b:a>b)?a:b);
+      const chosen=pts.filter((_,i)=>order[i]===v);
+      const names=chosen.map(x=>p.by==="population"?label(x[0]):x[0]).join(", ");
+      lines.push(name+" · "+(pts.length===1?"":low?t("Lowest ","最低 "):t("Highest ","最高 "))+names+" ("+chosen[0][1]+" "+u+")");
+    }
+    seen.add(p.metric);
+    if(lines.length===3)break;
+  }
+  return lines.length?lines.join(" / ")+" · ":"";
+}
 function report(r){
   const derived=r.sources.some(s=>"list" in s.fields);
-  return `<p>${esc(explain(r))}${derived?t(" Assumption: discounts are fractional reductions, each cost column is per unit. Validate before relying on profit."," 假设折扣为扣减比例，各成本列按件计。使用推算利润前请确认。"):""}</p><small>${r.rows} ${t("rows","行")} · ${r.revision} · ${r.links} ${t("key checks","次关联检查")}</small>
+  return `<p>${esc(highlights(r)+explain(r))}${derived?t(" Assumption: discounts are fractional reductions, each cost column is per unit. Validate before relying on profit."," 假设折扣为扣减比例，各成本列按件计。使用推算利润前请确认。"):""}</p><small>${r.rows} ${t("rows","行")} · ${r.revision} · ${r.links} ${t("key checks","次关联检查")}</small>
     ${Object.entries(r.issues).map(([k,n])=>`<p role="status">${label(k)} (${n})</p>`).join("")}
     <details><summary>${t("Sources and field positions","来源和字段位置")}</summary>${r.sources.map(s=>
       `<p>#${s.index+1} · ${s.start}–${s.end} · ${s.rows} · ${s.encoding}<br>${Object.entries(s.fields).map(([k,v])=>esc(k)+" ["+(v+1)+"]").join(" · ")}</p>`).join("")}</details>

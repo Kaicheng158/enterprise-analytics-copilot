@@ -10,6 +10,7 @@ import re
 import unicodedata
 
 from backend.product_facade.column_roles import evidence
+from .series import Series
 from .reader import MAX_COLS, MAX_ROWS, Stop, check, tables
 
 D = Decimal
@@ -28,6 +29,14 @@ def display(value):
     if value is None:
         return None
     return str(D(value).quantize(D(".01"), rounding=ROUND_HALF_UP))
+
+
+def quantity(value):
+    """Preserve supplied precision, including fractional and modeled quantities."""
+    if value is None:
+        return None
+    rounded = display(value)
+    return rounded if D(rounded) == value else format(value, "f")
 
 
 @lru_cache(maxsize=20000)
@@ -145,10 +154,21 @@ class Cube:
         out = []
         for (measure, dimension), groups in self.data.items():
 
+            render = (
+                quantity
+                if measure in ("units", "observed_units", "modeled_units", "residual")
+                else display
+            )
+            weight = (
+                quantity
+                if measure in ("list_price", "real_price", "unit_cost", "unit_storage", "unit_inbound")
+                else display
+            )
+
             def point(label, c):
                 v, denom, n = c
                 y = v if denom is None else v / denom if denom else None
-                return [label, display(y), n, display(v), display(denom)]
+                return [label, render(y), n, render(v), weight(denom)]
 
             data = [point(k, c) for k, c in groups.items()]
             if dimension == "band":
@@ -171,7 +191,7 @@ class Cube:
                     by=dimension,
                     rows=data,
                     groups=count,
-                    value=display(total / denom if denom else None if ratio else total),
+                    value=render(total / denom if denom else None if ratio else total),
                 )
             )
         return out
@@ -221,8 +241,10 @@ def backtest(days):
             when = date(year, m + 1, n)
             points = estimate(cut, (when - cut).days)
             if points:
-                for metric, expected in zip(metrics, points[-1]):
-                    estimates.put("scenario_" + metric, "future", when.isoformat()[:7], expected)
+                for method, values in zip(labels, points):
+                    for metric, expected in zip(metrics, values):
+                        prefix = "scenario_" if method == "weekday8" else "scenario_" + method + "_"
+                        estimates.put(prefix + metric, "future", when.isoformat()[:7], expected)
     return scores.rows(), estimates.rows()
 
 
@@ -230,6 +252,7 @@ class Analysis:
     def __init__(self):
         self.cube = Cube()
         self.cells = {}
+        self.series = Series()
         self.initialize()
 
     def observe(self, labels, **metrics):
@@ -308,6 +331,8 @@ class Analysis:
             if cost not in r:
                 continue
             amount = num(cost)
+            if cost == "storage":
+                self.series.add("market_quarter", group, labels.get("quarter"), cost, amount)
             for dim in dims:
                 put(cost, dim, amount)
                 put("mean_" + cost, dim, amount, 1)
@@ -315,6 +340,7 @@ class Analysis:
                     put("unit_" + cost, dim, amount, num("units"))
                 if "duty" in r:
                     put("duty_pct", dim, 100 * num("duty"), amount)
+                    put("duty", dim, num("duty"))
                 for field in ("delay", "turnover", "duration", "score"):
                     if field in r:
                         put(field, dim, num(field), 1)
@@ -330,6 +356,9 @@ class Analysis:
             for dim in ("month", "item"):
                 put("modeled_units", dim, expected)
                 put("observed_units", dim, num("units"))
+                put("residual", dim, num("units") - expected)
+                for name in ("audience", "conversion", "frequency", "basket"):
+                    put("driver_" + name, dim, num(name), 1)
             self.track("driver", (month, item), num("units"))
             return
         if "list" in r:
@@ -339,6 +368,9 @@ class Analysis:
             price = p * math.prod(1 - x for x in discounts)
             expenses = [num(k) for k in r if k.startswith("expense")]
             self.track("sale", (month, item), q)
+            self.series.add("item", item, month, "sales", price * q)
+            if expenses:
+                self.series.add("item", item, month, "profit", (price - sum(expenses)) * q)
             self.observe(
                 labels, sales=price * q, **({"profit": (price - sum(expenses)) * q} if expenses else {})
             )
@@ -347,6 +379,7 @@ class Analysis:
                 put("units", dim, q)
                 put("list_price", dim, p * q, q)
                 put("real_price", dim, price * q, q)
+                put("discount_pct", dim, 100 * (p - price) * q, p * q)
                 if expenses:
                     put("cost", dim, sum(expenses) * q)
                     put("unit_cost", dim, sum(expenses) * q, q)
@@ -358,6 +391,8 @@ class Analysis:
         if "amount" in r:
             x = num("amount")
             self.observe(labels, sales=x)
+            self.series.add("segment", r.get("segment"), labels.get("month"), "sales", x)
+            self.series.add("mix", group, r.get("category"), "sales", x)
             for dim in ("month", "segment", "item", "group", "category"):
                 put("sales", dim, x)
                 put("mean_row", dim, x, 1)
@@ -377,6 +412,7 @@ class Analysis:
             x = q * num("price")
             sale, loss = max(x, 0), max(-x, 0)
             self.observe(labels, gross=sale, returns=loss, net=x)
+            self.series.add("item", item, month, "net", x)
             for i, value in enumerate((sale, loss, x)):
                 self.days[d][i] += value
             for dim in ("month", "group", "item"):
@@ -442,6 +478,12 @@ class Analysis:
             self.cube.put("orders", "band", band, 1)
             self.cube.put("basket", "band", band, amount, 1)
         scores, forecasts = backtest(self.days) if self.days else ([], [])
+        for (measure, dim), groups in list(self.cube.data.items()):
+            if measure in ("sales", "net") and dim in ("group", "category", "segment"):
+                total = sum(x[0] for x in groups.values())
+                if total > 0:
+                    for group, (v, _, _) in groups.items():
+                        self.cube.put("share_pct", dim, group, 100 * v, total)
         panels = self.cube.rows() + scores + forecasts
         check(panels, "schema")
         return dict(
@@ -454,6 +496,7 @@ class Analysis:
                 [m, g, {k: str(v) for k, v in metrics.items()}, n]
                 for (m, g), (metrics, n) in self.cells.items()
             ],
+            series=list(self.series.panels(display)),
             panels=panels,
         )
 

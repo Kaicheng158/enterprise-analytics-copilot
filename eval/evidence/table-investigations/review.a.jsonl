@@ -1,0 +1,2 @@
+{"gate": "review", "fmt": "csv", "steps": ["upload", "insights", "linked", "rounds", "report", "compare", "history", "isolation", "screen"], "seconds": 71.452}
+{"gate": "review", "fmt": "xlsx", "steps": ["upload", "insights", "linked", "rounds", "report", "compare", "history", "isolation", "screen"], "seconds": 72.785}
