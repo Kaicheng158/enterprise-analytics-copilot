@@ -1,5 +1,7 @@
 # Product Roadmap v2 — 阶段、依赖与验收
 
+2026-12-20 · [前期 Sprint](header-contract.md) · P0-F2 原门槛回归完成。新增映射、契约和双格式解析各 92/92，错误历史阻断 6/6，合法重开 2/2。旧回归与原双轮均通过。保留主会话 9/20 漏拒，独立 HOLD。 UX-01、PM-01 暂缓，MVP HOLD。
+
 2026-12-20 · [前期 Sprint](table-business.md) · T3 先核金额来源再计算。B9 双格式 32/32，另外 9 项单价、成本与元数据对照通过。新建 8846 核验 6 项拒绝、2 项旧状态和 4 轮 Chrome。独立业务 HOLD。 UX-01、PM-01 暂缓，MVP HOLD。
 
 2026-12-20 · [前期 Sprint](table-business.md) · T3 原表金额与价量冲突预冻结。核验同一表有单价、数量及原始销售额时，显式金额能否被错误忽略。仅合成，业务 HOLD。 UX-01、PM-01 暂缓，MVP HOLD。

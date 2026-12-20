@@ -1,0 +1,2 @@
+{"gate": "pair-ui", "fmt": "csv", "steps": ["pair", "history"], "seconds": 33.734}
+{"gate": "pair-ui", "fmt": "xlsx", "steps": ["pair", "history"], "seconds": 32.421}

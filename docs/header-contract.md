@@ -89,3 +89,18 @@ US-06、12 工程通过，独立 HOLD 待主会话复验，不代签。US-11 补
 - [同库升级](../eval/evidence/money-headers/recheck.jsonl)前真实发布 8/8，独立内容任务、绑定、聚合各 16，成功回执 32。升级后 6 份错项从列表排除，直读、原键及新键均拒绝。2 份合法对照逐项相等。每次核对前后快照相同，无新任务、回执、占用或历史改写。
 - 在前述命令循环加入 [amounts](../eval/evidence/money-headers/amounts.a.jsonl) 和 [money-ui](../eval/evidence/money-headers/money-ui.a.jsonl)。每格式 56 个无效请求和 1 个文件与合同不符均为 422，持久化计数不变。各 3 币种合法对照的实付减应结均为负 25 个最小单位，重开相等。Chrome 英文桌面 CSV、简中窄屏 XLSX 各 4/4，含强制提交和合法未知列。新增组合只计单元层，未替代主会话独立 20 组。
 - 开放式词汇、错误标注或与列头相矛盾的实际业务含义不能由语法保证。原回归另列，US-06/12 独立 HOLD，T3 业务和 MVP HOLD。未切换在用 Web。
+
+## P0-F2 原门槛回归完成
+
+本轮脱敏分项与[旧列头接口记录](../eval/evidence/money-headers/headers.a.jsonl)同目录，以脚本输出原行保存。执行上方原命令，循环顺序为 amounts、money-ui、headers、header-ui、measures、mapping、browser、pairs、pair-ui、revoked、period、review，每种格式及每个步骤均到达。新门槛和历史发布见前节。仅使用独立临时实例。
+
+| 门槛 | 工程结果 |
+| --- | --- |
+| 旧列头接口、Chrome、异类度量 | 8/8、6/6、28/28 |
+| F1 七组（按原顺序） | 6/6、16/16、10/10、4/4、4/4、10/10、18/18 |
+| 关联 PostgreSQL | 锁定镜像新库，85/85 |
+| 上传故障 | [首次](../eval/evidence/money-headers/upload.jsonl) 0/10。未传入临时 PG 连接，夹具 setUpClass 在建库前 OperationalError，未发业务请求。配置独立回环 PG 后[原门槛](../eval/evidence/money-headers/upload.pg.jsonl) 10/10 |
+| 持久重启、连接隔离、超时控制 | 16/16、4/4、1/1（4026 ms 清屏） |
+| U1 原双轮 | [第一轮](../eval/evidence/money-headers/first.jsonl) 24/24，[第二轮](../eval/evidence/money-headers/second.jsonl) 24/24。唤醒 569–1535 ms，16 次上传均 201、32 次解析成功，重复写入、任务、聚合、回执均零 |
+
+重验时使用项目虚拟环境和 compose 锁定的本地镜像，DB 测试和上传故障脚本都需要指向本轮临时库的 POSTGRES_HOST、POSTGRES_PORT、POSTGRES_DB、POSTGRES_USER 和 POSTGRES_PASSWORD，不接入原 UAT。8836 各脚本顺序运行，原超时和解析上限保持。T3 追加后离线 1072/1072、前端 205/205。未补签独立留出，不能用公开工程集抵消主会话的 9 项漏拒。历史 19/24、42/48、422 未定因和真实休眠未测继续保留。UX-01、PM-01、第三轮 UAT 暂缓。PV2-05c 待办，USD 0.245 预留不变。

@@ -1,0 +1,2 @@
+{"gate": "header-ui", "fmt": "csv", "steps": ["conflicts", "unknown", "direction"], "seconds": 39.949}
+{"gate": "header-ui", "fmt": "xlsx", "steps": ["conflicts", "unknown", "direction"], "seconds": 37.04}
