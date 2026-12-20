@@ -86,6 +86,19 @@ def compositional(result, query):
             check(re.search(r"\d", text), "clarify")
             return answer(result, text.strip()), None
         return None
+    # Segment only on observed attributes. A named value cannot be dropped from the request.
+    dimension = re.fullmatch(
+        r"(?:(?:segment|analyze|analyse|explore|compare|the|profile)\s+)*"
+        r"(customers?|products?|items?|geographic(?:al)?|regional)"
+        r"(?:\s+(?:data|segments?|groups?|segmentation))?"
+        r"(?:\s+and\s+(?:share|provide|give|extract)\s+insights?)?", text)
+    if dimension and re.search(r"\b(?:segment\w*|geographic\w*|regional|groups?)\b", text):
+        key = dimension[1]
+        if key.startswith("customer"):
+            return answer(result, "customer profiles"), None
+        if key.startswith(("product", "item")):
+            return answer(result, "products"), None
+        return answer(result, "market"), None
     # A perspective selects a validated dimension, never a specific customer or market.
     perspective = re.fullmatch(
         r"(?:extract|provide|give|find|show)?\s*(?:additional |other )?insights?\s+"

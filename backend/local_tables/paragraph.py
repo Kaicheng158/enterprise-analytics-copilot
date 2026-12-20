@@ -39,6 +39,18 @@ SAME = re.compile(r"^(?:for the same (?:period|year)|in the same (?:period|year)
 DETAIL = re.compile(r"(?:more(?: details)?|evidence|展开|依据|明细)", re.I)
 
 
+ACTION = re.compile(
+    r"(?:(?:give|make|generate|provide|offer|suggest|a|some|comprehensive|management|business|"
+    r"recommendations?|recommend|actions?|strategies)\s+)+"
+    r"based on (?:(?:these|those|our|the|your|previous|above)\s+)*(?:results?|analysis|findings|evidence|insights?)"
+    r"|(?:根据|基于)(?:以上|上述|这些|前述)?(?:发现|结果|分析|证据)(?:给出|提出)?(?:行动|经营)?建议", re.I
+)
+
+
+def needs_results(text):
+    return bool(ACTION.fullmatch(text) and re.search("recommend|actions?|strategies|建议", text, re.I))
+
+
 def clean(text):
     return INTRO.sub("", text.strip()).strip(" ,，")
 
@@ -77,7 +89,7 @@ def month_only(query):
 def plan(clauses):
     nodes = []
     for i, title in enumerate(clauses):
-        check(not UNSAFE.search(title), "clarify")
+        check(not UNSAFE.search(title) or needs_results(title), "clarify")
         reset = bool(INDEPENDENT.match(title))
         query = clean(INDEPENDENT.sub("", title))
         if reset:
@@ -213,7 +225,8 @@ def execute(result, nodes, section, old=(), target=None, value=None):
     active = set()
     for i, node in enumerate(nodes):
         last = items[-1] if i else None
-        if old and i != target and not (node["link"] and i-1 in active):
+        dependent = needs_results(node["query"])
+        if old and i != target and not (node["link"] and i-1 in active) and not dependent:
             items.append(old[i])
             continue
         active.add(i)
@@ -232,9 +245,9 @@ def execute(result, nodes, section, old=(), target=None, value=None):
                 # Unknown filters must not turn a repeated measure into an all-data answer.
                 term = node["query"].casefold()
                 check(not SIMPLE.fullmatch(term) or term not in nodes[i-1]["query"].casefold(), "clarify")
-            item = section(result, node["query"])
+            item = section(result, node["query"], items)
             item["text"] = node["title"]
-            if not item["report"]:
+            if not item["report"] and not dependent:
                 item = wait(node, missing(node["query"]))
         items.append(item)
     return items

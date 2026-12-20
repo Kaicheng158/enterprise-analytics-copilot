@@ -46,3 +46,26 @@ class DocumentTests(TestCase):
         partial = investigate_brief(data(), "Goals:\nShow monthly sales. Explain cost factors.")
         self.assertTrue(partial["sections"][0]["report"])
         self.assertFalse(partial["sections"][1]["report"])
+
+    def test_dimensions_and_dependencies(self):
+        with TemporaryDirectory() as tmp:
+            path, indexes, *_ = list(inputs(Path(tmp)))[2]
+            data = analyze(path, indexes or [0], lambda *_: None)
+            for task in [
+                    "Segment products and share insights. Compare customer segments. "
+                    "Explore geographic data. Recommend actions based on these findings.",
+                    "Compare geographic segments. Segment customers. Segment products. "
+                    "Provide management recommendations based on our results."]:
+                brief = investigate_brief(data, task)
+                sections = brief["sections"]
+                self.assertEqual(len(sections), 4)
+                self.assertFalse(any(s["missing"] for s in sections))
+                self.assertEqual({s["report"]["topic"] for s in sections}, {"profiles","item","region","business"})
+                keys = {p["metric"]+"."+p["by"] for s in sections for p in s["report"]["panels"]}
+                self.assertLessEqual({"people.age_segment", "sales.item", "score.item", "sales.group"}, keys)
+            partial = investigate_brief(data, "Segment customers. Check driving distance. "
+                                         "Recommend actions based on the results.")
+            self.assertIsNone(partial["sections"][-1]["report"])
+            self.assertEqual(partial["sections"][-1]["missing"], ["dependency"])
+            with self.assertRaises(Stop):
+                investigate_brief(data, "Segment only the customers in East and share insights")

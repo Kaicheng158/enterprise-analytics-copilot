@@ -63,8 +63,22 @@ def supplement(result, report):
     return None
 
 
-def section(result, title):
+def section(result, title, previous=()):
     query = objective(title)
+    if paragraph.needs_results(query):
+        # No portfolio-wide recommendation when a prerequisite is missing or restricted.
+        if not previous or any(not s["report"] or s["missing"] or
+                               s["report"]["context"].get("restricted") for s in previous):
+            return dict(text=title, report=None, missing=["dependency"], extra=None)
+        action = section(result, "recommendations")
+        if action["report"]:
+            grains = {p["by"] for s in previous for p in s["report"]["panels"]}
+            related = [p for p in action["report"]["panels"] if p["by"] in grains]
+            if not related:
+                return dict(text=title, report=None, missing=["dependency"], extra=None)
+            action["report"]["panels"] = related
+            action["report"]["context"]["depends_on"] = list(range(1, len(previous)+1))
+        return dict(action, text=title)
     missing = []
     # Explicitly separate questions with a known missing measure from related evidence.
     if re.search(r"距离|\bdistance\b", query, re.I):
@@ -159,7 +173,9 @@ def investigate_brief(result, question, previous=None, *, prior_report=None):
         parents = brief["sections"]
         check(1 <= n <= len(parents) and parents[n-1], "clarify")
         if re.fullmatch(r"more(?: details)?|展开|依据|明细", reference[4], re.I):
-            if brief.get("nodes") and parents[n-1].get("metric"):
+            if parents[n-1].get("depends_on") and prior_report and prior_report.get("sections"):
+                replay = prior_report["sections"][n-1]["report"]
+            elif brief.get("nodes") and parents[n-1].get("metric"):
                 replay = investigate(result, parents[n-1])
             else:
                 replay = section(result, brief["questions"][n-1])["report"]
@@ -198,7 +214,7 @@ def investigate_brief(result, question, previous=None, *, prior_report=None):
             check(int(mark[1] or mark[2]) == i, "clarify")
             part = part[mark.end():].strip()
         check(0 < len(part) <= 240, "clarify")
-        if SHARED.search(part):
+        if SHARED.search(part) and not paragraph.needs_results(objective(part)):
             # A possessive within one explicit comparison can have a local antecedent.
             words = part.casefold()
             check(re.search(r"\btheir (?:drivers|factors)\b", words)
@@ -210,7 +226,7 @@ def investigate_brief(result, question, previous=None, *, prior_report=None):
             check(not delivery and i == len(parts), "clarify")
             delivery = True
             continue
-        entry = section(result, part)
+        entry = section(result, part, sections)
         r = entry["report"]
         # Without explicit independent numbering, never let a filter leak or disappear.
         if not numbered:
