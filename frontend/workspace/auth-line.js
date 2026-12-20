@@ -82,7 +82,7 @@ function visibility(input, label, copy) {
   return toggle;
 }
 
-export function signIn(main, {join, locale, t, announce, go, snapshot, enterWorkspace}) {
+export function signIn(main, {join, locale, t, announce, go, snapshot, enterWorkspace, forgot}) {
   const copy=(en,zh)=>locale==='zh-CN'?zh:en;
   main.classList.add('d23');
   main.dataset.view=join?'signup':'signin';
@@ -123,7 +123,7 @@ export function signIn(main, {join, locale, t, announce, go, snapshot, enterWork
     if (key==='email') input.inputMode='email';
     name.htmlFor=input.id;
     caption.append(name);
-    if (!join && secret) caption.append(button('link forgot',copy('Forgot password?','忘记密码？'),()=>announce('auth.reset')));
+    if (!join && secret) caption.append(button('link forgot',copy('Forgot password?','忘记密码？'),forgot));
     area.append(input);
     if (secret) area.append(visibility(input,label.toLowerCase(),copy));
     const note=node('span','feedback');

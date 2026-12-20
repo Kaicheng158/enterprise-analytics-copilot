@@ -46,3 +46,13 @@ test("no retry on uncertainty, and no external writes",async()=>{
   assert.equal(posts,1);
   assert.throws(()=>sessionWrite(current,"//invalid.example",original,()=>true,assert.fail));
 });
+
+test("recovery writes require the same live session, not a replacement login",async()=>{
+  const calls=[];
+  let changed=false;
+  await assert.rejects(sessionWrite(current,"/auth-api/recovery/manage",original,()=>true,()=>{changed=true;},
+    async url=>{calls.push(url);return reply({session_id:"next"});}));
+  assert.equal(changed,true);
+  assert.deepEqual(calls,["/auth-api/session"]);
+  assert.throws(()=>sessionWrite(current,"/auth-api/recovery/reset",original,()=>true,assert.fail));
+});

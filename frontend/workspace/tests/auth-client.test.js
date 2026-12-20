@@ -88,3 +88,12 @@ test('safe server codes map to local UI keys without echoing response bodies', a
   assert.equal(await client.authenticate('login',{account:'a@example.com',password:'wrong'}),false);
   assert.equal(client.snapshot.errorKey,'errors.authInvalid');
 });
+
+test('only a versioned local capability enables recovery',async()=>{
+  for(const recovery of [undefined,'hold',true,'saved-code-v1']){
+    const client=createAuthClient({fetchImpl:async url=>url.endsWith('/config')?
+      response(200,{enabled:true,recovery}):response(401,{})});
+    await client.bootstrap();
+    assert.equal(client.recovery,recovery==='saved-code-v1');
+  }
+});

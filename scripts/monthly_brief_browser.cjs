@@ -50,6 +50,9 @@ async function run(){
  }
  if(["studio-auth","auth-line"].includes(scenario)){
    stage="studio_auth";
+   if(scenario==="auth-line"&&studio.recovery){
+     return require("./recovery_browser.cjs")({send,dom,wait,delay,origin,pwd,studio,listen:fn=>{listener=fn}});
+   }
    return require("./studio_auth_browser.cjs")({send,dom,wait,delay,origin,pwd,studio,input,listen:fn=>{listener=fn}});
  }
  if(["studio","studio-f1"].includes(scenario)){

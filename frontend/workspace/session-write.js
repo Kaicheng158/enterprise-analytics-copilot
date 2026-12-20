@@ -5,7 +5,7 @@ export async function sessionLock(action) {
 }
 
 export function sessionWrite(session, path, init, valid, changed, fetchImpl=fetch) {
-  if (init.method!=="POST" || !(path==="/auth-api/logout" || path.startsWith("/product-api/"))) {
+  if (init.method!=="POST" || !(path==="/auth-api/logout" || path==="/auth-api/recovery/manage" || path.startsWith("/product-api/"))) {
     throw Error("Unexpected write destination");
   }
   return sessionLock(async () => {

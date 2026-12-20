@@ -11,12 +11,11 @@ import tempfile
 import time
 from uuid import uuid4
 
-from scripts.studio_checks import (StudioClient, PASSWORD, counts, data, disposable,
-                                   local_server, project)
 
 
 @contextmanager
 def instance(d23):
+    from scripts.studio_checks import StudioClient, disposable, local_server
     if not d23:
         with disposable(retention=True, studio=True) as h, local_server(h, 8816):
             yield h, lambda: StudioClient(h)
@@ -30,6 +29,10 @@ def instance(d23):
 
 
 def journey(narrow, lang, baseline, record, d23=False):
+    # Avoid importing the server and browser fixtures in each spawned parser.
+    from scripts.studio_checks import PASSWORD, counts, data, project
+    from scripts.upload_observer import upload
+
     with instance(d23) as (h, client), tempfile.TemporaryDirectory() as tmp:
         auth = h.app.state.auth_service
         clock = auth._clock
@@ -37,7 +40,8 @@ def journey(narrow, lang, baseline, record, d23=False):
         if not baseline:
             owner = client()
             pid = project(owner, "A1-private")
-            rid = owner.upload(pid, data["sample"](0), "csv").split("/")[-2]
+            with upload(record, 1):
+                rid = owner.upload(pid, data["sample"](0), "csv").split("/")[-2]
             key = str(uuid4())
             owner.call(f"/product-api/v2/projects/{pid}/studio",
                        dict(id=key, revision=rid, question="Sales trend"))

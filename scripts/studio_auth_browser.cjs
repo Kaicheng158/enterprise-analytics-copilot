@@ -97,9 +97,14 @@ module.exports=async ({send,dom,wait,delay,origin,pwd,studio,input,listen})=>{
     await mark("login");
     if(probe){await probe.layout(false);await probe.motion();}
     await click(".forgot");
-    await ready("#notice button");
-    if(probe)await check('/No email was sent|没有发送邮件/.test(document.querySelector("#notice").innerText)');
-    await click("#notice button");
+    if(await dom('!!document.querySelector("#code-dialog")')){
+      await check('/No email will be sent|不会发送邮件/.test(document.querySelector("#code-dialog").innerText)');
+      await click("#code-close");
+    }else{
+      await ready("#notice button");
+      if(probe)await check('/No email was sent|没有发送邮件/.test(document.querySelector("#notice").innerText)');
+      await click("#notice button");
+    }
     if(probe)await dom('document.querySelector("#demo-password").value="temporary";void 0');
     await click(".password-toggle");
     await check('document.querySelector("#demo-password").type==="text"');

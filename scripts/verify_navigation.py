@@ -7,13 +7,13 @@ import subprocess
 from tempfile import TemporaryDirectory
 import time
 
-from scripts.demo_monthly_brief import sample
-from scripts.region_demo import disposable
-from scripts.verify_monthly_brief import PASSWORD, data, observe
-from scripts.verify_regions import Client, live
-
-
 def journey(locale, narrow, steps):
+    # Parser spawn must not initialize the disposable server in the child.
+    from scripts.demo_monthly_brief import sample
+    from scripts.region_demo import disposable
+    from scripts.verify_monthly_brief import PASSWORD, data, observe
+    from scripts.verify_regions import Client, live
+
     fmt = "csv" if locale == "en" else "xlsx"
     filename = "2025-sales." + fmt
     with disposable() as h, live(h), TemporaryDirectory(prefix="nav-") as folder:

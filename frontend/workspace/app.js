@@ -1,3 +1,4 @@
+import { recoveryDialog } from './recovery.js';
 import { signIn } from './auth-line.js';
 import { translate, readLocale, saveLocale, LOCALE_KEY } from './i18n.js';
 import { createState, navigation, routes, sampleRows, setUiLocale } from './state.js';
@@ -168,7 +169,10 @@ function auth(main, page) {
   if (realAuth) {
     disposeSource = signIn(main, {
       join:page==='register', locale:state.locale, t, announce, go,
-      snapshot:authClient.snapshot, enterWorkspace
+      snapshot:authClient.snapshot, enterWorkspace,
+      forgot:()=>authClient.recovery
+        ? recoveryDialog({notify:()=>sessions?.postMessage('changed')})
+        : announce('auth.reset')
     });
     return;
   }
@@ -237,6 +241,9 @@ function shell(page) {
   const bottom = el('div', 'side-bottom'); const profile = el('div', 'profile'); const profileText = el('div');
   if (authClient?.session) profileText.append(el('strong', '', authClient.session.user.display_name), text('p', 'ui.localSession'));
   else profileText.append(text('strong', 'ui.visitor'), text('p', 'ui.session'));
+  if (!monthly && authClient.recovery && authClient.session) {
+    profileText.append(button('auth.recovery',()=>recoveryDialog({session:authClient.session}),true));
+  }
   profile.append(icon('D', 'avatar'), profileText);
   const exit = button(authClient?.session ? 'auth.signOut' : 'common.exit', async () => {
     if (authClient?.session && !await authClient.logout()) return;
@@ -495,7 +502,7 @@ function renderMonthly(main) {
   import("./monthly.js").then(({mountMonthly}) => {
     if (!main.isConnected || session !== authClient.session) return;
     liveView = mountMonthly({main,template:monthly,session,page:route(),locale:state.locale,
-      language,logout,expired:()=>location.reload(),title:id=>{active=id; update();}});
+      language,logout,manageCode:authClient.recovery?()=>recoveryDialog({session}):null,expired:()=>location.reload(),title:id=>{active=id; update();}});
     disposeSource = liveView.dispose;
   }).catch(() => main.replaceChildren(text("p","panelError","warning")));
 }

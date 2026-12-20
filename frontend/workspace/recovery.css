@@ -1,0 +1,21 @@
+#code-dialog {
+  position:fixed;inset:0;margin:auto;width:min(390px,94vw);max-height:92svh;box-sizing:border-box;
+  border:1px solid #dde5ef;border-radius:16px;padding:26px;background:#fffefa;
+  font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#203955;
+  box-shadow:0 18px 70px #132a4938;overflow:auto;
+}
+#code-dialog::backdrop{background:#122b4957}
+#code-dialog h2{font:400 32px/1.1 Georgia,serif;color:#142844;margin:0}
+#code-dialog p{font-size:14px;line-height:1.5;margin:14px 0;color:#516780}
+#code-dialog form{display:block;margin:0}
+#code-dialog label{display:block;margin-top:12px;font-size:14px;font-weight:500}
+#code-dialog form div{display:flex;align-items:center}
+#code-dialog input{width:100%;min-width:0;box-sizing:border-box;font:inherit;font-size:16px;background:transparent;color:#122b49;border:none;border-bottom:1px solid #a7b6c7;border-radius:0;padding:6px 0;height:40px}
+#code-dialog button{border:0;background:none;font-size:14px;cursor:pointer;padding:10px;color:#375d83}
+#code-dialog #code-submit{border-radius:7px;background:#203955;color:white;padding:12px 16px}
+#code-dialog #code-status{color:#a24048;min-height:1px}
+#code-dialog #code-close{display:block;margin:10px auto 0}
+#code-dialog #code-revoke{color:#a24048}
+#code-dialog #saved-code{display:block;background:#eff4ff;border-radius:8px;padding:10px;overflow-wrap:anywhere;user-select:all;font:16px/1.7 monospace}
+#code-dialog :focus-visible{outline:2px solid #5279a1;outline-offset:2px}
+@media(max-height:740px){#code-dialog{padding:18px}#code-dialog p{margin:9px 0}}

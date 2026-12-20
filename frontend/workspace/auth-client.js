@@ -15,6 +15,7 @@ async function safeBody(response) {
 }
 
 export function createAuthClient({fetchImpl = fetch, coordinate=false, onChange = () => {}} = {}) {
+  let recovery = false;
   let snapshot = Object.freeze({ready:false, enabled:false, session:null, errorKey:null, busy:false});
   const publish = update => {
     snapshot = Object.freeze({...snapshot, ...update});
@@ -24,12 +25,14 @@ export function createAuthClient({fetchImpl = fetch, coordinate=false, onChange 
   const errorKey = body => SAFE_ERROR_KEYS[body?.detail?.code] || 'errors.authUnknown';
   async function bootstrap() {
     let configured = false;
+    recovery = false;
     try {
       const config = await fetchImpl('/auth-api/config', {headers:{Accept:'application/json'}});
       if (!config.ok) return publish({ready:true,enabled:false,session:null,errorKey:null});
       const value = await safeBody(config);
       if (!value.enabled) return publish({ready:true,enabled:false,session:null,errorKey:null});
       configured = true;
+      recovery = value.recovery === 'saved-code-v1';
       const restore = () => fetchImpl('/auth-api/session', {headers:{Accept:'application/json'},cache:'no-store'});
       const current = await (coordinate ? sessionLock(restore) : restore());
       if (current.status === 401) return publish({ready:true,enabled:true,session:null,errorKey:null});
@@ -75,6 +78,7 @@ export function createAuthClient({fetchImpl = fetch, coordinate=false, onChange 
   return {
     bootstrap, authenticate, logout,
     get snapshot() { return snapshot; },
+    get recovery() { return recovery; },
     get enabled() { return snapshot.enabled; },
     get session() { return snapshot.session; }
   };

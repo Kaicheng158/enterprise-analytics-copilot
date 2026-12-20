@@ -1,3 +1,4 @@
+import {recoveryDialog} from "/recovery.js";
 import {watchAccess} from "/access-watch.js";
 import {uploadFailure} from "/upload-failure.js";
 import {pairTitle,pairDialog,pairReport,pairError,heading as sessionHeading} from "./reconciliation.js";
@@ -525,12 +526,17 @@ document.addEventListener("click",async e=>{
       });
     });
   }
+  if(k==="recovery" && auth.recovery){
+    recoveryDialog({session:auth.session,changed});
+    return;
+  }
   if(k==="settings"){
     const g=generation;
     try { await sameUser(g); }
     catch { if(g===generation) changed(); return; }
     if(g!==generation)return;
     dialog(t("Settings","设置"),`<p>${esc(auth.session.user.account)}</p>${languageButton()}
+      ${auth.recovery?btn("recovery",t("Recovery code","恢复码")):""}
       <a href="/" class="link">${t("Workspace & retention","工作区与保留区")}</a> ${btn("logout",t("Sign out","退出登录"))}`);
     return;
   }

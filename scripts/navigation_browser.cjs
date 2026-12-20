@@ -164,7 +164,16 @@ module.exports = async function journey({send,dom,wait,delay,folder,origin,pwd,f
     JSON.stringify(zh?"选择合成":"Choose a synthetic")+') && getComputedStyle(document.activeElement.parentElement).outlineStyle!=="none"'),"file_label");
   assert((await label("file-name")).includes(zh?"未选择":"No file"),"file_hint");
   await choose("invalid.csv");
-  await wait(contains("upload-result",zh?"上传未完成":"Upload failed"),"invalid_upload");
+  try{
+    await wait(contains("upload-result",zh?"上传未完成":"Upload failed"),"invalid_upload");
+  }catch(error){
+    // Only report closed categories, never the content of the upload or API response.
+    const message=await label("upload-result").catch(()=>"");
+    const reason=/validation|校验未完成/.test(message)?"parser":
+      /unknown|未确认/.test(message)?"unknown":message?"other":"empty";
+    console.error("invalid_upload",reason,unsafe?"unsafe":"observed");
+    throw error;
+  }
   await capture('library');
   await frame(3);
   await choose(file);

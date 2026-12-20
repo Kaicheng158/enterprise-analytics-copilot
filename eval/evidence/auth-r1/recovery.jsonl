@@ -1,0 +1,4 @@
+{"lang": "en", "narrow": false, "passed": 8, "seconds": 20.792}
+{"lang": "zh-CN", "narrow": false, "passed": 8, "seconds": 17.649}
+{"lang": "en", "narrow": true, "passed": 8, "seconds": 16.579}
+{"lang": "zh-CN", "narrow": true, "passed": 8, "seconds": 15.385}

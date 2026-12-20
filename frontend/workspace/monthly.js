@@ -4,7 +4,7 @@ import {createCopy, pair} from "/dataset-upload/copy.js";
 import {mountUpload} from "/dataset-upload/app.js";
 
 // One session owns the controller. Routes change visibility, never task lifetime.
-export function mountMonthly({main, template, session, page, locale, language, expired, title, logout}) {
+export function mountMonthly({main, template, session, page, locale, language, expired, title, logout, manageCode}) {
   const make = (tag, id, className) => {
     const node = document.createElement(tag);
     if (id) node.id = id;
@@ -66,6 +66,12 @@ export function mountMonthly({main, template, session, page, locale, language, e
   const identifier = make("p","account-id");
   identifier.textContent = session.user.account;
   account.append(accountTitle,name,identifier,text("p","Signed in on this device","已在此设备登录","muted"),logout);
+  if(manageCode){
+    const manage=text("button","Recovery code","恢复码","quiet","workspace-code");
+    manage.type="button";
+    manage.onclick=manageCode;
+    account.append(manage);
+  }
   const preferences = make("section","settings-language","card");
   const label = text("label","Language","语言");
   label.htmlFor = language.id;
