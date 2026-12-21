@@ -101,7 +101,8 @@ module.exports=async ({send,dom,delay,origin,studio,pwd,folder,listen})=>{
           index:Number(p.textContent.match(/^#([0-9]+)/)?.[1]),
           fields:Object.fromEntries([...(p.querySelector("br")?.nextSibling?.textContent??"").matchAll(/([a-z_0-9]+) \\[([0-9]+)\\]/g)].map(m=>[m[1],Number(m[2])]))
         }));
-        return {sources,objectives,panels,narrative:el.querySelector("p").textContent,rows:parseInt(el.querySelector("small").textContent),width:document.documentElement.scrollWidth<=innerWidth+1};
+        const filters=[...el.querySelectorAll("[data-scope]")].map(e=>e.textContent);
+        return {filters,sources,objectives,panels,narrative:el.querySelector("p").textContent,rows:parseInt(el.querySelector("small").textContent),width:document.documentElement.scrollWidth<=innerWidth+1};
       })()`);
       if(!result.panels.length||error||external)throw Error("render");
       console.log(JSON.stringify({question:i,...result}));

@@ -2,7 +2,7 @@
 
 import re
 
-from . import operations, paragraph, requirements
+from . import operations, paragraph, requirements, region_scope
 from .facets import parse_request
 from .investigation import AREA, DOMAIN, compile_scope, investigate
 from .objectives import compositional, separate_task
@@ -149,9 +149,13 @@ def bundle(result, sections, nodes=None, focus=None, delivery=False, revised=Non
         context["nodes"] = nodes
         if any(n.get("forecast_spec") for n in nodes):
             context["forecast_policy"] = requirements.FORECAST_POLICY
+            context["scope_policy"] = region_scope.POLICY
     if focus is not None:
         context["focus_index"] = focus
     report = dict(topic="brief", sections=sections, context=context, rows=result["rows"])
+    scoped = next((s["report"]["scope"] for s in sections if (s["report"] or {}).get("scope")), None)
+    if scoped and scoped["target"] == "all":
+        report.update(rows=scoped["rows"], source_rows=result["rows"])
     if revised is not None:
         report["changed_forecasts"] = [revised]
     if delivery:
@@ -211,8 +215,10 @@ def revise_forecast(result, brief, root, text, reference):
         check(len(targets)==1, "clarify")
         index = targets[0]
     check(root and root["context"] == brief, "clarify")
+    if not reference and not requirements.REFERENCE.search(constraint):
+        region_scope.check_subjects(result, [constraint])
     spec = requirements.revise(nodes[index]["forecast_spec"], constraint, result)
-    nodes[index] = paragraph.forecast_node(spec)
+    nodes[index] = dict(paragraph.forecast_node(spec), region_scope=nodes[index].get("region_scope"))
     items = paragraph.execute(result, nodes, section, root["sections"], index)
     return bundle(result, items, nodes, index, brief.get("delivery"), revised=index)
 
@@ -228,9 +234,33 @@ def investigate_brief(result, question, previous=None, *, prior_report=None, roo
         root = root_report if "brief" in parent else prior_report
         if root is not None:
             check(root.get("context") == brief, "clarify")
+        nodes = brief.get("nodes", ())
+        if any(n.get("forecast_spec") for n in nodes):
+            changed = region_scope.revise(result,nodes,text)
+            if changed:
+                check(root and root["context"] == brief, "clarify")
+                items = paragraph.execute(result,changed,section)
+                report = bundle(result,items,changed,delivery=brief.get("delivery"))
+                report["changed_scope"] = [i for i,n in enumerate(changed)
+                    if n.get("region_scope") != nodes[i].get("region_scope")]
+                return report
         amended = revise_forecast(result, brief, root, text, reference)
         if amended is not None:
             return amended
+        if any(n.get("region_scope") for n in nodes):
+            index = (int(next(x for x in reference.groups()[:3] if x))-1
+                     if reference else parent.get("detail_index",brief.get("focus_index",-1)))
+            check(root and 0 <= index < len(nodes), "clarify")
+            item = root["sections"][index]["report"]
+            check(item,"clarify")
+            query = reference[4] if reference else text
+            if paragraph.DETAIL.fullmatch(query):
+                return linked(item, brief, index)
+            check(FOLLOWUP.fullmatch(query) and item["topic"]=="outlook", "clarify")
+            rule = nodes[index].get("region_scope")
+            view = region_scope.project(result,rule) if rule else result
+            detail = answer(view,query,item["context"])
+            return linked(region_scope.evidence(detail,rule,view),brief,index)
         if root and brief.get("nodes"):
             old = root["sections"]
             # After a drill-down, a bare place may be a new filter on that drill.
@@ -302,7 +332,10 @@ def investigate_brief(result, question, previous=None, *, prior_report=None, roo
         check(len(diagram) == 1, "clarify")
         operations.diagram(diagram[0])
     check(len(titles) <= 12 and all(len(t) <= 240 for t in titles), "clarify")
-    plan = operations.document(result, "\n".join(titles))
+    rule = None
+    if any(requirements.FORECAST.search(t) for t in titles):
+        titles, rule = region_scope.split(result,paragraph.split(titles))
+    plan = None if rule else operations.document(result, "\n".join(titles))
     check(not diagram or plan, "clarify")
     if plan:
         return operations_bundle(result, plan)
@@ -313,6 +346,13 @@ def investigate_brief(result, question, previous=None, *, prior_report=None, roo
         titles.pop()
     check(titles and not any(map(is_delivery, titles)), "clarify")
     clauses, specs = requirements.bind(paragraph.split(titles), lambda c: independent_clause(result, c))
+    region_scope.check_subjects(result, [
+        c for spec in specs.values() for c in spec["constraints"]
+        if not requirements.REFERENCE.search(c)
+    ])
+    if rule:
+        nodes = region_scope.bind(paragraph.plan(clauses,specs),rule)
+        return bundle(result,paragraph.execute(result,nodes,section),nodes,delivery=delivery)
     if len(clauses)==1 and specs and not numbered and not delivery:
         node = paragraph.forecast_node(specs[0])
         check(not node["blocked"], "clarify")

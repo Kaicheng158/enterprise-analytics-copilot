@@ -78,8 +78,9 @@ def page(entry, revision, index, total):
             "method": "Cannot meet method requirements. / 无法满足方法要求。",
             "method_target": "Specify the forecast. / 请指定预测项。",
             "cancelled": "Forecast cancelled. / 预测已取消。",
+            "scope": "Scope cannot be verified. Resubmit. / 无法核对筛选范围，请重提。",
             "review": "Earlier forecast needs a new request. / 请重新提交旧预测问题。",
-            "revised": "Replaced by a later request. / 后续请求已更正该预测。",
+            "revised": "Replaced by a later request. / 后续请求已更正此项。",
         }.get(report.get("reason"), "Check scope and source fields. / 请核对范围和字段。")
         box("Not verified. " + reason, 54, 340, 1160, 85, 22, "37577A")
         box(f"Revision {revision}   /   {index} of {total}", 54, 655, 1165, 34, 13, "37577A")
@@ -162,6 +163,10 @@ def page(entry, revision, index, total):
     note = f"Showing {len(selected)} of {p['groups']} groups · one chart of {len(panels)}"
     if len(rows) > 6:
         note += " · first and last three values"
+    if scope := report.get("scope"):
+        note += f" · {scope['op']} {scope['group']} · {scope['rows']} rows"
+        if "orders" in scope:
+            note += f" · {scope['orders']} orders"
     box(note, 55, 538, 1170, 30, 13, "37577A")
     note = "Observed data only. Association does not establish cause."
     if report.get("coverage"):
@@ -209,18 +214,21 @@ def theme():
 
 
 def snapshots(turns):
-    """Mask replaced forecasts only along their signed ancestor chain."""
+    """Mask replaced sections only along their signed ancestor chain."""
     replaced = {}
+    rescaled = {}
     for item in turns.values():
         indices = item["report"].get("changed_forecasts")
-        if not indices:
+        scope = item["report"].get("changed_scope")
+        if not indices and not scope:
             continue
         key = item["previous"]
         for _ in range(len(turns)):
             if not key:
                 break
             check(key in turns, "changed")
-            replaced.setdefault(key, set()).update(indices)
+            replaced.setdefault(key, set()).update(indices or [])
+            rescaled.setdefault(key, set()).update(scope or [])
             key = turns[key]["previous"]
         else:
             raise Stop("changed")
@@ -228,16 +236,17 @@ def snapshots(turns):
     for key, entry in turns.items():
         report = history_view(entry["report"])
         indices = replaced.get(key, set()) if report is entry["report"] else set()
-        if indices and report["topic"] == "brief":
+        scopes = rescaled.get(key,set()) if report is entry["report"] else set()
+        if (indices or scopes) and report["topic"] == "brief":
             sections = list(report["sections"])
-            for i in indices:
+            for i in indices | scopes:
                 old = sections[i]
-                if (old["report"] or {}).get("topic") == "outlook":
+                if i in scopes or (old["report"] or {}).get("topic") == "outlook":
                     sections[i] = dict(text=old["text"], report=None, missing=["revised"], extra=None)
             report = dict(report, sections=sections)
-        elif indices and report["topic"] == "outlook":
+        elif scopes or (indices and report["topic"] == "outlook"):
             index = report["context"].get("detail_index")
-            if index is None or index in indices:
+            if index is None or index in scopes or index in indices:
                 report = dict(topic="gap", reason="revised")
         result.append(dict(entry, report=report))
     return result

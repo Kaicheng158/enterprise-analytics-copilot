@@ -254,6 +254,8 @@ function highlights(r){
 }
 function brief(r){
   const gaps={
+    scope:t("The selected scope cannot be verified. Check the region and resubmit the full request.",
+      "无法核对所选范围。请确认地区并重新提交完整问题。"),
     review:t("Earlier forecast withheld. Resubmit the full question to verify its requirements.",
       "旧预测的约束未经核实。请重新提交完整问题。"),
     method:t("Forecast withheld. The required methods or count cannot be verified. No substitute was run.",
@@ -285,7 +287,7 @@ function brief(r){
   const pending=r.sections.filter(s=>s.missing.length).length;
   return `<p>${t("Investigation steps","调查项")} · ${r.sections.length} · ${pending} ${t("with evidence gaps","项有证据缺口")}</p>
     ${r.context?.operations?`<p>${t("All observed groups. Any schema diagram is descriptive only. Links use verified source keys.","展示已观测各组。结构图仅供说明，关联使用已核对的原表键。")}</p>`:""}
-    <small>${r.rows} ${t("rows","行")} · ${esc(r.revision)}</small>
+    <small>${r.rows} ${r.source_rows?t("selected rows of ","行，原表共 ")+r.source_rows+t(" rows"," 行"):t("rows","行")} · ${esc(r.revision)}</small>
     ${r.delivery?`<p>${t("Use Export above to download the requested slides. Review any gaps first.","请先复查缺口，再用上方导出按钮下载所需演示。")}</p>`:""}
     <p>${t("Choose a missing value or type it. With several questions, use #2 West to answer step 2 or #2 more details to inspect it.",
       "可直接选择或回复缺少的条件。多项待确认时，可用「#2 西部」回答第 2 项，或用「#2 展开」查看依据。")}</p>
@@ -303,8 +305,10 @@ function brief(r){
 
 function report(r){
   if(r.topic==="brief")return brief(r);
+  const s=r.scope;
+  const scoped=s?`<p data-scope>${s.op==="exclude"?t("Excluded","排除"):t("Included only","仅统计")} · ${esc(s.group)} · ${s.rows} ${t("rows","行")}${s.orders?" · "+s.orders+" "+t("orders","单"):""}</p>`:"";
   const derived=r.sources.some(s=>"list" in s.fields);
-  return `<p>${esc(highlights(r)+explain(r))}${derived?t(" Assumption: discounts are fractional reductions, each cost column is per unit. Validate before relying on profit."," 假设折扣为扣减比例，各成本列按件计。使用推算利润前请确认。"):""}</p><small>${r.rows} ${t("rows","行")} · ${r.revision} · ${r.links} ${t("key checks","次关联检查")}</small>
+  return `<p>${esc(highlights(r)+explain(r))}${derived?t(" Assumption: discounts are fractional reductions, each cost column is per unit. Validate before relying on profit."," 假设折扣为扣减比例，各成本列按件计。使用推算利润前请确认。"):""}</p>${scoped}<small>${r.rows} ${t("rows","行")} · ${r.revision} · ${r.links} ${t("key checks","次关联检查")}</small>
     ${Object.entries(r.issues).map(([k,n])=>`<p role="status">${label(k)} (${n})</p>`).join("")}
     <details><summary>${t("Sources and field positions","来源和字段位置")}</summary>${r.sources.map(s=>
       `<p>#${s.index+1} · ${s.start}–${s.end} · ${s.rows} · ${s.encoding}<br>${Object.entries(s.fields).map(([k,v])=>esc(k)+" ["+(v+1)+"]").join(" · ")}</p>`).join("")}</details>

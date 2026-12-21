@@ -1,0 +1,8 @@
+{"step":"S1","stage":"independent_prior","cases":8,"wrong_export":6,"clarified":2,"decision":"HOLD"}
+{"step":"S1","stage":"37cdfcb","executable":64,"passed":0,"unfitted":44,"refused":20,"ambiguous":6,"unsafe":1,"followup":"ERROR","decision":"FAIL"}
+{"step":"S1","stage":"supplement_first","unsafe":6,"compound_errors":3,"decision":"FAIL"}
+{"step":"S1","stage":"supplement_second","unbound_region_unsafe":9,"decision":"FAIL"}
+{"step":"S1","stage":"group-orders-v1","global":[48,48],"local":[16,16],"ambiguity":[6,6],"unsafe_partition":[3,3],"chain":[1,1],"safety_methods":[7,7]}
+{"step":"S1","stage":"scripts.verify_region_scope","format":"csv","api_turns":4,"api_slides":7,"superseded":5,"browser_turns":[3,1],"browser_slides":[4,2],"history":true,"denial":true}
+{"step":"S1","stage":"scripts.verify_region_scope","format":"xlsx","api_turns":4,"api_slides":7,"superseded":5,"browser_turns":[3,1],"browser_slides":[4,2],"history":true,"denial":true}
+{"step":"S1","stage":"regression","frontend":[213,213],"offline":[1132,1132],"postgres":[85,85],"c4_chrome":[6,6],"supplement_chrome":[10,10],"c3_chrome":[16,16],"c1_chrome":[12,12],"business_signoff":false}

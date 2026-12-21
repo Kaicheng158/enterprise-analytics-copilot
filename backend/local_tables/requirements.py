@@ -3,6 +3,7 @@
 import re
 
 from .outlook import annual_inputs, requested_models
+from .region_scope import unsafe_legacy
 from .reader import Stop, check
 
 FORECAST = re.compile(r"\b(?:forecasts?|forecasting|projections?|predictions?|predict)\b|预测|预估", re.I)
@@ -37,6 +38,8 @@ FORECAST_POLICY = "complete-clauses-v1"
 def needs_review(context):
     """Old mixed reports can contain an unattached method and a default forecast."""
     root = context.get("brief") or context
+    if unsafe_legacy(root):
+        return True
     sections = root.get("sections", ())
     return (root.get("forecast_policy") != FORECAST_POLICY and None in sections
             and any(s and s.get("topic") in ("outlook", "forecast") for s in sections))
@@ -47,13 +50,16 @@ def history_view(report):
     if not needs_review(report.get("context", {})):
         return report
 
+    ctx = report["context"]
+    scope = unsafe_legacy(ctx.get("brief") or ctx)
+
     def review(text):
-        return dict(text=text, report=None, extra=None, missing=["review"])
+        return dict(text=text, report=None, extra=None, missing=["scope" if scope else "review"])
 
     if report["topic"] == "brief":
-        sections = [review(s["text"]) if (s["report"] or {}).get("topic") in ("outlook", "forecast")
+        sections = [review(s["text"]) if scope or (s["report"] or {}).get("topic") in ("outlook", "forecast")
                     else s for s in report["sections"]]
-    elif report["topic"] in ("outlook", "forecast"):
+    elif scope or report["topic"] in ("outlook", "forecast"):
         sections = [review("Forecast / 预测")]
     else:
         return report
@@ -65,7 +71,8 @@ def goal(text):
         return False
     # Without a horizon, only a complete short-form objective is a new goal.
     return bool(YEAR.search(text) or re.fullmatch(
-        r"(?:(?:show|compare|sales|gmv|the)\s+)*(?:forecast|predictions?)|(?:销售额?|交易额)?预测",
+        r"(?:(?:show|compare|sales|gmv|the)\s+)*(?:forecast|predictions?)|(?:销售额?|交易额)?预测"
+        r"|forecast (?:gmv|sales|revenue)|预测(?:gmv|交易额|销售额)",
         text, re.I))
 
 

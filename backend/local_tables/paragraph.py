@@ -6,14 +6,14 @@ import re
 from .investigation import DATE, METRICS, MONTHS, compile_scope, investigate, normalized
 from .periods import PERIOD, VS, names
 from .objectives import diagnostic
-from . import requirements
+from . import requirements, region_scope
 from .reader import Stop, check
 
 NEXT = re.compile(
     r"(?:[,，]\s*|\s+)(?:and\s+)?(?=(?:then|separately|also|next|finally)\b|再|然后|另外|同时|最后)"
     r"|[,，]\s*(?=(?:please\s+)?(?:show|compare|analyze|check|calculate|forecast|review)\b|请|分析|对比|查看)"
     r"|\s+and\s+(?=(?:show(?! counterexamples)|check|calculate|compare|analyze|review|give)\b)"
-    r"|(?<=[^,，\s])(?:然后|并且|同时)(?=查|看|按|分析|比较|计算)", re.I
+    r"|(?<=[^,，\s])(?:(?:然后|并且|同时)(?=查|看|按|分析|比较|计算)|并(?=计算))", re.I
 )
 JOIN = re.compile(r"\s+and\s+|和|以及|及", re.I)
 SIMPLE = re.compile(
@@ -346,6 +346,7 @@ def protect_scope(items, nodes, current, query):
 def execute(result, nodes, section, old=(), target=None, value=None):
     items = []
     active = set()
+    scoped = None
     for i, node in enumerate(nodes):
         last = items[-1] if i else None
         dependent = needs_results(node["query"])
@@ -358,6 +359,20 @@ def execute(result, nodes, section, old=(), target=None, value=None):
         active.add(i)
         if node.get("blocked"):
             item = wait(node, node["blocked"])
+        elif node.get("region_scope"):
+            rule = node["region_scope"]
+            try:
+                if scoped is None:
+                    scoped = region_scope.project(result,rule)
+                check(not (node["link"] or node["slot"] or dependent), "clarify")
+                item = section(scoped,node["query"])
+                check(item["report"] and not item["extra"],"clarify")
+                item["text"] = node["title"]
+                item["report"] = region_scope.evidence(item["report"],rule,scoped)
+            except Stop as exc:
+                if str(exc) not in ("question","clarify"):
+                    raise
+                item = wait(node,"scope")
         elif node["link"] or node["slot"]:
             try:
                 bound = old[i].get("bound", {}) if old and target == i else {}

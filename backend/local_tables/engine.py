@@ -179,7 +179,7 @@ class Cube:
         self.data = {}
         self.buckets = 0
 
-    def put(self, measure, dimension, label, value, weight=None):
+    def put(self, measure, dimension, label, value, weight=None, *, count=1):
         groups = self.data.setdefault((measure, dimension), {})
         if label not in groups:
             self.buckets += 1
@@ -189,7 +189,7 @@ class Cube:
         cell[0] += value
         if weight is not None:
             cell[1] = (cell[1] or 0) + weight
-        cell[2] += 1
+        cell[2] += count
 
     def rows(self):
         out = []
@@ -338,7 +338,8 @@ class Analysis:
         self.days = defaultdict(lambda: [D(0), D(0), D(0)])
         self.people = defaultdict(set)
         self.active = defaultdict(set)
-        self.orders = defaultdict(lambda: [D(0), D(0)])
+        self.orders = defaultdict(lambda: [D(0), D(0), None])
+        self.partitionable = True
         self.entities = {}
         self.edges = []
         self.monthly_keys = {}
@@ -353,6 +354,8 @@ class Analysis:
             self.edges.append((parent, item, group))
 
     def consume(self, r):
+        self.count += 1
+        check(self.count <= MAX_ROWS, "limit")
         cache = {}
 
         def num(field):
@@ -512,6 +515,8 @@ class Analysis:
                 self.issues["sign_check"] += 1
             if not r.get("client"):
                 self.issues["anonymous"] += 1
+            if sale and not r.get("order"):
+                self.partitionable = False
             if sale and "order" in r and (not r["order"] or ("client" in r and not r["client"])):
                 self.issues["unkeyed_sale"] += 1
             elif sale and r.get("order"):
@@ -522,6 +527,9 @@ class Analysis:
                         self.facets.owner[r["order"]] = None
                     self.facets.customers[r["client"]].add(r["order"])
                 order = self.orders[r.get("client"), r["order"]]
+                if not group or order[2] not in (None, group):
+                    self.partitionable = False
+                order[2] = group
                 order[0] += sale
                 order[1] += q
             return
@@ -564,10 +572,18 @@ class Analysis:
             else:
                 self.issues["zero_base"] += 1
             self.cube.put("pooled_pct", "population", "identified", 100 * returned, paid)
-        for amount, units in self.orders.values():
+        # Keep sufficient statistics only. IDs never leave the import worker.
+        buckets = {}
+        for amount, units, group in self.orders.values():
             band = next((str(v) for v in (1, 5, 10, 25, 50, 100) if units <= v), ">100")
             self.cube.put("orders", "band", band, 1)
             self.cube.put("basket", "band", band, amount, 1)
+            if self.partitionable:
+                part = buckets.setdefault(group, {}).setdefault(band, [D(0), 0])
+                part[0] += amount
+                part[1] += 1
+                if len(buckets) > 4096:
+                    self.partitionable = False
         scores, forecasts = backtest(self.days) if self.days else ([], [])
         for (measure, dim), groups in list(self.cube.data.items()):
             if measure in ("sales", "net") and dim in ("group", "category", "segment"):
@@ -578,6 +594,11 @@ class Analysis:
         panels = self.cube.rows() + scores + forecasts
         check(panels, "schema")
         return dict(
+            order_groups=(
+                {g: {k:[str(v),n] for k,(v,n) in bands.items()} for g,bands in buckets.items()}
+                if self.partitionable and not (self.issues.get("order_conflict") or self.issues.get("unkeyed_sale"))
+                else None
+            ),
             sources=self.sources,
             issues=self.issues,
             rows=self.count,
@@ -636,13 +657,11 @@ def analyze(path, indexes, progress):
             r = {role: row[i].strip() for role, i in columns.items()}
             check(all(len(x) <= MAX_COLS * 64 for x in r.values()), "limit")
             cached += len(set(columns.values()) & formulas)
-            analysis.count += 1
-            check(analysis.count <= MAX_ROWS, "limit")
-            if analysis.count % 5000 == 0:
-                progress("scan", analysis.count)
             first, end = first or n, n
             try:
                 analysis.consume(r)
+                if analysis.count % 5000 == 0:
+                    progress("scan", analysis.count)
             except KeyError:
                 raise Stop("schema") from None
         check(columns and analysis.count > start, "schema")
