@@ -1,0 +1,12 @@
+{"run":"C3_independent","version":"ef49db9","source":"reported","passed":24,"total":24,"prior":12}
+{"run":"baseline","version":"ef49db9","criteria":"d51af21","blocked_required":64,"properly_blocked":12,"trained":32,"independent_result_lost":20,"positive_pass":0,"positive_total":20,"subtest_failures":50,"subtest_errors":29}
+{"run":"detail_context","legacy_pass":86,"total":87,"issue":"unnecessary index on unrelated details"}
+{"run":"extension_red","restatement_leaks":4}
+{"run":"chrome_first","csv":"pass","xlsx_api":"pass","xlsx_chrome":"correction_failed","xlsx_export":"not_reached"}
+{"run":"directive_expansion","scope_failures":1}
+{"run":"chrome_second","csv":"pass","xlsx":"pass","c3_csv":"pass","c3_xlsx":"selection_wait_failed"}
+{"run":"handoff_red","failures":2,"total":2}
+{"run":"handoff_fixed","passed":2,"total":2}
+{"run":"C4_engineering","blocked":64,"allowed":20,"branches":3,"legacy":87,"continuity":13,"parity":96,"safety":24,"offline":1111,"frontend":213,"pg":85}
+{"run":"final_profiles","formats":2,"browser_turns":6,"slides":10,"api_presentation":"pass","c3_turns":16,"c3_api":12,"c1_turns":12,"c1_api":10,"briefs":16,"goals":17,"amount_api":6,"amount_stale":2,"amount_browser":4,"outlook":4,"authorization":4}
+{"run":"local_regression","variants":3,"bad_input":3,"scope":6,"monthly":2,"precision":2,"investigation":7,"browser":3,"recovery":"pass"}

@@ -6,7 +6,7 @@ from xml.sax.saxutils import escape
 from decimal import Decimal as D
 import re
 
-from .reader import check
+from .reader import Stop, check
 
 NS = "http://schemas.openxmlformats.org/"
 REL = NS + "officeDocument/2006/relationships"
@@ -73,7 +73,13 @@ def page(entry, revision, index, total):
     if report["topic"] == "gap":
         box("STUDIO     /     EVIDENCE GAP", 54, 36, 1160, 58, 20, "2259CE")
         box(entry["text"], 54, 110, 1160, 205, 28, "132B50")
-        box("Not verified. Check scope and source fields. / 证据不足，请核对范围和字段。", 54, 340, 1160, 85, 22, "37577A")
+        reason = {
+            "method": "Cannot meet method requirements. / 无法满足方法要求。",
+            "method_target": "Specify the forecast. / 请指定预测项。",
+            "cancelled": "Forecast cancelled. / 预测已取消。",
+            "revised": "Replaced by a later request. / 后续请求已更正该预测。",
+        }.get(report.get("reason"), "Check scope and source fields. / 请核对范围和字段。")
+        box("Not verified. " + reason, 54, 340, 1160, 85, 22, "37577A")
         box(f"Revision {revision}   /   {index} of {total}", 54, 655, 1165, 34, 13, "37577A")
         return slide(parts)
     panels = report["panels"]
@@ -200,6 +206,41 @@ def theme():
     return f'<a:theme xmlns:a="{A}" name="Studio"><a:themeElements><a:clrScheme name="Studio">{colors}</a:clrScheme><a:fontScheme name="Studio">{fonts}</a:fontScheme><a:fmtScheme name="Studio"><a:fillStyleLst>{fill*3}</a:fillStyleLst><a:lnStyleLst>{line*3}</a:lnStyleLst><a:effectStyleLst>{style*3}</a:effectStyleLst><a:bgFillStyleLst>{fill*3}</a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>'
 
 
+def snapshots(turns):
+    """Mask replaced forecasts only along their signed ancestor chain."""
+    replaced = {}
+    for item in turns.values():
+        indices = item["report"].get("changed_forecasts")
+        if not indices:
+            continue
+        key = item["previous"]
+        for _ in range(len(turns)):
+            if not key:
+                break
+            check(key in turns, "changed")
+            replaced.setdefault(key, set()).update(indices)
+            key = turns[key]["previous"]
+        else:
+            raise Stop("changed")
+    result = []
+    for key, entry in turns.items():
+        report = entry["report"]
+        indices = replaced.get(key, set())
+        if indices and report["topic"] == "brief":
+            sections = list(report["sections"])
+            for i in indices:
+                old = sections[i]
+                if (old["report"] or {}).get("topic") == "outlook":
+                    sections[i] = dict(text=old["text"], report=None, missing=["revised"], extra=None)
+            report = dict(report, sections=sections)
+        elif indices and report["topic"] == "outlook":
+            index = report["context"].get("detail_index")
+            if index is None or index in indices:
+                report = dict(topic="gap", reason="revised")
+        result.append(dict(entry, report=report))
+    return result
+
+
 def export(entries, revision):
     expanded = []
     for entry in entries:
@@ -211,7 +252,7 @@ def export(entries, revision):
             if section["report"]:
                 expanded.append(dict(text=text, report=section["report"]))
             if section["missing"]:
-                expanded.append(dict(text=text + " · " + ", ".join(section["missing"]), report={"topic": "gap"}))
+                expanded.append(dict(text=text + " · " + ", ".join(section["missing"]), report={"topic": "gap", "reason": section["missing"][0]}))
             if section["extra"]:
                 extra = section["extra"]
                 expanded.append(dict(text=f'#{i} · {extra["text"]}', report=extra["report"]))

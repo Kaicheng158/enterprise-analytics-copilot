@@ -6,6 +6,7 @@ import re
 from .investigation import DATE, METRICS, MONTHS, compile_scope, investigate, normalized
 from .periods import PERIOD, VS, names
 from .objectives import diagnostic
+from . import requirements
 from .reader import Stop, check
 
 NEXT = re.compile(
@@ -56,26 +57,6 @@ def clean(text):
     return INTRO.sub("", text.strip()).strip(" ,，")
 
 
-def bind_constraints(clauses):
-    """Method clauses are constraints on the preceding forecast, not fresh tasks.
-
-    Keep even an unsupported method or qualifier attached: the tool must
-    validate the whole requirement before any default forecast can run.
-    """
-    bound = []
-    for clause in clauses:
-        modifier = re.search(
-            r"\b(?:methods?|algorithms?|models?|supervised|regression|arima|prophet)\b|方法|算法|模型|监督学习",
-            clause, re.I)
-        forecast = r"\bforecast(?:s|ing)?\b|预测"
-        if (modifier and bound and re.search(forecast, bound[-1], re.I)
-                and not re.search(forecast, clause, re.I) and not INDEPENDENT.match(clause)):
-            bound[-1] += " " + clause.strip()
-        else:
-            bound.append(clause)
-    return bound
-
-
 def split(parts):
     clauses = []
     for part in parts:
@@ -92,7 +73,6 @@ def split(parts):
             else:
                 clauses.append(title)
     check(len(clauses) <= 12, "clarify")
-    clauses = bind_constraints(clauses)
     check(all(0 < len(c) <= 240 for c in clauses), "clarify")
     return clauses
 
@@ -109,9 +89,14 @@ def month_only(query):
     return ""
 
 
-def plan(clauses):
+def plan(clauses, specs=None):
     nodes = []
     for i, title in enumerate(clauses):
+        spec = (specs or {}).get(i)
+        if spec:
+            node = forecast_node(spec)
+            nodes.append(node)
+            continue
         reset = bool(INDEPENDENT.match(title))
         query = clean(INDEPENDENT.sub("", title))
         if reset:
@@ -156,6 +141,17 @@ def plan(clauses):
         nodes.append(dict(title=title, query=query.strip(), slot=slots[0] if slots else "",
                           slots=slots, link=link, reset=reset, parents=parents))
     return nodes
+
+
+def forecast_node(spec):
+    title, request, gap = requirements.compile_goal(spec)
+    query = clean(INDEPENDENT.sub("", request or spec["base"]))
+    if UNSAFE.search(query) and not gap:
+        if not requirements.METHOD.search(query):
+            raise Stop("clarify")
+        gap = "method"
+    return dict(title=title, query=query, forecast_spec=spec, blocked=gap,
+                reset=bool(INDEPENDENT.match(spec["base"])), parents=[], link="", slot="")
 
 
 def wait(node, reason, **metadata):
@@ -360,7 +356,9 @@ def execute(result, nodes, section, old=(), target=None, value=None):
             items.append(old[i])
             continue
         active.add(i)
-        if node["link"] or node["slot"]:
+        if node.get("blocked"):
+            item = wait(node, node["blocked"])
+        elif node["link"] or node["slot"]:
             try:
                 bound = old[i].get("bound", {}) if old and target == i else {}
                 context = last

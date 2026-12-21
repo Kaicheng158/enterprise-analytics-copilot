@@ -79,7 +79,9 @@ module.exports=async ({send,dom,delay,origin,studio,pwd,folder,listen})=>{
           const plotted=rows.every(row=>{
             const bar=row.querySelector(".scale"),mark=bar.querySelector("i");
             const a=bar.getBoundingClientRect(),b=mark.getBoundingClientRect(),y=Number(number(row))||0;
-            return a.width>0&&b.height>0&&Math.abs(b.width-a.width*Math.abs(y)/max/2)<1&&
+            return (number(row)==="—"||Number.isFinite(Number(number(row))))&&
+              getComputedStyle(row).visibility==="visible"&&row.getBoundingClientRect().height>0&&
+              a.width>0&&b.height>0&&Math.abs(b.width-a.width*Math.abs(y)/max/2)<1&&
               Math.abs((y<0?b.right:b.left)-a.left-a.width/2)<1&&!!row.children[0].textContent;
           });
           const period=["year","quarter","month","future"].includes(p.dataset.by);
@@ -95,7 +97,11 @@ module.exports=async ({send,dom,delay,origin,studio,pwd,folder,listen})=>{
           return {title:a.querySelector("h2").textContent,indices:subset(a),checks:extra?subset(extra):[],
             gaps:[...a.querySelectorAll("[data-gap]")].map(e=>e.dataset.gap)};
         });
-        return {objectives,panels,narrative:el.querySelector("p").textContent,rows:parseInt(el.querySelector("small").textContent),width:document.documentElement.scrollWidth<=innerWidth+1};
+        const sources=[...el.querySelectorAll("details p")].map(p=>({
+          index:Number(p.textContent.match(/^#([0-9]+)/)?.[1]),
+          fields:Object.fromEntries([...p.textContent.matchAll(/([a-z_0-9]+) \\[([0-9]+)\\]/g)].map(m=>[m[1],Number(m[2])]))
+        }));
+        return {sources,objectives,panels,narrative:el.querySelector("p").textContent,rows:parseInt(el.querySelector("small").textContent),width:document.documentElement.scrollWidth<=innerWidth+1};
       })()`);
       if(!result.panels.length||error||external)throw Error("render");
       console.log(JSON.stringify({question:i,...result}));

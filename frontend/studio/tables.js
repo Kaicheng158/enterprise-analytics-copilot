@@ -254,6 +254,10 @@ function highlights(r){
 }
 function brief(r){
   const gaps={
+    method:t("Forecast withheld. The required methods or count cannot be verified. No substitute was run.",
+      "无法满足或确认指定方法及数量。未生成预测，也未运行替代方法。"),
+    cancelled:t("Forecast cancelled as requested.","已按要求取消预测。"),
+    method_target:t("Which forecast needs this method? Specify the step number.","该方法用于哪项预测？请指定分项编号。"),
     mode:t("Not all requested modes are verified. Showing observed modes.","指定方式未全部核实，下列为观测到的运输方式。"),
     market:t("No breakdown by market and season.","缺少按市场和季节交叉的费用。"),
     marginal:t("Observed averages do not identify marginal effects. Check comparable inputs and outcomes.","均值不能推断边际贡献，需补足可比投入与产出依据。"),

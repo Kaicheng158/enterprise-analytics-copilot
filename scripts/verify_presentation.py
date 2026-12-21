@@ -6,6 +6,30 @@ from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
 
+def verify_bars(root, panels):
+    """Check the actual PowerPoint geometry against displayed signed amounts."""
+    numbers, marks = {}, {}
+    for shape in root.findall(".//{*}sp"):
+        xy = shape.find(".//{*}off")
+        wh = shape.find(".//{*}ext")
+        x, y = (int(xy.get(k))/9525 for k in ("x","y"))
+        w, h = (int(wh.get(k))/9525 for k in ("cx","cy"))
+        if x == 1010 and h == 46:
+            numbers[y] = shape.find(".//{*}t").text
+        if h == 19:
+            assert y-13 not in marks
+            marks[y-13] = (x,w)
+    assert numbers and any(all(n in p["values"] for n in numbers.values()) for p in panels)
+    peak = max(.01, *[abs(float(n)) for n in numbers.values()])
+    for y, n in numbers.items():
+        v = float(n)
+        if v:
+            x, w = marks.pop(y)
+            assert abs(w-271*abs(v)/peak) < .001
+            assert abs(x+(w if v < 0 else 0)-716) < .001
+    assert not marks
+
+
 def verify(root, reports):
     target = root / "Studio-evidence.pptx"
     with ZipFile(target) as z:
@@ -24,6 +48,7 @@ def verify(root, reports):
                 assert any("EVIDENCE GAP" in (s or "") for s in labels)
                 assert any("Not verified" in (s or "") for s in labels)
             else:
+                verify_bars(root_node, report["panels"])
                 assert any(x in labels for p in report["panels"] for x in p["values"] if x != "—")
     # The profile and PDF are discarded with the synthetic Chrome session.
     subprocess.run(

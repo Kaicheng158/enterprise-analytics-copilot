@@ -150,6 +150,19 @@ def mount(app, ds, cookie, reader, writer, profile):
     def status(folder):
         with guard:
             data = load(folder / "progress")
+            if data["stage"] == "choose":
+                # Catalog output becomes actionable only after the producer
+                # retires. An orphaned child can still own the file lock.
+                if folder in busy:
+                    return dict(stage="queued", rows=0)
+                with (folder / "lock").open("a") as lock:
+                    try:
+                        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    except BlockingIOError:
+                        return dict(stage="queued", rows=0)
+                    if (folder / "selection").exists():
+                        # A crash after saving the choice requires explicit retry.
+                        return dict(stage="failed", reason="interrupted")
             if data["stage"] == "ready" and data.get("basis") != BASIS:
                 return dict(stage="failed", reason="basis")
             if folder not in busy and data["stage"] not in ("choose", "ready", "failed"):
@@ -329,7 +342,7 @@ def mount(app, ds, cookie, reader, writer, profile):
         token: str | None = session,
         header: str | None = csrf,
     ):
-        from .slides import export
+        from .slides import export, snapshots
 
         folder = root / uid.hex
         with guard:
@@ -342,7 +355,7 @@ def mount(app, ds, cookie, reader, writer, profile):
             ):
                 raise HTTPException(409, "changed")
         try:
-            deck = export(list(turns.values()), meta["digest"][:12])
+            deck = export(snapshots(turns), meta["digest"][:12])
         except Stop:
             raise HTTPException(422, "format") from None
         with guard:
