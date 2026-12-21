@@ -1,5 +1,7 @@
 # Product Roadmap v2 — 阶段、依赖与验收
 
+2026-12-21 · [前期 Sprint](table-business.md) · EAC-SCOPE-37cdfcb · S1 四组同版复核。f65fb4e 四组 17 项关键目标、71 列位、3929 个位置和 281 个图表复核，三处证据缺口保留。S1 与 T3 业务待独立复验。 UX-01、PM-01 暂缓，MVP HOLD。
+
 2026-12-21 · [前期 Sprint](table-business.md) · EAC-SCOPE-37cdfcb · S1 地区范围与证据。全局 48/48、仅预测 16/16，歧义、跨组、旧结果、双格式浏览器与导出完成工程验证。四组原件和独立复验待验。 UX-01、PM-01 暂缓，MVP HOLD。
 
 2026-12-21 · [前期 Sprint](table-business.md) · EAC-SCOPE-37cdfcb · S1 范围预冻结。主会话独立复验 C4 原 12 项、补充 8 项及双语改口导出通过。全局条件新增 8 项中 6 项错误结果进入演示，2 项澄清。保留 HOLD。 UX-01、PM-01 暂缓，MVP HOLD。
