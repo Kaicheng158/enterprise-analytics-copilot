@@ -527,3 +527,18 @@ A 核对量价与成本及残差。B 核对 432 个预测值及 24 个回测指�
 **复现** 原虚拟环境 python -B -m scripts.verify_scope_planner 和 --baseline（旧版预期非零），python -B -m unittest tests.test_scope_planner 6/6，包含篡改和异常 21/21、撤权、报告变动、不同父轮重放、方法与同名冲突。原范围与方法聚焦 37/37。python -B -m unittest discover -s tests 1149/1149、node --test frontend/workspace/tests/*.test.js frontend/studio/tests/*.mjs 213/213、C2 十组隔离 PG 85/85。
 
 依次运行 python -B -m scripts.verify_ 加以下模块后缀，临时配置独立建库，均按旧门槛退出成功。planner_browser、scope_generalization、region_scope、forecast_coverage、forecast_contract、equivalence、paragraph、table_objectives、table_amounts、table_outlook、table_workspace、table_brief、table_visibility、table_variants、table_scope、table_precision、table_investigation、tables。SP1 和 SG 各 CSV 与 XLSX 共 12/12 浏览器、6/6 API，含预测输入与实际图形、订单数、局部补答、历史、签名、权限和 PPT。S1 8/8、C4 补正 10/10、原 6/6，C3 浏览器 16/16 与 API 12/12、C1 浏览器 12/12 与 API 10/10。补充目标 17/17，金额 API 6/6、旧状态 2/2、浏览器 4/4，预测出图与授权各 4/4。持久工作区隔离重启、撤权与重开通过。B7 16/16。整页遮蔽后 37/37 可见、断网清屏零测量、单一破坏检出一处。分布和拒绝各 3/3、期间 6/6、追问 2/2、精度 2/2、多轮 7/7、原表 3/3 和中断恢复均通过。旧失败不覆盖。
+
+## EAC-SP-2cb2a80 · SP1 同版四组复验
+
+[脱敏结果](../eval/evidence/table-business/sp-original.jsonl)。应用、验收驱动均固定 539d695。按既有 S1/SG 私有离线流程，每组开始前核对提交、无工作区变更、隔离端口空闲。独立临时环境正常登录、只读原始输入、选择工作表、一次提交整份要求、查证首项、核对真实浏览器图形、导出摘要、刷新重开与退出。产品结果固定后单独复算，未向产品提供预拆目标、答案或参考实现。私有输入、要求、复算器与逐项输出不入库。仅记录工程覆盖，四组不是独立留出，也不要求所有问题经过新增选择器。
+
+| 组 | 关键目标 | 列位 | 主报告位置 | 明细位置 | 图表含明细 | 演示页 | 秒 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A | 5/5 | 17 | 795 | 222 | 75 | 7 | 23 |
+| B | 5/5 | 7 | 910 | 495 | 68 | 6 | 47 |
+| C | 4/4 | 11 | 314 | 130 | 50 | 5 | 81 |
+| D | 3/3 | 36 | 1910 | 1350 | 88 | 10 | 144 |
+
+主报告 3912 个数值、17 个缺测，逐组去重 3776 个指标分组位置零差异。另核 2197 个明细位置及其与首项目标的一致性。281 个图形均通过可见性、数值编码、顺序和单位检查，PPT 摘要共 28 页。用时含临时环境启动。A 核量价、成本与残差，B 核 432 个预测值和 24 个回测指标，未来真实准确率未知。C 核去重及金额分组，D 核路线、季节和配送分母。实际利润、库存边际贡献、真实距离仍缺证据。目标识别和部分交付不等于业务全答。
+
+待主会话以新改写、地区名边界、依赖错绑、改口重开和错误计划独立复验。真人未签收，第三轮 UAT、UX-01 和 PM-01 暂缓，T3 业务及 MVP HOLD。历史失败、PV2-05c 真实长链待办和累计预留 USD 0.245 保留。未发送真实模型请求、付费、发布或合并 main。
