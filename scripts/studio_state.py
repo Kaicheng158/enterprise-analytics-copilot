@@ -90,6 +90,9 @@ def provision(profile, bootstrap):
             from backend.auth.recovery import enable_schema
             enable_schema(conn)
             create_studio_table(conn)
+            if profile_port(profile.root) in (8836,8846):
+                from backend.local_tables.scope_journal import provision as provision_scope
+                provision_scope(conn)
             conn.execute("CREATE TABLE product_facade.studio_instance(binding text PRIMARY KEY)")
             conn.execute("INSERT INTO product_facade.studio_instance VALUES (%s)", (profile.binding,))
             conn.execute(sql.SQL("CREATE ROLE {} LOGIN PASSWORD {}").format(
@@ -102,6 +105,10 @@ def provision(profile, bootstrap):
                 conn.execute(sql.SQL("GRANT USAGE ON ALL SEQUENCES IN SCHEMA {} TO {}")
                              .format(sql.Identifier(schema), sql.Identifier(ROLE)))
             conn.execute("REVOKE INSERT, UPDATE, DELETE ON product_facade.studio_instance FROM studio_runtime")
+            if profile_port(profile.root) in (8836,8846):
+                conn.execute("GRANT USAGE ON SCHEMA table_scope TO studio_runtime")
+                conn.execute("GRANT SELECT, INSERT, UPDATE (state,response,checksum) ON table_scope.insight_mock_calls "
+                             "TO studio_runtime")
             conn.execute("GRANT USAGE ON SCHEMA app_migrations TO studio_runtime")
             conn.execute("GRANT SELECT ON app_migrations.applied TO studio_runtime")
 

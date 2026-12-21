@@ -58,6 +58,8 @@ const terms={
  unsafe:["Active content or external link blocked.","已阻止活动内容或外链。"],duplicate:["Duplicate keys. Check grain.","键重复，请核对粒度。"],
  schema:["Required fields not found. Check headers and selected tables.","缺少必要字段，请核对列头与所选表。"],ambiguous:["Conflicting columns or tables. Select one source per measure.","列或表含义冲突，每个指标只选一份来源。"],
  number:["Missing or invalid numeric input.","数值缺失或格式不正确。"],calendar:["Date not recognized. Use ISO or month/day/year.","日期无法识别，请用 ISO 或月/日/年。"],
+ planner_review:["The local planning result needs review. No automatic retry.","本机规划结果待核对，系统不会自动重试。"],
+ planner_quota:["Local planning allowance exhausted. No request sent.","本机规划额度已用完，本次未发送。"],
  clarify:["This question needs a different field or scope. Try one available measure.","当前字段或范围不足，请选择一个已有指标。"],
  groups:["Too many groups or periods. No partial totals.","分组或期间过多，未发布不完整结果。"],
  basis:["This report predates the amount checks. Upload the source again to verify it.","旧报告缺少金额口径验证，请重新上传原表核验。"],

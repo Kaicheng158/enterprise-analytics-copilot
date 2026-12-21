@@ -51,7 +51,7 @@ def signed_turns(c, url, prompt, local, change, data, names, *, planned=False):
         denied.call(url+"/presentation",request,expected=(404,))
 
 
-def run(zh, *, planned=False):
+def run(zh, *, planned=False, spans=False):
     fmt = "xlsx" if zh else "csv"
     data, names = sample(int(zh)), NAMES[int(zh)]
     prompt = "。".join(pair(int(zh)))
@@ -68,6 +68,16 @@ def run(zh, *, planned=False):
                   "Instead for both tasks, include "+names[2]+" and nothing else")
         ambiguous = ("该预测只算未知地区" if zh else
                      "For the forecast, use anUnknownRegion and no other region")
+    if spans:
+        assert planned
+        common = ("两项都只看"+names[1]+"，其他地区不算" if zh else
+                  "Please use "+names[1]+" alone for both calculations")
+        local = ("该预测只看"+names[0]+"，其余区域不算" if zh else
+                 "Please consider "+names[0]+" alone for the forecast")
+        change = ("改为两项都只看"+names[2]+"，其他地区不计入" if zh else
+                  "Instead count "+names[2]+" exclusively for both tasks")
+        ambiguous = ("该预测只看未知地区，其他地区不计" if zh else
+                     "Use anUnknownRegion and no other region for this forecast")
     with TemporaryDirectory() as d, isolated(persistent=True) as profile, running(profile):
         f = Path(d)/("sample."+fmt)
         rows = [["Date","Quantity","UnitPrice (USD)","CustomerID","OrderID","Country","Item"]]
@@ -85,6 +95,13 @@ def run(zh, *, planned=False):
             c.call(url+"/select",{"indexes":[0]})
         assert wait(c,url,{"ready","failed"})["stage"]=="ready"
         signed_turns(c,url,prompt,local,change,data,names,planned=planned)
+        if spans:
+            with profile.connections() as conn:
+                ledger = conn.execute("SELECT state,reserved,response FROM table_scope.insight_mock_calls").fetchall()
+            # Two accepted changes, one rejected conflict. Repeat reads,
+            # duplicate edit, foreign account and deletion do not add calls.
+            assert sorted(s for s,_,_ in ledger)==["ready","ready","rejected"]
+            assert all(n==24576 and (not p or p["version"]=="scope-spans-v2") for _,n,p in ledger)
         print(fmt,"API three turns, six pages, replay, stale, conflict, isolation and deletion OK",flush=True)
 
         def browser(questions, count, **options):

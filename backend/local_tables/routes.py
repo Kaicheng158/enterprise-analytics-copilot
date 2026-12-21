@@ -417,6 +417,8 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE):
                                        prior_report=parent["report"] if body.previous else None,
                                        root_report=root_report)
         except Stop as exc:
+            if str(exc) in ("planner_review","planner_quota"):
+                raise HTTPException(503,str(exc)) from None
             if str(exc) == 'quota':
                 raise HTTPException(413, 'quota') from None
             raise HTTPException(422, "clarify") from None
