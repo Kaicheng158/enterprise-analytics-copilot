@@ -6,20 +6,22 @@ import re
 from .engine import Cube
 from .investigation import extract_group, normalized
 from .outlook import annual_inputs
-from .reader import check
+from .objectives import ROLES
+from .reader import Stop, check
 from .periods import names
 
-POLICY = "group-orders-v1"
+POLICY = "group-orders-v2"
 ALL = (
     r"(?:(?:all|every|each|both|either)(?: of the)?"
     r" (?:the )?(?:two )?(?:calculations?|computations?|tasks?|questions?|steps?|results?|"
     r"metrics?|objectives?|reports?|analys[ei]s|outputs?|parts?|items?)|both|everything|"
     r"everywhere|anywhere|globally|throughout(?: the (?:analysis|report))?|the (?:entire|whole) (?:analysis|report))"
+    r"|(?:以上|上述|前述|上面)(?:的)?(?:两项|所有|全部)?(?:计算|分析|结果|任务|指标)?"
     r"|(?:全部|所有|各项|每项|两项|这两项|两者|两个|每个|整个|全局)"
     r"(?:的)?(?:计算|任务|结果|问题|分析|指标|步骤|部分|报告)?"
 )
 LOCAL = (r"(?:(?:only|just) )?(?:this |the )?(?:forecast|prediction|projection)(?: only| alone)?"
-         r"|(?:仅|只)?(?:在|对|限于|限)?(?:本次|该)?预测(?:时|中|部分|项)?")
+         r"|(?:仅|只)?(?:在|对|限于|限)?(?:本次|该|此|这次|这个)?预测(?:时|中|部分|项)?")
 DROP = (r"(?:exclude|excluding|omit|remove|skip|leave out|ignore|without|"
         r"(?:do not|don't|never) (?:include|count|use)|(?:use )?all (?:regions|markets) except)"
         r"|(?:不包括|不包含|不计入|不含|不计|排除|剔除|去掉|去除|不要计入|不要包含|忽略|扣除)")
@@ -32,6 +34,97 @@ REPLACE = re.compile(r"^(?:instead[ ,]+|change to |改为|改成|更正为|换�
 ACTIONS = [("exclude", DROP), ("include", KEEP)]
 
 
+# A selector has three slots: a task set, a direction, and a complete
+# source argument. Match the roles before interpreting a method name.
+ORDERS = rf"(?:(?:the )?(?:{ROLES['ticket']}|order average)|仅(?:{ROLES['ticket']}))"
+TARGETS = (("all", ALL), ("forecast", LOCAL), ("orders", ORDERS))
+LIMIT = r"(?:limit|restrict|confine)"
+BOUNDED = r"(?:limited|restricted|confined)"
+ONLY = r"(?:(?:include|use|count|keep|consider) only|only (?:include|use|count|keep|consider))"
+PICK = r"(?:(?:只|仅)(?:使用|采用|统计|计入|包含|包括|计算|保留|看|用|考虑)|(?:仅|只)?限于?|限定(?:为|在)|限制在)"
+SLOT = r"(?P<value>.+?)"
+NOUN = r"(?:region|area|market|territory|country|orders?|sales|data|records?|rows?)"
+GEOGRAPHY = re.compile(r"\b(?:region|area|market|country|territory|orders?|rows? from|data from)\b|地区|区域|市场|地域|国家")
+FILLER = r"(?:please |请)?"
+ARGUMENT = re.compile(
+    rf"(?:(?:the |only )?(?:(?:{NOUN}) (?:from |in |of )?(?:the )?)?|(?:来自|在))?"
+    rf"['\"“”‘’]?@['\"“”‘’]?(?: (?:{NOUN}))?(?:地区|区域|市场|地域|国家)?"
+    r"(?:的?(?:数据|订单|记录|销售额))?(?: only| exclusively)?"
+)
+
+
+def inclusion_frames():
+    for target, pattern in TARGETS:
+        owner = rf"(?:{pattern})"
+        # Mandatory active and passive restrictions. A suggestion alone
+        # does not authorize selecting a subset.
+        for template in (
+            rf"{LIMIT} {owner} to {SLOT}",
+            rf"{owner} (?:must be|shall be|is|are) {BOUNDED} to {SLOT}",
+            rf"(?:将|把){owner}(?:限定|限制)(?:为|在|于){SLOT}",
+            rf"限制{owner}(?:(?:仅|只)(?:使用|统计|包含)|[为在于]){SLOT}",
+        ):
+            yield target, True, re.compile(FILLER + template)
+        for template in (
+            rf"{PREFIX}{owner}{SEPARATOR}(?:{ONLY}\s+|{PICK}\s*){SLOT}",
+            rf"(?:{ONLY}\s+|{PICK}\s*){SLOT}[\s,，]*{SUFFIX}{owner}",
+            rf"(?:use|include|count|keep) {SLOT} (?:only|exclusively) (?:for|in) {owner}",
+            rf"{owner}{SEPARATOR}(?:use|include|count|keep) {SLOT} (?:only|exclusively)",
+        ):
+            yield target, False, re.compile(FILLER + template)
+
+
+INCLUSIONS = tuple(inclusion_frames())
+
+
+def complete_label(value, group):
+    return any(ARGUMENT.fullmatch(value.replace(label, "@", 1))
+               for label in names(normalized(group)) if label in value)
+
+
+def replaceable(value, groups):
+    """Only a closed list of names may be replaced by one region."""
+    for part in re.split(r"\s+or\s+|或者|或", value):
+        part = part.strip()
+        if not part:
+            return False
+        try:
+            _, group = extract_group(part, groups)
+        except Stop:
+            group = None
+        if group:
+            if not complete_label(part, group):
+                return False
+        elif not re.fullmatch(r"[\w-]+(?: (?:region|market))?", part):
+            return False
+    return True
+
+
+def inclusion(text, groups):
+    for target, strict, pattern in INCLUSIONS:
+        match = pattern.fullmatch(text)
+        if not match:
+            continue
+        value = match["value"].strip()
+        # Only a single full label or an unambiguous alias can bind. Do
+        # not trim unparsed predicates or select the first matching label.
+        try:
+            _, group = extract_group(value, groups)
+        except Stop as error:
+            if str(error) != "clarify":
+                raise
+            group = None
+            strict = True
+        if group and complete_label(value, group):
+            return dict(target=target, op="include", group=group)
+        if group or strict or GEOGRAPHY.search(value) or target != "forecast":
+            check(target != "all", "clarify")
+            return dict(target=target, pending=True, sealed=not replaceable(value, groups))
+        # "Use only ... for this forecast" may constrain the algorithm.
+        # Let the method compiler handle untyped, non-source operands.
+    return None
+
+
 def universal(text):
     return bool(re.search(rf"(?:{ALL})", text)
                 and not re.search(r"\bboth (?:forecasts|predictions)\b|所有预测|全部预测",text))
@@ -40,7 +133,7 @@ def universal(text):
 def ownership(text):
     """The placeholder is an observed, unique source value, never a regex."""
     text = re.sub(r"['\"“”‘’]?@['\"“”‘’]?(?:地区|区域|市场)?", "@", text)
-    for target, owner in (("all",ALL),("forecast",LOCAL)):
+    for target, owner in TARGETS:
         for op, verb in ACTIONS:
             action = rf"(?:{verb})\s*(?:the |region |地区)?\s*@"
             if (re.fullmatch(rf"{PREFIX}(?:{owner}){SEPARATOR}{action}",text)
@@ -55,18 +148,19 @@ def ownership(text):
 
 def parse(result, clause, *, follow=False):
     text = normalized(clause).strip(" .。?!？！")
-    if not SIGNAL.search(text):
-        # A universal condition is not a local forecast modifier, even
-        # when the particular predicate is unsupported.
-        check(not universal(text), "clarify")
-        return None
-    # Backtests and other method constraints are not source filters.
-    groups = {r[1] for r in result.get("cells", ()) if r[1] and r[1] != "∅"}
-    if not groups and not re.search(ALL,text):
-        return None
     replace = bool(REPLACE.match(text))
     if replace:
-        text = REPLACE.sub("",text,count=1)
+        text = REPLACE.sub("",text,count=1).strip()
+    groups = {r[1] for r in result.get("cells", ()) if r[1] and r[1] != "∅"}
+    rule = inclusion(text, groups)
+    if rule:
+        check("@" not in text and (follow or not replace), "clarify")
+        return rule, replace
+    if not SIGNAL.search(text):
+        check(not universal(text), "clarify")
+        return None
+    if not groups and not re.search(ALL,text):
+        return None
     check("@" not in text,"clarify")
     _, group = extract_group(text, groups)
     if not group:
@@ -95,7 +189,7 @@ def check_subjects(result, modifiers):
 
 
 def split(result, titles):
-    scope = None
+    rules = []
     tasks = []
     for title in titles:
         # An attached exclusion belongs to the fully parsed forecast head.
@@ -109,18 +203,58 @@ def split(result, titles):
             title = ("仅预测" if "预测" in head else "For the forecast only ") + suffix
         condition = parse(result,title)
         if condition:
-            check(scope is None,"clarify")
-            scope = condition[0]
+            rules.append(condition[0])
         else:
             tasks.append(title)
     check(tasks,"clarify")
-    return tasks,scope
+    return tasks,rules
 
 
-def bind(nodes, rule):
+def applies(node, target):
+    if target == "all":
+        return True
+    if target == "forecast":
+        return bool(node.get("forecast_spec"))
+    return bool(re.search(ROLES["ticket"], node["query"], re.I))
+
+
+def bind(nodes, rules, *, replace=False, follow=False):
+    """Resolve task membership before running anything. Never use last-wins."""
     check(any(n.get("forecast_spec") for n in nodes), "clarify")
-    return [dict(n, region_scope=rule if rule["target"]=="all" or n.get("forecast_spec") else None)
-            for n in nodes]
+    assigned = [n.get("region_scope") for n in nodes]
+    for rule in rules:
+        target = rule["target"]
+        indices = [i for i, n in enumerate(nodes) if applies(n, target)]
+        check(indices, "clarify")
+        if target != "all" and len(indices) > 1:
+            rule = dict(target=target, pending=True, sealed=True)
+        for i in indices:
+            old = assigned[i]
+            if old and old != rule:
+                if follow:
+                    check(not old.get("sealed"), "clarify")
+                    check(replace or old.get("pending"), "clarify")
+                else:
+                    check(old["target"] != target or target != "all", "clarify")
+                    local = old if target == "all" else rule
+                    if old.get("group") == rule.get("group") and old.get("op") == rule.get("op"):
+                        assigned[i] = rule if target == "all" else old
+                        continue
+                    assigned[i] = dict(target=local["target"], pending=True,
+                                       sealed=bool(old.get("sealed") or rule.get("sealed")
+                                                   or "exclude" in (old.get("op"), rule.get("op"))))
+                    continue
+            assigned[i] = rule
+    return [dict(n, region_scope=scope) for n, scope in zip(nodes, assigned)]
+
+
+def pending_choices(result, rule):
+    if rule.get("sealed"):
+        return None
+    choices = sorted({x[1] for x in result.get("cells", ()) if x[1] and x[1] != "∅"})
+    if 0 < len(choices) <= 200:
+        return dict(slot="region", choices=choices)
+    return None
 
 
 def project(result, rule):
@@ -186,6 +320,4 @@ def revise(result, nodes, text):
     if not change:
         return None
     rule, replace = change
-    previous = next((n["region_scope"] for n in nodes if n.get("region_scope")),None)
-    check(not previous or previous==rule or replace, "clarify")
-    return bind(nodes, rule)
+    return bind(nodes, [rule], replace=replace, follow=True)

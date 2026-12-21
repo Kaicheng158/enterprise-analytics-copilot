@@ -20,6 +20,11 @@ def run():
             if rc:
                 print("failed", i, [row.get("stage") for row in rows])
             assert not rc and len(rows) == 4 and rows[-1]["stage"] == "done"
+            for number,row in enumerate(rows[:-1]):
+                if row.get("geometry"):
+                    metrics = row["geometry"]
+                    print("geometry",i,number,len(metrics["faults"]),metrics["faults"][:1],
+                          metrics["scroll"],metrics["viewport"],flush=True)
             assert all(row["width"] and all(p["ok"] and p["unit"] for p in row["panels"])
                        for row in rows[:-1])
             sections = rows[0]["objectives"]

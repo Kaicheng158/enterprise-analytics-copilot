@@ -18,17 +18,23 @@ module.exports=async ({send,dom,delay,origin,studio,pwd,folder,listen})=>{
     source:`if(location.origin===${JSON.stringify(origin)})localStorage.setItem("analytics-ui-locale-v41","zh-CN")`});
   const el=s=>"document.querySelector("+JSON.stringify(s)+")";
   const visible=s=>el(s)+"?.getBoundingClientRect().width>0";
+  const rendered = new Set();
   async function wait(expr,where,seconds=35){
     stage=where;
     for(let i=0;i<seconds*5;i++){
       if(error||external)throw Error("unsafe");
       if(await dom(expr))return;
-      if(await dom('!!document.querySelector("#rawInfo")&&/未发布|超限|不正确|中断|不允许|不支持|不可用|阻止|缺少|不符|无法|冲突|[Bb]locked|[Ll]imit|[Ff]ailed|[Uu]navailable|not found|[Ii]nvalid|[Cc]onflicting/.test(document.querySelector("#rawInfo").innerText)'))throw Error("guard");
+      if(await dom('!!document.querySelector("#rawInfo")&&/未发布|超限|不正确|中断|不允许|不支持|不可用|阻止|缺少|不符|无法|冲突|[Bb]locked|[Ll]imit|[Ff]ailed|[Uu]navailable|not found|[Ii]nvalid|[Cc]onflicting/.test(document.querySelector("#rawInfo").innerText)')){
+        // The status area also echoes a successful question. Never treat
+        // an error-like word in that exact, verified echo as a server error.
+        const echo=await dom('document.querySelector("#rawReport [data-point]")&&document.querySelector("#rawInfo")?.textContent');
+        if(!rendered.has(echo))throw Error("guard");
+      }
       await delay(200);
     }
     throw Error("timeout");
   }
-  async function click(s){await wait(visible(s)+"&&!document.body.classList.contains('loading')","button");await dom(el(s)+".click()");}
+  async function click(s){await wait(visible(s)+"&&!document.body.classList.contains('loading')","button:"+s);await dom(el(s)+".click()");}
   async function enter(s,v){
     await dom(`(()=>{const b=${el(s)};b.value=${JSON.stringify(v)};b.dispatchEvent(new Event("input",{bubbles:true}))})()`);
   }
@@ -52,17 +58,19 @@ module.exports=async ({send,dom,delay,origin,studio,pwd,folder,listen})=>{
     }
     await wait(visible("#rawAsk"),"import",260);
     for(const [i,q] of studio.questions.entries()){
-      if(studio.selection&&i===1){
+      if((studio.selection||studio.scopeChoice)&&i===1){
         const chosen=await dom(`(()=>{
           const s=document.querySelector("[data-resolve]");
           if(!s||s.options.length<2)return false;
           s.selectedIndex=1;
           s.dispatchEvent(new Event("change",{bubbles:true}));
-          return document.querySelector("#rawQuestion").value==="#2 "+s.options[1].textContent;
+          return document.querySelector("#rawQuestion").value===${JSON.stringify(studio.scopeChoice?"#1 ":"#2 ")}+s.options[1].textContent;
         })()`);
         if(!chosen)throw Error("selection");
       }
-      await enter("#rawQuestion",q);
+      if(studio.scopeChoice&&i===1){
+        if(await dom('document.querySelector("#rawQuestion").value')!==q)throw Error("wrong scope");
+      }else await enter("#rawQuestion",q);
       await click("#rawAsk");
       if(studio.refusals?.includes(i)){
         await wait('!document.querySelector("#rawAsk")?.disabled&&!document.querySelector("#rawReport").children.length&&/当前字段|different field/.test(document.querySelector("#rawInfo").textContent)',"refusal");
@@ -72,20 +80,31 @@ module.exports=async ({send,dom,delay,origin,studio,pwd,folder,listen})=>{
       await wait('!document.querySelector("#rawAsk")?.disabled&&document.querySelector("#rawInfo")?.textContent==='+JSON.stringify(q),"answer");
       const result=await dom(`(()=>{
         const el=document.querySelector("#rawReport");
-        const panels=[...el.querySelectorAll("[data-metric]")].map(p=>{
+        const faults=[];
+        const panels=[...el.querySelectorAll("[data-metric]")].map((p,index)=>{
+          const invalid=!p.querySelector("h3")?.textContent||!p.querySelector("p")?.textContent;
           const rows=[...p.querySelectorAll("[data-point]")];
           const number=r=>r.children[2].textContent;
           const max=Math.max(.01,...rows.map(r=>Math.abs(Number(number(r)))||0));
+          let sample=null;
           const plotted=rows.every(row=>{
             const bar=row.querySelector(".scale"),mark=bar.querySelector("i");
             const a=bar.getBoundingClientRect(),b=mark.getBoundingClientRect(),y=Number(number(row))||0;
-            return (number(row)==="—"||Number.isFinite(Number(number(row))))&&
+            const correct=(number(row)==="—"||Number.isFinite(Number(number(row))))&&
               getComputedStyle(row).visibility==="visible"&&row.getBoundingClientRect().height>0&&
               a.width>0&&b.height>0&&Math.abs(b.width-a.width*Math.abs(y)/max/2)<1&&
               Math.abs((y<0?b.right:b.left)-a.left-a.width/2)<1&&!!row.children[0].textContent;
+            if(!correct)sample={visibility:getComputedStyle(row).visibility,rowHeight:row.getBoundingClientRect().height,
+              track:a.width,height:b.height,offset:Math.abs((y<0?b.right:b.left)-a.left-a.width/2),
+              widthError:Math.abs(b.width-a.width*Math.abs(y)/max/2),number:number(row)==="—"||Number.isFinite(Number(number(row))),
+              label:!!row.children[0].textContent,css:getComputedStyle(mark).position};
+            return correct;
           });
           const period=["year","quarter","month","future"].includes(p.dataset.by);
           const labels=period?rows.map(r=>r.children[0].textContent):[];
+          if(invalid||!plotted||!rows.length||labels.some((x,j)=>j&&labels[j-1]>=x)||!p.querySelector("p:last-of-type")?.textContent){
+            faults.push({index,sample,invalid,plotted,rows:rows.length,unit:!!p.querySelector("p:last-of-type")?.textContent});
+          }
           return {key:p.dataset.metric+"."+p.dataset.by,marks:rows.length,
             ok:plotted&&rows.length>0&&labels.every((x,j)=>!j||labels[j-1]<x)&&
               !!p.querySelector("h3").textContent&&!!p.querySelector("p").textContent,
@@ -102,9 +121,17 @@ module.exports=async ({send,dom,delay,origin,studio,pwd,folder,listen})=>{
           fields:Object.fromEntries([...(p.querySelector("br")?.nextSibling?.textContent??"").matchAll(/([a-z_0-9]+) \\[([0-9]+)\\]/g)].map(m=>[m[1],Number(m[2])]))
         }));
         const filters=[...el.querySelectorAll("[data-scope]")].map(e=>e.textContent);
-        return {filters,sources,objectives,panels,narrative:el.querySelector("p").textContent,rows:parseInt(el.querySelector("small").textContent),width:document.documentElement.scrollWidth<=innerWidth+1};
+        const widthIssue=document.documentElement.scrollWidth>innerWidth+1;
+        const geometry=(widthIssue||faults.length)?{
+          faults,viewport:innerWidth,scroll:document.documentElement.scrollWidth,client:document.documentElement.clientWidth,
+          reportWidth:el.getBoundingClientRect().width,
+          outside:[...document.querySelectorAll("body *")].filter(n=>n.getBoundingClientRect().right>innerWidth+1)
+            .slice(0,10).map(n=>[n.tagName,Math.round(n.getBoundingClientRect().right),el.contains(n)])
+        }:null;
+        return {geometry,filters,sources,objectives,panels,narrative:el.querySelector("p").textContent,rows:parseInt(el.querySelector("small").textContent),width:document.documentElement.scrollWidth<=innerWidth+1};
       })()`);
       if(!result.panels.length||error||external)throw Error("render");
+      rendered.add(q);
       console.log(JSON.stringify({question:i,...result}));
     }
     if(studio.slides){
@@ -132,7 +159,8 @@ module.exports=async ({send,dom,delay,origin,studio,pwd,folder,listen})=>{
   }catch(e){
     const closed=await dom('document.querySelector("#rawInfo")?.textContent||""').catch(()=>"");
     const category=["blocked","required","missing","limit","duplicate","invalid","not found","conflict","not recognized","unavailable","interrupted","缺少","超限","不可用","冲突","无法识别","不正确","暂时","阻止"].find(s=>closed.toLowerCase().includes(s));
-    console.log(JSON.stringify({stage,category:category||"other",external,error}));
+    const reason=["guard","timeout","unsafe","selection","wrong scope"].includes(e.message)?e.message:"other";
+    console.log(JSON.stringify({stage,reason,echo:studio.questions.includes(closed),category:category||"other",external,error}));
     throw Error("gate");
   }
 };

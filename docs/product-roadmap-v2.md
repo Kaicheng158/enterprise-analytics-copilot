@@ -1,5 +1,7 @@
 # Product Roadmap v2 — 阶段、依赖与验收
 
+2026-12-22 · [前期 Sprint](table-business.md) · EAC-SG-1bfe9c2 · 按目标绑定范围。84/84 可行组合实际完成，8/8 局部补答、8/8 必要澄清及两条变更链分列。SG 双格式浏览器通过，补充目标首组图形断言失败，保留 HOLD。 UX-01、PM-01 暂缓，MVP HOLD。
+
 2026-12-21 · [前期 Sprint](table-business.md) · EAC-SG-1bfe9c2 · 范围语义预冻结。S1 六个错误客单价独立复验已修正。SG 新增两处过度澄清和一处漏预测。明确可行、只缺一项和整题歧义分别验收。 UX-01、PM-01 暂缓，MVP HOLD。
 
 2026-12-21 · [前期 Sprint](table-business.md) · EAC-SCOPE-37cdfcb · S1 四组同版复核。f65fb4e 四组 17 项关键目标、71 列位、3929 个位置和 281 个图表复核，三处证据缺口保留。S1 与 T3 业务待独立复验。 UX-01、PM-01 暂缓，MVP HOLD。

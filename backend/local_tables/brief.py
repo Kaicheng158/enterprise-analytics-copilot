@@ -131,7 +131,7 @@ def section(result, title, previous=()):
 def linked(report, brief, index=None):
     # Carry only the root index, never a growing chain of user-controlled contexts.
     context = dict(report["context"], brief=brief)
-    if report["topic"] == "outlook":
+    if report["topic"] == "outlook" or report.get("scope"):
         context["detail_index"] = index
     return dict(report, context=context)
 
@@ -154,7 +154,7 @@ def bundle(result, sections, nodes=None, focus=None, delivery=False, revised=Non
         context["focus_index"] = focus
     report = dict(topic="brief", sections=sections, context=context, rows=result["rows"])
     scoped = next((s["report"]["scope"] for s in sections if (s["report"] or {}).get("scope")), None)
-    if scoped and scoped["target"] == "all":
+    if scoped and nodes and all(n.get("region_scope") == nodes[0].get("region_scope") for n in nodes):
         report.update(rows=scoped["rows"], source_rows=result["rows"])
     if revised is not None:
         report["changed_forecasts"] = [revised]
@@ -236,13 +236,26 @@ def investigate_brief(result, question, previous=None, *, prior_report=None, roo
             check(root.get("context") == brief, "clarify")
         nodes = brief.get("nodes", ())
         if any(n.get("forecast_spec") for n in nodes):
-            changed = region_scope.revise(result,nodes,text)
+            changed = None
+            if reference:
+                i = int(next(x for x in reference.groups()[:3] if x))-1
+                check(0 <= i < len(nodes), "clarify")
+                rule = nodes[i].get("region_scope") or {}
+                if rule.get("pending"):
+                    check(root and root["sections"][i].get("ask"), "clarify")
+                    _, group = paragraph.response([root["sections"][i]], reference[4])
+                    changed = list(nodes)
+                    selected = dict(target=rule["target"], op="include", group=group)
+                    changed[i] = dict(nodes[i], region_scope=selected)
+            if not changed:
+                changed = region_scope.revise(result,nodes,text)
             if changed:
                 check(root and root["context"] == brief, "clarify")
-                items = paragraph.execute(result,changed,section)
+                updates = {i for i,n in enumerate(changed)
+                           if n.get("region_scope") != nodes[i].get("region_scope")}
+                items = paragraph.execute(result,changed,section,root["sections"],updates)
                 report = bundle(result,items,changed,delivery=brief.get("delivery"))
-                report["changed_scope"] = [i for i,n in enumerate(changed)
-                    if n.get("region_scope") != nodes[i].get("region_scope")]
+                report["changed_scope"] = sorted(updates)
                 return report
         amended = revise_forecast(result, brief, root, text, reference)
         if amended is not None:

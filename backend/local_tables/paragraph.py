@@ -346,24 +346,30 @@ def protect_scope(items, nodes, current, query):
 def execute(result, nodes, section, old=(), target=None, value=None):
     items = []
     active = set()
-    scoped = None
+    views = {}
     for i, node in enumerate(nodes):
         last = items[-1] if i else None
         dependent = needs_results(node["query"])
         parents = node.get("parents")
         if parents is None:  # Pre-C3 signed plans have only implicit edges.
             parents = range(i) if dependent else [i-1] if node["link"] else []
-        if old and i != target and not active.intersection(parents):
+        changed = i in target if isinstance(target, set) else i == target
+        if old and not changed and not active.intersection(parents):
             items.append(old[i])
             continue
         active.add(i)
         if node.get("blocked"):
             item = wait(node, node["blocked"])
+        elif (node.get("region_scope") or {}).get("pending"):
+            ask = region_scope.pending_choices(result, node["region_scope"])
+            item = wait(node, "scope", ask=ask)
         elif node.get("region_scope"):
             rule = node["region_scope"]
             try:
-                if scoped is None:
-                    scoped = region_scope.project(result,rule)
+                key = rule["op"], rule["group"]
+                if key not in views:
+                    views[key] = region_scope.project(result, rule)
+                scoped = views[key]
                 check(not (node["link"] or node["slot"] or dependent), "clarify")
                 item = section(scoped,node["query"])
                 check(item["report"] and not item["extra"],"clarify")

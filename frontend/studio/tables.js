@@ -293,7 +293,7 @@ function brief(r){
       "可直接选择或回复缺少的条件。多项待确认时，可用「#2 西部」回答第 2 项，或用「#2 展开」查看依据。")}</p>
     ${r.sections.map((s,i)=>`<article data-objective="${i+1}" style="overflow-wrap:anywhere">
       <h2>#${i+1} · ${esc(s.text)}</h2>
-      ${s.missing.map(k=>`<p data-gap="${k}" role="status">${gaps[k]}</p>`).join("")}
+      ${s.missing.map(k=>`<p data-gap="${k}" role="status">${k==="scope" && s.ask?t("Choose one region for this step. Other results stay unchanged.","请为此项选择一个地区，其他结果保持不变。"):gaps[k]}</p>`).join("")}
       ${s.bound?.year?`<p>${t("Selected year","已选年份")} · ${esc(s.bound.year)}</p>`:""}
       ${s.ask?`<label>${s.ask.slot==="year"?t("Which year?","哪一年？"):t("Which region?","哪个地区？")}
         <select class="box" data-resolve="${i+1}"><option value="">${t("Choose…","请选择…")}</option>

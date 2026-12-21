@@ -1,0 +1,16 @@
+{"stage":"baseline","version":"1bfe9c2","independent_s1_corrected":6,"reproduction":{"over_clarified":2,"forecast_missing":1},"passed":{"global":4,"forecast_only":4,"orders_only":0,"two_local":0,"uncertain":7,"partial":0,"revisions":0},"cases":{"global":32,"forecast_only":32,"orders_only":16,"two_local":4,"uncertain":8,"partial":8,"revisions":2}}
+{"stage":"first","completed":80,"executable":84,"unparsed_suffix":4,"decision":"FAIL"}
+{"stage":"additional","missed_grammar":2,"no_choice":2,"duplicate_not_refused":1,"unconsumed_constraints":3,"decision":"FAIL"}
+{"stage":"final","policy":"group-orders-v2","global":[32,32],"forecast_only":[32,32],"orders_only":[16,16],"two_local":[4,4],"uncertain":[8,8],"partial":[8,8],"revisions":[2,2],"supplement":[8,8]}
+{"stage":"browser_first","format":"csv","api_turns":3,"global_drill_turns":3,"local":"interrupted","zh":"not_reached","decision":"FAIL"}
+{"stage":"diagnostic","first":"spawn_no_entrypoint","button":"logout","exact_echo":true,"category":"limit","reason":"guard","external":false,"script_error":false}
+{"stage":"table_workspace_first","failure":"docker_run_timeout","seconds":60,"assertions_reached":false}
+{"stage":"table_workspace_second","failure":"docker_port_timeout","seconds":60,"assertions_reached":false,"root_cause":"unknown"}
+{"stage":"browser_after_driver_fix","format":"csv","global_and_drills":[3,3],"local":[1,1],"partial_recovery":[2,2],"api":[3,3],"slides_browser":[4,2,4],"slides_api":6,"revoked":true,"other_account_refused":true}
+{"stage":"browser_after_driver_fix","format":"xlsx","global_and_drills":[3,3],"local":[1,1],"partial_recovery":[2,2],"api":[3,3],"slides_browser":[4,2,4],"slides_api":6,"revoked":true,"other_account_refused":true}
+{"stage":"workspace_after_recovery","passed":true}
+{"stage":"objective_cleanup","failure":"docker_inspect_timeout","seconds":60,"objective_checks":0}
+{"stage":"objective_first","failed":"width_or_unit_or_plot","group":1}
+{"stage":"objective_instrumented","failed":"plot","group":1,"turn":1,"width":390,"scroll":390,"invalid_plots":37}
+{"stage":"diagnostic","failure":"docker_run_timeout","seconds":60,"chrome_reached":false}
+{"stage":"regression_checkpoint","offline":[1143,1143],"frontend":[213,213],"pg":[85,85],"s1":[64,64],"s1_chrome":[8,8],"c4_chrome":[6,6],"supplement_chrome":[10,10],"c3_chrome":[16,16],"c1_chrome":[12,12],"b7":[16,16],"objectives":"HOLD","amounts":"pending","outlook":"pending","originals":"pending","independent":false}
