@@ -1,5 +1,7 @@
 # Product Roadmap v2 — 阶段、依赖与验收
 
+2026-12-22 · [前期 Sprint](table-business.md) · SP2 计划与调用边界预注册。冻结三臂对照和恢复演练，SP1 新增两例均误拒，尚未进入真实模型实验。 UX-01、PM-01 暂缓，MVP HOLD。
+
 2026-12-22 · [前期 Sprint](table-business.md) · SP1 同版四组复验。四组原件同版回归已完成，三项缺证保留，独立验收和真实模型价值未验证。 UX-01、PM-01 暂缓，MVP HOLD。
 
 2026-12-22 · [前期 Sprint](table-business.md) · SP1 受限候选与授权计算。两例与可行 72/72 完成，缺口保留、候选拒绝及双格式回归通过。尚不能确认模型收益。 UX-01、PM-01 暂缓，MVP HOLD。
