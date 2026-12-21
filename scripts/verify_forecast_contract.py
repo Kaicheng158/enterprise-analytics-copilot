@@ -72,6 +72,8 @@ def run(zh):
         gap, fixed, backtest = log[:3]
         for r in log[:3]:
             assert r["width"] and r["rows"]==36 and r["sources"] and r["sources"][0]["fields"]
+            assert all(s["fields"] == {"date":1,"units":2,"price":3,"client":4,
+                                       "order":5,"group":6,"item":7} for s in r["sources"])
             assert all(p["ok"] and p["unit"] for p in r["panels"])
         assert [s["gaps"] for s in gap["objectives"]] == [["method"],[]]
         assert not gap["objectives"][0]["indices"] and not any(s["gaps"] for s in fixed["objectives"])

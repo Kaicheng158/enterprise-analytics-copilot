@@ -99,7 +99,7 @@ module.exports=async ({send,dom,delay,origin,studio,pwd,folder,listen})=>{
         });
         const sources=[...el.querySelectorAll("details p")].map(p=>({
           index:Number(p.textContent.match(/^#([0-9]+)/)?.[1]),
-          fields:Object.fromEntries([...p.textContent.matchAll(/([a-z_0-9]+) \\[([0-9]+)\\]/g)].map(m=>[m[1],Number(m[2])]))
+          fields:Object.fromEntries([...(p.querySelector("br")?.nextSibling?.textContent??"").matchAll(/([a-z_0-9]+) \\[([0-9]+)\\]/g)].map(m=>[m[1],Number(m[2])]))
         }));
         return {sources,objectives,panels,narrative:el.querySelector("p").textContent,rows:parseInt(el.querySelector("small").textContent),width:document.documentElement.scrollWidth<=innerWidth+1};
       })()`);
