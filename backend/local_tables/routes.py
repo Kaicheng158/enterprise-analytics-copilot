@@ -23,6 +23,7 @@ from backend.product_facade.brief_routes import boundary
 from .brief import MAX_TEXT, investigate_brief
 from .reader import MAX_BYTES, MAX_SHEETS, Stop
 from .worker import BASIS, write
+from .requirements import history_view, needs_review
 
 
 class Selection(BaseModel):
@@ -325,7 +326,7 @@ def mount(app, ds, cookie, reader, writer, profile):
                 None
                 if not selected
                 else dict(
-                    turns[selected]["report"],
+                    history_view(turns[selected]["report"]),
                     turn=selected,
                     revision=meta["digest"][:12],
                     until=meta["until"],
@@ -382,6 +383,8 @@ def mount(app, ds, cookie, reader, writer, profile):
                 if not parent or signature(uid, meta, state, parent) != body.previous:
                     raise HTTPException(409, "changed")
                 previous = parent["context"]
+                if needs_review(previous):
+                    raise HTTPException(409, "changed")
                 if "brief" in previous:
                     # Recover only the signed ancestor on this exact branch. Never
                     # substitute the latest turn or trust a context from the client.

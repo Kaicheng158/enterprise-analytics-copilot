@@ -254,6 +254,8 @@ function highlights(r){
 }
 function brief(r){
   const gaps={
+    review:t("Earlier forecast withheld. Resubmit the full question to verify its requirements.",
+      "旧预测的约束未经核实。请重新提交完整问题。"),
     method:t("Forecast withheld. The required methods or count cannot be verified. No substitute was run.",
       "无法满足或确认指定方法及数量。未生成预测，也未运行替代方法。"),
     cancelled:t("Forecast cancelled as requested.","已按要求取消预测。"),

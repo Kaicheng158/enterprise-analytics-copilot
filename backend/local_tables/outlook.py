@@ -62,14 +62,44 @@ def trajectory(history, steps, supervised):
             yield models(history, horizon)
 
 
+FOLLOWUP = re.compile(
+    r"(?:compare |对比|查看)?(?:backtests?|回测|预测误差|forecast errors?|未来情景|scenarios?)[?？]?", re.I)
+
+
+def annual_inputs(text):
+    """Validate the entire annual request before fitting any method."""
+    check(re.search("forecast|预测", text), "clarify")
+    text = re.sub(r"\busing (?:several|multiple) methods\b|使用多种方法", "", text)
+    text, supervised = requested_models(text)
+    ranges = list(
+        re.finditer(
+            r"(?<!\d)([12]\d{3})年?\s*(?:to|through|至|到|[-–—])\s*([12]\d{3})年?(?!\d)", text
+        )
+    )
+    check(len(ranges) in (1, 2), "clarify")
+    mark = re.search(r"forecast|预测", text)
+    check(
+        mark.end() <= ranges[-1].start() and (len(ranges) < 2 or ranges[0].end() <= mark.start()),
+        "clarify",
+    )
+    rest = text
+    for match in reversed(ranges):
+        rest = rest[: match.start()] + " " + rest[match.end() :]
+    rest = re.sub(
+        r"(?<![a-z0-9_])(?:gmv|sales|revenue|trend|trends|and|from|for|in|forecast|compare|methods|the|to|annual|monthly)(?![a-z0-9_])|销售额?|交易额|趋势|并|多算法|对比|预测|和|按月|从|至|年|的|分析|[\s、,.，。?？]",
+        "",
+        rest,
+    )
+    check(not rest, "clarify")
+    years = [int(v) for m in ranges for v in m.groups()]
+    return years, supervised
+
+
 def annual(result, text, previous):
     if (
         isinstance(previous, dict)
         and previous.get("annual")
-        and re.fullmatch(
-            r"(?:compare |对比|查看)?(?:backtests?|回测|预测误差|forecast errors?|未来情景|scenarios?)[?？]?",
-            text,
-        )
+        and FOLLOWUP.fullmatch(text)
     ):
         years = previous["annual"]
         supervised = previous.get("supervised", False)
@@ -78,28 +108,7 @@ def annual(result, text, previous):
         if not re.search("forecast|预测", text) or not re.search(r"\d", text):
             return None
         check(not (isinstance(previous, dict) and previous.get("restricted")), "clarify")
-        text, supervised = requested_models(text)
-        ranges = list(
-            re.finditer(
-                r"(?<!\d)([12]\d{3})年?\s*(?:to|through|至|到|[-–—])\s*([12]\d{3})年?(?!\d)", text
-            )
-        )
-        check(len(ranges) in (1, 2), "clarify")
-        mark = re.search(r"forecast|预测", text)
-        check(
-            mark.end() <= ranges[-1].start() and (len(ranges) < 2 or ranges[0].end() <= mark.start()),
-            "clarify",
-        )
-        rest = text
-        for match in reversed(ranges):
-            rest = rest[: match.start()] + " " + rest[match.end() :]
-        rest = re.sub(
-            r"\b(?:gmv|sales|revenue|trend|trends|and|from|for|in|forecast|compare|methods|the|to|annual|monthly)\b|销售额?|交易额|趋势|并|多算法|对比|预测|和|按月|从|至|年|的|分析|[\s、,.，。?？]",
-            "",
-            rest,
-        )
-        check(not rest, "clarify")
-        years = [int(v) for m in ranges for v in m.groups()]
+        years, supervised = annual_inputs(text)
         mode = "annual"
     data = {}
     for month, _, values, n in result.get("cells", []):

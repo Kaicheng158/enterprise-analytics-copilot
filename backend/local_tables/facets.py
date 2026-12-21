@@ -203,7 +203,8 @@ DETAILS = {
 }
 
 
-def request(result, text, prior):
+def parse_request(text, prior):
+    """Resolve all dimension terms without reading the result panels."""
     slots = set()
     # Remove the negated category first so it cannot count as both sides.
     text, off = re.subn(r"(?<!旺)淡季|(?<![a-z])off[- ]?peak(?![a-z])", " ", text)
@@ -264,7 +265,14 @@ def request(result, text, prior):
         if slots <= features
     ]
     check(len(family) == 1, "clarify")
-    topic = family[0]
+    return family[0], slots, required
+
+
+def request(result, text, prior):
+    parsed = parse_request(text, prior)
+    if not parsed:
+        return None
+    topic, slots, required = parsed
     dims = set().union(*(SLOTS[s][1].split() for s in slots))
     if "profile" in slots:
         dims.update(("month", "population", "segment"))

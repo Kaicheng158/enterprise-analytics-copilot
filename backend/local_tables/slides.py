@@ -7,6 +7,7 @@ from decimal import Decimal as D
 import re
 
 from .reader import Stop, check
+from .requirements import history_view
 
 NS = "http://schemas.openxmlformats.org/"
 REL = NS + "officeDocument/2006/relationships"
@@ -77,6 +78,7 @@ def page(entry, revision, index, total):
             "method": "Cannot meet method requirements. / 无法满足方法要求。",
             "method_target": "Specify the forecast. / 请指定预测项。",
             "cancelled": "Forecast cancelled. / 预测已取消。",
+            "review": "Earlier forecast needs a new request. / 请重新提交旧预测问题。",
             "revised": "Replaced by a later request. / 后续请求已更正该预测。",
         }.get(report.get("reason"), "Check scope and source fields. / 请核对范围和字段。")
         box("Not verified. " + reason, 54, 340, 1160, 85, 22, "37577A")
@@ -224,8 +226,8 @@ def snapshots(turns):
             raise Stop("changed")
     result = []
     for key, entry in turns.items():
-        report = entry["report"]
-        indices = replaced.get(key, set())
+        report = history_view(entry["report"])
+        indices = replaced.get(key, set()) if report is entry["report"] else set()
         if indices and report["topic"] == "brief":
             sections = list(report["sections"])
             for i in indices:

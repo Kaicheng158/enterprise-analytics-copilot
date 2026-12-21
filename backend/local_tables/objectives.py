@@ -18,7 +18,7 @@ ROLES = {
     "cost": r"costs?|费用|成本",
     "frequency": r"order frequency|订单频次",
     "customer": r"customers?|buyers?|客户|买家",
-    "ticket": r"average order value|客单价",
+    "ticket": r"average order (?:value|amount)|客单价|平均(?:每单|订单)(?:金额|价值)",
     "item": r"items?|products?|商品|产品",
     "trend": r"trends?|over time|趋势",
     "score": r"ratings?|satisfaction|评分|满意度",
@@ -41,7 +41,7 @@ ROLES = {
 }
 GLUE = re.compile(
     r"\b(?:and|compare|the|by|show|calculate|describe|break down|what|how|did|does|were|are|for)\b"
-    r"|分析|比较|按|与|及|和|的|看看|如何|[、，,\s?？。]"
+    r"|计算|分析|比较|按|与|及|和|的|看看|如何|[、，,\s?？。]"
 )
 
 
@@ -77,15 +77,7 @@ def diagnostic(text):
     return roles if not COMMENTARY.sub("", text) else set()
 
 
-def compositional(result, query):
-    text = query.casefold()
-    if re.search(r"\bforecast\b|预测", text):
-        # Preserve the explicit range; the calendar planner verifies both endpoints.
-        text, n = re.subn(r"\busing (?:several|multiple) methods\b|使用多种方法", "", text)
-        if n:
-            check(re.search(r"\d", text), "clarify")
-            return answer(result, text.strip()), None
-        return None
+def perspective_task(text):
     # Segment only on observed attributes. A named value cannot be dropped from the request.
     dimension = re.fullmatch(
         r"(?:(?:segment|analyze|analyse|explore|compare|the|profile)\s+)*"
@@ -95,10 +87,10 @@ def compositional(result, query):
     if dimension and re.search(r"\b(?:segment\w*|geographic\w*|regional|groups?)\b", text):
         key = dimension[1]
         if key.startswith("customer"):
-            return answer(result, "customer profiles"), None
+            return "customer profiles"
         if key.startswith(("product", "item")):
-            return answer(result, "products"), None
-        return answer(result, "market"), None
+            return "products"
+        return "market"
     # A perspective selects a validated dimension, never a specific customer or market.
     perspective = re.fullmatch(
         r"(?:extract|provide|give|find|show)?\s*(?:additional |other )?insights?\s+"
@@ -109,16 +101,43 @@ def compositional(result, query):
     if perspective:
         subject = perspective[1]
         if subject.startswith("customer"):
-            return answer(result, "customers"), None
+            return "customers"
         if subject.startswith(("product", "item")):
-            return answer(result, "products"), None
-        return answer(result, "market"), None
+            return "products"
+        return "market"
     if re.fullmatch(r"(?:(?:any|other|analysis|that|you|can|make|think|of|find|insights?)\s*)+", text) and re.search(
             r"\bother\b", text):
+        return "other"
+    return None
+
+
+def separate_task(text):
+    """Prove that an entire clause names an independent business objective."""
+    text = text.casefold()
+    # A named missing measure belongs to its own analytical objective.
+    # Keep the full original query for execution so the gap stays visible.
+    head = re.fullmatch(r"(.+?)\s+and\s+missing\s+[a-z]+", text)
+    if head and consume(head[1]):
+        return True
+    return bool(consume(text) or diagnostic(text) or perspective_task(text))
+
+
+def compositional(result, query):
+    text = query.casefold()
+    if re.search(r"\bforecast\b|预测", text):
+        # Preserve the explicit range; the calendar planner verifies both endpoints.
+        if re.search(r"\busing (?:several|multiple) methods\b|使用多种方法", text):
+            check(re.search(r"\d", text), "clarify")
+            return answer(result, text), None
+        return None
+    task = perspective_task(text)
+    if task == "other":
         for key, request in (("basket", "orders"), ("margin_pct", "cost"), ("score", "products")):
             if any(p["metric"] == key for p in result["panels"]):
                 return answer(result, request), None
         check(False, "clarify")
+    if task:
+        return answer(result, task), None
     diagnostic_roles = diagnostic(text)
     if "drivers" in diagnostic_roles:
         if diagnostic_roles == {"price", "drivers"}:

@@ -3,8 +3,10 @@
 import re
 
 from . import operations, paragraph, requirements
-from .investigation import investigate
-from .objectives import compositional
+from .facets import parse_request
+from .investigation import AREA, DOMAIN, compile_scope, investigate
+from .objectives import compositional, separate_task
+from .outlook import FOLLOWUP
 from .plan import answer
 from .reader import Stop, check
 
@@ -145,6 +147,8 @@ def bundle(result, sections, nodes=None, focus=None, delivery=False, revised=Non
     context = dict(sections=contexts, questions=[objective(s["text"]) for s in sections])
     if nodes:
         context["nodes"] = nodes
+        if any(n.get("forecast_spec") for n in nodes):
+            context["forecast_policy"] = requirements.FORECAST_POLICY
     if focus is not None:
         context["focus_index"] = focus
     report = dict(topic="brief", sections=sections, context=context, rows=result["rows"])
@@ -162,11 +166,40 @@ def resume(result, brief, old, target, choice):
     return bundle(result, items, nodes, target, brief.get("delivery"))
 
 
+def independent_clause(result, text):
+    """Recognize a closed business request without running a forecast."""
+    query = objective(paragraph.clean(paragraph.INDEPENDENT.sub("", text)))
+    if requirements.FORECAST.search(query):
+        return False
+    if (separate_task(query) or paragraph.SIMPLE.fullmatch(query)
+            or paragraph.needs_results(query) or paragraph.DETAIL.fullmatch(query)):
+        return True
+    try:
+        # This grammar consumes every filter and checks it against the source.
+        if parse_request(query.casefold(), None):
+            return True
+        scope = compile_scope(result, query, None)
+        # None means a fully consumed domain request with no scalar scope.
+        return bool(scope or re.search(DOMAIN+"|"+AREA, query, re.I))
+    except Stop as exc:
+        if str(exc) not in ("clarify","question"):
+            raise
+        return False
+
+
+def constraint_reply(result, text):
+    if FOLLOWUP.fullmatch(text) or paragraph.DETAIL.fullmatch(text):
+        return False
+    if requirements.requirement(text):
+        return True
+    return not independent_clause(result, text)
+
+
 def revise_forecast(result, brief, root, text, reference):
     nodes = list(brief.get("nodes", []))
     goals = [i for i,n in enumerate(nodes) if n.get("forecast_spec")]
     constraint = reference[4] if reference else text
-    if not goals or not requirements.requirement(constraint):
+    if not goals or not constraint_reply(result, constraint):
         return None
     if reference:
         index = int(next(x for x in reference.groups()[:3] if x))-1
@@ -178,7 +211,7 @@ def revise_forecast(result, brief, root, text, reference):
         check(len(targets)==1, "clarify")
         index = targets[0]
     check(root and root["context"] == brief, "clarify")
-    spec = requirements.revise(nodes[index]["forecast_spec"],constraint)
+    spec = requirements.revise(nodes[index]["forecast_spec"], constraint, result)
     nodes[index] = paragraph.forecast_node(spec)
     items = paragraph.execute(result, nodes, section, root["sections"], index)
     return bundle(result, items, nodes, index, brief.get("delivery"), revised=index)
@@ -236,7 +269,7 @@ def investigate_brief(result, question, previous=None, *, prior_report=None, roo
             return linked(replay, brief, n-1)
         return linked(answer(result, reference[4], parents[n-1]), brief, n-1)
     if previous:
-        if parent.get("forecast_spec") and requirements.requirement(text):
+        if parent.get("forecast_spec") and constraint_reply(result, text):
             check(prior_report and prior_report["context"] == parent and len(text) <= 240, "clarify")
             node = paragraph.forecast_node(parent["forecast_spec"])
             source = bundle(result, [dict(text=node["title"],report=prior_report,missing=[],extra=None)], [node])
@@ -279,7 +312,7 @@ def investigate_brief(result, question, previous=None, *, prior_report=None, roo
     if delivery:
         titles.pop()
     check(titles and not any(map(is_delivery, titles)), "clarify")
-    clauses, specs = requirements.bind(paragraph.split(titles))
+    clauses, specs = requirements.bind(paragraph.split(titles), lambda c: independent_clause(result, c))
     if len(clauses)==1 and specs and not numbered and not delivery:
         node = paragraph.forecast_node(specs[0])
         check(not node["blocked"], "clarify")

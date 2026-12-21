@@ -2,18 +2,14 @@
 
 import re
 
-from .outlook import requested_models
+from .outlook import annual_inputs, requested_models
 from .reader import Stop, check
 
 FORECAST = re.compile(r"\b(?:forecasts?|forecasting|projections?|predictions?|predict)\b|预测|预估", re.I)
 YEAR = re.compile(r"(?<!\d)[12]\d{3}(?!\d)")
 METHOD = re.compile(
-    r"\b(?:methods?|algorithms?|models?|supervised|regressions?|estimators?|baseline|"
-    r"prophet|arima|sarima|lstm|xgboost|neural|learning|random forest|nearest neighbou?rs?)\b"
-    r"|方法|算法|模型|回归|监督学习|神经网络|基线|随机森林|近邻", re.I)
-INSTRUCTION = re.compile(
-    r"(?:\b(?:use|apply|fit|using|train|require|requires|must|avoid|omit|only|"
-    r"do not|don't|never|instead|with)\b|使用|用|采用|训练|改为|换成|需要|必须|禁止|不要|仅用)", re.I)
+    r"\b(?:methods?|algorithms?|models?|supervised|regressions?|estimators?|baseline|learning)\b"
+    r"|方法|算法|模型|回归|监督学习|基线", re.I)
 REFERENCE = re.compile(
     r"(?:\b(?:this|that|the|its|previous|first|second|third|each|both|all)\s+"
     r"(?:(?:previous|first|second|third|of the)\s+)?(?:forecast|projection|prediction)s?\b"
@@ -35,23 +31,48 @@ DIRECTIVE = re.compile(
     r"(?:请|再)?(?:基于|采用|使用|改用))", re.I)
 
 
+FORECAST_POLICY = "complete-clauses-v1"
+
+
+def needs_review(context):
+    """Old mixed reports can contain an unattached method and a default forecast."""
+    root = context.get("brief") or context
+    sections = root.get("sections", ())
+    return (root.get("forecast_policy") != FORECAST_POLICY and None in sections
+            and any(s and s.get("topic") in ("outlook", "forecast") for s in sections))
+
+
+def history_view(report):
+    """Read-only projection, used only after signature and ownership verification."""
+    if not needs_review(report.get("context", {})):
+        return report
+
+    def review(text):
+        return dict(text=text, report=None, extra=None, missing=["review"])
+
+    if report["topic"] == "brief":
+        sections = [review(s["text"]) if (s["report"] or {}).get("topic") in ("outlook", "forecast")
+                    else s for s in report["sections"]]
+    elif report["topic"] in ("outlook", "forecast"):
+        sections = [review("Forecast / 预测")]
+    else:
+        return report
+    return dict(topic="brief", sections=sections, rows=report["rows"], context={})
+
+
 def goal(text):
-    if not FORECAST.search(text):
+    if not FORECAST.search(text) or CANCEL.search(text) or REFERENCE.search(text):
         return False
-    if CANCEL.search(text):
-        return False
-    if YEAR.search(text) and not REFERENCE.search(text):
-        return True
-    return not (METHOD.search(text) or INSTRUCTION.search(text) or REFERENCE.search(text)
-                or CANCEL.search(text))
+    # Without a horizon, only a complete short-form objective is a new goal.
+    return bool(YEAR.search(text) or re.fullmatch(
+        r"(?:(?:show|compare|sales|gmv|the)\s+)*(?:forecast|predictions?)|(?:销售额?|交易额)?预测",
+        text, re.I))
 
 
 def requirement(text):
-    if goal(text):
-        return False
-    return bool(DIRECTIVE.search(text) or METHOD.search(text) or REFERENCE.search(text) or CANCEL.search(text)
-                or INSTRUCTION.search(text) and re.search(
-                    r"\b(?:it|use|apply|fit|train|using|with|must|require)\b|采用|使用|改为|换成|改用|预测|用", text,re.I))
+    """Recognize references. Unparsed clauses are handled by coverage, not names."""
+    return bool(REFERENCE.search(text) or CANCEL.search(text) or REPLACE.match(text)
+                or DIRECTIVE.search(text) or METHOD.search(text))
 
 
 def references(text, goals):
@@ -75,20 +96,41 @@ def references(text, goals):
     return []
 
 
-def bind(clauses):
+def bind(clauses, independent):
     anchors = [i for i,c in enumerate(clauses) if goal(c)]
     if not anchors:
-        return clauses, {}
-    # A dated directive can restate an existing horizon. It must not
-    # create a second objective and leave the first one unconstrained.
-    restated = {i for i in anchors if DIRECTIVE.search(clauses[i]) and any(
-        j != i and not DIRECTIVE.search(clauses[j]) and
-        YEAR.findall(clauses[i]) == YEAR.findall(clauses[j]) for j in anchors)}
+        # A cancelled objective still owns a result slot. It cannot be
+        # interpreted as an instruction to cancel unrelated calculations.
+        anchors = [i for i,c in enumerate(clauses) if CANCEL.search(c)]
+        if not anchors:
+            return clauses, {}
+    # A mention of a year is not evidence for a second independent
+    # forecast. Reuse the executor's full grammar before permitting peers.
+    closed = set()
+    for i in anchors:
+        try:
+            annual_inputs(clauses[i].casefold())
+            closed.add(i)
+        except Stop as exc:
+            if str(exc) != "clarify":
+                raise
+    restated = {i for i in anchors if i not in closed and any(
+        YEAR.findall(clauses[i]) == YEAR.findall(clauses[j])[-2:] for j in closed)}
     anchors = [i for i in anchors if i not in restated]
-    modifiers = restated | {i for i,c in enumerate(clauses) if i not in anchors and requirement(c)}
-    for i in modifiers:
-        check(not re.search(r"\b(?:all|both|every|each) (?:questions?|tasks?|items?|results?)\b"
-                            r"|(?:所有|全部|每个)(?:问题|任务|结果)", clauses[i], re.I), "clarify")
+    modifiers = set(restated)
+    for i, text in enumerate(clauses):
+        if i in anchors or i in modifiers:
+            continue
+        # An unparsed fragment might be a mandatory prerequisite. No model
+        # vocabulary can prove that it is safe to execute a default forecast.
+        if independent(text):
+            continue
+        check(not re.search(
+            r"\b(?:all|both|every|each) (?:questions?|tasks?|items?|results?)\b"
+            r"|(?:所有|全部|每个)(?:问题|任务|结果)", text, re.I), "clarify")
+        if re.match(r"^(?:only\b|exclude\b|without\b|except\b|不要|排除|仅看|只看)", text, re.I):
+            check(requirement(text) or NEGATIVE.fullmatch(text), "clarify")
+        modifiers.add(i)
     kept = [i for i in range(len(clauses)) if i not in modifiers]
     tasks = [clauses[i] for i in kept]
     goals = [kept.index(i) for i in anchors]
@@ -123,6 +165,26 @@ def method(text):
     return "supervised"
 
 
+def unresolved_suffix(base):
+    """Withhold a locally qualified objective without weakening shared filters."""
+    split = re.search(r"\s+(?:using|with|via)\s+|[，,]?\s*(?:仅|只)?(?:使用|采用)", base, re.I)
+    if not split:
+        return False
+    try:
+        annual_inputs(base.casefold())
+    except Stop as exc:
+        if str(exc) != "clarify":
+            raise
+        try:
+            annual_inputs(base[:split.start()].casefold())
+        except Stop as prefix_error:
+            if str(prefix_error) != "clarify":
+                raise
+            return False
+        return True
+    return False
+
+
 def compile_goal(spec):
     """Return a checked request or a local gap. Never downgrade to another tool."""
     base = spec["base"]
@@ -133,6 +195,8 @@ def compile_goal(spec):
         return title, None, "method_target"
     if CANCEL.search(base) or any(CANCEL.search(c) for c in constraints):
         return title, None, "cancelled"
+    if unresolved_suffix(base):
+        return title, None, "method"
     try:
         _, learned = requested_models(base.casefold())
         policies = {method(c) for c in constraints}
@@ -150,7 +214,28 @@ def compile_goal(spec):
         return title, None, "method"
 
 
-def revise(spec, text):
+# Replacement needs stronger evidence than withholding: a complete method
+# slot with no trailing geography, time window, filter or second directive.
+LABEL = r"[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*"
+METHOD_SLOT = re.compile(
+    rf"(?:the )?(?:(?:sole|only|permitted|allowed|required|approved) )*"
+    rf"(?:technique|approach|procedure|method|algorithm|model) (?:is|must be) {LABEL}"
+    rf"|(?:use|apply|fit) (?P<bare>{LABEL}) for (?:this forecast|that forecast|it)"
+    rf"|(?:use|compare|try|fit)\s+(?:(?:at least )?(?:\d+|one|two|three|four|five) )?"
+    rf"supervised(?: learning)? (?:models?|algorithms?|methods?)(?: for (?:this forecast|it))?"
+    rf"|(?:唯一|允许|限定|指定|获准|可用|的)*(?:方法|技术|模型|算法|方案)(?:是|为){LABEL}"
+    r"|(?:使用|采用)[一二三四五\d]+种监督学习(?:模型|方法|算法)", re.I)
+
+
+def revision_label(result, word):
+    """A bare name can be a source value. Never discard that potential filter."""
+    word = word.casefold()
+    return (any(str(x[1]).casefold() == word for x in result.get("cells", ()))
+            or any(str(row[0]).casefold() == word for panel in result.get("panels", ())
+                   for row in panel["rows"]))
+
+
+def revise(spec, text, result):
     replace = REPLACE.match(text)
     constraints = list(spec["constraints"])
     if replace:
@@ -160,12 +245,9 @@ def revise(spec, text):
             try:
                 method(old)
             except Stop:
-                check(re.fullmatch(
-                    r"(?:use|compare|try|fit)\s+(?:(?:at least )?(?:\d+|one|two|three|four|five) )?"
-                    r"(?:supervised(?: learning)? (?:models?|algorithms?|methods?)|prophet|arima|sarima|"
-                    r"xgboost|lstm)(?: for (?:this forecast|it))?"
-                    r"|(?:使用|采用)(?:[一二三四五\d]+种监督学习(?:模型|方法|算法)|prophet|arima)",
-                    re.sub(r"^(?:请)?(?:该|此|本次|这个)预测(?:必须)?", "", old.strip()),re.I), "clarify")
+                slot = METHOD_SLOT.fullmatch(
+                    re.sub(r"^(?:请)?(?:该|此|本次|这个)预测(?:必须)?", "", old.strip()))
+                check(slot and not (slot["bare"] and revision_label(result, slot["bare"])), "clarify")
         constraints = []
         text = text[replace.end():]
     check(not spec.get("ambiguous") or replace, "clarify")

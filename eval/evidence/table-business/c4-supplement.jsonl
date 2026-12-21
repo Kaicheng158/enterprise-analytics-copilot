@@ -1,0 +1,14 @@
+{"run":"independent","source":"reported","version":"b4c2083","prior_examples_and_export":"pass","additional":"HOLD"}
+{"run":"original_gate","version":"35f2910","failures":44,"errors":35,"withheld":8,"trained":20,"refused":28,"controls":4}
+{"run":"corrected_counts","version":"0815714","failures":40,"errors":35,"withheld":8,"trained":20,"refused":28,"controls":8}
+{"run":"closed_clauses","withheld":56,"controls":32,"legacy_failures":3,"legacy_errors":1}
+{"run":"shared_domain_parser","legacy":87}
+{"run":"restatement_red","leaks":2,"legacy_view":"missing"}
+{"run":"annual_inputs","legacy_errors":1}
+{"run":"multiple_methods_restored","legacy":87}
+{"run":"legacy_fixture","fixture_errors":1,"corrected":3}
+{"run":"inline_red","refused":3,"wrong_gap":1}
+{"run":"inline_fixed","negative_forms":4,"exclusion_checks":4}
+{"run":"ambiguous_name","before_trajectories":4,"after":0}
+{"run":"coverage","blocked":56,"false_training":0,"wrong_forecast_export":0,"retained":56,"allowed":32,"previous_blocked":64,"previous_allowed":20,"older_focus":87,"equivalence":96,"negative":24}
+{"run":"regression","browser_turns":10,"chrome_slides":16,"api_slides":22,"previous_turns":6,"c3_turns":16,"c3_api":12,"c1_turns":12,"c1_api":10,"offline":[1117,1118,1120,1121],"frontend":213,"db":85}
