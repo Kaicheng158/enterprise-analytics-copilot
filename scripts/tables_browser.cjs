@@ -32,11 +32,28 @@ module.exports=async ({send,dom,delay,origin,studio,pwd,folder,listen})=>{
   const el=s=>"document.querySelector("+JSON.stringify(s)+")";
   const visible=s=>el(s)+"?.getBoundingClientRect().width>0";
   const rendered = new Set();
-  async function wait(expr,where,seconds=35){
+  async function wait(expr,where,seconds=35,read="true",onReady=null){
     stage=where;
     for(let i=0;i<seconds*5;i++){
       if(error||external)throw Error("unsafe");
-      if(await dom(expr))return;
+      // One browser task checks the access barrier and takes the snapshot.
+      // Never retry a measured failure or read the report while it is covered.
+      const state=await dom(`(()=>{
+        if(document.getElementById("access-stopped"))return {denied:true};
+        const root=document.documentElement;
+        if(root.inert||root.style.visibility==="hidden"||root.style.opacity==="0")
+          return {covered:true};
+        if(!(${expr}))return null;
+        return {value:${onReady?"true":read}};
+      })()`);
+      if(state?.denied)throw Error("access");
+      if(state?.covered){await delay(200);continue;}
+      if(state){
+        if(!onReady)return state.value;
+        await onReady();
+        onReady=null;
+        continue;
+      }
       if(await dom('!!document.querySelector("#rawInfo")&&/未发布|超限|不正确|中断|不允许|不支持|不可用|阻止|缺少|不符|无法|冲突|[Bb]locked|[Ll]imit|[Ff]ailed|[Uu]navailable|not found|[Ii]nvalid|[Cc]onflicting/.test(document.querySelector("#rawInfo").innerText)')){
         // The status area also echoes a successful question. Never treat
         // an error-like word in that exact, verified echo as a server error.
@@ -47,7 +64,9 @@ module.exports=async ({send,dom,delay,origin,studio,pwd,folder,listen})=>{
     }
     throw Error("timeout");
   }
-  async function click(s){await wait(visible(s)+"&&!document.body.classList.contains('loading')","button:"+s);await dom(el(s)+".click()");}
+  async function click(s){
+    await wait(visible(s)+"&&!document.body.classList.contains('loading')","button:"+s,35,el(s)+".click()");
+  }
   async function enter(s,v){
     await dom(`(()=>{const b=${el(s)};b.value=${JSON.stringify(v)};b.dispatchEvent(new Event("input",{bubbles:true}))})()`);
   }
@@ -90,8 +109,8 @@ module.exports=async ({send,dom,delay,origin,studio,pwd,folder,listen})=>{
         console.log(JSON.stringify({question:i,refused:true}));
         continue;
       }
-      await wait('!document.querySelector("#rawAsk")?.disabled&&document.querySelector("#rawInfo")?.textContent==='+JSON.stringify(q),"answer");
-      if(studio.boundaryProbe && i===0){
+      const answerReady='!document.querySelector("#rawAsk")?.disabled&&document.querySelector("#rawInfo")?.textContent==='+JSON.stringify(q);
+      const inject=studio.boundaryProbe && i===0 ? async()=>{
         if(studio.boundaryProbe==="defect"){
           await dom('document.querySelector("#rawReport [data-point] .scale i").style.height="0px"');
         }else{
@@ -107,8 +126,8 @@ module.exports=async ({send,dom,delay,origin,studio,pwd,folder,listen})=>{
             return count;
           })()`);
         }
-      }
-      const result=await dom(`(()=>{
+      }:null;
+      const result=await wait(answerReady,"answer",35,`(()=>{
         const el=document.querySelector("#rawReport");
         const faults=[];
         const panels=[...el.querySelectorAll("[data-metric]")].map((p,index)=>{
@@ -159,7 +178,7 @@ module.exports=async ({send,dom,delay,origin,studio,pwd,folder,listen})=>{
             .slice(0,10).map(n=>[n.tagName,Math.round(n.getBoundingClientRect().right),el.contains(n)])
         }:null;
         return {geometry,filters,sources,objectives,panels,narrative:el.querySelector("p").textContent,rows:parseInt(el.querySelector("small").textContent),width:document.documentElement.scrollWidth<=innerWidth+1};
-      })()`);
+      })()`,inject);
       if(!result.panels.length||error||external)throw Error("render");
       rendered.add(q);
       console.log(JSON.stringify({question:i,...result,...evidence()}));

@@ -1,5 +1,7 @@
 # Product Roadmap v2 — 阶段、依赖与验收
 
+2026-12-22 · [前期 Sprint](table-business.md) · EAC-SG-1bfe9c2 · 整页读取与授权复核。受控复现 37 项被遮罩，修正后复核、拒读、坏图三项通过。补充目标 17/17、金额及预测授权通过，历史原因仍有限制。 UX-01、PM-01 暂缓，MVP HOLD。
+
 2026-12-22 · [前期 Sprint](table-business.md) · EAC-SG-1bfe9c2 · 整页复核对照冻结。原目标恢复后 17/17，原失败保留。冻结授权复核、拒读及损坏图形三项对照。 UX-01、PM-01 暂缓，MVP HOLD。
 
 2026-12-22 · [前期 Sprint](table-business.md) · EAC-SG-1bfe9c2 · 整页诊断 HOLD。补充目标首组绘图失败，组件对照未复现。Docker 服务不可达，金额、预测授权及同版四组待复验。 UX-01、PM-01 暂缓，MVP HOLD。
