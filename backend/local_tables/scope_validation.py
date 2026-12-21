@@ -21,7 +21,12 @@ FORMS = [(key,re.compile(rf"{sg.PREFIX}(?:{role}){sg.SEPARATOR}(?:{ACTIONS})"))
          for key,role in ROLES]
 
 
-def candidate(text):
+def candidate(text, planner=None):
+    from backend.planning.span_plan import Planner
+    if isinstance(planner, Planner):
+        from .span_validation import applies
+        if applies(text):
+            return True
     value = normalized(text)
     if re.search(r" exclusively (?:for|in) ", value):
         return False  # SG handles an explicit trailing owner.
@@ -38,6 +43,10 @@ def ground(result, original, selection, follow):
     target, match = matches[0]
     value = (match["zh"] or match["en"]).strip()
     check(selection.target == target and selection.argument == value and "@" not in value, "clarify")
+    return resolve(result,target,value,selection.operation,text,match["en"])
+
+
+def resolve(result,target,value,operation,text,english):
     value = re.sub(r"\s+(?=地区|区域|市场|地域|国家)", "", value)
     groups = {r[1] for r in result.get("cells", ()) if r[1] and r[1]!="∅"}
     # Match full operands before ranking labels. A longer name may
@@ -45,9 +54,9 @@ def ground(result, original, selection, follow):
     hits = [g for g in groups if sg.complete_label(value,g)]
     if len(hits)==1:
         group = hits[0]
-        return dict(target=selection.target, op=selection.operation, group=group)
+        return dict(target=target, op=operation, group=group)
     check(target!="all", "clarify")
-    untyped_method = target=="forecast" and match["en"] and not (
+    untyped_method = target=="forecast" and english and not (
         sg.GEOGRAPHY.search(value) or re.search(r"no other (?:region|market|area|countr)",text))
     return dict(target=target,pending=True,sealed=bool(
         untyped_method or hits or not sg.replaceable(value,groups)))
@@ -59,6 +68,10 @@ def verify(result, nodes, instructions, planner: ScopePlanner, revision, recheck
     check(nodes and all(not n["parents"] and not n["link"] for n in nodes), "clarify")
     request = ScopeRequest(objectives=tuple(n["title"] for n in nodes),
                            instructions=tuple(instructions), follow=follow, revision=revision)
+    from backend.planning.span_plan import Planner
+    if isinstance(planner, Planner):
+        from . import span_validation
+        return span_validation.verify(result,nodes,request,planner,recheck)
     try:
         proposal = decode(planner.propose(request.model_copy(deep=True)))
     except Exception:

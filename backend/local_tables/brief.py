@@ -2,7 +2,7 @@
 
 import re
 
-from backend.planning.table_scope import OFFLINE
+from backend.planning.span_plan import MOCK
 from . import operations, paragraph, requirements, region_scope, scope_validation
 from .facets import parse_request
 from .investigation import AREA, DOMAIN, compile_scope, investigate
@@ -225,7 +225,7 @@ def revise_forecast(result, brief, root, text, reference):
 
 
 def investigate_brief(result, question, previous=None, *, prior_report=None, root_report=None,
-                      planner=OFFLINE, revision="0"*64, recheck=None):
+                      planner=MOCK, revision="0"*64, recheck=None):
     check(0 < len(question) <= MAX_TEXT, "question")
     text = question.strip()
     parent = previous if isinstance(previous, dict) else {}
@@ -239,7 +239,7 @@ def investigate_brief(result, question, previous=None, *, prior_report=None, roo
         nodes = brief.get("nodes", ())
         if any(n.get("forecast_spec") for n in nodes):
             changed = proof = None
-            if not reference and planner is not None and scope_validation.candidate(text):
+            if not reference and planner is not None and scope_validation.candidate(text,planner):
                 changed,proof = scope_validation.verify(result,nodes,[text],planner,revision,recheck,follow=True)
             if reference:
                 i = int(next(x for x in reference.groups()[:3] if x))-1
@@ -356,7 +356,7 @@ def investigate_brief(result, question, previous=None, *, prior_report=None, roo
     if any(requirements.FORECAST.search(t) for t in titles):
         parts = paragraph.split(titles)
         if planner is not None:
-            candidates = [t for t in parts if scope_validation.candidate(t)]
+            candidates = [t for t in parts if scope_validation.candidate(t,planner)]
             parts = [t for t in parts if t not in candidates]
         titles, rule = region_scope.split(result,parts)
     plan = None if rule or candidates else operations.document(result, "\n".join(titles))
