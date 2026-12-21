@@ -1,5 +1,7 @@
 # Product Roadmap v2 — 阶段、依赖与验收
 
+2026-12-22 · [前期 Sprint](table-business.md) · SP1 受限候选与授权计算。两例与可行 72/72 完成，缺口保留、候选拒绝及双格式回归通过。尚不能确认模型收益。 UX-01、PM-01 暂缓，MVP HOLD。
+
 2026-12-22 · [前期 Sprint](table-business.md) · SP1 离线候选规划预注册。SG 2cb2a80 新增两例均未完成，先冻结范围、轨迹与拒绝判据。 UX-01、PM-01 暂缓，MVP HOLD。
 
 2026-12-22 · [前期 Sprint](table-business.md) · EAC-SG-1bfe9c2 · 同版四组复验。82391ad 四组 17 项关键目标、71 个列位、3929 个报告位置、281 个图表与 28 页演示完成工程复验。保留三处证据缺口，待独立复验。 UX-01、PM-01 暂缓，MVP HOLD。

@@ -20,6 +20,7 @@ from fastapi import Cookie, Header, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from backend.product_facade.brief_routes import boundary
+from backend.planning.table_scope import OFFLINE
 from .brief import MAX_TEXT, investigate_brief
 from .reader import MAX_BYTES, MAX_SHEETS, Stop
 from .worker import BASIS, write
@@ -87,7 +88,7 @@ def process(folder):
                     write(folder / "progress", dict(stage="failed", reason="resource"))
 
 
-def mount(app, ds, cookie, reader, writer, profile):
+def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE):
     from backend.product_facade.studio_profile import profile_port
 
     durable = profile_port(profile.root) == 8846
@@ -402,8 +403,17 @@ def mount(app, ds, cookie, reader, writer, profile):
                             break
                     else:
                         raise HTTPException(409, "changed")
+        def confirm_revision():
+            with guard:
+                fresh = owned(folder, authorize(project_id, token, header, True))
+                if fresh != meta or evidence(folder, fresh)[0]["checksum"] != state["checksum"]:
+                    raise HTTPException(409, "changed")
+
+        binding = signature(uid, meta, state, dict(scope="table-scope-v1", parent=body.previous,
+                                                    source=meta["digest"], until=meta["until"]))
         try:
             report = investigate_brief(result, body.text, previous,
+                                       planner=planner, revision=binding, recheck=confirm_revision,
                                        prior_report=parent["report"] if body.previous else None,
                                        root_report=root_report)
         except Stop as exc:
@@ -414,7 +424,10 @@ def mount(app, ds, cookie, reader, writer, profile):
         entry = dict(text=body.text, previous=body.previous, context=report["context"], report=report)
         key = signature(uid, meta, state, entry)
         with guard:
-            owned(folder, authorize(project_id, token, header, True))
+            if "planning" in report:
+                confirm_revision()
+            else:
+                owned(folder, authorize(project_id, token, header, True))
             turns = load(history) if history.is_file() else {}
             if key not in turns:
                 if len(turns) >= 128:

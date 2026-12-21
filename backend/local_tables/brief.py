@@ -2,7 +2,8 @@
 
 import re
 
-from . import operations, paragraph, requirements, region_scope
+from backend.planning.table_scope import OFFLINE
+from . import operations, paragraph, requirements, region_scope, scope_validation
 from .facets import parse_request
 from .investigation import AREA, DOMAIN, compile_scope, investigate
 from .objectives import compositional, separate_task
@@ -223,7 +224,8 @@ def revise_forecast(result, brief, root, text, reference):
     return bundle(result, items, nodes, index, brief.get("delivery"), revised=index)
 
 
-def investigate_brief(result, question, previous=None, *, prior_report=None, root_report=None):
+def investigate_brief(result, question, previous=None, *, prior_report=None, root_report=None,
+                      planner=OFFLINE, revision="0"*64, recheck=None):
     check(0 < len(question) <= MAX_TEXT, "question")
     text = question.strip()
     parent = previous if isinstance(previous, dict) else {}
@@ -236,7 +238,9 @@ def investigate_brief(result, question, previous=None, *, prior_report=None, roo
             check(root.get("context") == brief, "clarify")
         nodes = brief.get("nodes", ())
         if any(n.get("forecast_spec") for n in nodes):
-            changed = None
+            changed = proof = None
+            if not reference and planner is not None and scope_validation.candidate(text):
+                changed,proof = scope_validation.verify(result,nodes,[text],planner,revision,recheck,follow=True)
             if reference:
                 i = int(next(x for x in reference.groups()[:3] if x))-1
                 check(0 <= i < len(nodes), "clarify")
@@ -256,6 +260,8 @@ def investigate_brief(result, question, previous=None, *, prior_report=None, roo
                 items = paragraph.execute(result,changed,section,root["sections"],updates)
                 report = bundle(result,items,changed,delivery=brief.get("delivery"))
                 report["changed_scope"] = sorted(updates)
+                if proof:
+                    report["planning"] = proof
                 return report
         amended = revise_forecast(result, brief, root, text, reference)
         if amended is not None:
@@ -346,9 +352,14 @@ def investigate_brief(result, question, previous=None, *, prior_report=None, roo
         operations.diagram(diagram[0])
     check(len(titles) <= 12 and all(len(t) <= 240 for t in titles), "clarify")
     rule = None
+    candidates = []
     if any(requirements.FORECAST.search(t) for t in titles):
-        titles, rule = region_scope.split(result,paragraph.split(titles))
-    plan = None if rule else operations.document(result, "\n".join(titles))
+        parts = paragraph.split(titles)
+        if planner is not None:
+            candidates = [t for t in parts if scope_validation.candidate(t)]
+            parts = [t for t in parts if t not in candidates]
+        titles, rule = region_scope.split(result,parts)
+    plan = None if rule or candidates else operations.document(result, "\n".join(titles))
     check(not diagram or plan, "clarify")
     if plan:
         return operations_bundle(result, plan)
@@ -363,9 +374,14 @@ def investigate_brief(result, question, previous=None, *, prior_report=None, roo
         c for spec in specs.values() for c in spec["constraints"]
         if not requirements.REFERENCE.search(c)
     ])
-    if rule:
+    if rule or candidates:
         nodes = region_scope.bind(paragraph.plan(clauses,specs),rule)
-        return bundle(result,paragraph.execute(result,nodes,section),nodes,delivery=delivery)
+        if candidates:
+            nodes,proof = scope_validation.verify(result,nodes,candidates,planner,revision,recheck)
+        report = bundle(result,paragraph.execute(result,nodes,section),nodes,delivery=delivery)
+        if candidates:
+            report["planning"] = proof
+        return report
     if len(clauses)==1 and specs and not numbered and not delivery:
         node = paragraph.forecast_node(specs[0])
         check(not node["blocked"], "clarify")

@@ -14,13 +14,16 @@ from scripts.verify_table_workspace import Account, isolated, running, chrome, p
 from tests.test_scope_generalization import NAMES, oracle, pair, sample, selected
 
 
-def signed_turns(c, url, prompt, local, change, data, names):
+def signed_turns(c, url, prompt, local, change, data, names, *, planned=False):
     first = c.call(url+"/ask",dict(text=prompt))
     filtered = c.call(url+"/ask",dict(text=local,previous=first["turn"]))
     assert filtered["sections"][1] == first["sections"][1]
     assert filtered["sections"][0]["report"]["scope"]["group"] == names[0]
     edit = dict(text=change,previous=filtered["turn"])
     updated = c.call(url+"/ask",edit)
+    if planned:
+        assert filtered["planning"]["policy"] == updated["planning"]["policy"] == "table-scope-v1"
+        assert filtered["planning"]["digest"] != updated["planning"]["digest"]
     assert c.call(url+"/ask",edit) == updated
     for s in updated["sections"]:
         assert s["report"]["scope"]["group"] == names[2]
@@ -48,7 +51,7 @@ def signed_turns(c, url, prompt, local, change, data, names):
         denied.call(url+"/presentation",request,expected=(404,))
 
 
-def run(zh):
+def run(zh, *, planned=False):
     fmt = "xlsx" if zh else "csv"
     data, names = sample(int(zh)), NAMES[int(zh)]
     prompt = "。".join(pair(int(zh)))
@@ -56,6 +59,15 @@ def run(zh):
     local = "此预测仅使用"+names[0]+"地区" if zh else "Limit the forecast to "+names[0]
     change = "改为两项均只使用"+names[2]+"地区" if zh else "Instead restrict both to "+names[2]
     ambiguous = "本次预测仅使用未知地区" if zh else "Limit the forecast to anUnknownRegion"
+    if planned:
+        common = ("两项都只算 "+names[1]+" 地区" if zh else
+                  "For both of these results, use "+names[1]+" and no other region")
+        local = ("此次预测仅纳入"+names[0]+"地区" if zh else
+                 "For the forecast, count "+names[0]+" alone")
+        change = ("改为两项均只核算"+names[2]+"市场" if zh else
+                  "Instead for both tasks, include "+names[2]+" and nothing else")
+        ambiguous = ("该预测只算未知地区" if zh else
+                     "For the forecast, use anUnknownRegion and no other region")
     with TemporaryDirectory() as d, isolated(persistent=True) as profile, running(profile):
         f = Path(d)/("sample."+fmt)
         rows = [["Date","Quantity","UnitPrice (USD)","CustomerID","OrderID","Country","Item"]]
@@ -72,7 +84,7 @@ def run(zh):
             assert wait(c,url,{"choose","failed"})["stage"]=="choose"
             c.call(url+"/select",{"indexes":[0]})
         assert wait(c,url,{"ready","failed"})["stage"]=="ready"
-        signed_turns(c,url,prompt,local,change,data,names)
+        signed_turns(c,url,prompt,local,change,data,names,planned=planned)
         print(fmt,"API three turns, six pages, replay, stale, conflict, isolation and deletion OK",flush=True)
 
         def browser(questions, count, **options):
