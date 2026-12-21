@@ -1,5 +1,7 @@
 # Product Roadmap v2 — 阶段、依赖与验收
 
+2026-12-21 · [前期 Sprint](table-business.md) · C4 补正判据勘误。35f2910 首轮 56 项仅 8 项过，20 项仍训练，28 项整段拒绝。可行对照的任务计数勘误在产品修改前完成。 UX-01、PM-01 暂缓，MVP HOLD。
+
 2026-12-21 · [前期 Sprint](table-business.md) · C4 补正预冻结。主会话已通过原两例和改口导出，发现未识别的限定语与中文等义问题。保留新增业务 HOLD。 UX-01、PM-01 暂缓，MVP HOLD。
 
 2026-12-21 · [前期 Sprint](table-business.md) · C4 同版业务与列位核对。a672236 四组整份输入，71 个列位及 3929 个主报告位置复核，三项证据缺口保留。T3 业务独立复验前 HOLD。 UX-01、PM-01 暂缓，MVP HOLD。

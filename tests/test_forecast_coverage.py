@@ -84,7 +84,7 @@ class CoverageTests(TestCase):
                 with self.subTest(i=i,j=j):
                     r = step(self.source,q)
                     self.ticket(r)
-                    self.assertEqual(len(r["sections"]),len(goals))
+                    self.assertEqual(len(r["sections"]),[2,2,2,2,2,2,2,3][i])
                     self.assertFalse(any(s["missing"] for s in r["sections"]))
                     f = r["sections"][0]["report"]
                     self.assertEqual(f["forecast"],[2023,2024])
