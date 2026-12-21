@@ -1,7 +1,20 @@
 // Exercise the disposable Studio using the visible upload and question controls only.
 module.exports=async ({send,dom,delay,origin,studio,pwd,folder,listen})=>{
   let external=false,error=false, stage="browser";
+  let asks=0, verified=false;
+  const accessReads=new Set();
+  const boundary={};
+  function evidence(){
+    return studio.boundaryProbe?{boundary:{...boundary,asks,verified}}:{};
+  }
   listen(({method,params})=>{
+    if(studio.boundaryProbe && method==="Network.requestWillBeSent"){
+      const path=new URL(params.request.url).pathname;
+      if(path.endsWith("/ask")&&params.request.method==="POST")asks++;
+      if(boundary.covered && path==="/auth-api/my-workspace")accessReads.add(params.requestId);
+    }
+    if(method==="Network.responseReceived" && accessReads.has(params.requestId)
+       && params.response.status===200)verified=true;
     if(method==="Runtime.exceptionThrown"){
       error=true;
       const d=params.exceptionDetails;
@@ -78,6 +91,23 @@ module.exports=async ({send,dom,delay,origin,studio,pwd,folder,listen})=>{
         continue;
       }
       await wait('!document.querySelector("#rawAsk")?.disabled&&document.querySelector("#rawInfo")?.textContent==='+JSON.stringify(q),"answer");
+      if(studio.boundaryProbe && i===0){
+        if(studio.boundaryProbe==="defect"){
+          await dom('document.querySelector("#rawReport [data-point] .scale i").style.height="0px"');
+        }else{
+          // The real access guard covers synchronously, then the browser
+          // resumes or goes offline. No credentials or responses are stubbed.
+          boundary.covered=await dom(`(()=>{
+            document.dispatchEvent(new Event("freeze"));
+            const html=document.documentElement;
+            if(!html.inert||html.style.visibility!=="hidden"||html.style.opacity!=="0")return -1;
+            const count=[...document.querySelectorAll("#rawReport [data-metric]")].filter(p=>
+              getComputedStyle(p.querySelector("[data-point]")).visibility==="hidden").length;
+            setTimeout(()=>${studio.boundaryProbe==="resume"?'document.dispatchEvent(new Event("resume"))':'window.dispatchEvent(new Event("offline"))'},500);
+            return count;
+          })()`);
+        }
+      }
       const result=await dom(`(()=>{
         const el=document.querySelector("#rawReport");
         const faults=[];
@@ -132,7 +162,7 @@ module.exports=async ({send,dom,delay,origin,studio,pwd,folder,listen})=>{
       })()`);
       if(!result.panels.length||error||external)throw Error("render");
       rendered.add(q);
-      console.log(JSON.stringify({question:i,...result}));
+      console.log(JSON.stringify({question:i,...result,...evidence()}));
     }
     if(studio.slides){
       stage="presentation";
@@ -159,8 +189,9 @@ module.exports=async ({send,dom,delay,origin,studio,pwd,folder,listen})=>{
   }catch(e){
     const closed=await dom('document.querySelector("#rawInfo")?.textContent||""').catch(()=>"");
     const category=["blocked","required","missing","limit","duplicate","invalid","not found","conflict","not recognized","unavailable","interrupted","缺少","超限","不可用","冲突","无法识别","不正确","暂时","阻止"].find(s=>closed.toLowerCase().includes(s));
-    const reason=["guard","timeout","unsafe","selection","wrong scope"].includes(e.message)?e.message:"other";
-    console.log(JSON.stringify({stage,reason,echo:studio.questions.includes(closed),category:category||"other",external,error}));
+    if(studio.boundaryProbe)boundary.cleared=await dom('!!document.querySelector("#access-stopped")&&!document.querySelector("#rawReport")').catch(()=>false);
+    const reason=["access","guard","timeout","unsafe","selection","wrong scope"].includes(e.message)?e.message:"other";
+    console.log(JSON.stringify({stage,reason,...evidence(),echo:studio.questions.includes(closed),category:category||"other",external,error}));
     throw Error("gate");
   }
 };
