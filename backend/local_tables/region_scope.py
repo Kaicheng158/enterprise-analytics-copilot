@@ -3,6 +3,7 @@
 from decimal import Decimal
 import re
 
+from backend.planning.span_mock import FORECAST_OWNER
 from .engine import Cube
 from .investigation import extract_group, normalized
 from .outlook import annual_inputs
@@ -20,8 +21,8 @@ ALL = (
     r"|(?:全部|所有|各项|每项|两项|这两项|两者|两个|每个|整个|全局)"
     r"(?:的)?(?:计算|任务|结果|问题|分析|指标|步骤|部分|报告)?"
 )
-LOCAL = (r"(?:(?:only|just) )?(?:this |the )?(?:forecast|prediction|projection)(?: only| alone)?"
-         r"|(?:仅|只)?(?:在|对|限于|限)?(?:本次|该|此|这次|这个)?预测(?:时|中|部分|项)?")
+LOCAL = (rf"(?:(?:only|just) )?(?:this |the )?{FORECAST_OWNER}(?: only| alone)?"
+         rf"|(?:仅|只)?(?:在|对|限于|限)?(?:本次|该|此|这次|这个)?{FORECAST_OWNER}(?:时|中|部分|项)?")
 DROP = (r"(?:exclude|excluding|omit|remove|skip|leave out|ignore|without|"
         r"(?:do not|don't|never) (?:include|count|use)|(?:use )?all (?:regions|markets) except)"
         r"|(?:不包括|不包含|不计入|不含|不计|排除|剔除|去掉|去除|不要计入|不要包含|忽略|扣除)")

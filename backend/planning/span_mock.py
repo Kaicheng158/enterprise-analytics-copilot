@@ -7,11 +7,15 @@ import sys
 
 # Token classes for scope operands. These are lexical categories, not
 # accepted sentences. Spans always refer to the normalized user clause.
+# Metric aliases valid for the annual tool qualify an adjacent task head.
+# Standalone tokens remain part of the source or an uncovered constraint.
+FORECAST_OWNER = (r"(?:(?:(?<![a-z0-9_])(?:gmv|sales|revenue)(?![a-z0-9_])|销售额|交易额)"
+                  r"\s*的?\s*)?(?:(?<![a-z0-9_])(?:forecast(?:ing)?|prediction|projection)(?![a-z0-9_])|预测)")
 VOCAB = {
     "pair": r"\b(?:both|two)\b|两(?:项|个|者)|二者|这俩",
     "global": r"\b(?:all|each|every|everything|globally|throughout)\b|全部|所有|各项|每项|全局|统一|均|都",
     "task": r"\b(?:calculations?|computations?|metrics?|targets?|tasks?|results?|analys[ei]s|questions?|objectives?|measures?|figures?|outputs?|numbers?|items?|parts?)\b|计算|分析|指标|任务|问题|结果|数据|部分|项目|操作|目标|项",
-    "forecast": r"\b(?:forecast(?:ing)?|prediction|projection)\b|预测",
+    "forecast": FORECAST_OWNER,
     "orders": r"\b(?:average order (?:value|amount)|order average|aov)\b|平均(?:订单|每单)(?:金额|价值)|客单价",
     "only": r"\b(?:only|just|solely|exclusively|alone|strictly)\b|仅仅|仅|只|唯独",
     "limit": r"\b(?:limit|restrict|confine|limited|restricted|confined)\b|限定|限制|限",

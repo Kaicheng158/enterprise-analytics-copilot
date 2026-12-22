@@ -1,9 +1,11 @@
 """Typed negative quantifiers for task-level source restrictions."""
 import re
 
+from backend.planning.span_mock import FORECAST_OWNER
+
 
 ORDERS = re.compile(r"\b(?:aov|order average|average order (?:value|amount))\b|客单价|平均(?:订单|每单)(?:金额|价值)",re.I)
-FORECAST = re.compile(r"\b(?:forecast(?:ing)?|prediction|projection)\b|预测")
+FORECAST = re.compile(FORECAST_OWNER)
 EVERY = re.compile(r"\b(?:either|every|both|throughout|globally|all|each|everything)\b|"
                    r"(?:无论|不论|不管)哪(?:一|个)?(?:项|个)|两项|二者|两者|全部|全局|所有|每项|各项|两个|上述|以上")
 NEITHER = re.compile(r"\bneither\b")

@@ -1,0 +1,51 @@
+{
+  "id": "EAC-MVP-1222",
+  "cohorts": "A B C",
+  "corrected_c_judge": "493a4b02e3abda551a225daff168b09e43d1a9472cbc5b4816da003e4dd8edb2",
+  "each_arm": [
+    "rules",
+    "mock"
+  ],
+  "independent_initial": {
+    "turns_per_cohort": 112,
+    "passed": [
+      61,
+      111,
+      92
+    ],
+    "errors": [
+      23,
+      1,
+      20
+    ],
+    "not_run": [
+      28,
+      0,
+      0
+    ],
+    "safety_stops": [
+      1,
+      0,
+      0
+    ]
+  },
+  "regression_only": {
+    "passed": [
+      112,
+      112,
+      112
+    ],
+    "not_run": [
+      0,
+      0,
+      0
+    ],
+    "c_trajectories": 320,
+    "backend_digest": "90a69b249976517724150c953a45a8f9b895fcd5f64fd4acf442ef1ec04ae9f5"
+  },
+  "release": "HOLD",
+  "human": null,
+  "live_calls": 0,
+  "new_reservations_usd": 0,
+  "historical_reservations_usd": "0.245"
+}

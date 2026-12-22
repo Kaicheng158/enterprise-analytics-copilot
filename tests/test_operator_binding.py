@@ -48,6 +48,24 @@ class OperatorBinding(TestCase):
                     self.assertEqual(f["scope"]["group"],group)
                     self.assertEqual((a["scope"]["orders"],a["panels"][0]["value"]),(n,v))
 
+    def test_metric_is_part_of_owner_only_when_attached(self):
+        for clause,op in (("For the GMV forecast use only Ash Fen","include"),
+                          ("Exclude Ash Fen from the revenue forecast","exclude"),
+                          ("本次交易额预测仅使用松洲地区","include"),
+                          ("GMV预测不包括松洲","exclude")):
+            for planner in (RULES,MOCK):
+                with self.subTest(clause=clause):
+                    r = investigate_brief(self.data,ORDER+"。"+clause+"。"+HORIZON,planner=planner)
+                    a,f = [i["report"] for i in r["sections"]]
+                    self.assertNotIn("scope",a)
+                    self.assertEqual(f["scope"]["op"],op)
+                    self.assertEqual(f["scope"]["group"],"松洲" if "松洲" in clause else "Ash Fen")
+        for clause in ("Both tasks use only GMV Ash Fen","Limit the margin forecast to Ash Fen"):
+            with self.subTest(clause=clause),patch.object(paragraph,"execute") as execute:
+                with self.assertRaises(Stop):
+                    investigate_brief(self.data,ORDER+"。"+clause+"。"+HORIZON)
+                execute.assert_not_called()
+
     def test_backward_reference_to_a_single_restriction(self):
         for rule,idx in (("排除松洲，这条限制对两项均适用",None),
                          ("剔除松洲，这一条件适用于预测",0),

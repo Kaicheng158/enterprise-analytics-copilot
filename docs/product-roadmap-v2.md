@@ -1,5 +1,7 @@
 # Product Roadmap v2 — 阶段、依赖与验收
 
+2026-12-22 · [前期 Sprint](table-business.md) · 指标与目标共指及最终硬门结果。C 各 92/112 未放行，修后 A、B、C 三组各 112/112 仅作回归，真实发送保持锁定。 UX-01、PM-01 暂缓，MVP HOLD。
+
 2026-12-22 · [前期 Sprint](table-business.md) · 单一前件与最终交叉复验封存。B 两臂均 111/112，已修复并回归。另由未参与语义诊断的评估方封存最终组。 UX-01、PM-01 暂缓，MVP HOLD。
 
 2026-12-22 · [前期 Sprint](table-business.md) · 隔离复核预案。首次并行复核 L1 库 8/16，C4 窄屏末段中断。按原约束冻结串行诊断。 UX-01、PM-01 暂缓，MVP HOLD。
