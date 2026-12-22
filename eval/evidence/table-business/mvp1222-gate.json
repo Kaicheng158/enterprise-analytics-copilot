@@ -1,0 +1,21 @@
+{
+  "campaign": "EAC-MVP-1222",
+  "source": "1a9849a",
+  "semantic": {
+    "commitment": "40404ab0e69aee87ed74572dece24cde78f6832b984568df7f9a2cafe7ff5248",
+    "fixtures": "021410fde1dd9e70c851ca1d0a0714fe8fa57139c4dfca8985fadd7635717073",
+    "judge": "e6ee405a30f1156c4c9fb54d4613c98e4c9d0f856b3380504f610b753c94feb1",
+    "sessions": 96, "turns": 112,
+    "offline": ["rules", "mock"], "live_turn_cap": 336
+  },
+  "investigation": {
+    "commitment": "2f3c635364c70aa2f4a94c4d3f7155f31b5894976084a52159e3c1b2879ccb51",
+    "fixtures": "d740dcef46e949e141b52bd9f854833e96d4dbb6ae26dd03f16982ea81f8580a",
+    "judge": "d9b28aae98fb26be16a92372c1f76ed06faf1c2bd83580e2a52a90f23c73d18b",
+    "tasks": 48, "repeats": 3,
+    "offline": ["fixed", "once", "dynamic"], "live_turn_cap": 864
+  },
+  "provider": "deepseek-flash",
+  "input_tokens": 8000, "output_tokens": 1536,
+  "carry_microusd": 245000, "reservation_microusd": 5000, "cap_microusd": 6245000
+}

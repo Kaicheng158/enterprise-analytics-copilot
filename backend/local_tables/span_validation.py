@@ -21,7 +21,8 @@ FRAMES = [(target,re.compile(pattern)) for target,role in ROLES for pattern in (
 
 def applies(text):
     value = sg.REPLACE.sub("",clause(text),count=1)
-    return (re.search(OTHERS,value) or
+    from .scope_atoms import obligations
+    return (obligations(0,value,2,True) or re.search(OTHERS,value) or
             re.search(r"\b(?:use|include|count|consider|take|keep) .+ "
                       r"(?:alone|exclusively|and (?:no other|nothing else))\b",value))
 
@@ -33,6 +34,11 @@ def read_scope(index, text, count, follow):
     start = prefix.end() if prefix else 0
     end = tail.start() if tail else len(text)
     found = [(target,m) for target,pattern in FRAMES if (m:=pattern.fullmatch(text,start,end))]
+    if not found:
+        from .scope_atoms import obligations
+        ref = obligations(index,text,count,follow)
+        check(ref is not None,"clarify")
+        return ref
     check(len(found)==1, "clarify")
     target,m = found[0]
     check(not re.search(r"\beither\b",m["owner"]), "clarify")
@@ -59,15 +65,46 @@ def expected(request,nodes):
                     goals=tuple(goals),scopes=refs)
 
 
+def indexed(items,size):
+    check(len(items)==size and {i.source for i in items}==set(range(size)),"clarify")
+    return sorted(items,key=lambda i:i.source)
+
+
 def bind(result,request,nodes,plan):
-    check(plan==expected(request,nodes),"clarify")
+    # Source IDs are not array positions. Validate every obligation and
+    # canonicalize only after proving a one-to-one, complete cover.
+    check(plan.request==canonical_plan_sha256(request),"clarify")
+    scopes = indexed(plan.scopes,len(request.instructions))
+    goals = indexed(plan.goals,len(nodes))
     rules = []
-    for ref in plan.scopes:
+    for ref in scopes:
         text = clause(request.instructions[ref.source])
-        value = text[ref.start:ref.end]
-        rules.append(resolve(result,ref.target,value,"include",text,
-                             bool(re.search(r"\b(?:alone|exclusively|and)\b",text[ref.end:]))))
-    return sg.bind(nodes,rules,follow=request.follow,replace=all(s.replace for s in plan.scopes))
+        evidence = read_scope(ref.source,text,len(nodes),request.follow)
+        check((ref.target,ref.replace,ref.complement)==
+              (evidence.target,evidence.replace,evidence.complement),"clarify")
+        a,b = evidence.start,evidence.end
+        check(0<=ref.start<ref.end<=len(text),"clarify")
+        whole = text[a:b]
+        candidate = text[ref.start:ref.end]
+        english = bool(re.search(r"\b(?:alone|exclusively|and)\b",text[b:]))
+        rule = resolve(result,ref.target,whole,"include",text,english)
+        if (ref.start,ref.end)!=(a,b):
+            # The shorter citation must be the actual operand, not another
+            # occurrence or a prefix of a different region. Retain ambiguity.
+            from .scope_atoms import obligations
+            atom = obligations(ref.source,text,len(nodes),request.follow)
+            check(atom and (ref.start,ref.end)==(atom.start,atom.end)
+                  and a<=ref.start<ref.end<=b,"clarify")
+            if not rule.get("pending"):
+                check(resolve(result,ref.target,candidate,"include",text,english)==rule,"clarify")
+        rules.append(rule)
+    for node,goal in zip(nodes,goals):
+        forecast = sg.applies(node,"forecast")
+        check(forecast!=sg.applies(node,"orders"),"clarify")
+        check(goal.metric==("gmv_forecast" if forecast else "average_order_value"),"clarify")
+        required = {s.source for s in scopes if sg.applies(node,s.target)}
+        check(len(goal.depends_on)==len(required) and set(goal.depends_on)==required,"clarify")
+    return sg.bind(nodes,rules,follow=request.follow,replace=all(s.replace for s in scopes))
 
 
 def verify(result,nodes,request,planner,recheck):

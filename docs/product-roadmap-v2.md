@@ -1,5 +1,7 @@
 # Product Roadmap v2 — 阶段、依赖与验收
 
+2026-12-22 · [前期 Sprint](table-business.md) · 引用等价性与留出封存。公开语义门槛通过，独立样本与判据由各自评估角色封存。 UX-01、PM-01 暂缓，MVP HOLD。
+
 2026-12-22 · [前期 Sprint](table-business.md) · 两阶段预注册。已接收有条件真实试验授权。先独立封存与离线验证，未达门槛不得发送。 UX-01、PM-01 暂缓，MVP HOLD。
 
 2026-12-22 · [前期 Sprint](table-business.md) · SP2 四组同版只读复验。四组同版关键目标 17 项，复算无差异。三处证据不足保留，独立复验待办。 UX-01、PM-01 暂缓，MVP HOLD。
