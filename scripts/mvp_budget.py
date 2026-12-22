@@ -140,6 +140,10 @@ def audit(folder):
                 require(sha256(raw).hexdigest()==event["response"] and response(raw)[1]==event["usage"])
         state = event["state"]
     require(state)
+    if (folder/"semantic-stop").exists():
+        state = "stopped"
+    elif state!="stopped" and (folder/"pending-review").exists():
+        state = "unknown"
     return len(slots),CARRY+PRICE*len(slots),state
 
 

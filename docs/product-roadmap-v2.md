@@ -1,5 +1,7 @@
 # Product Roadmap v2 — 阶段、依赖与验收
 
+2026-12-22 · [前期 Sprint](table-business.md) · 独立硬停与审核中断恢复。两臂各 61/112，独立硬停，EV-02 未放行。修正审核与传输状态混淆。 UX-01、PM-01 暂缓，MVP HOLD。
+
 2026-12-22 · [前期 Sprint](table-business.md) · 语义判据勘误封存。初次独立核对发现滚动回测判据错误，两臂原结果均保留。 UX-01、PM-01 暂缓，MVP HOLD。
 
 2026-12-22 · [前期 Sprint](table-business.md) · 真实试验协议与预留演练。统一预算与故障演练完成，真实发送仍受独立验收门约束。 UX-01、PM-01 暂缓，MVP HOLD。

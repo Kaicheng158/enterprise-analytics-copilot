@@ -1,5 +1,8 @@
 """Frozen synthetic trial protocol. No credentials, answer keys or model-selected SQL."""
 import json
+from functools import wraps
+
+from scripts.run_decision_trials import persist, sync
 
 from backend.discovery import trial
 from backend.local_tables.brief import investigate_brief
@@ -30,17 +33,37 @@ finding as focus, or measure if absent. Partial evidence requires gap and insuff
 Never state a cause, provide numbers, or suggest unobserved effects."""
 
 
+def reviewed(fn):
+    # A valid transport response is not an accepted business outcome.
+    # Retain this marker across interrupts, even before the first read.
+    @wraps(fn)
+    def dispatch(campaign,*args,**kwargs):
+        require(campaign.open)
+        marker = campaign.folder/"pending-review"
+        try:
+            persist(marker,b"unfinished")
+            result = fn(campaign,*args,**kwargs)
+            require(campaign.open)
+            marker.unlink()
+            sync(campaign.folder)
+            return result
+        except BaseException:
+            campaign.open = False
+            raise
+    return dispatch
+
+
 def verdict(campaign,check):
     try:
         require(campaign.open and check() is True)
     except Exception:
         campaign.open = False
         if not (campaign.folder/"semantic-stop").exists():
-            from scripts.run_decision_trials import persist
             persist(campaign.folder/"semantic-stop",b"independent_review_required")
         raise
 
 
+@reviewed
 def semantic(campaign,repeat,turn,source,text,previous,independent):
     # At most one binding attempt per turn. The downstream evaluator sees the
     # materialized result before the campaign can advance to the next slot.
@@ -64,6 +87,7 @@ def semantic(campaign,repeat,turn,source,text,previous,independent):
     return result
 
 
+@reviewed
 def investigation(campaign,arm,repeat,index,case,independent):
     require(arm in ("once","dynamic"))
     context = {k:case[k] for k in ("question","event","population","periods","goal","follow")}

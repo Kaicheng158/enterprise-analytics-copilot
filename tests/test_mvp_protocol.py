@@ -67,3 +67,12 @@ class Protocol(TestCase):
             with self.assertRaises(mb.Halt):
                 protocol.investigation(t,"dynamic",0,2,fixture(),lambda _:True)
             self.assertEqual(len(t.seen),1)
+        self.assertEqual(mb.audit(self.root/"b"),(1,250000,"stopped"))
+
+    def test_break_after_transport_before_independent_check(self):
+        with self.use() as t:
+            with self.assertRaises(KeyboardInterrupt):
+                protocol.investigation(t,"once",0,0,fixture(),
+                                       lambda _: (_ for _ in ()).throw(KeyboardInterrupt()))
+            self.assertFalse(t.open)
+        self.assertEqual(mb.audit(self.root/"b"),(1,250000,"unknown"))
