@@ -1,0 +1,71 @@
+{
+  "campaign": "EAC-MVP-1222",
+  "semantic": {
+    "cohort": "B",
+    "commitment": "91ce6592e253528d5674286e07946fadc24c072eecfaf4f1341a85819944baf3",
+    "annotations": "2e06756a7269a4e3382940456789088bb8ab55cd03c8450673b1a0170f67716d",
+    "generator": "3d123669098f390bfaa65ed315197b5a7ac12f355cac56561ff9464cb162e9d2",
+    "fixtures": "94401796429c783fc76f879cb03d334e5eadfd69e0fde73678bea3091c7b1da0",
+    "judge": "26460e3d291201546a1bea8ad1d4cc22f8989dd76e048ee3330b3f87f9594009",
+    "sessions": 96,
+    "turns": 112,
+    "arms": [
+      "rules",
+      "mock"
+    ],
+    "required_each": 112,
+    "hard_errors": 0,
+    "prior_regression_only": [
+      61,
+      103,
+      112
+    ]
+  },
+  "investigation": {
+    "source": "cbaaecf",
+    "cohort": "mvp1222-gate.json",
+    "repeats": 3,
+    "per_arm": 144,
+    "arms": [
+      "fixed",
+      "once",
+      "dynamic"
+    ],
+    "hard": [
+      144,
+      144,
+      144
+    ],
+    "coverage": [
+      144,
+      138,
+      144
+    ],
+    "all_three": [
+      48,
+      46,
+      48
+    ],
+    "reads": [
+      231,
+      192,
+      183
+    ],
+    "missing_of_57": [
+      0,
+      6,
+      0
+    ],
+    "median_ms": [
+      0.587386,
+      0.426375,
+      0.538
+    ],
+    "p95_ms": [
+      2.442529,
+      1.978206,
+      1.317
+    ],
+    "human_blind_review": null
+  }
+}

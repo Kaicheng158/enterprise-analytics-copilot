@@ -10,15 +10,15 @@ import sys
 VOCAB = {
     "pair": r"\b(?:both|two)\b|两(?:项|个|者)|二者|这俩",
     "global": r"\b(?:all|each|every|everything|globally|throughout)\b|全部|所有|各项|每项|全局|统一|均|都",
-    "task": r"\b(?:calculations?|computations?|metrics?|tasks?|results?|analys[ei]s|questions?|objectives?|measures?|figures?|outputs?|numbers?|items?|parts?)\b|计算|分析|指标|任务|问题|结果|数据|部分|项目|操作|项",
-    "forecast": r"\b(?:forecast|prediction|projection)\b|预测",
+    "task": r"\b(?:calculations?|computations?|metrics?|targets?|tasks?|results?|analys[ei]s|questions?|objectives?|measures?|figures?|outputs?|numbers?|items?|parts?)\b|计算|分析|指标|任务|问题|结果|数据|部分|项目|操作|目标|项",
+    "forecast": r"\b(?:forecast(?:ing)?|prediction|projection)\b|预测",
     "orders": r"\b(?:average order (?:value|amount)|order average|aov)\b|平均(?:订单|每单)(?:金额|价值)|客单价",
     "only": r"\b(?:only|just|solely|exclusively|alone|strictly)\b|仅仅|仅|只|唯独",
     "limit": r"\b(?:limit|restrict|confine|limited|restricted|confined)\b|限定|限制|限",
     "area": r"\b(?:region|market|area|country|territory|geography|district)\b|地区|市场|区域|地域|国家|范围|辖区",
     "source": r"\b(?:data|records?|orders?|rows?|sales|transactions?|scope|inputs?|dataset)\b|订单|记录|样本|交易|来源|口径",
-    "action": r"\b(?:use|using|take|count|include|consider|keep|apply|base|based|draw|focus|filter|select|run|compute|calculate)\b|使用|取自|核算|采用|考虑|保留|统计|计入|包括|包含|选取|选择|纳入|针对|基于|来自|聚焦|看|用|取|算|计",
-    "glue": r"\b(?:please|for|from|in|on|of|to|across|within|the|these|those|this|that|must|be|are|is|with|above|same)\b|上述|以上|本次|此次|这次|两个|这|那|前述|该|此|一律|共同|应|请|把|将|按|在|从|为|对|以|中|于|的|内",
+    "action": r"\b(?:use|using|take|count|include|consider|keep|apply|base|based|draw|focus|filter|select|run|compute|calculate)\b|使用|取自|核算|采用|考虑|保留|统计|计入|包括|包含|选取|选择|纳入|针对|基于|来自|聚焦|做|看|用|取|算|计",
+    "glue": r"\b(?:please|for|from|in|on|of|to|across|within|the|these|those|this|that|must|be|are|is|with|above|same)\b|上述|以上|本次|此次|这次|两个|这|那|前述|该|此|一律|共同|应|请|把|将|按|在|从|为|对|以|中|于|的|内|时",
     "stop": r"\b(?:not|or|either|except|without|exclude|excluding|omit|skip|remove|ignore|unless|never|no|other|but|outside|before|after|since|during|until)\b|不|没|非|除|或|以及|其他|另外|剔除|去掉|但是",
 }
 WORDS = re.compile("|".join(f"(?P<{k}>{v})" for k,v in VOCAB.items())+
@@ -32,7 +32,15 @@ def tokens(text):
     edit = EDIT.match(text)
     tail = REST.search(text)
     matches = WORDS.finditer(text,edit.end() if edit else 0,tail.start() if tail else len(text))
-    return [(m.lastgroup,m.start(),m.end()) for m in matches if m.lastgroup!="space"], bool(edit), bool(tail)
+    words = [(m.lastgroup,m.start(),m.end()) for m in matches if m.lastgroup!="space"]
+    # Positional particles are not disposable inside a name. In particular
+    # "中" after an action belongs to the operand, not to the task owner.
+    for i,(kind,a,b) in enumerate(words):
+        if (kind=="glue" and text[a:b] in ("中","内","的") and i and
+                words[i-1][0] in ("action","label") and
+                (i+1==len(words) or words[i+1][0] not in ("source","task"))):
+            words[i] = ("label",a,b)
+    return words, bool(edit), bool(tail)
 
 
 def extract(text):

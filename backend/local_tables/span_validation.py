@@ -12,7 +12,7 @@ from .scope_validation import ACTIONS, ROLES, resolve
 # exactly the remaining geography. Qualifying exceptions cannot be dropped.
 OTHERS = r"(?:其他|其它|其余|别的)(?:地区|市场|区域|地域)"
 COMPLEMENT = re.compile(rf"[,、]\s*{OTHERS}(?:不(?:算|计入?|包括在内|计算|统计)|排除|剔除)$")
-ACTION = ACTIONS.replace("纳入|计", "纳入|统计|看|计")
+ACTION = ACTIONS.replace("纳入|计", "纳入|统计|看|计入|计算|计")
 FRAMES = [(target,re.compile(pattern)) for target,role in ROLES for pattern in (
     rf"{sg.PREFIX}(?P<owner>{role}){sg.SEPARATOR}(?:{ACTION})",
     rf"{sg.FILLER}(?:{ACTION}) (?:for|across|in) (?P<owner>{role})",

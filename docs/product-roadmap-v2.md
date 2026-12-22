@@ -1,5 +1,7 @@
 # Product Roadmap v2 — 阶段、依赖与验收
 
+2026-12-22 · [前期 Sprint](table-business.md) · 否定作用域修复与第二组预封存。已揭盲语义回归 112/112 两臂，独立取证三臂硬门各 144/144，新的语义组待验证。 UX-01、PM-01 暂缓，MVP HOLD。
+
 2026-12-22 · [前期 Sprint](table-business.md) · 独立硬停与审核中断恢复。两臂各 61/112，独立硬停，EV-02 未放行。修正审核与传输状态混淆。 UX-01、PM-01 暂缓，MVP HOLD。
 
 2026-12-22 · [前期 Sprint](table-business.md) · 语义判据勘误封存。初次独立核对发现滚动回测判据错误，两臂原结果均保留。 UX-01、PM-01 暂缓，MVP HOLD。

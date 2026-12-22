@@ -10,7 +10,7 @@ from .objectives import ROLES
 from .reader import Stop, check
 from .periods import names
 
-POLICY = "group-orders-v2"
+POLICY = "group-orders-v3"
 ALL = (
     r"(?:(?:all|every|each|both|either)(?: of the)?"
     r" (?:the )?(?:two )?(?:calculations?|computations?|tasks?|questions?|steps?|results?|"
@@ -41,7 +41,7 @@ TARGETS = (("all", ALL), ("forecast", LOCAL), ("orders", ORDERS))
 LIMIT = r"(?:limit|restrict|confine)"
 BOUNDED = r"(?:limited|restricted|confined)"
 ONLY = r"(?:(?:include|use|count|keep|consider) only|only (?:include|use|count|keep|consider))"
-PICK = r"(?:(?:只|仅)(?:使用|采用|统计|计入|包含|包括|计算|保留|看|用|考虑)|(?:仅|只)?限于?|限定(?:为|在)|限制在)"
+PICK = r"(?:(?:只|仅)(?:使用|采用|统计|计入|包含|包括|计算|保留|看|用|考虑)|(?:仅|只)?(?:限定(?:为|在|于)|限制在|限于?))"
 SLOT = r"(?P<value>.+?)"
 NOUN = r"(?:region|area|market|territory|country|orders?|sales|data|records?|rows?)"
 GEOGRAPHY = re.compile(r"\b(?:region|area|market|country|territory|orders?|rows? from|data from)\b|地区|区域|市场|地域|国家")
@@ -152,6 +152,11 @@ def parse(result, clause, *, follow=False):
     if replace:
         text = REPLACE.sub("",text,count=1).strip()
     groups = {r[1] for r in result.get("cells", ()) if r[1] and r[1] != "∅"}
+    from . import exclusion
+    negative = exclusion.bind(text,groups,complete_label)
+    if negative:
+        check("@" not in text and (follow or not replace),"clarify")
+        return negative,replace
     rule = inclusion(text, groups)
     if rule:
         check("@" not in text and (follow or not replace), "clarify")
@@ -224,6 +229,9 @@ def bind(nodes, rules, *, replace=False, follow=False):
     assigned = [n.get("region_scope") for n in nodes]
     for rule in rules:
         target = rule["target"]
+        if target=="pair":
+            check(len(nodes)==2,"clarify")
+            target,rule = "all",dict(rule,target="all")
         indices = [i for i, n in enumerate(nodes) if applies(n, target)]
         check(indices, "clarify")
         if target != "all" and len(indices) > 1:
@@ -305,6 +313,8 @@ def unsafe_legacy(root):
     nodes = root.get("nodes", [])
     if not any(n.get("forecast_spec") for n in nodes):
         return False
+    if any(n.get("region_scope") for n in nodes):
+        return True
     # Legacy turns did not record which data each modifier applied to.
     # Keep plain objectives readable, but require a new signed evaluation
     # before reusing mixed reports with unverified qualifiers.

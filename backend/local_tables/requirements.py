@@ -137,6 +137,10 @@ def bind(clauses, independent):
             r"|(?:所有|全部|每个)(?:问题|任务|结果)", text, re.I), "clarify")
         if re.match(r"^(?:only\b|exclude\b|without\b|except\b|不要|排除|仅看|只看)", text, re.I):
             check(requirement(text) or NEGATIVE.fullmatch(text), "clarify")
+        # A residual order instruction must never be consumed by the
+        # forecast compiler, even if its operand is absent from the source.
+        from .exclusion import ORDERS
+        check(not ORDERS.search(text), "clarify")
         modifiers.add(i)
     kept = [i for i in range(len(clauses)) if i not in modifiers]
     tasks = [clauses[i] for i in kept]
