@@ -1,5 +1,7 @@
 # Product Roadmap v2 — 阶段、依赖与验收
 
+2026-12-22 · [前期 Sprint](table-business.md) · 隔离复核预案。首次并行复核 L1 库 8/16，C4 窄屏末段中断。按原约束冻结串行诊断。 UX-01、PM-01 暂缓，MVP HOLD。
+
 2026-12-22 · [前期 Sprint](table-business.md) · 否定作用域修复与第二组预封存。已揭盲语义回归 112/112 两臂，独立取证三臂硬门各 144/144，新的语义组待验证。 UX-01、PM-01 暂缓，MVP HOLD。
 
 2026-12-22 · [前期 Sprint](table-business.md) · 独立硬停与审核中断恢复。两臂各 61/112，独立硬停，EV-02 未放行。修正审核与传输状态混淆。 UX-01、PM-01 暂缓，MVP HOLD。
