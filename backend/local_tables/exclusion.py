@@ -36,6 +36,26 @@ def owner(text):
         return key
 
 
+# This grammar consumes a backward reference only after exactly one
+# exclusion. It never resolves a free pronoun from browser history.
+REFERENCE = re.compile(
+    r"(?:(?:这|那|该|此)(?:一)?(?:条(?!件)|项|个|点)?(?:规定|限制|规则|约束|要求|条件|筛选|操作|范围|口径|设置|做法|指令)?"
+    r"|(?:this|that)(?: (?:rule|constraint|instruction|condition|exclusion|restriction|filter))?\b)")
+PREDICATE = re.compile(r"\b(?:applies to|holds for)\b|适用于|适用|生效|有效|用于")
+
+
+def attachment(text):
+    subject = REFERENCE.match(text)
+    if not subject:
+        return text
+    rest = text[subject.end():].strip()
+    links = list(PREDICATE.finditer(rest))
+    if len(links)!=1:
+        return text
+    link, = links
+    return (rest[:link.start()]+" "+rest[link.end():]).strip()
+
+
 def operands(before,after):
     # The same typed owner can precede the selection, follow the
     # operand or separate a fronted object from its predicate.
@@ -45,7 +65,10 @@ def operands(before,after):
             yield role,noun
     if before in ("","please","请"):
         for j in PREP.finditer(after):
-            role = owner(after[j.start():].strip())
+            subject = after[j.start():].strip()
+            if j[0] in (",","，"):
+                subject = attachment(after[j.end():].strip())
+            role = owner(subject)
             if role:
                 yield role,after[:j.start()].strip()
     if not after:

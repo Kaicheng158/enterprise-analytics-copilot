@@ -48,6 +48,22 @@ class OperatorBinding(TestCase):
                     self.assertEqual(f["scope"]["group"],group)
                     self.assertEqual((a["scope"]["orders"],a["panels"][0]["value"]),(n,v))
 
+    def test_backward_reference_to_a_single_restriction(self):
+        for rule,idx in (("排除松洲，这条限制对两项均适用",None),
+                         ("剔除松洲，这一条件适用于预测",0),
+                         ("Exclude Ash Fen, this constraint applies to both tasks",None),
+                         ("排除松洲，该规则仅适用于客单价",1)):
+            for planner in (RULES,MOCK):
+                with self.subTest(rule=rule):
+                    r = investigate_brief(self.data,HORIZON+". "+ORDER+". "+rule,planner=planner)
+                    for j,item in enumerate(r["sections"]):
+                        scope = item["report"].get("scope")
+                        if idx is None or idx==j:
+                            self.assertEqual(scope["op"],"exclude")
+                            self.assertEqual(scope["group"],"松洲" if "松洲" in rule else "Ash Fen")
+                        else:
+                            self.assertIsNone(scope)
+
     def test_predicate_position_and_owners(self):
         for rule,idx,op in (("Exclude Ash Fen when forecasting",0,"exclude"),
                             ("Exclude Ash Fen when calculating the order average",1,"exclude"),
@@ -63,7 +79,9 @@ class OperatorBinding(TestCase):
 
     def test_unconsumed_owner_or_polarity(self):
         for suffix in ("Both metrics exclude Ash Fen except Tuesdays","客单价例外地区按另表调整",
-                       "Leave Ash Fen and the first week out of both tasks","两项都不排除松洲"):
+                       "Leave Ash Fen and the first week out of both tasks","两项都不排除松洲",
+                       "排除松洲，这条限制不适用于两项","Exclude Ash Fen, this may apply to both tasks",
+                       "排除松洲，这条规则适用于两项但不含上月"):
             with self.subTest(suffix=suffix),patch.object(paragraph,"execute") as execute:
                 with self.assertRaises(Stop):
                     investigate_brief(self.data,ZH+"。"+TICKET+"。"+suffix)

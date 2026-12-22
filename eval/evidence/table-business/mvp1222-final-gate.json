@@ -1,0 +1,21 @@
+{
+  "campaign": "EAC-MVP-1222",
+  "arm": [
+    "rules",
+    "mock"
+  ],
+  "cohort": "C",
+  "fresh_role": true,
+  "inputs": "1e2cfcd4d62377ccb0149b19b60e970065b9a2b77f54d7fce87496dc8487e542",
+  "judge_oracle": "b272dc345b3ab1980d301e4aee5607418c74855de93b84af82511ae9064ff8cb",
+  "commitment": "6dc3312efeac0ce92497710a08580ab47d0ec4f8ded8e4a5846bdaffcfa82039",
+  "sessions": 96,
+  "turns": 112,
+  "required_per_arm": 112,
+  "on_hard_error": "stop",
+  "prior_B": [
+    111,
+    112
+  ],
+  "budget_increase": 0
+}
