@@ -1,5 +1,7 @@
 # Product Roadmap v2 — 阶段、依赖与验收
 
+2026-12-22 · [前期 Sprint](table-business.md) · 同版原表复算与体验交接。四组 3776 对照零差异，281 图与 28 页。缺失项、独立语义硬门及人评保持开放。 UX-01、PM-01 暂缓，MVP HOLD。
+
 2026-12-22 · [前期 Sprint](table-business.md) · EV-04 串行工程复核。21/21 模块，离线 1177/1177、前端 213/213。L1 最终库和 Chrome 各 16/16，L2 12/12。原失败未销项。 UX-01、PM-01 暂缓，MVP HOLD。
 
 2026-12-22 · [前期 Sprint](table-business.md) · 指标与目标共指及最终硬门结果。C 各 92/112 未放行，修后 A、B、C 三组各 112/112 仅作回归，真实发送保持锁定。 UX-01、PM-01 暂缓，MVP HOLD。

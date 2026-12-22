@@ -683,3 +683,28 @@ L1 首次串行库 16/16，Chrome 10/16，XLSX 第 2 项后暂停历史响应时
 隔离 PG 使用 compose.yaml 固定的 pgvector 镜像、随机本机端口和一次性口令。python -B -m unittest tests.db.test_{local_auth,project_authorization,retention,round_two_uat,product_dataset_upload,monthly_brief,private_dataset_persistence,private_dataset_lifecycle,dataset_analysis_tools,dataset_agent_integration} 共 85/85，另 test_insight、test_dynamic_planner_calls 共 16/16。两组在 cbaaecf 执行，后续未改变相关产品接口。verify_history db 与 chrome 各 16/16，verify_views 16/16。各脚本末参数使用新的本地结果文件。
 
 verify_retention database 的 503 首轮缺响应分类，延迟导入与上传观测后 16/16。verify_retention chrome 原 16/16，首次串行 10/16，绑定精确响应的对照 16/16。三组观测各 4/4 创建和 8/8 解析，无补发。verify_retention_recheck 7/12 后 12/12。静置节点可能被移除，不等价于未读到页面。时限、后续六路拒读、重开、失败重试、配额及其他断言保持不变。原 HTTP 503、L1 路由超时、L2 首轮脚本异常和 C4 中断均保留，分开诊断，未证明唯一根因。静置旧预览在期限刚过仍可短时显示，主动读取已拒绝。
+
+## EAC-MVP-1222 · 同版原表复算与体验交接
+
+**原表同版** bac074f，四组独立空实例，每组先本机加载授权的原数据和整份要求，使用正式本地登录、导入与分析路径，进入首个目标明细、重开和下载。只在输出封存后执行只读复算，未执行来源附带代码或宏。[脱敏复算计数](../eval/evidence/table-business/mvp1222-original.jsonl)。私有夹具、路径和原文均未入库，不能仅靠公开仓库复放这四组。
+
+|组|目标检查|含追问图表几何与单位|结果对照无差异|演示页|
+|---|---:|---:|---:|---:|
+|A|5|75|708|7|
+|B|5|68|910|6|
+|C|4|50|248|5|
+|D|3|88|1910|10|
+
+共 71 个字段角色，3929 个首答位置含 17 个缺测，2197 个明细位置。3776 组去重对照零差异，不代表每项业务判断都已验证。B 核 432 个预测位置和 24 项回测，未用未来预测充当真值。D 保留已实现利润、边际变化与距离三处证据缺口，不作无依据推断。演示按摘要页查验，未全量逐点人审。原始四组已暴露，不能充当独立放行或外发材料。
+
+**本机体验** 仅回环 [Studio](http://127.0.0.1:8846/studio/)，已确认 HTTP 200 及原表模式。新临时实例，原有账号不可跨库登录。自行注册临时账号，创建项目，选择[公开合成订单](mvp-orders.csv)，等待导入完成。CSV 与 verify_mvp_journey 的公开开发场景逐行相同，339 行、36 个月。可提问 “Forecast GMV for 2023-2024. Calculate average order value. Across both outputs, use solely Orchid records.” 再提 “#1 compare backtests” 或 “#2 more details”。数据只随此次实例保留，结束后删除。它使用本机模拟语义提案，跨域对照仍是独立工程试验。不要在此入口使用私有或生产数据。
+
+仅在确认 8846 空闲并位于项目根目录时重开一次性环境。前台 Ctrl+C 仅结束该实例。
+
+```sh
+analytics-agent-env/bin/python -B -c 'from scripts.local_tables import isolated,serve
+with isolated(persistent=True) as profile:
+    serve(profile)'
+```
+
+**合并建议** 暂不合并。bac074f 相对 origin/main 615620a 为 0 落后、203 领先。先独立复核此前失败的语义泛化和实际授权、生命周期竞态，隔离备份恢复演练并核对前后端资源及库兼容性。未揭盲的新验证通过后再绑定仅合成白名单与预算记录，真实实验任一硬错即停。取证臂的开放质量待两位真人匿名盲评。保留历史 FAIL/HOLD、原 USD 0.245 预留、PV2-05c 独立待办、UX-01 和 PM-01 暂缓。新旧数据不混用，旧实例未重启，不发布。
