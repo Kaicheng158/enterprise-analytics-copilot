@@ -1,5 +1,7 @@
 # Product Roadmap v2 — 阶段、依赖与验收
 
+2026-12-22 · [前期 Sprint](table-business.md) · EV-01 三臂实现冻结。总计、分组与组成分解最多三次，按已确认业务口径执行，留出未揭盲。 UX-01、PM-01 暂缓，MVP HOLD。
+
 2026-12-22 · [前期 Sprint](table-business.md) · 引用等价性与留出封存。公开语义门槛通过，独立样本与判据由各自评估角色封存。 UX-01、PM-01 暂缓，MVP HOLD。
 
 2026-12-22 · [前期 Sprint](table-business.md) · 两阶段预注册。已接收有条件真实试验授权。先独立封存与离线验证，未达门槛不得发送。 UX-01、PM-01 暂缓，MVP HOLD。
