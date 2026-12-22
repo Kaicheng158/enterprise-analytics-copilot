@@ -4,11 +4,22 @@ module.exports = async function journey({send,dom,wait,delay,origin,pwd,retentio
   const zh = fmt === "xlsx";
   const check = (ok,stage) => { if (!ok) throw Error(stage); };
   let writes = 0;
+  const historyURL=origin+"/product-api/v2/projects/"+pid+"/datasets/"+revision+"/briefs/history";
   let unsafe = false, held = null;
+  let lastResponse=0, failures=0, matches=0;
+  const start=Date.now();
   listen(({method,params}) => {
+    if (method === "Network.responseReceived") {
+      lastResponse=params.response.status;
+      if(lastResponse>=400)failures++;
+    }
     if (method === "Runtime.exceptionThrown") unsafe = true;
     if (method === "Fetch.requestPaused") {
-      if (params.responseStatusCode === 200 && !held) held=params.requestId;
+      if (params.request.url===historyURL && params.request.method==="GET"
+          && params.responseStatusCode===200 && !held) {
+        held=params.requestId;
+        matches++;
+      }
       else send("Fetch.continueRequest",{requestId:params.requestId}).catch(()=>{unsafe=true;});
     }
     if (method === "Network.requestWillBeSent") {
@@ -36,7 +47,16 @@ module.exports = async function journey({send,dom,wait,delay,origin,pwd,retentio
   };
   const page = async id => {
     await dom("location.hash="+q(id));
-    await wait(active(id+"-page"),id);
+    try {
+      await wait(active(id+"-page"),id);
+    } catch (error) {
+      const state=await dom('({requested:location.hash==='+q("#"+id)+
+        ',cleared:!!document.querySelector("#access-stopped"),masked:document.documentElement.inert,'+
+        'hidden:document.hidden,routePresent:!!'+el(id+"-page")+'})').catch(()=>null);
+      console.error(JSON.stringify({stage:"route",elapsed:Date.now()-start,writes,matches,
+        failures,lastResponse,unsafe,state}));
+      throw error;
+    }
   };
   async function select(id,value) {
     await wait(active(id), "picker");
@@ -110,10 +130,10 @@ module.exports = async function journey({send,dom,wait,delay,origin,pwd,retentio
   await page("analysis");
   check(await dom(task("region-answer"))===child && writes===0,"cancel");
   await frame(2);
-  await send("Fetch.enable",{patterns:[{urlPattern:origin+"/product-api/*/briefs/history",requestStage:"Response"}]});
+  await send("Fetch.enable",{patterns:[{urlPattern:historyURL,requestStage:"Response"}]});
   await click("brief-history");
   for (let i=0; i<250 && !held; i++) await delay(100);
-  check(held,"pause");
+  check(held && matches===1 && !writes,"pause");
   await page("library");
   await press("expire");
   await click("retention-confirm");

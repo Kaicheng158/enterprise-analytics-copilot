@@ -1,0 +1,199 @@
+{
+  "product": "bb9a331",
+  "engineering_only": true,
+  "suites": {
+    "historydb": [
+      {
+        "fmt": "csv",
+        "passed": 8,
+        "error": null,
+        "seconds": 119.142
+      },
+      {
+        "fmt": "xlsx",
+        "passed": 8,
+        "error": null,
+        "seconds": 117.24
+      }
+    ],
+    "historychrome": [
+      {
+        "fmt": "csv",
+        "passed": 8,
+        "error": null,
+        "seconds": 123.644
+      },
+      {
+        "fmt": "xlsx",
+        "passed": 8,
+        "error": null,
+        "seconds": 87.641
+      }
+    ],
+    "views": [
+      {
+        "fmt": "csv",
+        "passed": 8,
+        "error": null,
+        "seconds": 125.843
+      },
+      {
+        "fmt": "xlsx",
+        "passed": 8,
+        "error": null,
+        "seconds": 139.336
+      }
+    ],
+    "retentiondatabase": [
+      {
+        "fmt": "csv",
+        "passed": 8,
+        "error": null,
+        "seconds": 38.319
+      },
+      {
+        "fmt": "xlsx",
+        "passed": 0,
+        "error": "AssertionError",
+        "seconds": 22.514
+      }
+    ],
+    "retentionchrome": [
+      {
+        "fmt": "csv",
+        "passed": 8,
+        "error": null,
+        "seconds": 44.524
+      },
+      {
+        "fmt": "xlsx",
+        "passed": 8,
+        "error": null,
+        "seconds": 38.477
+      }
+    ],
+    "retention_recheck": [
+      {
+        "fmt": "csv",
+        "passed": 1,
+        "error": "DriverFailure",
+        "seconds": 40.937
+      },
+      {
+        "fmt": "xlsx",
+        "passed": 6,
+        "error": null,
+        "seconds": 46.092,
+        "idle": false,
+        "idlePreview": true,
+        "autoReads": 3,
+        "autoDeadline": 0
+      }
+    ],
+    "serial/retentiondatabase": [
+      {
+        "fmt": "csv",
+        "passed": 8,
+        "error": null,
+        "seconds": 23.422
+      },
+      {
+        "fmt": "xlsx",
+        "passed": 8,
+        "error": null,
+        "seconds": 23.079
+      }
+    ],
+    "serial/retentionchrome": [
+      {
+        "fmt": "csv",
+        "passed": 8,
+        "error": null,
+        "seconds": 40.983
+      },
+      {
+        "fmt": "xlsx",
+        "passed": 2,
+        "error": "DriverFailure",
+        "seconds": 100.199
+      }
+    ],
+    "serial/retention_recheck": [
+      {
+        "fmt": "csv",
+        "passed": 6,
+        "error": null,
+        "seconds": 48.932,
+        "idle": false,
+        "idlePreview": true,
+        "autoReads": 3,
+        "autoDeadline": 0
+      },
+      {
+        "fmt": "xlsx",
+        "passed": 6,
+        "error": null,
+        "seconds": 49.98,
+        "idle": false,
+        "idlePreview": true,
+        "autoReads": 3,
+        "autoDeadline": 0
+      }
+    ],
+    "targeted/retentionchrome": [
+      {
+        "fmt": "csv",
+        "passed": 8,
+        "error": null,
+        "seconds": 34.689
+      },
+      {
+        "fmt": "xlsx",
+        "passed": 8,
+        "error": null,
+        "seconds": 32.833
+      }
+    ]
+  },
+  "instrumented": {
+    "serial/retentiondatabase": {
+      "created": 4,
+      "parse_ok": 8
+    },
+    "serial/retentionchrome": {
+      "created": 4,
+      "parse_ok": 8
+    },
+    "targeted/retentionchrome": {
+      "created": 4,
+      "parse_ok": 8
+    }
+  },
+  "serial_modules_ok": [
+    "mvp_journey",
+    "span_journal",
+    "span_browser",
+    "planner_browser",
+    "scope_generalization",
+    "region_scope",
+    "forecast_coverage",
+    "forecast_contract",
+    "equivalence",
+    "paragraph",
+    "table_objectives",
+    "table_amounts",
+    "table_outlook",
+    "table_workspace",
+    "table_brief",
+    "table_visibility",
+    "table_variants",
+    "table_scope",
+    "table_precision",
+    "table_investigation",
+    "tables"
+  ],
+  "offline": 1177,
+  "frontend": 213,
+  "pg_core": 85,
+  "pg_ledger": 16
+}

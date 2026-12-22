@@ -675,3 +675,11 @@ B 揭盲 c8a3381 各 95/96 会话、111/112 轮，明确可答 47/48，局部不
 全部 20 次与目标前的金额指标有关。词元将指标当成第二个地区参数，旧解释器也只识别裸目标。合成反例初次 8 个错误。修复时只把年度工具接受的指标词绑定到紧邻预测头，正选、排除、提案与旧入口共用该原文位置。独立地名中的指标词和不相干指标不能据此消失。修后 58/58 聚焦，SP1 114/114，SP2 各 126/126。独立持有者按原口径复放三组，两臂各 336/336 轮，其中 C 各 72 完整、16 局部、24 停止，320 次训练与窗口逐一相符。无独立净增量证据。不得以已揭盲回归替代 112/112 独立门。需要在该版本上由外部独立验收重新密封挑战，真实运行还需仅合成请求清单与独立放行，当前均未启用，未调用、未预留、未读取私有响应。
 
 L1 首次串行库 16/16，Chrome 10/16，XLSX 第 2 项后暂停历史响应时等待资料库超时。与 503 分开保留。L2 12/12，双格式在到期后瞬间均仍有旧预览，主动重读拒绝。针对 L1 暂停的请求必须精确匹配项目、修订、路径、方法和成功状态，限定一次独立 Chrome 验证。失败只记录路由、遮罩、可见性、请求计数、耗时和状态，不重试，不改原超时。
+
+## EAC-MVP-1222 · EV-04 串行工程复核
+
+[逐组记录和命令模块](../eval/evidence/table-business/mvp1222-regression.json)。原表产品 bb9a331，按列表以 python -B -m scripts.verify_ 加模块名逐项串行，退出码全 0。完整 21/21，包括新增旅程。C4 上次未完成的窄屏正向和回测三页通过，原中断未定因。新增中英文局部无效地区，已有预测仍出图、无客单价图、重开、两页演示 2/2。原旅程两格式各 3 个提问、4 页演示、重开、删除、异账号与旧账号拒读，2/2。复核 37 图遮挡再授权、离线清屏、单图缺陷注入分别无错误、拒绝呈现、检出 1 处。原表账本锁、重放、并发、超时、未知、撤权、崩溃和余额检查 13/13。最终 unittest discover -s tests 1177/1177，Workspace 与 Studio 的 node --test 213/213。
+
+隔离 PG 使用 compose.yaml 固定的 pgvector 镜像、随机本机端口和一次性口令。python -B -m unittest tests.db.test_{local_auth,project_authorization,retention,round_two_uat,product_dataset_upload,monthly_brief,private_dataset_persistence,private_dataset_lifecycle,dataset_analysis_tools,dataset_agent_integration} 共 85/85，另 test_insight、test_dynamic_planner_calls 共 16/16。两组在 cbaaecf 执行，后续未改变相关产品接口。verify_history db 与 chrome 各 16/16，verify_views 16/16。各脚本末参数使用新的本地结果文件。
+
+verify_retention database 的 503 首轮缺响应分类，延迟导入与上传观测后 16/16。verify_retention chrome 原 16/16，首次串行 10/16，绑定精确响应的对照 16/16。三组观测各 4/4 创建和 8/8 解析，无补发。verify_retention_recheck 7/12 后 12/12。静置节点可能被移除，不等价于未读到页面。时限、后续六路拒读、重开、失败重试、配额及其他断言保持不变。原 HTTP 503、L1 路由超时、L2 首轮脚本异常和 C4 中断均保留，分开诊断，未证明唯一根因。静置旧预览在期限刚过仍可短时显示，主动读取已拒绝。

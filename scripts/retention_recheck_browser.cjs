@@ -24,7 +24,9 @@ module.exports = async function review({send,delay,input,origin,pwd,caseData,lis
     await call("Runtime.enable");
     const dom=async expression=>{
       const result=await call("Runtime.evaluate",{expression,awaitPromise:true,returnByValue:true});
-      check(!result.exceptionDetails,"script");
+      check(!result.exceptionDetails,expression.includes("fetch(")?"script_fetch":
+        expression.includes("timeOrigin")?"script_reload":
+        expression.includes("dataset.task")?"script_task":"script");
       return result.result.value;
     };
     const wait=async (expression,label)=>{
@@ -108,7 +110,10 @@ module.exports = async function review({send,delay,input,origin,pwd,caseData,lis
   await a.click("#retention-confirm");
   await a.state("expired");
   await delay(2000);
-  const idle=await b.dom('!!document.getElementById("report").dataset.task && document.getElementById("report").checkVisibility()');
+  // The revocation handler can unmount the entire report before the
+  // observation. A removed report has no visible task. Retain all six
+  // independent HTTP denials and the strict post-reload state checks.
+  const idle=await b.dom('(()=>{const r=document.getElementById("report");return !!r?.dataset.task && r.checkVisibility()})()');
   const autoReads=auto(start);
   await deny();
   await b.page("library");

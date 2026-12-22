@@ -49,7 +49,23 @@ def journey(narrow):
             client.call(root+"/presentation",dict(keys=["1"*64]),expected=(404,))
         with profile.connections() as conn:
             assert conn.execute("SELECT state FROM table_scope.insight_mock_calls").fetchall()==[("ready",)]
-        print(fmt,"three requests, four slides, reopen, erase and post-delete denial OK")
+        print(fmt,"three requests, four slides, reopen, erase and post-delete denial OK",flush=True)
+
+        # A missing exclusion is local to the ticket. Exercise the actual
+        # browser's history and presentation paths on a new source.
+        gap = ("计算客单价时剔除雾岛的订单" if narrow else
+               "Leave Arctic Island orders out of the average order value")
+        prompt = "。".join(pair(index)+[gap])
+        rc,review = chrome(owner,dict(file=str(path),indexes=[0] if narrow else [],narrow=narrow,
+                                     questions=[prompt],audit=True,reopen=True,slides=True))
+        assert not rc and len(review)==2 and review[-1]["slides"]==2
+        visible = review[0]
+        assert visible["width"] and [o["gaps"] for o in visible["objectives"]]==[[],["scope"]]
+        assert visible["objectives"][0]["indices"] and not visible["objectives"][1]["indices"]
+        assert all(p["ok"] and p["unit"] and not p["key"].startswith("basket.")
+                   for p in visible["panels"])
+        assert sum(p["key"].endswith("_gross.future") for p in visible["panels"])==4
+        print(fmt,"missing order exclusion, retained forecast, reopen and two slides OK",flush=True)
 
 
 if __name__=="__main__":

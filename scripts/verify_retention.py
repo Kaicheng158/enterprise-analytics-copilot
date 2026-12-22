@@ -14,21 +14,18 @@ import traceback
 from unittest.mock import patch
 from uuid import UUID, uuid4
 
-import psycopg
-
-from backend.datasets.lifecycle import PrivateDatasetLifecycleService
-from backend.datasets.lifecycle_models import DatasetLifecycleSettings
-from backend.datasets.persistence_models import PersistenceFailure
-from backend.datasets.private_storage import PrivateLocalBlobStore
-from backend.tools.dataset_analysis import AuthorizedDatasetAnalysisRuntime
-from scripts.monthly_diagnostics import read_frame
-from scripts.verify_history import create, project
-from scripts.verify_regions import Client, check_report, counts, data, disposable, live, PASSWORD
-from scripts.verify_views import snapshot
-
-
+# Parser subprocesses import the entry module under spawn. Keep unrelated
+# database, web and driver setup out of their resource envelope.
 @contextmanager
-def seeded(fmt):
+def seeded(fmt, trace=None):
+    from scripts.verify_history import create, project
+    from scripts.verify_regions import Client, check_report, counts, data, disposable, live
+    from scripts.upload_observer import upload
+    from contextlib import nullcontext
+
+    def observe(i):
+        return nullcontext() if trace is None else upload(trace,i)
+
     with disposable(retention=True) as h, live(h):
         owner = Client(h)
         other = Client(h, "other@example.com")
@@ -36,14 +33,15 @@ def seeded(fmt):
         rows = data["sample"](0)
         key = str(uuid4())
         original = owner.call
-        with patch.object(owner, "call", side_effect=lambda *a, **kw: original(*a, **kw, key=key)) as call:
+        with observe(1), patch.object(owner, "call", side_effect=lambda *a, **kw: original(*a, **kw, key=key)) as call:
             base = owner.upload(pid, rows, fmt)
             replay = call.call_args
         parent = create(owner, base, "销售额环比")
         regions = base + "/" + parent + "/regions"
         child = create(owner, regions, data["CASES"][0][0])
         check_report(owner.complete(regions + "/" + child), rows)
-        second = owner.upload(pid, data["sample"](1), fmt)
+        with observe(2):
+            second = owner.upload(pid, data["sample"](1), fmt)
         assert base != second
         counts(h, 2)
         yield h, owner, other, dict(fmt=fmt, pid=pid, revision=base.split("/")[-2],
@@ -51,6 +49,10 @@ def seeded(fmt):
 
 
 def interrupt(database, storage, operation):
+    import psycopg
+    from backend.datasets.lifecycle import PrivateDatasetLifecycleService
+    from backend.datasets.lifecycle_models import DatasetLifecycleSettings
+    from backend.datasets.private_storage import PrivateLocalBlobStore
     service = PrivateDatasetLifecycleService(
         lambda: psycopg.connect(**database, autocommit=True),
         PrivateLocalBlobStore(Path(storage)), settings=DatasetLifecycleSettings(enabled=True, lease_seconds=4),
@@ -59,8 +61,12 @@ def interrupt(database, storage, operation):
     service.resume_deletion(operation, trusted_local=True)
 
 
-def database(fmt, steps):
-    with seeded(fmt) as (h, owner, other, case, replay, key):
+def database(fmt, steps, trace=None):
+    from backend.datasets.persistence_models import PersistenceFailure
+    from scripts.verify_history import project
+    from scripts.verify_regions import counts, data
+    from scripts.verify_views import snapshot
+    with seeded(fmt, trace) as (h, owner, other, case, replay, key):
         pid, rev = case["pid"], case["revision"]
         home = "/product-api/v2/projects/" + pid
         datasets = home + "/datasets"
@@ -182,8 +188,13 @@ def database(fmt, steps):
         steps.append(8)
 
 
-def chrome(fmt, steps):
-    with seeded(fmt) as (h, _, _, case, _, _):
+def chrome(fmt, steps, trace=None):
+    from backend.datasets.persistence_models import PersistenceFailure
+    from backend.tools.dataset_analysis import AuthorizedDatasetAnalysisRuntime
+    from scripts.monthly_diagnostics import read_frame
+    from scripts.verify_regions import counts, PASSWORD
+    from scripts.verify_views import snapshot
+    with seeded(fmt, trace) as (h, _, _, case, _, _):
         before = snapshot(h)
         case["hashes"] = [r[3] for r in before]
         assert len(case["hashes"]) == 4
@@ -235,11 +246,12 @@ def main():
     total = 0
     with args.output.open("x") as log:
         for fmt in ("csv", "xlsx"):
+            trace = {}
             steps = []
             error = None
             started = time.monotonic()
             try:
-                (database if args.suite == "database" else chrome)(fmt, steps)
+                (database if args.suite == "database" else chrome)(fmt, steps, trace)
                 assert steps == list(range(1, 9)) and time.monotonic() - started <= 300
             except Exception as exc:
                 traceback.print_exc()
@@ -247,7 +259,7 @@ def main():
                 if len(steps) == 8:
                     steps.pop()
             total += len(steps)
-            result = dict(fmt=fmt, passed=steps, error=error, seconds=round(time.monotonic()-started, 3))
+            result = dict(fmt=fmt, passed=steps, **trace, error=error, seconds=round(time.monotonic()-started, 3))
             print(json.dumps(result), file=log, flush=True)
             print(result, flush=True)
     raise SystemExit(int(total != 16))

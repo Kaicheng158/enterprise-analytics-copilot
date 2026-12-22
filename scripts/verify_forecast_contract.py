@@ -123,6 +123,9 @@ def run(zh, *, coverage=False):
         if coverage:
             rc, positive = chrome(c,dict(file=str(f),indexes=[0] if zh else [],narrow=zh,
                                          questions=[valid,drill],slides=True,reopen=True,audit=True))
+            if rc or len(positive)!=3:
+                print(fmt,"positive exit",rc,len(positive),
+                      [(x.get("failure"),x.get("stage")) for x in positive],flush=True)
             assert not rc and len(positive)==3 and positive[-1]["slides"]==3
             paired, errors = positive[:2]
             assert not any(o["gaps"] for o in paired["objectives"])
