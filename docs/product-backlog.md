@@ -14,7 +14,7 @@
 | US-06 | 确认列映射、样例、类型与单位 | P0 / 5 | [F2](header-contract.md) 原独立 20/20 通过，美元别名另验 | US-01 ST-D | CSV/XLSX 免 JSON，币种不暗猜 | [F1](foundation-sprint.md) |
 | US-12 | 两项授权资产逐行核对 | P0 / 8 | [F2](header-contract.md) 原独立 20/20 通过，保留历史失败 | US-11 US-06 | 双侧预检、对账、回溯与失效 | [F1](foundation-sprint.md) |
 | EV-01 | 工程评估与独立留出隔离 | P0 / 5 | E1 独立通过，[离线核验](offline-validation.md) 共性修正通过，[T2](local-tables.md) 分题数值与展示分列，非留出 | QA-02 | E1 双臂，开放多解留评 | [F1](foundation-sprint.md) |
-| EN-01 | 证据驱动调查接口 | P0 / 5 | [本机原表分析](table-business.md) SP2 离线工程通过，四组复验和独立验收待办。 | EV-01 工程判据 | 限权取证与安全停止 | [F1](foundation-sprint.md) |
+| EN-01 | 证据驱动调查接口 | P0 / 5 | [本机原表分析](table-business.md) SP2 离线自验完成，未验证真实模型增益，T3 业务 HOLD。 | EV-01 工程判据 | 限权取证与安全停止 | [F1](foundation-sprint.md) |
 | US-13 | 全期异常和反例 | P0 / 8 | 独立工程通过，受限确定性场景 | EN-01 EV-01 工程部分 | 缺月、季节性、无异常、证据不足 | [F1](foundation-sprint.md) |
 
 ## 暂缓 · 真人未签收，MVP HOLD

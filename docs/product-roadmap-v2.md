@@ -1,5 +1,7 @@
 # Product Roadmap v2 — 阶段、依赖与验收
 
+2026-12-22 · [前期 Sprint](table-business.md) · SP2 四组同版只读复验。四组同版关键目标 17 项，复算无差异。三处证据不足保留，独立复验待办。 UX-01、PM-01 暂缓，MVP HOLD。
+
 2026-12-22 · [前期 Sprint](table-business.md) · SP2 离线发送锁与持久恢复。模拟调用演练 13/13，双格式、离线与隔离库通过。真实预算仅草案，未授权。 UX-01、PM-01 暂缓，MVP HOLD。
 
 2026-12-22 · [前期 Sprint](table-business.md) · SP2 原文引用与三臂对照。已知 2/2，扩展规则与离线候选各完成新题 72/72，未观察到额外候选收益。 UX-01、PM-01 暂缓，MVP HOLD。
