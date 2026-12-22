@@ -1,5 +1,7 @@
 # Product Roadmap v2 — 阶段、依赖与验收
 
+2026-12-22 · [前期 Sprint](table-business.md) · 真实试验协议与预留演练。统一预算与故障演练完成，真实发送仍受独立验收门约束。 UX-01、PM-01 暂缓，MVP HOLD。
+
 2026-12-22 · [前期 Sprint](table-business.md) · EV-04 双格式全旅程。独立原表实例同账号全旅程各通过一次。用户签收、主分支和旧 UAT 不变。 UX-01、PM-01 暂缓，MVP HOLD。
 
 2026-12-22 · [前期 Sprint](table-business.md) · EV-01 三臂实现冻结。总计、分组与组成分解最多三次，按已确认业务口径执行，留出未揭盲。 UX-01、PM-01 暂缓，MVP HOLD。
