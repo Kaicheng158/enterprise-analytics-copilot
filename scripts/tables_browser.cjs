@@ -1,13 +1,23 @@
 // Exercise the disposable Studio using the visible upload and question controls only.
 module.exports=async ({send,dom,delay,origin,studio,pwd,folder,listen})=>{
   let external=false,error=false, stage="browser";
-  let asks=0, verified=false;
+  let asks=0, verified=false, journeyPath="", removed=false;
   const accessReads=new Set();
   const boundary={};
   function evidence(){
     return studio.boundaryProbe?{boundary:{...boundary,asks,verified}}:{};
   }
   listen(({method,params})=>{
+    if(studio.journey && method==="Network.requestWillBeSent"){
+      const u=new URL(params.request.url);
+      if(u.origin===origin && u.pathname.endsWith("/ask") && params.request.method==="POST"){
+        journeyPath=u.pathname.slice(0,-4);
+        asks++;
+      }
+    }
+    if(studio.journey && method==="Page.javascriptDialogOpening" && params.type==="confirm"){
+      send("Page.handleJavaScriptDialog",{accept:stage==="delete revision"}).catch(()=>{error=true;});
+    }
     if(studio.boundaryProbe && method==="Network.requestWillBeSent"){
       const path=new URL(params.request.url).pathname;
       if(path.endsWith("/ask")&&params.request.method==="POST")asks++;
@@ -200,11 +210,18 @@ module.exports=async ({send,dom,delay,origin,studio,pwd,folder,listen})=>{
       await dom('(()=>{const s=document.querySelector("#rawTurns"); s.selectedIndex=0;s.dispatchEvent(new Event("change",{bubbles:true}))})()');
       await wait(visible("#rawReport [data-point]")+"&&"+el("#rawInfo")+".textContent==="+JSON.stringify(studio.questions[0]),"reopen");
     }
+    if(studio.journey){
+      if(asks!==studio.questions.length||!journeyPath)throw Error("unexpected execution");
+      stage="delete revision";
+      await dom('document.querySelector("#rawDelete").click()');
+      await wait('!document.querySelector("#rawReport")&&document.querySelector("#rawJobs").options.length===0&&/Deleted|已删除/.test(document.querySelector("#rawInfo").textContent)',"cleared");
+      removed=true;
+    }
     await click('[data-action="settings"]');
     await click('[data-action="logout"]');
     await wait(visible("#demo-email"),"logout");
     if(external||error||await dom('!!document.querySelector("#rawReport")'))throw Error("boundary");
-    console.log(JSON.stringify({stage:"done"}));
+    console.log(JSON.stringify({stage:"done",...(studio.journey?{journeyPath,removed,asks}:{})}));
   }catch(e){
     const closed=await dom('document.querySelector("#rawInfo")?.textContent||""').catch(()=>"");
     const category=["blocked","required","missing","limit","duplicate","invalid","not found","conflict","not recognized","unavailable","interrupted","缺少","超限","不可用","冲突","无法识别","不正确","暂时","阻止"].find(s=>closed.toLowerCase().includes(s));
