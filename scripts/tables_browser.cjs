@@ -93,12 +93,29 @@ module.exports=async ({send,dom,delay,origin,studio,pwd,folder,listen})=>{
     const tree=await send("DOM.getDocument");
     const {nodeId}=await send("DOM.querySelector",{nodeId:tree.root.nodeId,selector:"#rawFile"});
     await send("DOM.setFileInputFiles",{nodeId,files:[studio.file]});
+    const review=visible("#applyCleaning"), imported=visible("#rawAsk");
     if(studio.indexes.length){
-      await wait(visible("#readTables"),"catalog",45);
-      for(const i of studio.indexes)await click('#rawContent input[value="'+i+'"]');
-      await click("#readTables");
+      await wait(visible("#readTables")+"||"+review+"||"+imported,"catalog",260);
+      if(await dom(visible("#readTables"))){
+        if(!await dom(el("#sheetPicker")+".open"))await click("#sheetPicker summary");
+        const boxes='#sheetPicker input[type="checkbox"]';
+        const count=await dom(`document.querySelectorAll('${boxes}').length`);
+        for(let i=0;i<count;i++){
+          const selector=boxes+'[value="'+i+'"]';
+          if(await dom(el(selector)+".checked")!==studio.indexes.includes(i))await click(selector);
+        }
+        const picked=await dom(`[...document.querySelectorAll('${boxes}:checked')].map(b=>Number(b.value))`);
+        if(JSON.stringify(picked)!==JSON.stringify(studio.indexes))throw Error("wrong sheets");
+        await click("#readTables");
+      }else if(JSON.stringify(studio.indexes)!=="[0]")throw Error("unexpected automatic selection");
     }
-    await wait(visible("#rawAsk"),"import",260);
+    await wait(imported+"||"+review,"preparation",260);
+    if(await dom(review)){
+      // Regression fixtures always keep every original record, including repeated rows.
+      if(await dom('!!document.querySelector("#excludeIncomplete,#removeCopies:checked")'))throw Error("unexpected exclusion");
+      await click("#applyCleaning");
+    }
+    await wait(imported,"import",260);
     for(const [i,q] of studio.questions.entries()){
       if((studio.selection||studio.scopeChoice)&&i===1){
         const chosen=await dom(`(()=>{
@@ -114,6 +131,7 @@ module.exports=async ({send,dom,delay,origin,studio,pwd,folder,listen})=>{
         if(await dom('document.querySelector("#rawQuestion").value')!==q)throw Error("wrong scope");
       }else await enter("#rawQuestion",q);
       await click("#rawAsk");
+      if(await dom(visible("#scopeContinue")))await click("#scopeContinue");
       if(studio.refusals?.includes(i)){
         await wait('!document.querySelector("#rawAsk")?.disabled&&!document.querySelector("#rawReport").children.length&&/当前字段|different field/.test(document.querySelector("#rawInfo").textContent)',"refusal");
         console.log(JSON.stringify({question:i,refused:true}));

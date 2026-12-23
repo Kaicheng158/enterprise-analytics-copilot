@@ -613,10 +613,17 @@ class Analysis:
         )
 
 
-def analyze(path, indexes, progress):
+def table_family(columns):
+    keys = ("delivery", "storage", "inbound", "list", "amount", "audience", "declared")
+    return next((key for key in keys if key in columns), "lines")
+
+
+def analyze(path, indexes, progress, *, row_filter=None):
     analysis = Analysis()
     seen, units = set(), set()
-    for index, encoding, rows in tables(path, indexes, progress):
+    for index, encoding, rows in tables(path, indexes, progress, preserve=row_filter is not None):
+        if row_filter is not None:
+            rows = row_filter(rows, index)
         columns = None
         start, cached, first, end = analysis.count, 0, None, None
         for n, row, formulas in rows:
@@ -633,22 +640,10 @@ def analyze(path, indexes, progress):
                     units.add(unit)
                 check(len(units) <= 1, "currency")
                 width, header = len(row), n
-                signature = next(
-                    (
-                        k
-                        for k in (
-                            "delivery",
-                            "storage",
-                            "inbound",
-                            "list",
-                            "amount",
-                            "audience",
-                            "declared",
-                        )
-                        if k in columns
-                    ),
-                    "lines",
-                )
+                signature = table_family(columns)
+                if row_filter and signature in ("list", "lines", "amount"):
+                    # Distinct sale representations can describe the same events.
+                    signature = "sales"
                 check(signature not in seen, "ambiguous")
                 seen.add(signature)
                 continue

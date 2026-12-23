@@ -14,6 +14,7 @@ import subprocess
 import sys
 import threading
 import time
+from typing import Literal
 from uuid import UUID
 
 from fastapi import Cookie, Header, HTTPException, Request
@@ -30,6 +31,13 @@ from .requirements import history_view, needs_review
 class Selection(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     indexes: list[int] = Field(min_length=1, max_length=MAX_SHEETS)
+
+
+class Preparation(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    ticket: str = Field(pattern="^[0-9a-f]{64}$")
+    duplicates: Literal["keep", "remove"] | None = None
+    incomplete: Literal["exclude"] | None = None
 
 
 class Snapshot(BaseModel):
@@ -152,8 +160,8 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE):
     def status(folder):
         with guard:
             data = load(folder / "progress")
-            if data["stage"] == "choose":
-                # Catalog output becomes actionable only after the producer
+            if data["stage"] in ("choose", "review"):
+                # Choices become actionable only after the producer
                 # retires. An orphaned child can still own the file lock.
                 if folder in busy:
                     return dict(stage="queued", rows=0)
@@ -162,12 +170,13 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE):
                         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
                     except BlockingIOError:
                         return dict(stage="queued", rows=0)
-                    if (folder / "selection").exists():
+                    marker = "selection" if data["stage"] == "choose" else "decision"
+                    if (folder / marker).exists():
                         # A crash after saving the choice requires explicit retry.
                         return dict(stage="failed", reason="interrupted")
             if data["stage"] == "ready" and data.get("basis") != BASIS:
                 return dict(stage="failed", reason="basis")
-            if folder not in busy and data["stage"] not in ("choose", "ready", "failed"):
+            if folder not in busy and data["stage"] not in ("choose", "review", "ready", "failed"):
                 with (folder / "lock").open("a") as lock:
                     try:
                         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -184,6 +193,7 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE):
         request: Request,
         token: str | None = session,
         header: str | None = csrf,
+        prepare: bool = False,
     ):
         owner = authorize(project_id, token, header, True)
         if fmt not in ("csv", "xlsx"):
@@ -211,7 +221,8 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE):
             with guard:
                 write(
                     folder / "meta",
-                    dict(format=fmt, owner=owner, digest=sha.hexdigest(), until=time.time() + 3600),
+                    dict(format=fmt, owner=owner, digest=sha.hexdigest(),
+                         until=time.time() + 3600, prepare=prepare),
                 )
                 if fmt == "csv":
                     write(folder / "selection", [0])
@@ -266,7 +277,37 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE):
                 0 <= i < len(state["sheets"]) for i in body.indexes
             ):
                 raise HTTPException(422, "selection")
+            if "suggestions" in state:
+                families = [state["suggestions"][i]["family"] for i in body.indexes]
+                groups = ["sales" if k in ("list", "lines", "amount") else k
+                          for k in families if k != "unknown"]
+                if len(set(groups)) != len(groups):
+                    raise HTTPException(422, "ambiguous")
             write(folder / "selection", body.indexes)
+            launch(folder)
+        return dict(started=True)
+
+    @app.post(base + "/{uid}/prepare")
+    def prepare_rows(
+        project_id: UUID,
+        uid: UUID,
+        body: Preparation,
+        token: str | None = session,
+        header: str | None = csrf,
+    ):
+        folder = root / uid.hex
+        with guard:
+            meta = owned(folder, authorize(project_id, token, header, True))
+            state = status(folder)
+            if (not meta.get("prepare") or state["stage"] != "review"
+                    or state.get("ticket") != body.ticket or (folder / "decision").exists()):
+                raise HTTPException(409, "changed")
+            q = state["quality"]
+            if (bool(body.duplicates) != bool(q["duplicates"])
+                    or bool(body.incomplete) != bool(q["incomplete"])
+                    or q.get("unusable") or q["total"] <= q["incomplete"]):
+                raise HTTPException(422, "selection")
+            write(folder / "decision", body.model_dump())
             launch(folder)
         return dict(started=True)
 

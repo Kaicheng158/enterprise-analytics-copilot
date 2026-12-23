@@ -188,7 +188,7 @@ def dictionary(z, selected):
     return out
 
 
-def records(z, sheet, strings):
+def records(z, sheet, strings, *, preserve=False):
     for number, row in cells(z, sheet):
         data, cached = [], set()
         for i, item in enumerate(row):
@@ -197,13 +197,14 @@ def records(z, sheet, strings):
                 continue
             kind, v, formula = item
             check(kind != "e", "missing")
-            data.append(strings[int(v)] if kind == "s" else v.strip())
+            # Compare literals before trimming in the opt-in quality pass.
+            data.append(strings[int(v)] if kind == "s" else (v if preserve else v.strip()))
             if formula:
                 cached.add(i)
         yield number, data, cached
 
 
-def tables(path: Path, indexes, progress):
+def tables(path: Path, indexes, progress, *, preserve=False):
     sheets = catalog(path)
     check(
         0 < len(indexes) <= MAX_SHEETS
@@ -229,4 +230,4 @@ def tables(path: Path, indexes, progress):
         progress("index", 0)
         strings = dictionary(z, [sheets[i][1] for i in indexes])
         for i in indexes:
-            yield i, "xlsx", records(z, sheets[i][1], strings)
+            yield i, "xlsx", records(z, sheets[i][1], strings, preserve=preserve)

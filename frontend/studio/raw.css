@@ -242,3 +242,31 @@
   #localTables .rawFormEnd {margin-top:15px}
   #localTables .raw-panel {padding:13px}
 }
+
+/* Keep import decisions beside the file while the question stays editable. */
+#localTables #rawPreparation {font-size:13px; line-height:1.5}
+#localTables #rawPreparation:not(:empty) {border-top:1px solid var(--raw-line); margin-top:13px; padding-top:12px}
+#localTables #rawPreparation :is(summary,label) {cursor:pointer}
+#localTables #rawPreparation summary {color:var(--raw-ink); font-weight:550; line-height:1.8}
+#localTables #rawPreparation summary span:last-child {float:right; color:var(--raw-blue); font-weight:500}
+#localTables #rawPreparation summary::after {content:""; display:block; clear:both}
+#localTables #rawPreparation :is(p,small) {font-size:12.5px; line-height:1.5; margin:5px 0; color:var(--raw-muted)}
+#localTables #rawPreparation small {display:block}
+#localTables #rawPreparation label {display:flex; align-items:flex-start; gap:9px; padding:10px 1px; color:var(--raw-ink); font-size:13px}
+#localTables #rawPreparation input {accent-color:var(--raw-blue); margin:3px 0 0; width:15px; height:15px; flex:none}
+#localTables #rawPreparation .sheetOptions {background:#ffffffbd; border:1px solid var(--raw-line); border-radius:9px; max-height:248px; overflow:auto; padding:0 12px; margin:9px 0}
+#localTables .sheetOptions label+label {border-top:1px solid #ebeff5}
+#localTables .sheetOptions b {font-weight:510}
+#localTables .sheetOptions em {font-weight:500; font-size:11px; font-style:normal; margin-left:auto; white-space:nowrap; color:var(--raw-muted)}
+#localTables .sheetOptions em.recommended {color:#19695d}
+#localTables #rawPreparation button {font-size:13px; padding:9px 15px; margin:7px 0}
+#localTables #rawPreparation button:disabled {opacity:.55; cursor:default}
+#localTables .qualitySummary dl {margin:9px 0; background:#ffffffbf; border:1px solid var(--raw-line); border-radius:9px; padding:7px 12px}
+#localTables .qualitySummary dl div {display:flex; justify-content:space-between; gap:14px; padding:3px 0}
+#localTables .qualitySummary dd {margin:0; font-weight:550; font-variant-numeric:tabular-nums}
+#localTables .qualitySummary dl div:last-child {border-top:1px solid #ebeff5; padding-top:8px; margin-top:4px}
+#localTables .qualityReview {font-size:13px; line-height:1.5; padding:14px 16px; border:1px solid #eedaca; background:#fffaf5; border-radius:11px; margin:4px 0 12px}
+#localTables .qualityReview h3 {font-size:15px; margin:0 0 4px}
+#localTables .qualityReview button {font-size:13px; padding:9px 13px; margin-top:5px}
+#localTables #scopeReview {margin-top:18px}
+#localTables #scopeReview p {margin:6px 0; color:var(--raw-muted)}

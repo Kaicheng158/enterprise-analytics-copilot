@@ -32,17 +32,65 @@ def run(folder):
     with path.open("rb") as source:
         check(hashlib.file_digest(source, "sha256").hexdigest() == meta["digest"], "changed")
     selected = folder / "selection"
+    prepare = meta.get("prepare", False)
     if not selected.exists():
         sheets = catalog(path)
-        write(folder / "progress", dict(stage="choose", sheets=[s[0] for s in sheets]))
-        return
-    result = analyze(path, json.loads(selected.read_text()), update)
+        choices = dict(stage="choose", sheets=[s[0] for s in sheets])
+        if prepare:
+            from .discovery import discover
+
+            choices["suggestions"] = discover(path, sheets)
+        if prepare and len(sheets) == 1 and choices["suggestions"][0]["kind"] == "recommended":
+            write(selected, [0])
+        else:
+            write(folder / "progress", choices)
+            return
+    indexes = json.loads(selected.read_text())
+    summary = {}
+    row_filter = None
+    if prepare:
+        from .quality import filtered, scan
+
+        update("profiling", 0)
+        quality = scan(path, indexes, lambda _, count: update("profiling", count))
+        catalog_rows = catalog(path)
+        summary = dict(quality=quality, selected=[catalog_rows[i][0] for i in indexes])
+        options = set()
+        if quality["incomplete"] or quality["duplicates"]:
+            # Bind a decision to this exact upload, chosen sheets and rescan.
+            payload = [folder.name, meta["digest"], indexes, quality, "preparation-v1"]
+            ticket = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+            decision = folder / "decision"
+            if not decision.is_file():
+                write(folder / "progress", dict(stage="review", ticket=ticket, **summary))
+                return
+            answer = json.loads(decision.read_text())
+            check(answer["ticket"] == ticket, "changed")
+            if quality["incomplete"]:
+                check(answer["incomplete"] == "exclude", "selection")
+                options.add("incomplete")
+            if quality["duplicates"]:
+                check(answer["duplicates"] in ("keep", "remove"), "selection")
+                if answer["duplicates"] == "remove":
+                    options.add("duplicates")
+        summary["excluded"] = sorted(options)
+
+        def row_filter(rows, index):
+            return filtered(rows, index, options)
+
+    result = analyze(path, indexes, update, row_filter=row_filter)
+    if prepare:
+        check(result["rows"] == quality["total"] - sum(quality[k] for k in options), "changed")
+        # Keep the source selection and counts in the checksummed evidence.
+        result["preparation"] = dict(quality=quality, excluded=summary["excluded"])
+        summary["issues"] = dict(result["issues"])
     result["basis"] = BASIS
     result["digest"] = meta["digest"]
     write(folder / "report", result)
     with (folder / "report").open("rb") as source:
         checksum = hashlib.file_digest(source, "sha256").hexdigest()
-    write(folder / "progress", dict(stage="ready", rows=result["rows"], checksum=checksum, basis=BASIS))
+    write(folder / "progress", dict(stage="ready", rows=result["rows"],
+                                    checksum=checksum, basis=BASIS, **summary))
 
 
 if __name__ == "__main__":

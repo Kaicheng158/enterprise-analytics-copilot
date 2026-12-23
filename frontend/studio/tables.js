@@ -1,5 +1,6 @@
 import {esc,t} from "./views.js";
 import {names} from "./shell.js";
+import {hintIndex,overlap,picker,qualitySummary,review,scopeWarning} from "./preparation.js";
 
 const terms={
   all_orders:["All positive orders","全部正向订单"],
@@ -53,6 +54,9 @@ const terms={
  volume_gap:["Modeled and reported units differ.","推算数量与原表不符。"],price_gap:["Listed price × units differs from recorded amounts.","标价乘件数与实际金额不符。"],
  anonymous:["Missing customer keys excluded from customer counts only.","缺少客户键，仅从客户计数中排除。"],orphan:["Unmatched keys. No joined totals.","关联键缺失，不合并汇总。"],
  mismatch:["Keys disagree. No joined totals.","关联属性冲突，不合并汇总。"],
+ profiling:["Checking data","检查数据中"],selection:["Review your choices.","请核对所选内容。"],
+ missing:["A cell contains an error or a formula without a saved value. Check the source.","单元格存在错误或公式缺少缓存值，请核对原表。"],
+ changed:["This version changed. Reopen Data files.","版本已变化，请重新打开数据文件。"],
  queued:["Queued","排队中"],index:["Indexing selected sheets","索引所选工作表"],scan:["Scanning rows","逐行处理"],summarize:["Checking totals","核对汇总"],
  quota:["Eight files per session. End the instance to release storage.","本实例最多八个文件，结束实例释放存储。"],
  limit:["Limit reached. No partial report. Check size, rows, columns and cell length.","超出限额，未发布部分结果。请核对大小、行列数或单元格长度。"],
@@ -357,6 +361,7 @@ function rawLayout(page,durable) {
             <label for="rawJobs">${t("Revision · expires at","文件版本 · 到期时间")}</label>
             <select id="rawJobs" disabled></select>
             <div id="rawProgress" role="status"></div>
+            <div id="rawPreparation"></div>
             <button id="rawDelete" type="button" disabled>${t("Delete file and reports","删除文件与报告")}</button>
           </div>
         </div>
@@ -418,17 +423,27 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
     turns().hidden=true;
     el("#rawLinks").replaceChildren();
     el("#rawProgress").textContent="";
+    el("#rawPreparation").onchange=null;
+    el("#rawPreparation").replaceChildren();
     box.classList.remove("hasAnswer","rawEditing");
     clearTimeout(timer);
   }
   function question(ready,briefs){
-    content().insertAdjacentHTML("afterbegin",questionField(ready,briefs));
+    // Keep the textarea (including cursor and IME composition) during background work.
+    if(!el("#rawQuestion"))content().insertAdjacentHTML("afterbegin",questionField(ready,briefs));
+    else if(ready){
+      const button=el("#rawForm button");
+      button.id="rawAsk";
+      button.disabled=false;
+      el("#rawHint").textContent=t("Up to 12 goals, 240 characters each. Specify any scope changes.","最多 12 项，每项 240 字。请明确说明范围变化。");
+    }
     const input=el("#rawQuestion");
     input.oninput=()=>{
       draft=input.value;
+      el("#scopeReview")?.remove();
       el("#rawLength").textContent=Array.from(draft).length+" / "+(briefs?2880:240);
     };
-    input.value=draft;
+    if(input.value!==draft)input.value=draft;
     input.oninput();
     el("#rawForm").onsubmit=e=>e.preventDefault();
   }
@@ -529,6 +544,49 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
       ul.append(b);
     }
   }
+  function chooseSheets(s){
+    const area=el("#rawPreparation");
+    area.innerHTML=picker(s);
+    const options=[...area.querySelectorAll("input")],button=el("#readTables");
+    const chosen=()=>options.filter(o=>o.checked).map(o=>Number(o.value));
+    const update=()=>{
+      const indexes=chosen(),length=indexes.length;
+      el("#sheetCount").textContent=t(`${length} of ${options.length} sheets selected`,`共 ${options.length} 张表，已选 ${length} 张`);
+      const collision=overlap(s,indexes);
+      button.disabled=!length||length>8||collision;
+      const match=hintIndex(s,draft);
+      el("#sheetHint").textContent=collision?t("These sheets may double-count the same measure. Select one source per measure.","这些表可能重复计算同一指标，请为每项指标只选一个来源。"):
+        length>8?t("Choose at most 8 sheets.","最多可选 8 张表。"):
+        match>=0&&!indexes.includes(match)?t(`Your question may need “${s.sheets[match]}”. Review its scope.`,`问题可能需要“${s.sheets[match]}”，请核对范围。`):
+        indexes.map(i=>s.sheets[i]).join(" · ")||t("Select a source sheet to continue.","请选择数据来源表。");
+    };
+    area.onchange=update;
+    el("#rawQuestion")?.addEventListener("input",update);
+    update();
+    button.onclick=()=>{if(!button.disabled)start("/select",json({indexes:chosen()}));};
+    if(studio)el("#rawHint").textContent=t("You can write now. Import your selection to run.","可先填写问题，导入所选表后即可分析。");
+  }
+  function confirmRows(s){
+    const area=el("#rawPreparation"),q=s.quality;
+    area.innerHTML=review(s)+qualitySummary(s,label);
+    const apply=el("#applyCleaning"),exclude=el("#excludeIncomplete"),remove=el("#removeCopies");
+    const update=()=>{
+      const retained=q.total-(exclude?.checked?q.incomplete:0)-(remove?.checked?q.duplicates:0);
+      apply.disabled=!!q.unusable||!retained||!!(exclude&&!exclude.checked);
+      apply.textContent=!exclude&&retained===q.total?t("Keep all rows","保留全部记录"):t("Confirm selection","确认处理");
+      el("#retained").textContent=q.unusable?t(`No complete rows in sheet ${q.unusable.join(", ")}. Upload a corrected file.`,
+        `第 ${q.unusable.join("、")} 张表没有完整记录，请修正后重新上传。`):
+        t(`${retained} of ${q.total} rows selected`,`共 ${q.total} 行，当前选择 ${retained} 行`);
+    };
+    area.onchange=update;
+    update();
+    apply.onclick=()=>{
+      if(apply.disabled)return;
+      start("/prepare",json({ticket:s.ticket,duplicates:remove?(remove.checked?"remove":"keep"):null,
+        incomplete:exclude?.checked?"exclude":null}));
+    };
+    if(studio)el("#rawHint").textContent=t("Confirm the data choices before running.","请先确认数据处理方式。");
+  }
   async function poll(n,turn){
     if(!current(n))return;
     const s=await request(path());
@@ -536,22 +594,21 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
     clearTimeout(timer);
     if(s.until*1000<=Date.now()){expire(n);return;}
     timer=setTimeout(()=>expire(n),s.until*1000-Date.now());
-    if(s.stage==="choose"){
-      show(t("Choose raw tables only. Exclude notes, summaries and answers.","仅选择原始表，排除说明、汇总和答案。"));
-      content().innerHTML=`<div class="rawSheets"><h2>${t("Select worksheets","选择工作表")}</h2>`+
-        s.sheets.map((x,i)=>`<label><input type="checkbox" value="${i}"> ${esc(x)}</label>`).join("")+
-        `<button id="readTables" class="primary">${t("Read selected tables","读取所选表")}</button></div>`;
-      el("#readTables").onclick=async()=>{
-        const indexes=[...box.querySelectorAll("input:checked")].map(x=>Number(x.value));
-        if(!indexes.length||indexes.length>8){show(label("schema"));return;}
-        await start("/select",json({indexes}));
-      };
+    if(s.stage==="choose"||s.stage==="review"){
+      show("");
+      el("#rawProgress").textContent="";
+      if(s.stage==="choose")chooseSheets(s);
+      else confirmRows(s);
+      if(!studio)content().innerHTML=`<div class="rawSummary">${s.stage==="choose"?
+        t("Review which sheets to import.","核对要导入的工作表。"):
+        t("Review the data choices to finish importing.","确认处理方式后完成导入。")}${openStudio()}</div>`;
     }else if(s.stage==="ready"){
       const h=await request(path()+"/history"+(turn?"?turn="+encodeURIComponent(turn):""));
       if(!current(n))return;
       if(Date.now()>=s.until*1000){expire(n);return;}
       el("#rawProgress").textContent=t("Ready · ","已就绪 · ")+s.rows+t(" rows"," 行");
       show("");
+      el("#rawPreparation").innerHTML=qualitySummary(s,label,page==="checks");
       if(page==="library"){
         content().innerHTML=`<div class="rawSummary"><h2>${t("Import complete","导入完成")}</h2>
           <p>${esc(s.rows)} ${t("rows","行")} · ${h.turns.length} ${t("saved analyses","次已保存分析")}</p>${openStudio()}</div>`;
@@ -601,6 +658,7 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
       el("#rawReset").onclick=()=>{
         if(el("#rawAsk").disabled)return;
         previous=null;
+        el("#scopeReview")?.remove();
         onTurn(null);
         box.classList.remove("hasAnswer","rawEditing");
         el("#rawAsk").textContent=t("Run analysis","开始分析");
@@ -610,7 +668,8 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
         el("#rawQuestion").focus();
         show(t("New question · no filters","新问题 · 未继承条件"));
       };
-      el("#rawForm").onsubmit=async e=>{
+      const form=el("#rawForm");
+      form.onsubmit=async e=>{
         e.preventDefault();
         const q=el("#rawQuestion").value.trim(),ask=el("#rawAsk");
         if(!q||ask.disabled)return;
@@ -619,6 +678,19 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
           warn(t("The brief exceeds 2,880 characters. Split it before submitting.","整份要求超过 2880 字，请拆分后再提交。"));
           return;
         }
+        const warning=scopeWarning(s,q);
+        if(warning&&(!e.submitter||e.submitter!==el("#scopeContinue"))){
+          el("#scopeReview")?.remove();
+          form.insertAdjacentHTML("beforeend",warning);
+          el("#scopeCancel").onclick=()=>{
+            el("#scopeReview").remove();
+            el("#rawQuestion").focus();
+          };
+          el("#scopeContinue").type="submit";
+          el("#scopeContinue").focus();
+          return;
+        }
+        el("#scopeReview")?.remove();
         ask.disabled=true;
         try{
           const result=await request(path()+"/ask",json({text:q,previous}));
@@ -634,19 +706,25 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
         }catch(e){if(current(n))fail(e);}finally{ask.disabled=false;}
       };
     }else if(s.stage==="failed"){
+      el("#rawProgress").textContent="";
+      if(studio)el("#rawHint").textContent=t("Check the source file and try again.","请检查源文件后重试。");
       show(label(s.reason));
       if(["interrupted","resource"].includes(s.reason)){
-        content().innerHTML=`<button id="rawRetry">${t("Restart from the same file","按原文件重新计算")}</button>`;
+        el("#rawPreparation").innerHTML=`<button id="rawRetry">${t("Restart from the same file","按原文件重新计算")}</button>`;
         el("#rawRetry").onclick=()=>start("/retry",json({}));
       }
     }else{
-      show(label(s.stage)+" · "+s.rows);
+      const status=label(s.stage)+(s.rows?" · "+s.rows:"");
+      el("#rawProgress").textContent=status;
+      if(studio)el("#rawHint").textContent=t("Checking your data. You can write your question now.","正在检查数据，可同时填写问题。");
+      show("");
       setTimeout(()=>poll(n).catch(e=>{if(current(n))fail(e);}),1200);
     }
   }
   async function start(url,opts,turn){
     const n=++serial;
     resetView();
+    if(studio)question(false,true);
     show(t("Reading…","读取中…"));
     try{
       if(opts)await request(path()+url,opts);
@@ -710,7 +788,7 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
     id=crypto.randomUUID();
     el("#rawJobs").selectedIndex=-1;
     el("#rawDelete").disabled=true;
-    start("/upload/"+ext,{method:"POST",body:f,headers:{"Content-Type":"application/octet-stream"}});
+    start("/upload/"+ext+"?prepare=true",{method:"POST",body:f,headers:{"Content-Type":"application/octet-stream"}});
   }
   el("#rawFile").onchange=e=>upload(e.target.files[0]);
   el("#rawDrop").ondragover=e=>e.preventDefault();
