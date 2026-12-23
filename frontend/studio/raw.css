@@ -1,0 +1,244 @@
+/* Revision-scoped analysis. Source data and report tables keep independent overflow. */
+#localTables {
+  --raw-line:#dbe5f2;
+  --raw-blue:#3e679b;
+  --raw-ink:#203955;
+  --raw-muted:#586f8a;
+  margin:0;
+  min-width:0;
+  max-width:100%;
+  overflow-wrap:anywhere;
+  color:var(--raw-ink);
+}
+#localTables [hidden], #localTables :is(#rawInfo,#rawReport,#rawSaved):empty {display:none}
+#localTables label {margin:0}
+#localTables :is(button,select,input) {max-width:100%; min-width:0}
+#localTables select {
+  font:inherit;
+  font-size:13px;
+  color:var(--raw-ink);
+  text-overflow:ellipsis;
+  border:1px solid var(--raw-line);
+  border-radius:8px;
+  background:white;
+  padding:9px;
+}
+#localTables #rawTabs {
+  display:flex;
+  gap:16px;
+  align-items:center;
+  min-width:0;
+  padding-top:8px;
+  border-bottom:1px solid var(--raw-line);
+}
+#localTables #rawTabs button {
+  justify-content:flex-start;
+  color:var(--raw-muted);
+  font-size:13.5px;
+  line-height:1.4;
+  font-weight:500;
+  text-align:left;
+  padding:14px 8px;
+  border-radius:0;
+  border-bottom:2px solid transparent;
+}
+#localTables #rawTabs #rawWorkspace {flex:none; white-space:nowrap}
+#localTables #rawLinks {
+  display:flex;
+  flex:1 1 auto;
+  min-width:0;
+  gap:12px;
+}
+#localTables #rawLinks button {
+  display:block;
+  white-space:nowrap;
+  text-overflow:ellipsis;
+  overflow:hidden;
+  max-width:185px;
+}
+#localTables #rawTurns {
+  max-width:22%;
+  width:165px;
+  margin-left:auto;
+  border-color:transparent;
+  color:var(--raw-blue);
+}
+#localTables:not(.hasAnswer) #rawWorkspace,
+#localTables.rawEditing #rawWorkspace,
+#localTables #rawLinks button[aria-pressed="true"] {
+  color:var(--raw-blue);
+  font-weight:600;
+  border-color:#557fb4;
+}
+#localTables .rawTitle {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:12px;
+  flex-wrap:wrap;
+  margin:clamp(28px,4vw,45px) 0 30px;
+}
+#localTables .rawTitle p {color:var(--raw-muted); margin:9px 0 0; font-size:14.5px}
+#localTables #rawGrid {
+  display:grid;
+  align-items:start;
+  grid-template-columns:minmax(0,44fr) minmax(0,56fr);
+  column-gap:clamp(20px,4.2vw,60px);
+  row-gap:22px;
+}
+#localTables #rawGrid > *, #localTables #rawContent > * {min-width:0}
+#localTables #rawContent {display:contents}
+#localTables .rawLabel {
+  display:flex;
+  align-items:center;
+  gap:12px;
+  margin:0 0 17px;
+  font-size:17px;
+  font-weight:550;
+}
+#localTables .rawLabel span {
+  display:grid;
+  place-content:center;
+  height:26px;
+  width:26px;
+  border-radius:50%;
+  background:#e2edfc;
+  color:#3c669c;
+  font-size:13px;
+  font-weight:500;
+}
+#localTables #rawForm .rawLabel span {background:#ffebde; color:#945229}
+#localTables :is(.rawBox,.rawSheets,.rawSummary,.rawEmpty,.rawChecks) {
+  border:1px solid var(--raw-line);
+  background:linear-gradient(135deg,#fffefa,#f8fbff 50%,#edf4ff);
+  border-radius:14px;
+  overflow:hidden;
+}
+#localTables .rawBox {display:flex; flex-direction:column; min-height:256px}
+#localTables:not(.hasFile) .rawBox {border:1.5px dashed #9bb6db}
+#localTables #rawDrop {
+  isolation:isolate;
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  flex:auto;
+  gap:11px;
+  padding:18px;
+  text-align:center;
+  font-size:16px;
+}
+#localTables #rawDrop:focus-within {outline:2px solid #638bc3; outline-offset:-4px}
+#localTables #rawDrop:hover {background:#dfeafd50}
+#localTables #rawDrop b {font-weight:520}
+#localTables #rawDrop span {
+  background:white;
+  color:var(--raw-blue);
+  padding:8px 22px;
+  border:1px solid #cfdef2;
+  border-radius:8px;
+  font-size:13px;
+}
+#localTables #rawFile {position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer}
+#localTables.hasFile #rawDrop {flex-direction:row; padding:14px; gap:8px; justify-content:space-between}
+#localTables.hasFile #rawDrop b,
+#localTables.hasFile #rawDrop svg {display:none}
+#localTables:not(.hasFile) #rawSourceDetail {display:none}
+#localTables #rawSourceDetail {border-top:1px solid var(--raw-line); padding:14px 19px}
+#localTables #rawSourceDetail label {font-size:12.5px; color:var(--raw-muted)}
+#localTables #rawJobs {width:100%; margin-top:7px; font-variant-numeric:tabular-nums}
+#localTables #rawProgress {font-size:13px; color:#365f79; margin-top:10px}
+#localTables #rawDelete {font-size:12px; padding:5px 0; margin-top:6px; color:#97492f}
+#localTables #rawDelete:hover {text-decoration:underline; background:transparent}
+#localTables .rawQuestionBox {
+  display:flex;
+  flex-direction:column;
+  border:1px solid #c8d8ed;
+  border-radius:14px;
+  min-height:256px;
+  background:white;
+}
+#localTables .rawQuestionBox:focus-within {border-color:#698dc2; box-shadow:0 0 0 3px #e5eef9}
+#localTables #rawQuestion {
+  flex:auto;
+  display:block;
+  width:100%;
+  max-width:100%;
+  box-sizing:border-box;
+  font:inherit;
+  font-size:16px;
+  color:var(--raw-ink);
+  background:transparent;
+  border:0;
+  padding:18px 21px;
+  outline:none;
+  resize:vertical;
+}
+#localTables #rawQuestion::placeholder {color:#788ea9}
+#localTables #rawLength {align-self:flex-end; padding:5px 18px 12px}
+#localTables .rawFormEnd {
+  display:flex;
+  gap:18px;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  margin-top:28px;
+}
+#localTables #rawHint {flex:1 1 160px}
+#localTables .rawFormEnd .primary {min-height:44px; padding-inline:23px; margin-left:auto}
+#localTables .rawFormEnd .primary:disabled {opacity:.48; cursor:default}
+#localTables :is(.rawSheets,.rawSummary,.rawEmpty,.rawChecks) {padding:22px; align-self:stretch}
+#localTables .rawSheets label {display:block; margin:12px 0; cursor:pointer}
+#localTables .rawNotice {
+  display:grid;
+  gap:4px;
+  border-top:1px solid var(--raw-line);
+  margin-top:34px;
+  padding:18px 0;
+}
+#localTables :is(#rawInfo,#rawReport,.rawActions,#rawSaved) {grid-column:1 / -1}
+#localTables #rawInfo {order:-4; color:var(--raw-blue)}
+#localTables.hasAnswer #rawInfo {font:400 clamp(23px,2.5vw,34px)/1.24 Georgia,serif; color:var(--raw-ink); letter-spacing:-.025em}
+#localTables .rawActions {display:flex; flex-wrap:wrap; gap:10px; align-items:center}
+#localTables .rawActions small {flex:1 1 220px}
+#localTables .rawActions button {font-size:13px}
+#localTables:not(.hasAnswer):not(:has(#rawTurns option)) .rawActions,
+#localTables:not(.hasAnswer) #rawFollow {display:none}
+#rawWarning:not(:empty) {margin:14px 0; padding:10px 14px; color:#903c14; background:#fff4ec; border-radius:8px}
+#localTables.hasAnswer .rawActions {order:-2}
+#localTables.hasAnswer #rawReport {order:-1}
+#localTables.hasAnswer:not(.rawEditing)[data-page="studio"] .rawTitle {display:none}
+#localTables.hasAnswer[data-page="studio"] #rawGrid {margin-top:30px}
+#localTables.rawEditing :is(#rawInfo,#rawReport) {order:3}
+#localTables #rawSaved {display:grid; order:-5; gap:4px; max-height:210px; overflow:auto}
+#localTables #rawSaved button {justify-content:flex-start; text-align:left; border-bottom:1px solid var(--raw-line)}
+#localTables #rawSaved [aria-pressed="true"] {background:#edf4fe}
+#localTables #rawReport {font-size:14px; line-height:1.65}
+#localTables #rawReport [data-objective] {margin:26px 0 34px}
+#localTables #rawReport h2 {font-size:19px; letter-spacing:-.02em}
+#localTables #rawReport :is([data-gap],p[role=status]) {background:#fff4eb; color:#824828; border-radius:8px; padding:10px 14px}
+#localTables #rawReport [data-scope] {color:var(--raw-blue); font-weight:550}
+#localTables #rawReport details {margin:12px 0; font-size:13px}
+#localTables #rawReport summary {cursor:pointer; color:var(--raw-blue)}
+#localTables .reportGrid {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(440px,100%),1fr)); gap:16px}
+#localTables .raw-panel {min-width:0; margin:0; padding:18px; background:white; border:1px solid var(--raw-line); border-radius:15px}
+#localTables .raw-panel strong {display:block; font-size:13px; font-weight:500; margin-top:6px}
+#localTables .raw-panel p {font-size:12.5px; color:var(--raw-muted)}
+#localTables .tableWrap {max-height:435px; overflow:auto; max-width:100%}
+#localTables table {width:100%; font-size:13px; font-variant-numeric:tabular-nums}
+#localTables th,#localTables td {padding:6px 9px;text-align:right;white-space:nowrap}
+#localTables th:first-child {text-align:left}
+#localTables .scale {height:18px;position:relative;min-width:110px;background:linear-gradient(90deg,#f4f7fc 49.5%,#72809a 49.5% 50.5%,#f4f7fc 50.5%);border-radius:4px}
+#localTables .scale i {position:absolute;height:10px;top:4px;border-radius:2px}
+@media (max-width:880px) {
+  #localTables #rawGrid {grid-template-columns:minmax(0,1fr)}
+  #localTables .rawBox, #localTables .rawQuestionBox {min-height:182px}
+  #localTables #rawTabs {gap:7px}
+  #localTables #rawLinks {display:none}
+  #localTables #rawTurns {max-width:54%}
+  #localTables .rawLabel {margin-bottom:11px}
+  #localTables #rawDrop {gap:8px; padding:14px}
+  #localTables .rawFormEnd {margin-top:15px}
+  #localTables .raw-panel {padding:13px}
+}

@@ -5,8 +5,10 @@ import {pairTitle,pairDialog,pairReport,pairError,heading as sessionHeading} fro
 import {sampleCSV} from "./samples.js";
 import {saveLocale} from "/i18n.js";
 import {sessionLock,sessionWrite} from "/session-write.js";
-import {icon,wave,brand} from "./art.js";
-import {$,t,esc,button as btn,title,file,scope,describe,board,conversation,report,evidence,norm,money,errorText} from "./views.js";
+import * as ui from "./shell.js";
+import {monthly,goals,lab,previewTable} from "./panels.js";
+import {icon} from "./art.js";
+import {$,t,esc,button as btn,file,describe,board,conversation,report,evidence,norm,money,errorText} from "./views.js";
 
 let auth, sessions;
 const durableTables=document.querySelector('meta[name="local-tables"]')?.content==="persistent";
@@ -16,13 +18,15 @@ const projects="/product-api/v2/projects";
 const modal=$("modal"), app=$("app");
 const root=()=>projects+"/"+state.pid;
 const base=()=>root()+"/studio";
-const empty=()=>({projects:[],pid:"",revisions:[],history:[],page:"home",tab:"insights",
+const prefs=ui.preferences();
+const empty=()=>({projects:[],pid:"",revisions:[],history:[],raw:localTables,rawId:"",rawTurn:"",page:prefs.start,tab:"insights",
   full:false,fold:false,goal:"",draft:"",query:"",filter:"",section:0});
 let state=empty(), generation=0, pending=false, choice=null, toast;
 const language=()=>document.documentElement.lang;
 const fresh=g=>{if(g!==generation) throw new DOMException("Changed","AbortError");};
 function clear(keepLink=false) {
   generation++;
+  document.body.classList.remove("menuOpen");
   state=empty();
   pending=false;
   choice=null;
@@ -44,6 +48,7 @@ function notify(message){
   toast=setTimeout(()=>{el.className="";el.textContent="";},5500);
 }
 function dialog(name,body) {
+  modal.className="";
   modal.innerHTML=`<div class="between"><h2>${esc(name)}</h2>${btn("close",icon("close"),"","",t("Close","关闭"))}</div>${body}`;
   if(!modal.open) modal.showModal();
 }
@@ -70,16 +75,21 @@ async function sameUser(g) {
 async function run(action,interrupt=false) {
   if(pending&&!interrupt) return;
   const g=++generation;
-  if(localTables)$("localTables")?.replaceChildren();
+  if(localTables){
+    state.pendingInput=$("rawQuestion")?.value||"";
+    $("localTables")?.remove();
+  }
   pending=true;
   app.setAttribute("aria-busy","true");
   document.body.classList.add("loading");
   try {
-    await action(g);
+    const afterRender=await action(g);
     fresh(g);
     if(auth.session) await sameUser(g);
     fresh(g);
     render();
+    // Keep interactive forms off screen until the last session check has succeeded.
+    if(typeof afterRender==="function")afterRender();
   } catch(e) {
     if(g!==generation) return;
     if(e.code==="peer"){
@@ -129,6 +139,7 @@ async function workspace(g,pid,id,tab) {
   fresh(g);
   state={...empty(),projects:available,pid:available.find(p=>p.project_id===pid)?.project_id||available[0]?.project_id||""};
   if(!state.pid){
+    state.page="landing";
     history.replaceState(null,"",location.pathname);
     return;
   }
@@ -138,8 +149,9 @@ async function workspace(g,pid,id,tab) {
     if(data) return replace(data,["report","work"].includes(tab)?tab:"insights");
     notify(errorText());
   }
-  history.replaceState(null,"",localTables?"#"+state.pid:location.pathname);
-  await list(g,2);
+  if(pid===state.pid)state.page="studio";
+  history.replaceState(null,"",localTables&&pid===state.pid?"#"+state.pid:location.pathname);
+  if(!localTables)await list(g,2);
 }
 async function chooseRevision(g,id){
   const path=root()+"/datasets/"+id;
@@ -147,7 +159,7 @@ async function chooseRevision(g,id){
   const revision=await api(g,path);
   if(!preview.values_redacted || revision.project_id!==state.pid || revision.dataset_revision_id!==id ||
     revision.state!=="ready" || ["project_id","dataset_revision_id","asset_id","asset_revision_id"].some(k=>preview[k]!==revision[k])) throw Error();
-  Object.assign(state,{revision,preview,page:"goal",goal:"",history:[],active:null,last:null,fold:false,full:false});
+  Object.assign(state,{revision,preview,page:"goal",goal:state.goal,history:[],active:null,fold:false,full:false});
   history.replaceState(null,"",location.pathname);
 }
 async function createProject(g,name){
@@ -175,6 +187,7 @@ async function upload(g,file,name,region,currency){
   await revisions(g);
   if(Array.isArray(region)&&region.some(c=>c.role==="order_id")){
     await workspace(g,state.pid);
+    state.page="home";
     notify(t("Ready for order reconciliation.","已就绪，可核对订单和结算。"));
     return;
   }
@@ -221,84 +234,14 @@ async function check(g){
     const data=await api(g,base()+"/"+state.active.doc.id);
     if(data.doc.version!==state.active.doc.version) throw Error();
     state.active=data;
-  } else if(state.page==="history"){
+  } else if(["history","reports"].includes(state.page)&&state.pid&&!localTables){
     await list(g);
   } else if(state.page==="goal"){
     await api(g,root()+"/datasets/"+state.revision.dataset_revision_id);
   } else if(state.pid){
     await revisions(g);
-    await list(g,2);
+    if(!localTables)await list(g,2);
   }
-}
-const languageButton=()=>btn("language",t("简体中文","English"),"language");
-const goals=()=>[t("Sales trend and unusual months","查看销售趋势和异常月份"),t("Regional contributions to growth","找出各地区对增长的贡献"),
-  t("Compare versions","对比两版销售额"),t("Explore sales changes","自主探索值得关注的变化")];
-function home(){
-  const groups=new Map(state.revisions.map(r=>[r.asset_id,r.dataset_name]));
-  return `<div class="hero"><small>ANALYTICS　/　COPILOT</small>
-    <h1>${t("From one table to your next step.","从一张表，找到下一步。")}</h1>
-    <p>${t("Choose your data and ask a question.<br>Explore trends, outliers and the changes behind them.",
-    "选择数据，告诉我你想了解什么。<br>一起探索趋势、异常与背后的变化。")}</p>${wave()}</div>
-    <div class="card"><div class="between wrap"><h2>${t("Start an analysis","开始一次分析")}</h2>
-    <div class="row wrap">${state.pid?`<select id="project" aria-label="${t("Project","项目")}">${state.projects.map(p=>
-      `<option value="${p.project_id}" ${p.project_id===state.pid?"selected":""}>${esc(p.name)}</option>`).join("")}</select>`:""}
-    ${foundation&&!localTables&&state.pid?btn("pair",pairTitle(),"border"):""}
-    ${btn("create",icon("plus")+t("New project","新建项目"),state.pid?"link":"primary")}</div></div>
-    ${state.pid&&localTables?`<section id="localTables"></section>`:state.pid?`<div class="drop">${icon("file",32)}<h3>${t("Drop a synthetic CSV or XLSX here","拖入合成 CSV 或 XLSX")}</h3>
-      <small>${foundation?t("Sales by region and month, or orders and settlements by ID. Confirm columns and currency.",
-        "支持按月及地区的销售额，或按订单号的应结与实付表。请确认列与币种。"):
-        t("One row per region and month, dated YYYY-MM-01","每月每地区一行，日期用 YYYY-MM-01")}</small><br>
-      <input id="file" type="file" hidden accept=".csv,.xlsx">${btn("browse",t("Choose a file","选择文件"),"primary")}</div>
-      <div class="row wrap">${Array.from(groups,([id,n])=>btn("versions",esc(n)+t(" · Versions ⌄"," · 版本 ⌄"),"link",id)).join("")}</div>
-      ${state.revisions.map(r=>btn("revision",esc(label(r))+" ↗","archiveItem",r.dataset_revision_id)).join("")}`:
-      `<p>${t("Create a private project to upload your first file.","创建私人项目后上传首份文件。")}</p>`}</div>
-    <div class="between"><h2>${t("Recent analyses","最近分析")}</h2>${btn("history",t("All history","全部历史")+" ↗","link")}</div>
-    ${state.pid&&!localTables?`<div class="row wrap"><small>${t("Quick start · 24 months of synthetic sales","快速体验 · 24 个月合成销售额")}</small>
-    ${btn("sample",t("Original CSV","原版 CSV"),"link",0)}${btn("sample",t("Revised CSV","修订 CSV"),"link",1)}</div>`:""}
-    <div class="recent">${state.history.map(data=>btn("resume",`<small>${esc(file(data.sources[0]))}　${data.doc.date.slice(0,10)}</small>
-      <h3>${esc(sessionHeading(data.doc))}</h3><small>${data.doc.logs.length} ${t("answers","条回答")} · ${data.doc.pins.length} ${t("pins","项固定")} ↗</small>`,"card",data.doc.id)).join("")}</div>`;
-}
-function goal(){
-  const r=state.revision, table=state.preview.tables[0];
-  return `<div class="between"><h1>${t("What would you like to learn?","你想从这份数据中了解什么？")}</h1>${foundation?btn("pair",pairTitle(),"border"):""}${btn("home",t("Back","返回"))}</div>
-    <div class="card">${btn("versions",esc(label(r))+" ⌄","link",r.asset_id)}
-    <p>${table.total_rows} ${t("rows · Preview masked","行 · 预览已脱敏")}</p>
-    <div class="tableWrap"><table><thead><tr>${table.columns.map(c=>`<th>${esc(c.name)} ${esc(c.unit||"")}</th>`).join("")}</tr></thead>
-    <tbody>${table.rows.slice(0,3).map(row=>`<tr>${row.map(()=>"<td>•••</td>").join("")}</tr>`).join("")}</tbody></table></div>
-    <textarea class="box" id="goal" rows="3" maxlength="400" placeholder="${t("Ask about sales…","写下你的分析目标…")}">${esc(state.goal)}</textarea>
-    <div class="chips">${goals().map((q,i)=>btn("goal",q,"",i)).join("")}</div>${btn("begin",t("Start analysis","开始分析")+" →","primary")}</div>`;
-}
-
-function chat(){
-  const {active:data,full,draft}=state;
-  const [s]=data.sources, f=data.doc.focus;
-  const prompts=[f.kind==="heat"?t("Regional shares","各地区占比和构成"):t("Heatmap","生成热力图"),
-    f.kind==="rank"?t("Compare versions","比较两版"):t("Region ranking","地区排名"),
-    f.kind==="trend"?t("Compare versions","比较两版"):t("Sales trend","销售趋势")];
-  return `<aside class="talk"><div class="between chatHead"><div class="row">${icon("spark")}<b>Copilot</b><small>${t("Local rules","本地规则")}</small></div>
-    <div>${btn("expand",icon("expand",16),"","",full?t("Exit full screen","退出全屏"):t("Full screen","全屏"))}
-    ${btn("fold",icon("close",16),"","",t("Collapse","收起"))}</div></div>
-    <div class="msgs" id="msgs">${conversation(data)}</div>
-    <div class="compose"><small>${esc(scope(s,f))} · V${s.version}</small>
-    <div class="chips">${(s.regions.length?prompts:[t("Sales trend","销售趋势"),t("Previous month","上个月呢"),t("Compare versions","比较两版")])
-      .map(q=>btn("prompt",q,"",q)).join("")}</div>
-    <div class="box row"><textarea rows="2" id="entry" placeholder="${t("Ask about this data…","继续问这份数据…")}" maxlength="400">${esc(draft)}</textarea>
-    ${btn("send",icon("up"),"primary","",t("Send","发送"))}</div></div></aside>`;
-}
-function lab(){
-  const {active:data,tab,full,fold}=state, {doc,sources}=data,[s]=sources;
-  if(data.reconciliation)return '<div class="sheet">'+pairReport(data)+'</div>';
-  const tabs=[["insights",t("Insights","洞察")],["work",t("Explore","探索")],["report",t("Report","报告")+(doc.pins.length?" · "+doc.pins.length:"")]];
-  const bar=`<div class="between sub"><div class="row studioNav">${tabs.map(([id,n])=>btn("tab",n,tab===id?"active":"",id)).join("")}</div>
-    <div class="row">${btn("versions",esc(file(s))+" ⌄","file",s.asset)}
-    ${tab==="work"?btn("rounds",icon("clock"),"","",t("Rounds","探索记录")):btn("copilot",icon("spark")+t("Ask Copilot","问 Copilot"),"primary")}</div></div>`;
-  if(tab==="work") return bar+`<div class="desk unified ${full?"expanded":""} ${full||fold?"single":""}">
-    ${full?"":board(data,tab)}${fold?btn("copilot",icon("spark")+" Copilot","primary float"):chat()}</div>`;
-  if(tab==="report") return bar+`<div class="sheet"><h1>${t("My analysis report","我的分析报告")}</h1>
-    <p>${esc(sources.map(file).join(" / "))} · ${t("Pinned results only","只收录主动固定的结果")} ${btn("proof",t("Evidence","数据依据"),"link")}</p>${report(data)}</div>`;
-  return bar+`<div class="sheet">${board(data,tab)}<div class="card"><h3>${t("Initial insight","初始洞察")}</h3>
-    <p>${esc(describe(sources,doc.logs[0].focus).join(" · "))}</p>
-    ${btn("proof",t("View evidence","查看数据依据"),"link")}${btn("copilot",t("Explore","继续探索")+" →","primary")}</div></div>`;
 }
 function hits(){
   const words=state.query.trim().split(/\s+/).map(norm);
@@ -331,7 +274,7 @@ function results(){
     $("reader").innerHTML=btn("resume",t("Open reconciliation","打开核对报告"),"primary",data.doc.id)+pairReport(data);
     return;
   }
-  const {doc,sources}=data, sections=[t("Report","报告"),t("Data","数据"),t("Conversation","对话")];
+  const {doc,sources}=data, sections=[t("Report","报告"),t("Data","数据"),t("Analysis record","分析记录")];
   const f=state.preview||doc.logs[0].focus;
   $("reader").innerHTML=`<section class="card"><div class="between wrap"><h2>${esc(doc.start.question)}</h2>
     ${btn("resume",t("Continue","继续分析")+" ↗","primary",doc.id)}</div><small>${esc(sources.map(file).join(" / "))}</small>
@@ -341,7 +284,6 @@ function results(){
   $("reader").querySelector(".match")?.scrollIntoView({block:"nearest"});
 }
 function archive(){
-  if(localTables)return `<h1>${t("Analysis history","分析历史")}</h1><section id="localTables"></section>`;
   const options=new Map(state.history.flatMap(({sources})=>sources.map(s=>[s.asset,s.name])));
   return `<div class="between"><h1>${t("Analysis history","分析历史")} · <span id="count"></span></h1><small>${t("Read only","只读")}</small></div>
     <div class="row filters"><input type="search" id="search" class="box" value="${esc(state.query)}"
@@ -351,35 +293,48 @@ function archive(){
     <div class="archives"><div id="list"></div><div id="reader"></div></div>`;
 }
 function render(){
-  const {page,pid,active}=state;
-  document.body.classList.toggle("lab",page==="lab");
   if(!auth.session)return changed();
-  const heading=page==="lab"?"Analysis Studio":page==="history"?t("History","历史"):t("Data Library","资料库");
-  app.innerHTML=`<nav>${brand}${btn("home",icon("data",21)+t("Library","资料库"),["home","goal"].includes(page)?"on":"")}
-    ${btn("analysis",icon("chart",21)+t("Analysis","分析"),page==="lab"?"on":"")}
-    ${btn("history",icon("clock",20)+t("History","历史"),page==="history"?"on":"","","",!pid)}
-    ${btn("settings",icon("expand",17)+t("Settings","设置"))}<b>LOCAL</b></nav>
-    <header class="between"><div class="row"><strong>${heading}</strong>
-    <small>${durableTables?t("Private local workspace","本机私有工作区"):localTables?t("Isolated temporary session","本机隔离临时会话"):t("Local · Synthetic only","本机 · 仅合成数据")}</small></div>
-    ${btn("home",icon("plus")+t("New analysis","新建分析"),"primary")}</header>
-    <main>${({home,goal,history:archive,lab})[page]()}</main>`;
+  const {page,pid}=state, user=auth.session.user;
+  const note=durableTables?t("Private local workspace","本机私有工作区"):localTables?
+    t("Isolated temporary session","本机隔离临时会话"):t("Local · Synthetic only","本机 · 仅合成数据");
+  let body;
+  if(page==="landing")body=ui.landing(state,user);
+  else if(page==="projects")body=ui.projectList(state);
+  else if(!pid)body=ui.emptyPage(page);
+  else {
+    const panel=page==="lab"?lab(state):localTables?'<section id="localTables"></section>':
+      page==="history"?archive():page==="reports"?ui.reports(state):monthly(state,foundation);
+    body=ui.projectBar(state,note)+panel;
+  }
+  app.innerHTML=ui.navigation(page,user)+`<main class="page ${page}">${body}</main>`;
   if(localTables&&$("localTables")){
-    const box=$("localTables"),g=generation,project=root();
+    const box=$("localTables"),g=generation,project=root(),input=state.pendingInput;
+    state.pendingInput="";
     import("./tables.js").then(({bindTables})=>{
       if(g!==generation||!box.isConnected)return;
       bindTables(box,async(path,init)=>{
         const r=await api(g,project+"/tables"+path,init);
         await sameUser(g);
         return r;
+      },{
+        page,revision:state.rawId,turn:state.rawTurn,input,
+        onRevision(id){
+          if(g!==generation||!box.isConnected)return;
+          if(id!==state.rawId)state.rawTurn="";
+          state.rawId=id;
+        },
+        onTurn(turn){
+          if(g===generation&&box.isConnected)state.rawTurn=turn;
+        }
       });
     });
   }
-  if(page==="history"&&!localTables) results();
-  if(page==="lab" && state.tab==="work") window.scrollTo(0,0);
+  if(page==="history"&&!localTables&&pid)results();
+  if(page==="lab"&&state.tab==="work")window.scrollTo(0,0);
   if($("msgs")){
-    const i=active.doc.logs.at(-1).focus?active.doc.cursor:active.doc.logs.length-1;
-    const item=$("log"+i).previousElementSibling;
-    $("msgs").scrollTop=item.getBoundingClientRect().top-$("msgs").getBoundingClientRect().top-12;
+    const doc=state.active.doc;
+    const current=$("log"+(doc.logs.at(-1).focus?doc.cursor:doc.logs.length-1));
+    $("msgs").scrollTop=current.previousElementSibling.getBoundingClientRect().top-$("msgs").getBoundingClientRect().top-12;
   }
   for(const plot of document.querySelectorAll(".plot")){
     const el=plot.querySelector(".selected")||plot.querySelectorAll("g")[Number(plot.dataset.focus)];
@@ -387,15 +342,36 @@ function render(){
   }
 }
 
+function menu(open){
+  document.body.classList.toggle("menuOpen",open);
+  const control=app.querySelector('.mobileBar [data-action="menu"]');
+  control?.setAttribute("aria-expanded",String(open));
+  if(open)$("tasks")?.querySelector('[aria-current="page"]')?.focus();
+  else control?.focus();
+}
+function showPrefs(tab){
+  modal.className=tab?"settingsPage":"accountPop";
+  modal.innerHTML=tab?ui.settingsPage(tab,auth.session.user,prefs,auth.recovery,localTables):ui.accountMenu(auth.recovery);
+  modal.showModal();
+}
+modal.addEventListener("click",e=>{
+  if(e.target!==modal||!modal.classList.contains("accountPop"))return;
+  const b=modal.getBoundingClientRect();
+  if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)modal.close();
+});
+modal.addEventListener("close",()=>{
+  if(!modal.open){modal.className="";modal.replaceChildren();}
+});
+
+
 function fileDialog(file,builtin=false){
-  if(!file||pending||state.page!=="home"||!state.pid) return;
+  if(!file||pending||!["home","studio","goal"].includes(state.page)||!state.pid) return;
   if(foundation)return run(async g=>{
     const {confirmMapping}=await import("./mapping.js");
     const fmt=file.name.split(".").pop();
     if(!["csv","xlsx"].includes(fmt))throw {code:"upload"};
     const {fields}=await api(g,root()+"/studio-inspect/"+fmt,{method:"POST",body:file});
-    await sameUser(g);
-    confirmMapping(dialog,file,fields,builtin,(name,selected)=>{
+    return ()=>confirmMapping(dialog,file,fields,builtin,(name,selected)=>{
       if(g!==generation||pending)return;
       modal.close();
       modal.replaceChildren();
@@ -423,30 +399,44 @@ async function action(g,k,i) {
     if(await auth.logout()) sessions?.postMessage("changed");
     return changed();
   }
-  if(k==="home" || k==="project"){
+  if(k==="analysis"&&!localTables&&pid){
+    if(page==="goal"||page==="studio")return check(g);
+    const uid=data?.doc.id||state.last||state.history[0]?.doc.id;
+    if(uid)return action(g,"resume",uid);
+  }
+  if(["landing","projects","home","project","checks","analysis","studio","reports","history"].includes(k)){
     choice=null;
-    const next=k==="project"?i:pid, last=k==="home"?data?.doc.id:null;
+    const next=k==="project"?i:pid, last=data?.doc.id||state.last, {rawId,rawTurn}=state;
     app.replaceChildren();
     await workspace(g,next);
-    state.last=last;
+    if(state.pid&&pid===state.pid)Object.assign(state,{last,rawId,rawTurn});
+    const target=["project","analysis"].includes(k)?"studio":k;
+    state.page=target;
+    if(!localTables&&state.pid&&["reports","history"].includes(target))await list(g);
+    if(target!=="studio")history.replaceState(null,"",location.pathname);
+    if(!localTables&&k==="studio"&&data&&!data.reconciliation&&pid===state.pid){
+      await chooseRevision(g,data.doc.refs[0].id);
+    }
+    window.scrollTo(0,0);
     return;
   }
-  if(k==="analysis"){
-    if(localTables)return workspace(g,pid);
-    const uid=data?.doc.id||state.last||state.history[0]?.doc.id;
-    if(uid) return action(g,"resume",uid);
-    return workspace(g,pid);
-  }
-  if(k==="history"){
-    await list(g);
-    Object.assign(state,{page:"history",selected:null,preview:null,query:"",filter:"",section:0});
-    history.replaceState(null,"",location.pathname);
-    return;
-  }
-  if(k==="resume"){
+  if(k==="resume"||k==="openReport"){
     const result=await api(g,base()+"/"+i);
     state.full=state.fold=false;
-    return replace(result);
+    return replace(result,k==="openReport"?"report":"work");
+  }
+  if(k==="inspect"){
+    const r=await api(g,root()+"/datasets/"+i);
+    if(r.project_id!==pid||r.dataset_revision_id!==i||r.state!=="ready")throw Error();
+    await sameUser(g);
+    dialog(ui.names().checks,ui.quality(r));
+    return;
+  }
+  if(k==="preview"){
+    await check(g);
+    await sameUser(g);
+    dialog(label(state.revision),previewTable(state.preview.tables[0]));
+    return;
   }
   if(k==="revision") return chooseRevision(g,i);
   if(k==="begin" || k==="prompt" || k==="send" || k==="peer"){
@@ -502,15 +492,17 @@ document.addEventListener("click",async e=>{
   const b=e.target.closest("[data-action]");
   if(!b || b.disabled)return;
   const {action:k,i}=b.dataset;
+  if(k==="menu")return menu(!document.body.classList.contains("menuOpen"));
+  if(document.body.classList.contains("menuOpen"))menu(false);
+  const inSettings=modal.open&&modal.classList.contains("settingsPage");
   if(k==="close"){modal.close();modal.replaceChildren();return;}
   if(k==="reload"){location.reload();return;}
   if(pending&&!["home","logout"].includes(k))return;
-  if(modal.open){modal.close();modal.replaceChildren();}
+  if(modal.open){modal.close();modal.className="";modal.replaceChildren();}
   if(k==="pair"&&foundation){
     return run(async g=>{
       await revisions(g);
-      await sameUser(g);
-      pairDialog(dialog,state.revisions,selection=>{
+      return ()=>pairDialog(dialog,state.revisions,selection=>{
         if(pending||g!==generation)return;
         modal.close();
         modal.replaceChildren();
@@ -530,15 +522,20 @@ document.addEventListener("click",async e=>{
     recoveryDialog({session:auth.session,changed});
     return;
   }
-  if(k==="settings"){
+  if(["prefs","settings","preference"].includes(k)){
     const g=generation;
     try { await sameUser(g); }
     catch { if(g===generation) changed(); return; }
     if(g!==generation)return;
-    dialog(t("Settings","设置"),`<p>${esc(auth.session.user.account)}</p>${languageButton()}
-      ${auth.recovery?btn("recovery",t("Recovery code","恢复码")):""}
-      <a href="/" class="link">${t("Workspace & retention","工作区与保留区")}</a> ${btn("logout",t("Sign out","退出登录"))}`);
-    return;
+    if(k==="preference"){
+      const [key,value]=i.split(":");
+      if(!Object.hasOwn(prefs,key))return;
+      prefs[key]=value;
+      try{ localStorage.setItem("studio.view."+key,value); }catch{/* Session only. */}
+      ui.applyPreferences(prefs);
+      return showPrefs(key==="palette"?"analysis":"general");
+    }
+    return showPrefs(k==="prefs"?i:"");
   }
   if(k==="sample"){
     fileDialog(new File([sampleCSV(i==="1")],"studio-example.csv",{type:"text/csv"}),true);
@@ -551,9 +548,13 @@ document.addEventListener("click",async e=>{
     $("new").onsubmit=e=>{e.preventDefault();const name=$("name").value;modal.close();modal.replaceChildren();run(g=>createProject(g,name));};
     return;
   }
-  if(k==="goal"){state.goal=$("goal").value=goals()[Number(i)];$("goal").focus();return;}
+  if(k==="goal"){$("goal").value=goals()[Number(i)];$("goal").dispatchEvent(new Event("input",{bubbles:true}));$("goal").focus();return;}
   await run(g=>action(g,k,i),true);
-  if(["prompt","send","peer"].includes(k)&&!modal.open)$("entry")?.focus({preventScroll:true});
+  if(k==="language"&&inSettings&&auth.session&&$("tasks"))showPrefs("general");
+  if(["prompt","send","peer","copilot"].includes(k)&&!modal.open){
+    $("entry")?.scrollIntoView({block:"center"});
+    $("entry")?.focus({preventScroll:true});
+  }
 });
 document.addEventListener("change",e=>{
   const el=e.target;
@@ -568,7 +569,11 @@ document.addEventListener("change",e=>{
 });
 document.addEventListener("input",e=>{
   if(e.target.id==="entry")state.draft=e.target.value;
-  if(e.target.id==="goal")state.goal=e.target.value;
+  if(e.target.id==="goal"){
+    state.goal=e.target.value;
+    $("length").textContent=state.goal.length+" / 400";
+    app.querySelector('[data-action="begin"]').disabled=!state.revision||!state.goal.trim();
+  }
   if(e.target.id==="search"){
     state.query=e.target.value;
     state.preview=null;
@@ -577,6 +582,7 @@ document.addEventListener("input",e=>{
   }
 });
 document.addEventListener("keydown",e=>{
+  if(e.key==="Escape"&&document.body.classList.contains("menuOpen"))menu(false);
   if(e.isComposing || e.shiftKey)return;
   if(e.key==="Enter"&&e.target.id==="entry"){e.preventDefault();run(g=>action(g,"send")).then(()=>$("entry")?.focus());}
   if(["Enter"," "].includes(e.key) && e.target.matches("g[data-action]")){
@@ -592,6 +598,7 @@ document.addEventListener("visibilitychange",()=>{
 
 export function startStudio(client,channel,destination){
   auth=client;
+  ui.applyPreferences(prefs);
   sessions=channel;
   const uuid="[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}";
   const link=new RegExp("^#("+uuid+")/("+uuid+")/(insights|work|report)$","i").exec(destination);
@@ -603,11 +610,11 @@ export function startStudio(client,channel,destination){
   return watchAccess(auth.session,()=>{
     const {pid,page,revision,history,active}=state;
     const current=page==="lab"?active:null;
-    const visible=page==="history"||page==="home"?history:[];
+    const visible=["history","reports","home","studio"].includes(page)?history:[];
     const sources=current?.doc.refs.map(ref=>ref.id)||[];
     const ids=visible.flatMap(row=>row.doc.refs.map(ref=>ref.id));
     if(page==="goal"&&revision)ids.push(revision.dataset_revision_id);
-    if(page==="home")ids.push(...state.revisions.map(r=>r.dataset_revision_id));
+    if(["home","checks","studio","goal"].includes(page))ids.push(...state.revisions.map(r=>r.dataset_revision_id));
     return {project:pid,active:current?.doc.id,sources,
       revisions:[...new Set([...ids,...sources])],sessions:visible.map(row=>row.doc.id)};
   },()=>{clearTimeout(timer);clear(true);});

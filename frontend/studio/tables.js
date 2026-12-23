@@ -317,43 +317,183 @@ function report(r){
     <div class="reportGrid">${r.panels.map(p=>panel(p,r.currency)).join("")}</div>`;
 }
 
-export function bindTables(box,request){
-  let id="",serial=0,previous=null,timer;
+
+const fileLimit = () => "CSV / XLSX · 64 MiB · 750,000 " + t("rows", "行") + " · 64 " + t("columns", "列") + " · 8 " + t("sheets", "张表");
+const openStudio = () => '<button type="button" class="border" data-action="studio">'+t("Open studio ↗","打开分析工作台 ↗")+'</button>';
+
+function rawLayout(page,durable) {
+  const studio = page==="studio";
+  const [heading,description] = {
+    studio:[t("New analysis","新分析"),t("Choose your data and describe what you want to learn.","选择数据，写下你想了解的问题。")],
+    library:[t("Data library","数据资料库"),t("Choose a revision or import another file. Each upload has its own expiry time.","选择一个版本或添加文件。每次上传都有独立的到期时间。")],
+    checks:[t("Data checks","数据检查"),t("Review the import status and source evidence available for this revision.","核对当前版本的导入状态和分析依据。")],
+    reports:[t("Reports","报告"),t("Review a saved analysis or export the selected revision’s results.","查阅已保存的分析，或导出所选版本的结果。")],
+    history:[t("History","历史记录"),t("Select a question to review its saved result without running it again.","选择问题查看已保存的结果，无需重新分析。")]
+  }[page];
+  return `<div id="rawTabs">
+      <button type="button" id="rawWorkspace">${studio?t("Workspace","工作区"):heading}</button>
+      <div id="rawLinks"></div>
+      <select id="rawTurns" aria-label="${t("Saved questions","已保存问题")}" hidden></select>
+    </div>
+    <div class="rawTitle">
+      <div><h1>${heading}</h1><p>${description}</p></div>
+      ${studio?"":openStudio()}
+    </div>
+    <div id="rawWarning" role="alert"></div>
+    <div id="rawGrid">
+      <div class="rawSource">
+        <div class="rawLabel"><span>1</span>${t("Data source","数据来源")}</div>
+        <div class="rawBox">
+          <label id="rawDrop">
+            <svg width="52" height="52" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="26" fill="#e6effd"/>
+              <path d="M26 31V15m-6 6 6-6 6 6M16 29v5q0 2 2 2h16q2 0 2-2v-5" stroke="#5078a5" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <b>${t("Drop your spreadsheet here","将数据文件拖入此处")}</b><small>CSV / XLSX · 64 MiB</small>
+            <span>${t("Choose file","选择文件")}</span>
+            <input type="file" id="rawFile" aria-label="${t("Raw file","原始文件")}" accept=".csv,.xlsx">
+          </label>
+          <div id="rawSourceDetail">
+            <label for="rawJobs">${t("Revision · expires at","文件版本 · 到期时间")}</label>
+            <select id="rawJobs" disabled></select>
+            <div id="rawProgress" role="status"></div>
+            <button id="rawDelete" type="button" disabled>${t("Delete file and reports","删除文件与报告")}</button>
+          </div>
+        </div>
+      </div>
+      <div id="rawContent"></div>
+      <span id="rawInfo" role="status"></span>
+    </div>
+    <div class="rawNotice"><small>${fileLimit()}</small>
+      <small>${durable?t("Private workspace · sign back in within one hour of upload. Expired files are removed on the next library visit or upload once processing stops.","私有工作区 · 上传后一小时内可重新登录查看。过期后拒读，处理结束后下次访问资料库或上传时清理。"):t("Local session only · readable for one hour. End the instance to erase temporary data.","仅限本机当前会话，可读一小时。关闭实例清理临时数据。")}</small>
+    </div>`;
+}
+
+function questionField(ready,briefs){
+  const limit=briefs?2880:240;
+  return `<form id="rawForm">
+    <label class="rawLabel" for="rawQuestion"><span>2</span>${t("Analysis question","分析问题")}</label>
+    <div class="rawQuestionBox">
+      <textarea rows="5" id="rawQuestion" required aria-describedby="rawHint" placeholder="${t("What would you like to find out?","你想从这份数据中了解什么？")}"></textarea>
+      <small id="rawLength">0 / ${limit}</small>
+    </div>
+    <div class="rawFormEnd">
+      <small id="rawHint">${!ready?t("Add a file to run.","添加文件后即可分析。"):briefs?
+        t("Up to 12 goals, 240 characters each. Specify any scope changes.","最多 12 项，每项 240 字。请明确说明范围变化。"):
+        t("Up to 240 characters.","最多 240 字。")}</small>
+      <button class="primary" ${ready?'id="rawAsk"':'disabled'}>${t("Run analysis","开始分析")}</button>
+    </div>
+  </form>`;
+}
+
+function sourceChecks(data){
+  const pieces=data.topic==="brief"?data.sections.flatMap(s=>[s.report,s.extra?.report].filter(Boolean)):[data];
+  return `<section class="rawChecks"><h2>${t("Evidence for this question","当前问题的依据")}</h2>
+    ${pieces.map((r,i)=>`<div><b>${t("Analysis","分析")} ${i+1} · ${esc(r.rows)} ${t("rows","行")} · ${esc(r.links)} ${t("key checks","次关联检查")}</b>
+      ${Object.entries(r.issues).map(([k,n])=>`<p role="status">${label(k)} (${esc(n)})</p>`).join("")}
+      ${r.sources.map(s=>`<p>#${s.index+1} · ${esc(s.rows)} ${t("rows","行")} · ${esc(s.encoding)}<br>${Object.entries(s.fields).map(([k,v])=>esc(k)+" ["+(v+1)+"]").join(" · ")}</p>`).join("")}</div>`).join("")}
+    <small>${t("Field positions are one-based. Only evidence returned for this question is shown.","字段从第 1 列开始计数。只显示当前问题返回的依据。")}</small></section>`;
+}
+
+export function bindTables(box,request,{page="studio",revision="",turn="",input="",onRevision=()=>{},onTurn=()=>{}}={}){
+  // Only bind a draft to the exact revision that was reauthorized after a rerender.
+  let id="",serial=0,previous=null,timer,draft=revision?"":input;
   const durable=document.querySelector('meta[name="local-tables"]')?.content==="persistent";
+  if(page==="home")page="library";
+  if(page==="analysis")page="studio";
+  const studio=page==="studio";
   const el=sel=>box.querySelector(sel),path=()=>"/"+id;
   const current=n=>box.isConnected&&n===serial;
   const json=data=>({method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});
-  const info=()=>el("#rawInfo"), content=()=>el("#rawContent");
-  const show=s=>{info().textContent=s;};
+  const content=()=>el("#rawContent"), turns=()=>el("#rawTurns");
+  const warn=s=>{el("#rawWarning").textContent=s;};
+  const show=s=>{warn("");el("#rawInfo").textContent=s;};
+  box.dataset.page=page;
+  box.innerHTML=rawLayout(page,durable);
+
+  function resetView(){
+    previous=null;
+    content().replaceChildren();
+    turns().replaceChildren();
+    turns().hidden=true;
+    el("#rawLinks").replaceChildren();
+    el("#rawProgress").textContent="";
+    box.classList.remove("hasAnswer","rawEditing");
+    clearTimeout(timer);
+  }
+  function question(ready,briefs){
+    content().insertAdjacentHTML("afterbegin",questionField(ready,briefs));
+    const input=el("#rawQuestion");
+    input.oninput=()=>{
+      draft=input.value;
+      el("#rawLength").textContent=Array.from(draft).length+" / "+(briefs?2880:240);
+    };
+    input.value=draft;
+    input.oninput();
+    el("#rawForm").onsubmit=e=>e.preventDefault();
+  }
+  function blank(){
+    if(studio)question(false,true);
+    else content().innerHTML=`<div class="rawEmpty">${t("Select a file to get started.","请选择一个文件开始。")}</div>`;
+  }
   function fail(e){
     if(!box.isConnected||e.name==="AbortError")return;
-    if(e.code!=="clarify")content().replaceChildren();
-    else if(!el("[data-resolve]"))el("#rawReport")?.replaceChildren();
+    if(e.code!=="clarify"){draft="";resetView();}
+    else if(!el("[data-resolve]")){
+      el("#rawReport")?.replaceChildren();
+      box.classList.remove("hasAnswer");
+    }
     show(label(typeof e.code==="string"?e.code:"error"));
+  }
+  function tabs(){
+    const select=turns(),links=el("#rawLinks");
+    links.replaceChildren();
+    select.hidden=!select.options.length;
+    const last=Math.max(0,select.options.length-3);
+    const first=Math.min(last,Math.max(0,select.selectedIndex-1));
+    for(const o of Array.from(select.options).slice(first,first+3)){
+      const button=document.createElement("button");
+      button.type="button";
+      button.textContent=String(o.index+1).padStart(2,"0")+"  "+o.textContent;
+      button.title=o.textContent;
+      button.setAttribute("aria-pressed",String(o.selected&&!box.classList.contains("rawEditing")));
+      button.onclick=()=>start("",null,o.value);
+      links.append(button);
+    }
   }
   function display(n,q,r){
     if(!current(n))return;
     if(Date.now()>=r.until*1000){expire(n);return;}
     previous=r.turn;
+    onTurn(r.turn);
     show(q);
-    el("#rawReport").innerHTML=report(r);
+    el(".rawSummary")?.remove();
+    box.classList.add("hasAnswer");
+    box.classList.remove("rawEditing");
+    tabs();
+    if(page==="history")savedRows();
+    el("#rawReport").innerHTML=page==="checks"?sourceChecks(r):report(r);
     for(const select of el("#rawReport").querySelectorAll("[data-resolve]")){
       select.onchange=()=>{
         if(!current(n)||!select.value||el("#rawAsk").disabled)return;
         const i=Number(select.dataset.resolve);
         const input=el("#rawQuestion");
         input.value="#"+i+" "+r.sections[i-1].ask.choices[Number(select.value)];
+        input.oninput();
         input.focus();
       };
     }
-    el("#rawAsk").textContent=t("Follow up","继续追问");
+    if(el("#rawAsk"))el("#rawAsk").textContent=t("Follow up","继续追问");
   }
   function expire(n){
     if(!current(n))return;
     ++serial;
-    previous=null;
-    content().replaceChildren();
+    draft="";
+    resetView();
+    id="";
+    onRevision("");
     el("#rawJobs").replaceChildren();
+    el("#rawJobs").disabled=el("#rawDelete").disabled=true;
+    el("#rawFile").value="";
+    box.classList.remove("hasFile");
     show(t("Access expired. Refresh the library.","已过期，请刷新资料库。"));
   }
   function list(data){
@@ -363,16 +503,31 @@ export function bindTables(box,request){
       select.add(new Option(format.toUpperCase()+" · "+digest+" · "+new Date(until*1000).toLocaleTimeString(),uid,false,uid===id));
     }
     select.disabled=!data.jobs.length;
-    el("#rawDelete").disabled=!data.ids.includes(id);
+    const found=data.ids.includes(id);
+    el("#rawDelete").disabled=!found;
+    if(!found)select.selectedIndex=-1;
+    box.classList.toggle("hasFile",data.ids.length>0);
+    onRevision(found?id:"");
   }
   function addTurn(key,q){
-    const choice=el("#rawTurns");
+    const choice=turns();
     if(![...choice.options].some(o=>o.value===key))choice.add(new Option(q,key));
     choice.value=key;
-    el("#rawDeck").disabled=false;
+    if(el("#rawDeck"))el("#rawDeck").disabled=false;
+  }
+  function savedRows(){
+    const ul=el("#rawSaved");
+    ul.replaceChildren();
+    for(const {value:key,textContent:q} of Array.from(turns().options).reverse()){
+      const b=document.createElement("button");
+      b.type="button";
+      b.textContent=q;
+      b.setAttribute("aria-pressed",String(previous===key));
+      b.onclick=()=>start("",null,key);
+      ul.append(b);
+    }
   }
   async function poll(n,turn){
-
     if(!current(n))return;
     const s=await request(path());
     if(!current(n))return;
@@ -381,30 +536,50 @@ export function bindTables(box,request){
     timer=setTimeout(()=>expire(n),s.until*1000-Date.now());
     if(s.stage==="choose"){
       show(t("Choose raw tables only. Exclude notes, summaries and answers.","仅选择原始表，排除说明、汇总和答案。"));
-      content().innerHTML=s.sheets.map((x,i)=>`<label><input type="checkbox" value="${i}"> ${esc(x)}</label>`).join("")+
-        `<button id="readTables" class="primary">${t("Read selected tables","读取所选表")}</button>`;
+      content().innerHTML=`<div class="rawSheets"><h2>${t("Select worksheets","选择工作表")}</h2>`+
+        s.sheets.map((x,i)=>`<label><input type="checkbox" value="${i}"> ${esc(x)}</label>`).join("")+
+        `<button id="readTables" class="primary">${t("Read selected tables","读取所选表")}</button></div>`;
       el("#readTables").onclick=async()=>{
         const indexes=[...box.querySelectorAll("input:checked")].map(x=>Number(x.value));
         if(!indexes.length||indexes.length>8){show(label("schema"));return;}
         await start("/select",json({indexes}));
       };
     }else if(s.stage==="ready"){
-      show(t("Ready · ","已就绪 · ")+s.rows+t(" rows"," 行"));
       const h=await request(path()+"/history"+(turn?"?turn="+encodeURIComponent(turn):""));
       if(!current(n))return;
-      content().innerHTML=`<label>${t("Saved questions","已保存问题")} <select style="max-width:100%" id="rawTurns"></select></label>
-        <button id="rawReset" class="border">${t("Start without filters","清除条件重新提问")}</button>
-        <button id="rawDeck" class="border" type="button" disabled>${t("Export this revision’s saved questions · PPTX","导出本版已保存问题 · PPTX")}</button>
-        <small>${t("One evidence slide per question or check. Downloads remain after expiry.","每项问题或补查一页，下载副本不会随过期删除。")}</small>
-        <form id="rawForm"><label>${t("What do you want to investigate?","你想调查什么？")}
-        ${s.briefs?`<small>${t("Describe your goals in a paragraph. Up to 12 steps, 240 characters each. Mark independent changes of scope explicitly.",
-          "可直接写一段业务需求，无需编号。最多 12 项，每项 240 字。另换范围时请明确说明。")}</small>
-          <textarea rows="4" style="width:100%;max-width:100%;resize:vertical;box-sizing:border-box" class="box" id="rawQuestion" required></textarea>`:
-          '<input class="box" id="rawQuestion" maxlength="240" required>'}</label>
-        <button class="primary" id="rawAsk">${t("Analyze","分析")}</button></form><section id="rawReport"></section>`;
+      if(Date.now()>=s.until*1000){expire(n);return;}
+      el("#rawProgress").textContent=t("Ready · ","已就绪 · ")+s.rows+t(" rows"," 行");
+      show("");
+      if(page==="library"){
+        content().innerHTML=`<div class="rawSummary"><h2>${t("Import complete","导入完成")}</h2>
+          <p>${esc(s.rows)} ${t("rows","行")} · ${h.turns.length} ${t("saved analyses","次已保存分析")}</p>${openStudio()}</div>`;
+        return;
+      }
+      const canAsk=page!=="checks";
+      if(canAsk)question(true,s.briefs);
+      content().insertAdjacentHTML("beforeend",`
+        ${page==="history"?'<div id="rawSaved"></div>':""}
+        ${!h.turns.length&&!studio?`<p class="rawSummary">${t("Import complete. Run an analysis to see its saved evidence.","导入已完成。运行分析后可查看相关依据。")}</p>`:""}
+        ${canAsk?`<div class="rawActions">
+          <button id="rawFollow" type="button" class="primary">${t("Explore further","继续探索")}</button>
+          <button id="rawReset" class="border" type="button">${t("Start without filters","清除条件重新提问")}</button>
+          <button id="rawDeck" class="border" type="button" disabled>${t("Export saved results · PPTX","导出本版结果 · PPTX")}</button>
+          <small>${t("All saved questions on this revision. Downloads remain after expiry.","导出本版所有已保存问题，下载副本不会随过期删除。")}</small>
+        </div>`:""}
+        <section id="rawReport"></section>`);
       for(const [key,q] of h.turns)addTurn(key,q);
-      if(h.reply)display(n,h.turns.find(([k])=>k===h.reply.turn)[1],h.reply);
-      if(!current(n))return;
+      if(h.reply&&!(turn===null&&studio)){
+        if(turn&&h.reply.turn!==turn){fail({code:"error"});return;}
+        turns().value=h.reply.turn;
+        display(n,h.turns.find(([k])=>k===h.reply.turn)[1],h.reply);
+      }
+      if(turn===null&&studio){
+        el("#rawTurns").selectedIndex=-1;
+        tabs();
+        show(t("New question · no filters","新问题 · 未继承条件"));
+      }
+      if(!current(n)||!canAsk)return;
+      el("#rawFollow").onclick=()=>el("#rawQuestion").focus();
       el("#rawDeck").onclick=async e=>{
         const button=e.currentTarget;
         if(button.disabled)return;
@@ -421,32 +596,39 @@ export function bindTables(box,request){
           setTimeout(()=>URL.revokeObjectURL(url),1000);
         }catch(error){if(current(n))fail(error);}finally{button.disabled=false;}
       };
-      el("#rawTurns").onchange=e=>start("",null,e.target.value);
       el("#rawReset").onclick=()=>{
         if(el("#rawAsk").disabled)return;
         previous=null;
+        onTurn(null);
+        box.classList.remove("hasAnswer","rawEditing");
+        el("#rawAsk").textContent=t("Run analysis","开始分析");
         el("#rawTurns").selectedIndex=-1;
         el("#rawReport").replaceChildren();
+        tabs();
+        el("#rawQuestion").focus();
         show(t("New question · no filters","新问题 · 未继承条件"));
       };
       el("#rawForm").onsubmit=async e=>{
         e.preventDefault();
         const q=el("#rawQuestion").value.trim(),ask=el("#rawAsk");
         if(!q||ask.disabled)return;
+        if(!s.briefs&&Array.from(q).length>240){warn(t("Use up to 240 characters.","请输入 240 字以内的问题。"));return;}
         if(Array.from(q).length>2880){
-          show(t("The brief exceeds 2,880 characters. Split it before submitting.","整份要求超过 2880 字，请拆分后再提交。"));
+          warn(t("The brief exceeds 2,880 characters. Split it before submitting.","整份要求超过 2880 字，请拆分后再提交。"));
           return;
         }
         ask.disabled=true;
         try{
           const result=await request(path()+"/ask",json({text:q,previous}));
           if(!current(n))return;
+          if(Date.now()>=result.until*1000){expire(n);return;}
           addTurn(result.turn,q);
           display(n,q,result);
           if(!current(n))return;
           el("#rawQuestion").value="";
+          el("#rawQuestion").oninput();
+          el("#rawInfo").scrollIntoView({block:"nearest"});
           ask.textContent=t("Follow up","继续追问");
-
         }catch(e){if(current(n))fail(e);}finally{ask.disabled=false;}
       };
     }else if(s.stage==="failed"){
@@ -462,57 +644,90 @@ export function bindTables(box,request){
   }
   async function start(url,opts,turn){
     const n=++serial;
-    previous=null;
-    content().replaceChildren();
+    resetView();
     show(t("Reading…","读取中…"));
     try{
       if(opts)await request(path()+url,opts);
       if(opts&&current(n)){
         const data=await request("");
-        if(current(n))list(data);
+        if(!current(n))return;
+        list(data);
+        if(!data.ids.includes(id)){expire(n);return;}
       }
       if(current(n))await poll(n,turn);
     }catch(e){if(current(n))fail(e);}
   }
-  box.innerHTML=`<h2>${t("Explore a raw file","分析原始文件")}</h2>
-    <p>${durable?t("Private workspace · sign back in within one hour of upload. Expired files are removed on the next library visit or upload once processing stops.","私有工作区 · 上传后一小时内可重新登录查看。过期后拒读，处理结束后下次访问资料库或上传时清理。"):t("Local session only · readable for one hour. End the instance to erase temporary data.","仅限本机当前会话，可读一小时。关闭实例清理临时数据。")}</p>
-    <small>CSV / XLSX · 64 MiB · 750,000 ${t("rows","行")} · 64 ${t("columns","列")} · 8 ${t("sheets","表")}</small>
-    <p><input type="file" id="rawFile" aria-label="${t("Raw file","原始文件")}" accept=".csv,.xlsx"></p>
-    <label>${t("Source · expires at","原表 · 到期时间")} <select id="rawJobs" style="max-width:100%" disabled></select></label>
-    <button id="rawDelete" class="border" disabled>${t("Delete file and reports","删除文件与报告")}</button>
-    <p id="rawInfo" role="status"></p><div id="rawContent"></div>`;
+
+  blank();
+  turns().onchange=e=>start("",null,e.target.value);
+  el("#rawWorkspace").onclick=()=>{
+    if(!studio){
+      el("#rawJobs").focus();
+      return;
+    }
+    if(previous)box.classList.toggle("rawEditing");
+    tabs();
+    el("#rawQuestion")?.focus();
+  };
   el("#rawJobs").onchange=e=>{
     id=e.target.value;
+    draft="";
+    onRevision(id);
     el("#rawFile").value="";
+    el("#rawDelete").disabled=false;
     start("");
   };
   el("#rawDelete").onclick=async()=>{
     if(!id||!confirm(t("Delete this revision, its questions and reports?","删除这个版本及关联提问与报告？")))return;
     const n=++serial;
-    content().replaceChildren();
+    draft="";
+    resetView();
     el("#rawDelete").disabled=true;
+    show(t("Removing…","正在移除…"));
     try{
       const result=await request(path()+"/delete",json({}));
+      if(!current(n))return;
       const jobs=await request("");
       if(!current(n))return;
       id="";
       el("#rawFile").value="";
       list(jobs);
-      el("#rawJobs").selectedIndex=-1;
+      blank();
       show(result.pending?t("Access blocked · cleanup pending","已禁止读取，等待清理"):t("Deleted","已删除"));
     }catch(e){if(current(n))fail(e);}
   };
-  el("#rawFile").onchange=e=>{
-    const f=e.target.files[0];
+  function upload(f){
     if(!f)return;
+    const ext=f.name.split(".").pop().toLowerCase();
+    if(f.size>64*1024**2||!["csv","xlsx"].includes(ext)){
+      warn(label("limit"));
+      el("#rawFile").value="";
+      return;
+    }
+    if(id)draft="";
     id=crypto.randomUUID();
     el("#rawJobs").selectedIndex=-1;
     el("#rawDelete").disabled=true;
-    const ext=f.name.split(".").pop().toLowerCase();
-    if(f.size>64*1024**2||!["csv","xlsx"].includes(ext)){serial++;fail({code:"limit"});return;}
     start("/upload/"+ext,{method:"POST",body:f,headers:{"Content-Type":"application/octet-stream"}});
+  }
+  el("#rawFile").onchange=e=>upload(e.target.files[0]);
+  el("#rawDrop").ondragover=e=>e.preventDefault();
+  el("#rawDrop").ondrop=e=>{
+    e.preventDefault();
+    if(e.dataTransfer.files.length!==1){
+      warn(t("Drop one file at a time.","请每次拖入一个文件。"));
+      return;
+    }
+    upload(e.dataTransfer.files[0]);
   };
   request("").then(data=>{
-    if(!serial&&box.isConnected&&data.ids.length){id=data.ids[0];list(data);start("");}
+    if(serial||!box.isConnected)return;
+    id=revision?(data.ids.includes(revision)?revision:""):(data.ids[0]||"");
+    list(data);
+    if(id){
+      if(id===revision)draft=input;
+      else draft="";
+      start("",null,id===revision?turn:"");
+    }else if(revision)show(t("This revision is unavailable. Select a file to continue.","当前版本已不可用，请重新选择文件。"));
   }).catch(e=>{if(!serial)fail(e);});
 }

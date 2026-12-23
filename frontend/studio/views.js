@@ -81,7 +81,7 @@ export function describe(sources,f) {
   return [line,detail.join(" · ")];
 }
 
-const colors=["#4668ee","#16b2aa","#f5ae57","#ab7bea","#e47c88"];
+const colors=["#4f79a9","#eb996c","#71b7b0","#9988c5","#d76779"];
 const color=i=>colors[i]||`hsl(${i*137.51%360} 58% 48%)`;
 const act=(m,r)=>`${m}:${r}`;
 function heat(s,f,staticView) {
@@ -136,13 +136,13 @@ function svg(sources,f,staticView) {
     const avg=Y(ys.reduce((a,b)=>a+b)/n);
     marks+=`<path d="${line(ys)} L${X(n-1)} ${Y(0)} H${X(0)} Z" fill="url(#shade)"/>
       <path d="${compare?line(other):"M70 "+avg+" H"+w}" stroke="${compare?"#93a4c0":"#12a699"}" stroke-width="2" stroke-dasharray="6 5" fill="none"/>
-      <path d="${line(ys)}" stroke="#4164ef" stroke-width="3" fill="none" stroke-linejoin="round"/>`;
-    ys.forEach((v,i)=>{marks+=`<circle cx="${X(i)}" cy="${Y(v)}" r="${f.m===i?6:4}" fill="${f.m===i?"#4164ef":"white"}" stroke="#4164ef" stroke-width="2"/>`;});
+      <path d="${line(ys)}" stroke="#527eaf" stroke-width="3" fill="none" stroke-linejoin="round"/>`;
+    ys.forEach((v,i)=>{marks+=`<circle cx="${X(i)}" cy="${Y(v)}" r="${f.m===i?6:4}" fill="${f.m===i?"#527eaf":"white"}" stroke="#527eaf" stroke-width="2"/>`;});
   }
   const tag=money(series(b,f.r)[f.m]), width=tag.length*8+18, x=Math.min(w-width/2,Math.max(width/2,X(f.m)));
   marks+=`<rect x="${x-width/2}" y="4" width="${width}" height="25" rx="7" fill="#192f54"/>`+text(x,21,tag,"white");
   marks+=s.months.map((d,i)=>`<g ${staticView?"":`role="button" tabindex="0" data-action="cell" data-i="${act(i,f.r)}"`}
-    aria-label="${d} ${money(series(b,f.r)[i])}">${text(X(i),257,(i-f.m)%tick===0?d:"",i===f.m?"#3559dd":undefined)}
+    aria-label="${d} ${money(series(b,f.r)[i])}">${text(X(i),257,(i-f.m)%tick===0?d:"",i===f.m?"#396998":undefined)}
     <rect x="${X(i)-step/2}" width="${step}" height="262" fill="transparent"><title>${esc(describe(sources,{...f,m:i})[0])}</title></rect></g>`).join("");
   return `<svg class="chart" viewBox="0 0 ${w} 266" style="min-width:${w}px">${marks}</svg>`;
 }
