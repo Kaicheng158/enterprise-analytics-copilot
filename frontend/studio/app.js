@@ -285,7 +285,7 @@ function results(){
 }
 function archive(){
   const options=new Map(state.history.flatMap(({sources})=>sources.map(s=>[s.asset,s.name])));
-  return `<div class="between"><h1>${t("Analysis history","分析历史")} · <span id="count"></span></h1><small>${t("Read only","只读")}</small></div>
+  return `<div class="between"><h1>${ui.names().history} · <span id="count"></span></h1><small>${t("Read only","只读")}</small></div>
     <div class="row filters"><input type="search" id="search" class="box" value="${esc(state.query)}"
       placeholder="${t("Search files, questions or amounts","搜文件、问题或金额")}">
     <select id="filter" aria-label="${t("Dataset","数据集")}"><option value="">${t("All data","全部数据")}</option>

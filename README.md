@@ -1,6 +1,6 @@
 # Enterprise Analytics Copilot
 
-[Studio 任务导航](docs/studio-task-ui.md) · 登录现有实例的 `/studio/`，从首页创建项目，在同一页选择文件并填写问题。后续结果在分析工作台的标签页中回看。左下角账户菜单提供个人资料、设置与退出登录。进入 Settings 后，在 General 切换语言，在 Data & privacy 管理已启用的恢复码。偏好即时生效，用右上角 × 或 Esc 返回。原表与月报入口共用前端，能力、账户和数据仍按各自实例隔离。原表体验可使用[合成订单](docs/mvp-orders.csv)询问 “Calculate average order value”。
+[Studio 任务导航](docs/studio-task-ui.md) · 登录现有实例的 `/studio/`。工作区提供「首页」和「全部项目」。「当前项目」下的「数据文件」「数据检查」「分析工作台」「分析报告」「分析记录」随项目切换。创建项目后选择文件，原表模式的 Excel 需先选工作表，导入后即可提问。后续结果在分析工作台的标签页中回看。左下角账户菜单提供个人资料、设置与退出登录。进入 Settings 后，在 General 切换语言，在 Data & privacy 管理已启用的恢复码。偏好即时生效，用右上角 × 或 Esc 返回。原表与月报入口共用前端，能力、账户和数据仍按各自实例隔离。原表体验可使用[合成订单](docs/mvp-orders.csv)询问 “Calculate average order value”。
 
 [SP2 离线语义规划](docs/table-business.md) · 新建的本机原表实例使用独立 PostgreSQL 模拟额度与离线子进程。可在预测 GMV 和计算客单价后说明两项都只看某地区、其他地区不算，或在英文中把限定对象放在句末。地区必须来自当前数据。状态未决时停止，勿反复提交。旧配置不自动建表或迁移。
 

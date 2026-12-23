@@ -16,14 +16,35 @@ const disabled=tag=>/\sdisabled\b/.test(tag);
 test("task navigation keeps the account separate and maps analysis views to one destination",()=>{
   for(const page of [...tasks,"studio","goal","lab"]){
     const nav=navigation(page,user);
-    const groups=[...nav.matchAll(/<div class="navGroup">([\s\S]*?)<\/div>/g)];
-    assert.deepEqual(groups.flatMap(([,html])=>buttons(html).map(action)),tasks);
+    const groups=[...nav.matchAll(/<div class="navGroup" role="group" aria-labelledby="(\w+)">([\s\S]*?)<\/div>/g)];
+    assert.deepEqual(groups.map(([,id])=>id),["workspaceNav","projectNav"]);
+    assert.deepEqual(groups.map(([,id,html])=>{
+      assert.ok(html.includes(`<small id="${id}">`));
+      return buttons(html).map(action);
+    }),[tasks.slice(0,2),tasks.slice(2)]);
     assert.deepEqual(buttons(nav).filter(b=>b.includes('aria-current="page"')).map(action),
       [tasks.includes(page)?page:"analysis"]);
     assert.equal(controls(nav,"settings").length,1);
     assert.match(nav,/class="accountSlot">\s*<button[^>]*data-action="settings"[^>]*aria-haspopup="dialog"/);
     assert.doesNotMatch(nav,/data-action="(?:project|resume|create|prefs)"|<Alex>/);
     assert.match(nav,/&lt;Alex&gt;/);
+  }
+});
+
+test("the two scopes, destination names and start preference match in both languages",()=>{
+  for(const [lang,groups,labels] of [
+    ["en",["Workspace","Current project"],["Home","All projects","Data files","Data checks","Analysis studio","Reports","Analysis history"]],
+    ["zh-CN",["工作区","当前项目"],["首页","全部项目","数据文件","数据检查","分析工作台","分析报告","分析记录"]]
+  ]){
+    document.documentElement.lang=lang;
+    const nav=navigation("home",user);
+    assert.deepEqual([...nav.matchAll(/<small id="\w+Nav">([^<]+)<\/small>/g)].map(m=>m[1]),groups);
+    assert.deepEqual([...nav.matchAll(/<span>([^<]+)<\/span><\/button>/g)].map(m=>m[1]),labels);
+    const settings=settingsPage("general",{...preferences(),start:"home"},false,true);
+    assert.match(settings,new RegExp('data-i="start:home"[^>]*disabled>'+labels[2]+'</button>'));
+    assert.ok(projectList({projects:[],pid:""}).includes(`<h1>${labels[1]}</h1>`));
+    assert.ok(monthly({page:"home",revisions:[]},false).includes(`<h1>${labels[2]}</h1>`));
+    assert.ok(reports({history:[]}).includes(`<h1>${labels[5]}</h1>`));
   }
 });
 

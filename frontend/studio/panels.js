@@ -43,7 +43,7 @@ export function monthly(state,foundation){
         t("Upload a file or select a revision to start an analysis.","上传文件或选择修订版本，开始分析。")}</p>
       ${checks?"":drop(foundation)}
       <div class="row wrap">${versions(state)}</div>${revisionRows(state,checks)}
-      ${checks&&!revisions.length?btn("home",t("Open data library","打开数据资料库"),"primary"):""}
+      ${checks&&!revisions.length?btn("home",t("Open data files","打开数据文件"),"primary"):""}
       ${checks?"":`<details class="examples"><summary>${t("Practice files · 24 months of synthetic sales","练习文件 · 24 个月合成销售数据")}</summary>
       ${btn("sample",t("Original CSV","原版 CSV"),"link",0)}${btn("sample",t("Revised CSV","修订 CSV"),"link",1)}</details>`}`;
   }

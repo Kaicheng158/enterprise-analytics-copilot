@@ -11,7 +11,7 @@ Baseline 4bf04d4, 2026-12-23. Frontend only. No change to authentication, API co
 
 ## Implementation and test record
 
-The logged-in route remains `/studio/`. Authentication, recovery and the retention workspace continue to use the existing application. The navigation shell loads only local SVGs, modules and styles. Home and Projects open a project, Data library and Data checks are scoped to it, Analysis studio owns questions and result tabs, and Reports and History reuse the existing authorized records. Open Account for Settings or sign-out. Synthetic practice files in monthly Studio moved into the data library.
+The logged-in route remains `/studio/`. Authentication, recovery and the retention workspace continue to use the existing application. The navigation shell loads only local SVGs, modules and styles. Home and All projects let users pick a project. Data files and Data checks belong to the current project. Analysis studio owns questions and result tabs. Reports and Analysis history reuse the existing authorized records. Open Account for Settings or sign-out. Synthetic practice files in monthly Studio moved into the data library.
 
 The browser keeps display preferences on this device. Data and report authorizations are checked by the existing service. The view retains the selected raw revision and question in memory while switching tasks. It discards that selection when the project or revision changes. Reopening a previous result reads history and does not submit another question. An unavailable selected revision requires a new choice. Project navigation discards the old mounted panel so delayed polling cannot render into the replacement. No server, schema, authentication, planner, calculation or export code was modified.
 
@@ -45,3 +45,17 @@ The account menu has My profile, Settings and Sign out. Profile is a read-only d
 - `python -B -m scripts.verify_auth_recovery <fresh-output>` passed 32/32 in isolated PostgreSQL and Chrome. Each combination of English or Chinese and 1410 or 390 px completed the same eight milestones for issuance, invalid attempts, reset, old code refusal and subsequent login.
 - `scripts.studio_auth_checks.journey` with `d23=True` and `baseline=False` passed ten Studio and eight authentication checks per case for English desktop and Chinese narrow only. The browser interacted with the profile, checked Escape, switched both ways through General, closed the dialog, and verified logout, deep links, expiry and isolation. The other two combinations were covered by the recovery suite only.
 - Both local deployments served matching copies of the three UI assets. No writes to existing accounts. Product review of navigation terminology remains open.
+
+## ST-UI · Project scope in the sidebar
+
+Baseline 0436348, 2026-12-23. Freeze before changing the sidebar. Workspace contains Home and All projects. Current project contains Data files, Data checks, Analysis studio, Reports and Analysis history. Keep the existing actions, deep links, access checks, import and analysis semantics. No data cleaning or sheet selection changes, paid calls, production rollout or main promotion.
+
+- Run the Workspace and Studio Node suites. Verify both translations, exact scope and order, active destination and the data files start preference.
+- On fresh loopback 8836 profiles, check both Studio modes at 1440 and 390 CSS pixels in English and Chinese. Inspect group and item fit, navigate the seven destinations, check project and account controls, and test the seven-sheet picker using a synthetic workbook in the raw profile. A successful import must only read the chosen sheet into analysis.
+- Every check must pass independently. Preserve failures and rerun affected checks. Verify matching live frontend assets without writing to either existing instance. Previous holds stay open.
+
+### Sidebar verification
+
+- `node --test --test-concurrency=1 frontend/workspace/tests/*.test.js frontend/studio/tests/*.mjs` passed 223/223. All five changed Studio modules passed `node --check`.
+- Chrome with isolated PostgreSQL passed 56/56 destination checks across raw and monthly profiles, English and Simplified Chinese, widths 1440 and 390, and seven destinations. Checked navigation fit, active project, language controls and logout. Both existing local instances served all five updated modules byte for byte.
+- A synthetic XLSX listed seven visible sheets with none selected. Selecting only the fourth (the synthetic orders fixture) imported 339 rows. Average order value matched the independent expectation of 170.98 across 216 orders. This check covers selection and analysis of the fixture only. No automatic cleaning or worksheet ranking was added. Human usability review and existing release holds remain open.

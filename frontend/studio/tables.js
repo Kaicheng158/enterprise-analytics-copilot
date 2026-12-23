@@ -1,4 +1,5 @@
 import {esc,t} from "./views.js";
+import {names} from "./shell.js";
 
 const terms={
   all_orders:["All positive orders","全部正向订单"],
@@ -323,12 +324,13 @@ const openStudio = () => '<button type="button" class="border" data-action="stud
 
 function rawLayout(page,durable) {
   const studio = page==="studio";
+  const labels=names();
   const [heading,description] = {
     studio:[t("New analysis","新分析"),t("Choose your data and describe what you want to learn.","选择数据，写下你想了解的问题。")],
-    library:[t("Data library","数据资料库"),t("Choose a revision or import another file. Each upload has its own expiry time.","选择一个版本或添加文件。每次上传都有独立的到期时间。")],
-    checks:[t("Data checks","数据检查"),t("Review the import status and source evidence available for this revision.","核对当前版本的导入状态和分析依据。")],
-    reports:[t("Reports","报告"),t("Review a saved analysis or export the selected revision’s results.","查阅已保存的分析，或导出所选版本的结果。")],
-    history:[t("History","历史记录"),t("Select a question to review its saved result without running it again.","选择问题查看已保存的结果，无需重新分析。")]
+    library:[labels.home,t("Choose a revision or import another file. Each upload has its own expiry time.","选择一个版本或添加文件。每次上传都有独立的到期时间。")],
+    checks:[labels.checks,t("Review the import status and source evidence available for this revision.","核对当前版本的导入状态和分析依据。")],
+    reports:[labels.reports,t("Review a saved analysis or export the selected revision’s results.","查阅已保存的分析，或导出所选版本的结果。")],
+    history:[labels.history,t("Select a question to review its saved result without running it again.","选择问题查看已保存的结果，无需重新分析。")]
   }[page];
   return `<div id="rawTabs">
       <button type="button" id="rawWorkspace">${studio?t("Workspace","工作区"):heading}</button>
@@ -363,7 +365,7 @@ function rawLayout(page,durable) {
       <span id="rawInfo" role="status"></span>
     </div>
     <div class="rawNotice"><small>${fileLimit()}</small>
-      <small>${durable?t("Private workspace · sign back in within one hour of upload. Expired files are removed on the next library visit or upload once processing stops.","私有工作区 · 上传后一小时内可重新登录查看。过期后拒读，处理结束后下次访问资料库或上传时清理。"):t("Local session only · readable for one hour. End the instance to erase temporary data.","仅限本机当前会话，可读一小时。关闭实例清理临时数据。")}</small>
+      <small>${durable?t("Private workspace · sign back in within one hour of upload. After processing stops, expired files are removed when you next open Data files or upload a file.","私有工作区 · 上传后一小时内可重新登录查看。过期后拒读，处理结束后，下次打开“数据文件”或上传时清理。"):t("Local session only · readable for one hour. End the instance to erase temporary data.","仅限本机当前会话，可读一小时。关闭实例清理临时数据。")}</small>
     </div>`;
 }
 
@@ -494,7 +496,7 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
     el("#rawJobs").disabled=el("#rawDelete").disabled=true;
     el("#rawFile").value="";
     box.classList.remove("hasFile");
-    show(t("Access expired. Refresh the library.","已过期，请刷新资料库。"));
+    show(t("Access expired. Refresh Data files.","已过期，请刷新“数据文件”页面。"));
   }
   function list(data){
     const select=el("#rawJobs");

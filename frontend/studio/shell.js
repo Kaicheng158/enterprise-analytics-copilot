@@ -4,9 +4,9 @@ import {heading} from "./reconciliation.js";
 import {mark,planet,folder,glyph as g} from "./orbit.js";
 
 export const names=()=>({
-  landing:t("Home","首页"), projects:t("Projects","项目"), home:t("Data library","数据资料库"),
+  landing:t("Home","首页"), projects:t("All projects","全部项目"), home:t("Data files","数据文件"),
   checks:t("Data checks","数据检查"), analysis:t("Analysis studio","分析工作台"),
-  reports:t("Reports","报告"), history:t("History","历史记录")
+  reports:t("Reports","分析报告"), history:t("Analysis history","分析记录")
 });
 const symbols={landing:"home",home:"library",analysis:"studio"};
 const create=()=>btn("create",g("plus",16)+t("Create project","创建项目"),"primary create");
@@ -21,8 +21,12 @@ export function navigation(page,user) {
     ${mark} Analytics Copilot</div><div class="shade" data-action="menu"></div>
     <nav id="tasks" aria-label="${t("Task navigation","任务导航")}">
     <button data-action="landing" class="wordmark">${mark} Analytics Copilot</button>
-    <div class="navGroup"><small>${t("Workspace","工作区")}</small>${tasks(["landing","projects","home"])}</div>
-    <div class="navGroup"><small>${t("Analysis","分析工具")}</small>${tasks(["checks","analysis","reports","history"])}</div>
+    <div class="navGroup" role="group" aria-labelledby="workspaceNav">
+      <small id="workspaceNav">${t("Workspace","工作区")}</small>${tasks(["landing","projects"])}
+    </div>
+    <div class="navGroup" role="group" aria-labelledby="projectNav">
+      <small id="projectNav">${t("Current project","当前项目")}</small>${tasks(["home","checks","analysis","reports","history"])}
+    </div>
     <div class="accountSlot"><button data-action="settings" aria-haspopup="dialog" aria-label="${t("Account menu","账户菜单")}">
     ${textAvatar(user)}<span><b>${esc(accountName(user))}</b><small>${t("My account","我的账户")}</small></span>${g("switch",15)}</button></div>
     </nav>`;
@@ -54,7 +58,7 @@ export function landing(state,user){
       t("Continue a project or start with new data.","继续已有项目，或添加新数据开始分析。")}</p>
     ${create()}</div><div class="planet">${planet()}</div></div></section>
     ${empty?"":`<section class="homeList"><div class="between wrap"><h2>${t("Your projects","我的项目")}</h2>
-      <div class="row wrap">${projectSelect(state)}${btn("projects",t("All projects","全部项目")+g("arrow",16),"link")}</div></div>
+      <div class="row wrap">${projectSelect(state)}${btn("projects",names().projects+g("arrow",16),"link")}</div></div>
       ${rows(state,false)}</section>`}`;
 }
 export function projectList(state) {
@@ -128,7 +132,7 @@ export function settingsPage(tab,p,recovery,raw){
   const title=items.find(([id])=>id===tab)?.[2];
   const body={
     general:pref(t("Language","界面语言"),t("Applies across the workspace.","应用于整个工作区。"),option("language","en","English",zh)+option("language","zh-CN","简体中文",!zh))+
-      pref(t("Start page","起始页面"),t("When you open Studio without a deep link.","直接打开工作台时使用，已有链接仍然有效。"),option("start","landing",t("Home","首页"),p.start!=="landing")+option("start","home",t("Data library","数据资料库"),p.start!=="home"))+
+      pref(t("Start page","起始页面"),t("When you open Studio without a deep link.","直接打开工作台时使用，已有链接仍然有效。"),option("start","landing",names().landing,p.start!=="landing")+option("start","home",names().home,p.start!=="home"))+
       pref(t("Reduce motion","减少动态效果"),t("Pause the orbit illustration.","暂停星轨插画动效。"),option("motion","off",t("On","开"),p.motion!=="off")+option("motion","on",t("Off","关"),p.motion!=="on")),
     analysis:pref(t("Chart colors","图表配色"),t("Adjust the contrast of chart marks.","调整图形标记的对比度。"),option("palette","echo",t("Default","默认"),p.palette!=="echo")+option("palette","contrast",t("High contrast","高对比度"),p.palette!=="contrast"))+
       pref(t("Reports","报告"),raw?t("Use a saved revision to export its questions and evidence.","在已保存的修订中导出问题及证据。"):t("Pinned results are stored with the analysis.","固定结果保存在对应分析中。"),raw?"PPTX":t("In Studio","工作台内")),
