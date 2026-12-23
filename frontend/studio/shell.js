@@ -95,12 +95,15 @@ export function reports(state){
       ${btn("analysis",t("Open studio","打开工作台"),"primary")}</div>`}</div>`;
 }
 
-export function accountMenu(recovery){
-  return btn("prefs",g("account")+t("My profile","个人资料"),"","account")+
+export function accountMenu(){
+  return btn("profile",g("account")+t("My profile","个人资料"))+
     btn("prefs",g("settings")+t("Settings","设置"),"","general")+
-    btn("language",g("switch")+t("简体中文","English"))+
-    (recovery?btn("recovery",g("shield")+t("Recovery code","恢复码")):"")+
     btn("logout",g("signout")+t("Sign out","退出登录"),"signOut");
+}
+export function profile(user){
+  return `<div class="profileSummary">${textAvatar(user)}
+    <div><strong>${esc(accountName(user))}</strong><small>${esc(user.account)}</small></div>
+  </div>`;
 }
 const defaults={motion:"on",palette:"echo",start:"landing"};
 export function preferences(){
@@ -116,8 +119,8 @@ export function applyPreferences(p){
   document.body.classList.toggle("noMotion",p.motion==="off");
   document.body.classList.toggle("contrast",p.palette==="contrast");
 }
-export function settingsPage(tab,user,p,recovery,raw){
-  const items=[["general","sliders",t("General","通用")],["account","account",t("My account","我的账户")],
+export function settingsPage(tab,p,recovery,raw){
+  const items=[["general","sliders",t("General","通用")],
     ["analysis","chart",t("Analysis & export","分析与导出")],["privacy","shield",t("Data & privacy","数据与隐私")]];
   const option=(key,value,caption,other)=>btn(key==="language"?"language":"preference",caption,other?"":"on",key+":"+value,"",!other);
   const pref=(title,note,body)=>`<div class="prefRow"><div><strong>${title}</strong><small>${note}</small></div><div class="row wrap">${body}</div></div>`;
@@ -127,15 +130,14 @@ export function settingsPage(tab,user,p,recovery,raw){
     general:pref(t("Language","界面语言"),t("Applies across the workspace.","应用于整个工作区。"),option("language","en","English",zh)+option("language","zh-CN","简体中文",!zh))+
       pref(t("Start page","起始页面"),t("When you open Studio without a deep link.","直接打开工作台时使用，已有链接仍然有效。"),option("start","landing",t("Home","首页"),p.start!=="landing")+option("start","home",t("Data library","数据资料库"),p.start!=="home"))+
       pref(t("Reduce motion","减少动态效果"),t("Pause the orbit illustration.","暂停星轨插画动效。"),option("motion","off",t("On","开"),p.motion!=="off")+option("motion","on",t("Off","关"),p.motion!=="on")),
-    account:pref(esc(accountName(user)),esc(user.account),textAvatar(user))+
-      (recovery?pref(t("Account recovery","账户恢复"),t("Manage a one-time recovery code.","管理一次性恢复码。"),btn("recovery",t("Recovery code","恢复码"),"border")):"")+
-      pref(t("Current session","当前登录"),t("Signed in on this device.","已在本机登录。"),btn("logout",t("Sign out","退出登录"),"border")),
     analysis:pref(t("Chart colors","图表配色"),t("Adjust the contrast of chart marks.","调整图形标记的对比度。"),option("palette","echo",t("Default","默认"),p.palette!=="echo")+option("palette","contrast",t("High contrast","高对比度"),p.palette!=="contrast"))+
       pref(t("Reports","报告"),raw?t("Use a saved revision to export its questions and evidence.","在已保存的修订中导出问题及证据。"):t("Pinned results are stored with the analysis.","固定结果保存在对应分析中。"),raw?"PPTX":t("In Studio","工作台内")),
-    privacy:pref(t("Storage & access","存储与访问"),t("Review the workspace and data retention controls.","查看工作区与数据保留设置。"),`<a href="/">${t("Workspace & retention","工作区与保留区")} ↗</a>`)+
+    privacy:(recovery?pref(t("Account recovery","账户恢复"),t("Manage a one-time recovery code.","管理一次性恢复码。"),
+      btn("recovery",t("Recovery code","恢复码"),"border")):"")+
+      pref(t("Storage & access","存储与访问"),t("Review the workspace and data retention controls.","查看工作区与数据保留设置。"),`<a href="/">${t("Workspace & retention","工作区与保留区")} ↗</a>`)+
       pref(t("Local processing","本机处理"),raw?t("Uploaded tables are readable for one hour.","上传的原表可读取一小时。"):t("This workspace is for synthetic data only.","当前环境仅使用合成数据。"),g("shield",21))
   }[tab];
-  return `<div class="between"><h1>${t("Settings","设置")}</h1>${btn("close",g("check",16)+t("Done","完成"),"primary")}</div>
+  return `<div class="between"><h1>${t("Settings","设置")}</h1>${btn("close",g("close",20),"dismiss","",t("Close settings","关闭设置"))}</div>
     <div class="sheetTabs">${items.map(([id,ic,n])=>btn("prefs",g(ic,16)+n,id===tab?"active":"",id)).join("")}</div>
     <div class="prefTitle"><h2>${title}</h2><div>${planet()}</div></div>${body}`;
 }

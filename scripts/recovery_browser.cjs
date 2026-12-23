@@ -55,7 +55,9 @@ module.exports=async ({send,dom,wait,delay,origin,pwd,studio,listen})=>{
   await ready(library);
   await pass(1);
   await click('[data-action="settings"]');
-  await click('[data-action="recovery"]');
+  await click('#modal.accountPop [data-action="prefs"][data-i="general"]');
+  await click('#modal.settingsPage [data-action="prefs"][data-i="privacy"]');
+  await click('#modal.settingsPage [data-action="recovery"]');
   await fill("#code-proof",pwd+"!");
   await click("#code-submit");
   await error();

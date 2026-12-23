@@ -351,11 +351,11 @@ function menu(open){
 }
 function showPrefs(tab){
   modal.className=tab?"settingsPage":"accountPop";
-  modal.innerHTML=tab?ui.settingsPage(tab,auth.session.user,prefs,auth.recovery,localTables):ui.accountMenu(auth.recovery);
+  modal.innerHTML=tab?ui.settingsPage(tab,prefs,auth.recovery,localTables):ui.accountMenu();
   modal.showModal();
 }
 modal.addEventListener("click",e=>{
-  if(e.target!==modal||!modal.classList.contains("accountPop"))return;
+  if(e.target!==modal||!modal.matches(".accountPop,.settingsPage"))return;
   const b=modal.getBoundingClientRect();
   if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)modal.close();
 });
@@ -494,7 +494,6 @@ document.addEventListener("click",async e=>{
   const {action:k,i}=b.dataset;
   if(k==="menu")return menu(!document.body.classList.contains("menuOpen"));
   if(document.body.classList.contains("menuOpen"))menu(false);
-  const inSettings=modal.open&&modal.classList.contains("settingsPage");
   if(k==="close"){modal.close();modal.replaceChildren();return;}
   if(k==="reload"){location.reload();return;}
   if(pending&&!["home","logout"].includes(k))return;
@@ -522,11 +521,12 @@ document.addEventListener("click",async e=>{
     recoveryDialog({session:auth.session,changed});
     return;
   }
-  if(["prefs","settings","preference"].includes(k)){
+  if(["profile","prefs","settings","preference"].includes(k)){
     const g=generation;
     try { await sameUser(g); }
     catch { if(g===generation) changed(); return; }
     if(g!==generation)return;
+    if(k==="profile")return dialog(t("My profile","个人资料"),ui.profile(auth.session.user));
     if(k==="preference"){
       const [key,value]=i.split(":");
       if(!Object.hasOwn(prefs,key))return;
@@ -550,7 +550,7 @@ document.addEventListener("click",async e=>{
   }
   if(k==="goal"){$("goal").value=goals()[Number(i)];$("goal").dispatchEvent(new Event("input",{bubbles:true}));$("goal").focus();return;}
   await run(g=>action(g,k,i),true);
-  if(k==="language"&&inSettings&&auth.session&&$("tasks"))showPrefs("general");
+  if(k==="language"&&auth.session&&$("tasks"))showPrefs("general");
   if(["prompt","send","peer","copilot"].includes(k)&&!modal.open){
     $("entry")?.scrollIntoView({block:"center"});
     $("entry")?.focus({preventScroll:true});

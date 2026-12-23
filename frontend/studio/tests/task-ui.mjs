@@ -1,6 +1,6 @@
 import test,{beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {accountMenu,applyPreferences,landing,names,navigation,preferences,projectList,
+import {accountMenu,applyPreferences,landing,names,navigation,preferences,profile,projectList,
   quality,reports,settingsPage} from "../shell.js";
 import {lab,monthly,previewTable} from "../panels.js";
 
@@ -47,19 +47,33 @@ test("locale changes presentation without changing destinations or recovery perm
   for(const lang of ["en","zh-CN"]){
     document.documentElement.lang=lang;
     for(const key of tasks)assert.equal(names()[key]===english[key],lang==="en");
-    const page=settingsPage("general",user,p,false,false);
+    const page=settingsPage("general",p,false,false);
     const options=controls(page,"language");
     assert.equal(options.length,2);
     assert.deepEqual(options.filter(disabled).map(b=>b.match(/data-i="([^"]+)"/)[1]),["language:"+lang]);
-    for(const recovery of [false,true]){
-      const menu=accountMenu(recovery),account=settingsPage("account",user,p,recovery,false);
-      assert.deepEqual(ids(menu,"prefs").sort(),["account","general"]);
-      for(const html of [menu,account]){
-        assert.equal(controls(html,"recovery").length,Number(recovery));
-        assert.equal(controls(html,"logout").length,1);
-      }
-      assert.match(account,/&lt;account&gt;@example.invalid/);
-      assert.doesNotMatch(account,/<Alex>|<account>/);
+    const menu=accountMenu(),account=profile(user);
+    assert.deepEqual(buttons(menu).map(action),["profile","prefs","logout"]);
+    assert.deepEqual(ids(menu,"prefs"),["general"]);
+    assert.equal(buttons(account).length,0);
+    assert.match(account,/&lt;Alex&gt;/);
+    assert.match(account,/&lt;account&gt;@example.invalid/);
+    assert.doesNotMatch(account,/<Alex>|<account>/);
+  }
+});
+
+test("settings keep language and supported recovery in a single place, with immediate dismissal",()=>{
+  for(const lang of ["en","zh-CN"])for(const recovery of [false,true])for(const raw of [false,true]){
+    document.documentElement.lang=lang;
+    const tabs=["general","analysis","privacy"];
+    for(const tab of tabs){
+      const html=settingsPage(tab,preferences(),recovery,raw);
+      assert.deepEqual(ids(html,"prefs"),tabs);
+      assert.doesNotMatch(html,/My account|我的账户|Done|完成|data-action="(?:profile|logout)"/);
+      assert.equal(controls(html,"language").length,tab==="general"?2:0);
+      assert.equal(controls(html,"recovery").length,Number(recovery&&tab==="privacy"));
+      if(tab==="privacy")assert.match(html,/href="\/"/);
+      assert.equal(controls(html,"close").length,1);
+      assert.match(controls(html,"close")[0],/aria-label="(Close settings|关闭设置)"/);
     }
   }
 });

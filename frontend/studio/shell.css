@@ -282,7 +282,21 @@ body:has(#modal.accountPop[open], #modal.settingsPage[open]) #tasks .accountSlot
   overscroll-behavior: contain;
 }
 #modal.settingsPage::backdrop { background: #19324a08; backdrop-filter: none; }
-.settingsPage .between .primary { min-width: 109px; min-height: 41px; }
+.settingsPage .dismiss { width: 40px; height: 40px; color: var(--muted); }
+.settingsPage .dismiss:hover { background: #eff4fa; color: var(--navy); }
+#modal .profileSummary {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 20px;
+  padding: 20px;
+  border-radius: 14px;
+  background: linear-gradient(120deg,#f3f7ff,#fff4eb);
+  overflow-wrap: anywhere;
+}
+#modal .profileSummary .avatar { width: 48px; height: 48px; font-size: 20px; }
+#modal .profileSummary strong { font-size: 17px; }
+#modal .profileSummary small { display: block; margin-top: 3px; font-size: 14px; }
 .settingsPage .sheetTabs {
   display: flex;
   gap: clamp(12px, 3vw, 50px);

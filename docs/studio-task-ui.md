@@ -29,3 +29,19 @@ The browser keeps display preferences on this device. Data and report authorizat
 ### Local handoff
 
 The two existing loopback deployments were checked for HTTP and matching static assets only. Port 8846 is the private raw-table experience with one-hour table access. Port 8826 retains the original account and monthly history. Logins are separate. No new remote resources, external model requests, account fixtures on either existing deployment, or backend modifications. All existing product holds remain in place. To roll back the UI, restore only the Studio files from the pre-change revision and reload the browser.
+
+## ST-UI account follow-up · 2026-12-23
+
+Baseline c66ccde. Before editing the UI, freeze the checks below. The sidebar names and groups stay unchanged pending review. No backend, auth contracts, real credentials, existing account writes, budgeted calls or main promotion.
+
+- Check both locales with and without recovery support. Three menu items only, separate escaped profile, three settings tabs, no duplicate language or recovery links, no Done, explicit dismiss and Escape. Language belongs to General. Only Data & privacy exposes supported recovery. Keep the retention link.
+- Run the Workspace and Studio Node suites, adapting assertions and browser paths to the requested destinations. On disposable loopback profiles check the existing eight recovery milestones in both locales on desktop and narrow screens. Check Studio sign-in, language changes, sign-out, deep links and isolation with English desktop and Chinese narrow sessions. Retain failures and repeat affected cases after fixes. Each original behavioral assertion and each new navigation check must pass. Existing product holds remain.
+
+### ST-UI account results
+
+The account menu has My profile, Settings and Sign out. Profile is a read-only dialog with the escaped name and account. Settings keeps General, Analysis & export and Data & privacy. Language remains in General. Recovery code now lives in Data & privacy only when supported. Changes take effect immediately. Close with × or Escape.
+
+- `node --test --test-concurrency=1 frontend/workspace/tests/*.test.js frontend/studio/tests/*.mjs` passed 222/222. The UI checks cover the new three-item menu, single location for each control, capability flag, localization and dismiss control.
+- `python -B -m scripts.verify_auth_recovery <fresh-output>` passed 32/32 in isolated PostgreSQL and Chrome. Each combination of English or Chinese and 1410 or 390 px completed the same eight milestones for issuance, invalid attempts, reset, old code refusal and subsequent login.
+- `scripts.studio_auth_checks.journey` with `d23=True` and `baseline=False` passed ten Studio and eight authentication checks per case for English desktop and Chinese narrow only. The browser interacted with the profile, checked Escape, switched both ways through General, closed the dialog, and verified logout, deep links, expiry and isolation. The other two combinations were covered by the recovery suite only.
+- Both local deployments served matching copies of the three UI assets. No writes to existing accounts. Product review of navigation terminology remains open.

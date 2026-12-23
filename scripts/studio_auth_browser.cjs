@@ -124,12 +124,28 @@ module.exports=async ({send,dom,wait,delay,origin,pwd,studio,input,listen})=>{
     await ready(library);
     await check('location.pathname==="/studio/" && !document.querySelector("#project")');
     if(probe)await probe.created();
+    await click('[data-action="settings"]');
+    await ready("#modal.accountPop[open]");
+    await check(`Array.from(document.querySelectorAll("#modal button"),b=>b.dataset.action).join(",")==="profile,prefs,logout"`);
+    await click('#modal [data-action="profile"]');
+    await ready("#modal .profileSummary");
+    await check(`document.querySelector("#modal").innerText.includes(${JSON.stringify(second)}) && !document.querySelector("#modal .sheetTabs")`);
+    for(const type of ["keyDown","keyUp"])
+      await send("Input.dispatchKeyEvent",{type,key:"Escape",code:"Escape",windowsVirtualKeyCode:27});
+    await wait('!document.querySelector("#modal[open]")',"profile dismiss");
+    await click('[data-action="settings"]');
+    await click('#modal.accountPop [data-action="prefs"][data-i="general"]');
     for(const expected of [lang==="en"?"zh-CN":"en",lang]){
-      await click('[data-action="settings"]');
-      await click('dialog[open] [data-action="language"]');
+      await ready("#modal.settingsPage[open]");
+      await check(`Array.from(document.querySelectorAll("#modal .sheetTabs button"),b=>b.dataset.i).join(",")==="general,analysis,privacy"`);
+      await click('#modal [data-action="language"][data-i="language:'+expected+'"]');
       await ready(library);
+      await ready("#modal.settingsPage[open]");
       await check("document.documentElement.lang==="+JSON.stringify(expected));
+      await check("document.querySelector('#modal').scrollWidth<=document.querySelector('#modal').clientWidth+1");
     }
+    await click('#modal.settingsPage [data-action="close"]');
+    await check('!document.querySelector("#modal[open]")');
     await mark("create");
     await logout();
     await mark("exit");
