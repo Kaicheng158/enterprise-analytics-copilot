@@ -46,6 +46,7 @@ class Snapshot(BaseModel):
 
 
 class Question(BaseModel):
+    live: bool = False
     model_config = ConfigDict(extra="forbid", strict=True)
     text: str = Field(min_length=1, max_length=MAX_TEXT)
     previous: str | None = Field(default=None, pattern="^[0-9a-f]{64}$")
@@ -96,7 +97,7 @@ def process(folder):
                     write(folder / "progress", dict(stage="failed", reason="resource"))
 
 
-def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE):
+def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=None):
     from backend.product_facade.studio_profile import profile_port
 
     durable = profile_port(profile.root) == 8846
@@ -111,10 +112,12 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE):
     session = Cookie(default=None, alias=cookie)
     csrf = Header(default=None, alias="X-CSRF-Token")
 
-    def authorize(project, token, header=None, write_access=False):
+    def authorize(project, token, header=None, write_access=False, *, paid=False):
         with boundary():
             user = writer(token, header) if write_access else reader(token)
             access = ds.get_project(user, project)
+            if paid and (live is None or not live.allows(profile, user.user_id)):
+                raise HTTPException(503, "live_off")
             binding = "workspace" if durable else user.session_id
             return hashlib.sha256(
                 f"{access.authorization_version}/{project}/{user.user_id}/{binding}".encode()
@@ -256,7 +259,12 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE):
             meta = owned(folder, authorize(project_id, token))
             data = status(folder)
             owned(folder, authorize(project_id, token))
-            return dict(data, until=meta["until"], briefs=True)
+        # Never take the budget lock while holding the revision lock.
+        if live is not None and data["stage"] == "ready":
+            with boundary():
+                if live.allows(profile, reader(token).user_id):
+                    data = dict(data, live=live.status())
+        return dict(data, until=meta["until"], briefs=True)
 
     @app.post(base + "/{uid}/select")
     def select(
@@ -415,10 +423,15 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE):
     ):
         folder = root / uid.hex
         with guard:
-            meta = owned(folder, authorize(project_id, token, header, True))
+            meta = owned(folder, authorize(project_id, token, header, True, paid=body.live))
             state, result = evidence(folder, meta)
             history = folder / "turns"
             turns = load(history) if history.is_file() else {}
+            if body.live:
+                if body.previous is not None:
+                    raise HTTPException(422, "live_scope")
+                if len(turns) >= 128:
+                    raise HTTPException(413, "quota")
             previous = root_report = None
             if body.previous:
                 parent = turns.get(body.previous)
@@ -446,31 +459,36 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE):
                         raise HTTPException(409, "changed")
         def confirm_revision():
             with guard:
-                fresh = owned(folder, authorize(project_id, token, header, True))
+                fresh = owned(folder, authorize(project_id, token, header, True, paid=body.live))
                 if fresh != meta or evidence(folder, fresh)[0]["checksum"] != state["checksum"]:
                     raise HTTPException(409, "changed")
 
         binding = signature(uid, meta, state, dict(scope="table-scope-v1", parent=body.previous,
                                                     source=meta["digest"], until=meta["until"]))
         try:
-            report = investigate_brief(result, body.text, previous,
+            if body.live:
+                report = live.ask(result, body.text, binding, confirm_revision)
+            else:
+                report = investigate_brief(result, body.text, previous,
                                        planner=planner, revision=binding, recheck=confirm_revision,
                                        prior_report=parent["report"] if body.previous else None,
                                        root_report=root_report)
         except Stop as exc:
-            if str(exc) in ("planner_review","planner_quota"):
+            if body.live and str(exc) in ("live_plan", "live_fields", "live_scope", "live_limit"):
+                raise HTTPException(422, str(exc)) from None
+            if str(exc) in ("planner_review", "planner_quota", "live_off", "live_review", "live_quota"):
                 raise HTTPException(503,str(exc)) from None
             if str(exc) == 'quota':
                 raise HTTPException(413, 'quota') from None
             raise HTTPException(422, "clarify") from None
-        owned(folder, authorize(project_id, token, header, True))
+        owned(folder, authorize(project_id, token, header, True, paid=body.live))
         entry = dict(text=body.text, previous=body.previous, context=report["context"], report=report)
         key = signature(uid, meta, state, entry)
         with guard:
             if "planning" in report:
                 confirm_revision()
             else:
-                owned(folder, authorize(project_id, token, header, True))
+                owned(folder, authorize(project_id, token, header, True, paid=body.live))
             turns = load(history) if history.is_file() else {}
             if key not in turns:
                 if len(turns) >= 128:
@@ -479,5 +497,8 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE):
                 if len(json.dumps(turns, ensure_ascii=False).encode()) > 8 * 1024**2:
                     raise HTTPException(413, "quota")
                 write(history, turns)
-        owned(folder, authorize(project_id, token, header, True))
-        return dict(report, turn=key, revision=meta["digest"][:12], until=meta["until"])
+        owned(folder, authorize(project_id, token, header, True, paid=body.live))
+        reply = dict(report, turn=key, revision=meta["digest"][:12], until=meta["until"])
+        if body.live:
+            reply["live"] = live.status()
+        return reply

@@ -270,3 +270,12 @@
 #localTables .qualityReview button {font-size:13px; padding:9px 13px; margin-top:5px}
 #localTables #scopeReview {margin-top:18px}
 #localTables #scopeReview p {margin:6px 0; color:var(--raw-muted)}
+
+#localTables .rawQuestionBox:has(#rawMode) {display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:1fr auto}
+#localTables .rawQuestionBox:has(#rawMode) textarea {grid-column:1/-1}
+#localTables #rawMode {justify-self:start;margin:4px 0 10px 14px;padding:5px 7px;font-size:12.5px;background:#f4f8ff;color:#315780}
+#localTables #rawForm:has(#rawMode) .rawFormEnd {margin-top:16px}
+#localTables .rawProvider {color:var(--raw-blue);font-size:13px;font-weight:550;margin:0 0 10px}
+#localTables .rawInsights {max-width:82ch}
+#localTables .rawInsights p {margin:8px 0}
+#localTables .rawInsights p:first-child {font-size:17px;font-weight:550}

@@ -1,5 +1,7 @@
 # Architecture
 
+[EAC-STUDIO-DS-01](studio-deepseek-v1.md) · 已授权的本机工作台由 local_product_facade_app 挂载 StudioLive。tables.js 提交当前问题，routes.py 在鉴权、版本和签名检查后分流。live_studio.py 向 DeepSeek 提交标准化能力，live_budget.py 在服务端独占写入预留与完成记录，live_evidence.py 用已核对的分组计算。数据不经模型计算。关闭开关的旧实例继续使用原有 SP2 路径。
+
 [ST-IMPORT](studio-import.md) · 工作台通过 `?prepare=true` 启用本机原表检查。`routes.py` 保存版本选项，`worker.py` 在现有受限进程内调用 `discovery.py` 预览可见表，`quality.py` 扫描选中范围。清洗确认绑定文件版本、原始摘要、选表和检查结果。原始文件只读，按决定重放数据流后沿用 `engine.analyze`，汇总计数与处理选择进入证据校验。旧版导入与月报不启用新阶段。前端仅向用户提示问题可能涉及的标识缺失，不改变指标算法。
 
 [ST-UI](studio-task-ui.md) · 认证后的 `frontend/studio/app.js` 协调原有会话、项目与请求生命周期。`shell.js` 渲染工作区和当前项目两组导航、项目列表、独立个人资料和三个设置标签。`names()` 按语言提供导航、页面标题及起始页选项的名称。保留 `landing`（首页）和 `home`（数据文件）等内部标识，沿用既有链接和偏好。资料显示前沿用当前会话校验，Data & privacy 根据服务端能力展示原恢复流程。`panels.js` 组合月报的上传、字段预览、分析和报告，`tables.js` 按本机能力加载原表。浏览器只在当前项目内存中传递版本与问题标识。重开时由服务端校验，页面更换时移除旧容器并丢弃过期请求的回调。新偏好仅含起始页、动画和配色，沿用原语言偏好。API、数据库与执行器均无变更。

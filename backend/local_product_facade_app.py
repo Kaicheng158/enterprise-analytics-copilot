@@ -611,11 +611,14 @@ def create_local_product_facade_app(
         if local_tables:
             from backend.local_tables.routes import mount
             from backend.local_tables.scope_journal import offline_planner
+            from backend.local_tables.live_studio import configured
             from backend.product_facade.studio_profile import profile_port
             if studio_profile is None or profile_port(studio_profile.root) not in (8836, 8846):
                 raise ValueError("Dedicated local profiles required")
+            live = configured(studio_profile.root) if profile_port(studio_profile.root) == 8846 else None
             mount(app, local_dataset_service, local_auth_settings.cookie_name,
-                  read_principal, write_principal, studio_profile, planner=offline_planner(studio_profile))
+                  read_principal, write_principal, studio_profile,
+                  planner=None if live else offline_planner(studio_profile), live=live)
             mode = "persistent" if profile_port(studio_profile.root) == 8846 else "temporary"
             studio_shell = studio_shell.replace("</head>", f'<meta name="local-tables" content="{mode}"></head>')
 

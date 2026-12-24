@@ -63,6 +63,13 @@ const terms={
  unsafe:["Active content or external link blocked.","已阻止活动内容或外链。"],duplicate:["Duplicate keys. Check grain.","键重复，请核对粒度。"],
  schema:["Required fields not found. Check headers and selected tables.","缺少必要字段，请核对列头与所选表。"],ambiguous:["Conflicting columns or tables. Select one source per measure.","列或表含义冲突，每个指标只选一份来源。"],
  number:["Missing or invalid numeric input.","数值缺失或格式不正确。"],calendar:["Date not recognized. Use ISO or month/day/year.","日期无法识别，请用 ISO 或月/日/年。"],
+ live_review:["A DeepSeek call needs review. No automatic retry.","有一次 DeepSeek 调用待核对，系统不会自动重试。"],
+ live_off:["DeepSeek is unavailable in this workspace.","当前工作区未启用 DeepSeek。"],
+ live_quota:["No DeepSeek calls left. Open Analysis history for saved results.","DeepSeek 次数已用完。可在「分析记录」查看已保存的结果。"],
+ live_limit:["Shorten the question to fit the DeepSeek request limit.","问题超出 DeepSeek 请求上限，请精简后再提交。"],
+ live_plan:["The DeepSeek plan could not be verified. No automatic retry.","无法核验 DeepSeek 的分析方案，系统不会自动重试。"],
+ live_scope:["This scope cannot be verified. Ask about the full dataset or choose Local tools for filters.","无法核实此分析范围。请针对全部数据提问，或选择「本地工具」设置筛选条件。"],
+ live_fields:["The selected data lacks the required measures. Check the source sheets or name an available measure.","所选数据缺少所需指标。请核对原表，或指定已有指标。"],
  planner_review:["The local planning result needs review. No automatic retry.","本机规划结果待核对，系统不会自动重试。"],
  planner_quota:["Local planning allowance exhausted. No request sent.","本机规划额度已用完，本次未发送。"],
  clarify:["This question needs a different field or scope. Try one available measure.","当前字段或范围不足，请选择一个已有指标。"],
@@ -311,11 +318,16 @@ function brief(r){
 }
 
 function report(r){
-  if(r.topic==="brief")return brief(r);
+  const live=r.planning?.provider==="deepseek";
+  const header=live?`<p class="rawProvider">${t("Planned by DeepSeek · Calculated locally","DeepSeek 规划 · 本机计算")}${r.insights?.length?t(" · Full dataset"," · 全部已导入数据"):""}</p>`:"";
+  const insights=live&&r.insights?.length?`<div class="rawInsights">${r.insights.map(([en,cn])=>`<p>${esc(t(en,cn))}</p>`).join("")}</div>`:"";
+  if(r.topic==="brief")return header+insights+brief(r);
   const s=r.scope;
   const scoped=s?`<p data-scope>${s.op==="exclude"?t("Excluded","排除"):t("Included only","仅统计")} · ${esc(s.group)} · ${s.rows} ${t("rows","行")}${s.orders?" · "+s.orders+" "+t("orders","单"):""}</p>`:"";
   const derived=r.sources.some(s=>"list" in s.fields);
-  return `<p>${esc(highlights(r)+explain(r))}${derived?t(" Assumption: discounts are fractional reductions, each cost column is per unit. Validate before relying on profit."," 假设折扣为扣减比例，各成本列按件计。使用推算利润前请确认。"):""}</p>${scoped}<small>${r.rows} ${t("rows","行")} · ${r.revision} · ${r.links} ${t("key checks","次关联检查")}</small>
+  const assumption=derived?t(" Assumption: discounts are fractional reductions, each cost column is per unit. Validate before relying on profit."," 假设折扣为扣减比例，各成本列按件计。使用推算利润前请确认。"):"";
+  const summary=insights?insights+(assumption?`<p>${assumption}</p>`:""):`<p>${esc(highlights(r)+explain(r))}${assumption}</p>`;
+  return `${header}${summary}${scoped}<small>${esc(r.rows)} ${t("rows","行")} · ${esc(r.revision)} · ${esc(r.links)} ${t("key checks","次关联检查")}</small>
     ${Object.entries(r.issues).map(([k,n])=>`<p role="status">${label(k)} (${n})</p>`).join("")}
     <details><summary>${t("Sources and field positions","来源和字段位置")}</summary>${r.sources.map(s=>
       `<p>#${s.index+1} · ${s.start}–${s.end} · ${s.rows} · ${s.encoding}<br>${Object.entries(s.fields).map(([k,v])=>esc(k)+" ["+(v+1)+"]").join(" · ")}</p>`).join("")}</details>
@@ -403,6 +415,8 @@ function sourceChecks(data){
 export function bindTables(box,request,{page="studio",revision="",turn="",input="",onRevision=()=>{},onTurn=()=>{}}={}){
   // Only bind a draft to the exact revision that was reauthorized after a rerender.
   let id="",serial=0,previous=null,timer,draft=revision?"":input;
+  // A draft restored after navigation may have been composed for local tools.
+  let mode=input?"local":"deepseek",liveParent=false;
   const durable=document.querySelector('meta[name="local-tables"]')?.content==="persistent";
   if(page==="home")page="library";
   if(page==="analysis")page="studio";
@@ -416,7 +430,24 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
   box.dataset.page=page;
   box.innerHTML=rawLayout(page,durable);
 
+  const usesDeepSeek=()=>el("#rawMode")?.value==="deepseek";
+  function updateMode(status){
+    const select=el("#rawMode"),ask=el("#rawAsk");
+    if(!select||!ask)return;
+    const remaining=status.remaining;
+    select.options[0].textContent=["ready","live_quota"].includes(status.status)?
+      t(`DeepSeek · ${remaining} left`,`DeepSeek · 剩余 ${remaining} 次`):"DeepSeek";
+    const live=usesDeepSeek(),follow=previous&&!liveParent&&!live;
+    const blocked=status.status!=="ready"?status.status:remaining<=0?"live_quota":"";
+    ask.disabled=live&&!!blocked;
+    ask.textContent=live?t("Run with DeepSeek","用 DeepSeek 分析"):follow?t("Follow up","继续追问"):t("Run analysis","开始分析");
+    el("#rawHint").textContent=live?(blocked?label(blocked):t(
+      "Write a complete question without sensitive details. DeepSeek gets this question and the available analysis options. Data rows and history stay local.",
+      "请写完整问题，避免包含敏感信息。仅向 DeepSeek 发送本次问题原文和可用分析能力清单，数据行与历史留在本机。")):
+      t("Local tools only. Use up to 12 goals of 240 characters each.","仅在本机分析。最多 12 项，每项 240 字。");
+  }
   function resetView(){
+    liveParent=false;
     previous=null;
     content().replaceChildren();
     turns().replaceChildren();
@@ -480,6 +511,7 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
     if(!current(n))return;
     if(Date.now()>=r.until*1000){expire(n);return;}
     previous=r.turn;
+    liveParent=r.planning?.provider==="deepseek"&&r.planning.plan?.task!=="local";
     onTurn(r.turn);
     show(q);
     el(".rawSummary")?.remove();
@@ -490,7 +522,14 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
     el("#rawReport").innerHTML=page==="checks"?sourceChecks(r):report(r);
     for(const select of el("#rawReport").querySelectorAll("[data-resolve]")){
       select.onchange=()=>{
-        if(!current(n)||!select.value||el("#rawAsk").disabled)return;
+        if(!current(n)||!select.value)return;
+        if(usesDeepSeek()){
+          select.value="";
+          warn(t("Switch to Local tools to refine a saved analysis.","要补充已保存的分析，请选择「本地工具」。"));
+          el("#rawMode").focus();
+          return;
+        }
+        if(el("#rawAsk").disabled)return;
         const i=Number(select.dataset.resolve);
         const input=el("#rawQuestion");
         input.value="#"+i+" "+r.sections[i-1].ask.choices[Number(select.value)];
@@ -498,7 +537,7 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
         input.focus();
       };
     }
-    if(el("#rawAsk"))el("#rawAsk").textContent=t("Follow up","继续追问");
+    if(el("#rawAsk")&&!el("#rawMode"))el("#rawAsk").textContent=t("Follow up","继续追问");
   }
   function expire(n){
     if(!current(n))return;
@@ -638,6 +677,25 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
         show(t("New question · no filters","新问题 · 未继承条件"));
       }
       if(!current(n)||!canAsk)return;
+      if(s.live){
+        el("#rawLength").insertAdjacentHTML("beforebegin",`<select id="rawMode" aria-label="${t("Analysis mode","分析模式")}" aria-describedby="rawHint">
+          <option value="deepseek">DeepSeek</option><option value="local">${t("Local tools","本地工具")}</option></select>`);
+        const select=el("#rawMode");
+        select.value=mode;
+        select.onchange=()=>{
+          if(select.value==="deepseek"&&mode==="local"){
+            // Local drafts can contain a cell value filled by a scope picker.
+            const field=el("#rawQuestion");
+            field.value="";
+            field.oninput();
+          }
+          mode=select.value;
+          el("#scopeReview")?.remove();
+          warn("");
+          updateMode(s.live);
+        };
+        updateMode(s.live);
+      }
       el("#rawFollow").onclick=()=>el("#rawQuestion").focus();
       el("#rawDeck").onclick=async e=>{
         const button=e.currentTarget;
@@ -656,12 +714,14 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
         }catch(error){if(current(n))fail(error);}finally{button.disabled=false;}
       };
       el("#rawReset").onclick=()=>{
-        if(el("#rawAsk").disabled)return;
+        if((el("#rawMode")||el("#rawAsk")).disabled)return;
         previous=null;
+        liveParent=false;
         el("#scopeReview")?.remove();
         onTurn(null);
         box.classList.remove("hasAnswer","rawEditing");
-        el("#rawAsk").textContent=t("Run analysis","开始分析");
+        if(s.live)updateMode(s.live);
+        else el("#rawAsk").textContent=t("Run analysis","开始分析");
         el("#rawTurns").selectedIndex=-1;
         el("#rawReport").replaceChildren();
         tabs();
@@ -691,19 +751,43 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
           return;
         }
         el("#scopeReview")?.remove();
+        const live=usesDeepSeek(),select=el("#rawMode");
+        const payload=live?{text:q,previous:null,live:true}:{text:q,previous:liveParent?null:previous};
         ask.disabled=true;
+        if(select)select.disabled=true;
+        if(live){
+          el("#rawQuestion").readOnly=true;
+          ask.textContent=t("Planning…","正在规划…");
+        }
         try{
-          const result=await request(path()+"/ask",json({text:q,previous}));
+          const result=await request(path()+"/ask",json(payload));
           if(!current(n))return;
           if(Date.now()>=result.until*1000){expire(n);return;}
+          if(live)s.live=result.live||{status:"live_off",remaining:0};
           addTurn(result.turn,q);
           display(n,q,result);
           if(!current(n))return;
           el("#rawQuestion").value="";
           el("#rawQuestion").oninput();
           el("#rawInfo").scrollIntoView({block:"nearest"});
-          ask.textContent=t("Follow up","继续追问");
-        }catch(e){if(current(n))fail(e);}finally{ask.disabled=false;}
+        }catch(e){
+          if(!current(n))return;
+          if(!live||[401,403,404].includes(e.status)||e.code==="changed"){fail(e);return;}
+          // Read current availability only. Never retry a paid request or erase the draft.
+          const code=String(e.code||"live_review");
+          warn(label(code));
+          s.live={status:"live_review",remaining:0};
+          try{
+            const fresh=await request(path());
+            if(current(n)&&fresh.live)s.live=fresh.live;
+          }catch{/* Unverified state remains blocked. */}
+        }finally{
+          if(current(n)){
+            if(live&&el("#rawQuestion"))el("#rawQuestion").readOnly=false;
+            if(select){select.disabled=false;updateMode(s.live);}
+            else ask.disabled=false;
+          }
+        }
       };
     }else if(s.stage==="failed"){
       el("#rawProgress").textContent="";
