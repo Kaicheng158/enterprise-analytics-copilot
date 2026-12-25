@@ -2,6 +2,8 @@
 import {esc,t} from "./views.js";
 import {glyph as g} from "./orbit.js";
 import {reportMenu,review,hasBrief,briefText} from "./report-reading.js";
+import {mountWeekly} from "./weekly.js";
+import {label} from "./table-labels.js";
 import {openPreview} from "./source-preview.js";
 import {studioLinks} from "./shell.js";
 import {mountCollection,chartCount,mountVisuals,exportRows} from "./collections.js";
@@ -61,7 +63,7 @@ const alive=job=>job[0]*1000>Date.now();
 export function workbench(box,request,memory){
   const node=sel=>box.querySelector(sel);
   const shelf=byId("projectShelf"),nav=byId("studioNav"),create=byId("newAnalysis");
-  const versions=new Map(),answers=new Map();
+  const versions=new Map(),answers=new Map(),outdated=new Set();
   let control,current="",view="analyze",from="reports",panel=0,loading=0,reading=0,expiry;
   let answer=null,waiting=false,partial=false;
   const active=()=>box.isConnected&&shelf.isConnected;
@@ -75,7 +77,7 @@ export function workbench(box,request,memory){
     return title(id)+(same.length>1?" · "+id.slice(0,8):"");
   };
   const canPreview=!!document.querySelector('meta[name="studio-projects"]');
-  let closePreview;
+  let closePreview,weekly;
   const previewButton=()=>`<button id="previewData" type="button" aria-haspopup="dialog" class="border">${g("eye",17)}${t("Preview data","预览数据")}</button>`;
   function preview(id,ready=false,cleaned=false){
     const valid=()=>active()&&!box.hidden&&current===id&&versions.has(id)&&alive(versions.get(id));
@@ -165,6 +167,7 @@ export function workbench(box,request,memory){
       try{
         const s=await request("/"+key);
         if(!active()||token!==loading)break;
+        if(s.reason==="basis")outdated.add(key);
         if(s.stage!=="ready")continue;
         const history=await request("/"+key+"/history");
         if(!active()||token!==loading)break;
@@ -184,7 +187,7 @@ export function workbench(box,request,memory){
     expiry=setTimeout(()=>{
       if(!active())return;
       for(const [key,job] of versions)if(!alive(job)){
-        answers.delete(key);versions.delete(key);
+        answers.delete(key);versions.delete(key);outdated.delete(key);
       }
       memory.prune([...versions.keys()]);
       if(!shelf.hidden){
@@ -254,6 +257,7 @@ export function workbench(box,request,memory){
       mountCollection(host,target,items.filter(e=>e.until*1000>Date.now()),(entry,index=0)=>{
         from=target;panel=index;select(entry.id,entry.turn);
       });
+      if(outdated.size)shelf.insertAdjacentHTML("beforeend",`<p role="status">${esc(label("basis"))}</p>`);
       if(partial)shelf.insertAdjacentHTML("beforeend",`<p role="status">${t("Some saved results could not be loaded. Reopen the project to refresh.","部分结果未能读取，请重新打开项目刷新。")}</p>`);
       if(target==="charts"&&end<list.length){
         shelf.insertAdjacentHTML("beforeend",`<button class="shelfMore border">${t("Load more reports","加载更多报告")} · ${end} / ${list.length}</button>`);
@@ -361,6 +365,8 @@ export function workbench(box,request,memory){
   function sourceBar(id,s){
     const strip=node("#sourceStrip"),n=s.selected?.length;
     const info=[n?t(n+(n===1?" sheet":" sheets"),n+" 张工作表"):"",s.rows+t(" rows"," 行")].filter(Boolean);
+    const excluded=(s.excluded||[]).reduce((n,k)=>n+(s.quality?.[k]||0),0);
+    if(excluded)info.push(esc(t(`${excluded} excluded · rankings cover retained rows only`,`已排除 ${excluded} 行 · 排名仅基于保留行`)));
     const issues=s.quality?.missingRows||s.quality?.duplicates||Object.values(s.issues||{}).some(Number);
     strip.innerHTML=`<button id="fileSwitch" aria-controls="dataPanel" aria-expanded="false">
       <span class="fileTile">${g("table",21)}</span><span><b>${esc(source(id))}</b><small>${info.join(" · ")}</small></span>${g("down",15)}</button>
@@ -392,8 +398,12 @@ export function workbench(box,request,memory){
   }
 
   return {
-    bind(c){control=c;box.classList.add("workbench");},
+    bind(c){
+      control=c;box.classList.add("workbench");
+      if(canPreview)weekly=mountWeekly(box,request,()=>active()&&!box.hidden&&view==="analyze"&&!waiting);
+    },
     go(key){
+      if(key!=="foldStudio")weekly?.reset();
       if(key==="foldStudio"){
         const parent=nav.querySelector(".studioParent");
         if(parent){
@@ -414,6 +424,8 @@ export function workbench(box,request,memory){
     },
     busyNow:()=>waiting,
     busy(flag){
+      if(flag)weekly?.reset();
+      if(weekly)node("#weekly").hidden=flag;
       waiting=flag;create.disabled=flag;
       byId("project").disabled=flag;
       if(node("#rawQuestion"))node("#rawQuestion").readOnly=flag;
@@ -426,13 +438,14 @@ export function workbench(box,request,memory){
     },
     list({jobs,ids},id){
       memory.prune(ids);
-      versions.clear();answers.clear();
+      versions.clear();answers.clear();outdated.clear();
       for(const job of jobs)if(alive(job))versions.set(job[1],job);
       current=id;
       indexing=otherFiles(id);
       armExpiry();paint();
     },
     reset(){
+      weekly?.reset();
       closePreview?.();closePreview=null;
       node("#previewData")?.remove();
       if(waiting)this.busy(false);
@@ -445,6 +458,7 @@ export function workbench(box,request,memory){
     },
     status(id,s){
       current=id;
+      if(s.reason==="basis")outdated.add(id);
       if(s.stage==="choose"||s.stage==="review"){
         if(canPreview){
           node("#rawJobs").insertAdjacentHTML("afterend",previewButton());
@@ -477,6 +491,6 @@ export function workbench(box,request,memory){
       }
     },
     expired(){answers.delete(current);memory.save(current,"");memory.files.delete(current);memory.turn="";memory.revision="";paint();},
-    dispose(){closePreview?.();closePreview=null;++loading;++reading;clearTimeout(expiry);}
+    dispose(){weekly?.dispose();closePreview?.();closePreview=null;++loading;++reading;clearTimeout(expiry);}
   };
 }

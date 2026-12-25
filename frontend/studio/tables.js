@@ -1,10 +1,10 @@
 import {esc,t} from "./views.js";
-import {focusDescription,focusRange,followupIdeas,reading} from "./report-reading.js";
+import {costAssumptions,focusDescription,focusRange,followupIdeas,reading} from "./report-reading.js";
 import {names} from "./shell.js";
 import {glyph,planet} from "./orbit.js";
 import {hintIndex,overlap,picker,qualitySummary,review,scopeWarning} from "./preparation.js";
 
-import {label,unit} from "./table-labels.js";
+import {label,pricingField,unit} from "./table-labels.js";
 
 function exact(values){
   const scale=Math.max(2,...values.map(v=>v.split(".")[1]?.length||0));
@@ -12,6 +12,9 @@ function exact(values){
     const [whole,fraction=""]=v.split(".");
     return BigInt(whole+fraction.padEnd(scale,"0"));
   })};
+}
+function sourceFields(fields){
+  return Object.entries(fields).map(([key,index])=>esc(pricingField(key)||key)+" ["+(index+1)+"]").join(" · ");
 }
 function panel(p,currency){
   const points=p.rows.filter(a=>a[1]!==null);
@@ -34,8 +37,8 @@ function panel(p,currency){
     const {scale,integers:[a,b]}=exact([start[1],end[1]]);
     const delta=b-a;
     detail=`${esc(start[0])} → ${esc(end[0])} · Δ ${delta>0?"+":""}${numberText(delta,scale)}`;
-  }else if(points.length&&!["method","population"].includes(p.by)){
-    detail=t("Highest","最高")+" · "+leaders;
+  }else if(points.length>1&&!["method","population"].includes(p.by)){
+    detail=t("Highest shown","所示最高值")+" · "+leaders;
   }
   return `<article class="card raw-panel" data-metric="${p.metric}" data-by="${p.by}">
     <h3>${label(p.metric)} · ${label(p.by)}${p.series?" · "+label(p.series)+" "+esc(p.label):""}</h3>
@@ -49,6 +52,10 @@ function numberText(x,scale){
   return (x<0n?"-":"")+a.slice(0,-scale)+"."+a.slice(-scale);
 }
 function explain(r){
+  if(r.ranking_limits?.length){
+    const limits=r.ranking_limits.map(pair=>t(...pair));
+    return [...limits,t("Defer investment until scope and evidence are verified.","请先核实分析范围和证据，暂缓投入决策。")].join(" ");
+  }
   const c=r.context;
   if(c?.metric){
     const span=months=>[...new Set([months[0],months.at(-1)])].join(" … ");
@@ -132,7 +139,7 @@ function explain(r){
   return notes[r.topic]||t("Inspect the values and denominators below. Associations are not causes.","请查证下方数值与分母。相关性不能证明因果。");
 }
 function highlights(r){
-  if(r.context?.metric||r.topic==="business")return "";
+  if(r.ranking_limits?.length||r.context?.metric||r.topic==="business")return "";
   const seen=new Set(),lines=[];
   const preferred={
     drivers:["profit_delta","sales_delta","cost_effect"],profiles:["people","per_buyer","mean_row","sales"],
@@ -241,11 +248,11 @@ export function report(r,compact=false){
   const s=r.scope;
   const scoped=s?`<p data-scope>${s.op==="exclude"?t("Excluded","排除"):t("Included only","仅统计")} · ${esc(s.group)} · ${s.rows} ${t("rows","行")}${s.orders?" · "+s.orders+" "+t(s.orders===1?"order":"orders","单"):""}</p>`:"";
   const derived=r.sources.some(s=>"list" in s.fields);
-  const assumption=derived?t(" Assumption: discounts are fractional reductions, each cost column is per unit. Validate before relying on profit."," 假设折扣为扣减比例，各成本列按件计。使用推算利润前请确认。"):"";
+  const assumption=derived?" "+costAssumptions():"";
   const summary=insights?insights+(assumption?`<p>${assumption}</p>`:""):`<p>${esc(highlights(r)+explain(r))}${assumption}</p>`;
   if(compact){
     const read=reading(r);
-    const summaryAbove=!read.summary&&(!r.panels.length||!!r.context?.metric);
+    const summaryAbove=!read.summary&&(!!r.ranking_limits?.length||!r.panels.length||!!r.context?.metric);
     const flags=Object.entries(r.issues).filter(([,n])=>n>0);
     return `${context}${read.summary||(summaryAbove?summary:"")}${scoped}
       <section id="workbenchHighlights"></section>
@@ -259,7 +266,7 @@ export function report(r,compact=false){
         <details class="reportSources"><summary>${t("Sources and field positions","来源和字段位置")} · ${r.sources.length}</summary>
           <small>${t("Column numbers start at 1.","字段位置从第 1 列开始计数。")}</small>
           ${r.sources.map(s=>`<p>#${s.index+1} · ${s.start}–${s.end} · ${s.rows} ${t("rows","行")} · ${esc(s.encoding)}<br>
-          ${Object.entries(s.fields).map(([k,v])=>esc(k)+" ["+(v+1)+"]").join(" · ")}</p>`).join("")}</details>
+          ${sourceFields(s.fields)}</p>`).join("")}</details>
         ${r.panels.length?`<details class="reportMeasures"><summary>${t("All calculation tables","全部计算明细")} · ${r.panels.length}</summary>
           <div class="reportGrid">${r.panels.map(p=>panel(p,r.currency)).join("")}</div></details>`:""}
       </section>`;
@@ -267,7 +274,7 @@ export function report(r,compact=false){
   return `${header}${context}${summary}${scoped}<small>${esc(r.rows)} ${t("rows","行")} · ${esc(r.revision)} · ${esc(r.links)} ${t("key checks","次关联检查")}</small>
     ${Object.entries(r.issues).map(([k,n])=>`<p role="status">${label(k)} (${n})</p>`).join("")}
     <details><summary>${t("Sources and field positions","来源和字段位置")}</summary>${r.sources.map(s=>
-      `<p>#${s.index+1} · ${s.start}–${s.end} · ${s.rows} · ${s.encoding}<br>${Object.entries(s.fields).map(([k,v])=>esc(k)+" ["+(v+1)+"]").join(" · ")}</p>`).join("")}</details>
+      `<p>#${s.index+1} · ${s.start}–${s.end} · ${s.rows} · ${s.encoding}<br>${sourceFields(s.fields)}</p>`).join("")}</details>
     <div class="reportGrid">${r.panels.map(p=>panel(p,r.currency)).join("")}</div>`;
 }
 
@@ -383,7 +390,7 @@ function sourceChecks(data){
   return `<section class="rawChecks"><h2>${t("Evidence for this question","当前问题的依据")}</h2>
     ${pieces.map((r,i)=>`<div><b>${t("Analysis","分析")} ${i+1} · ${esc(r.rows)} ${t("rows","行")} · ${esc(r.links)} ${t("key checks","次关联检查")}</b>
       ${Object.entries(r.issues).map(([k,n])=>`<p role="status">${label(k)} (${esc(n)})</p>`).join("")}
-      ${r.sources.map(s=>`<p>#${s.index+1} · ${esc(s.rows)} ${t("rows","行")} · ${esc(s.encoding)}<br>${Object.entries(s.fields).map(([k,v])=>esc(k)+" ["+(v+1)+"]").join(" · ")}</p>`).join("")}</div>`).join("")}
+      ${r.sources.map(s=>`<p>#${s.index+1} · ${esc(s.rows)} ${t("rows","行")} · ${esc(s.encoding)}<br>${sourceFields(s.fields)}</p>`).join("")}</div>`).join("")}
     <small>${t("Field positions are one-based. Only evidence returned for this question is shown.","字段从第 1 列开始计数。只显示当前问题返回的依据。")}</small></section>`;
 }
 

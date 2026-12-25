@@ -1,14 +1,29 @@
-"""PV2-01 synthetic-only tabular foundation; not connected to Agent or API."""
-from .models import Column, Dataset, FileSpec, ParseSettings
-from .service import parse_file, preview
-from .parser import ParseFailure
-from .persistence import PrivateDatasetPersistenceService
-from .persistence_models import DatasetPersistenceSettings, PersistenceFailure
-from .private_storage import PrivateLocalBlobStore
-from .lifecycle import PrivateDatasetLifecycleService
-from .lifecycle_models import DatasetLifecycleSettings, LifecycleOperationResult, MaintenanceResult
+"""Public dataset API. Load storage and parsing only when those exports are used.
 
-__all__ = ['Column', 'Dataset', 'FileSpec', 'ParseSettings', 'ParseFailure', 'parse_file', 'preview',
-           'PrivateDatasetPersistenceService', 'DatasetPersistenceSettings', 'PersistenceFailure',
-           'PrivateLocalBlobStore', 'PrivateDatasetLifecycleService', 'DatasetLifecycleSettings',
-           'LifecycleOperationResult', 'MaintenanceResult']
+Header checks in isolated table readers need only the column policy. Loading
+persistence and model validation for every preview added avoidable startup work.
+"""
+
+from importlib import import_module
+
+
+_EXPORTS = {
+    "models": ("Column", "Dataset", "FileSpec", "ParseSettings"),
+    "parser": ("ParseFailure",),
+    "service": ("parse_file", "preview"),
+    "persistence": ("PrivateDatasetPersistenceService",),
+    "persistence_models": ("DatasetPersistenceSettings", "PersistenceFailure"),
+    "private_storage": ("PrivateLocalBlobStore",),
+    "lifecycle": ("PrivateDatasetLifecycleService",),
+    "lifecycle_models": ("DatasetLifecycleSettings", "LifecycleOperationResult", "MaintenanceResult"),
+}
+__all__ = [name for exports in _EXPORTS.values() for name in exports]
+
+
+def __getattr__(name):
+    for module, exports in _EXPORTS.items():
+        if name in exports:
+            value = getattr(import_module("." + module, __name__), name)
+            globals()[name] = value
+            return value
+    raise AttributeError(name)

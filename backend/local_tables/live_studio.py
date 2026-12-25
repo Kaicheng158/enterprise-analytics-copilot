@@ -23,6 +23,7 @@ from backend.planning.structured_provider import PlannerGenerationConfig, Planne
 from .brief import investigate_brief
 from .live_budget import StudioBudget
 from .live_evidence import catalog
+from .ranking import check_basis, oversized_items
 from .decision import prepare, reconcile, standalone
 from .reader import Stop, check
 
@@ -157,11 +158,13 @@ class StudioLive:
     def ask(self, result, text, revision, recheck, *, prior_report=None, rescope=None):
         check(self.credentials is not None, "live_off")
         # The outbound catalog is invariant across branches and filters.
-        if prior_report:
-            prepared = prepare(result, text, prior_report, rescope)
-        else:
+        check_basis(result, text)
+        if not prior_report:
             standalone(text)
-            prepared = None
+        # Validate explicit oversized or incomplete comparisons before a charge.
+        prepared = None
+        if prior_report or oversized_items(result) or result["issues"].get("incomplete_cost"):
+            prepared = prepare(result, text, prior_report, rescope)
         capabilities = catalog(result)
         request = request_for(text, capabilities)
         rates = PRICES[("deepseek", "deepseek-flash")]["peak"]

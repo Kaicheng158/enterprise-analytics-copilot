@@ -4,6 +4,7 @@ import multiprocessing as mp
 import time
 import sys
 import subprocess
+from backend.worker_memory import worker_sample
 from .models import Dataset, FileSpec, ParseSettings
 from .parser import ParseFailure, parse_core
 
@@ -59,10 +60,13 @@ def parse_file(data: bytes, spec: FileSpec, settings: ParseSettings | None = Non
             stage = 'liveness'
             if sys.platform == 'darwin' and process.is_alive():
                 stage = 'memory_probe'
-                check = subprocess.run(['/bin/ps', '-o', 'rss=', '-p', str(process.pid)], capture_output=True, timeout=min(remaining, 0.5), check=False)
+                sample = worker_sample(process, min(remaining, 0.5))
                 stage = 'memory_sample'
-                if check.returncode == 0:
-                    if int(check.stdout.strip()) > 512 * 1024:
+                if sample is not None:
+                    memory = int(sample)
+                    if memory <= 0:
+                        raise ParseFailure('memory_guard_unavailable')
+                    if memory > 512 * 1024:
                         raise ParseFailure('resource_limit')
                 elif process.is_alive():
                     raise ParseFailure('memory_guard_unavailable')

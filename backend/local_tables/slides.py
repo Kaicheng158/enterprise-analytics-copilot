@@ -181,6 +181,8 @@ def page(entry, revision, index, total):
         note = "Compare reversal rates and sales volume before reallocating resources. A ranking does not establish cause."
     elif report.get("issues"):
         note = "Check source limitations in Studio before acting. No causal or profit guarantee."
+    if report.get("ranking_limits"):
+        note = " ".join([*(pair[0] for pair in report["ranking_limits"]), note])
     box(note, 55, 583, 1165, 54, 15, "132B50")
     box(
         f"Revision {revision}   /   {report['rows']} input rows   /   local snapshot   /   reopen Studio for full evidence",

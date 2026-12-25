@@ -3,6 +3,7 @@
 @import "./project-controls.css";
 @import "./workbench.css";
 @import "./collections.css";
+@import "./weekly.css";
 
 *{box-sizing:border-box}
 body{

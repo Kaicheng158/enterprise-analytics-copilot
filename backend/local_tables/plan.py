@@ -5,6 +5,7 @@ from .outlook import annual
 from .facets import request as facet_request
 from .investigation import compile_scope, investigate
 from .reader import Stop, check
+from .ranking import candidate_panels, check_basis, complete_metrics, limits_for
 
 TOPICS = {
     "forecast": (
@@ -100,6 +101,14 @@ def followup(text, previous):
 
 
 def answer(result, question, previous=None):
+    check_basis(result, question)
+    report = _answer(complete_metrics(result), question, previous)
+    item = any(p["by"] == "item" or p.get("series") == "item" for p in report["panels"])
+    limits = limits_for(result, "item" if item else None)
+    return dict(report, ranking_limits=limits) if limits else report
+
+
+def _answer(result, question, previous):
     text = question.strip().lower()
     check(text and len(text) <= 240, "question")
     projection = annual(result, text, previous)
@@ -154,8 +163,11 @@ def answer(result, question, previous=None):
     output = []
     for t in hits:
         _, measures, dims = TOPICS[t]
+        # Business recommendations cross-check measures by product. A
+        # per-measure display slice can omit a leader on a different measure.
+        panels = candidate_panels(result) if t == "business" else result["panels"]
         available = [
-            p for p in result["panels"] if p["metric"] in measures.split() and p["by"] in dims.split()
+            p for p in panels if p["metric"] in measures.split() and p["by"] in dims.split()
         ]
         if t in ("warehouse", "cost"):
             prefix = "part_" if t == "warehouse" else "expense_"
@@ -188,6 +200,8 @@ def answer(result, question, previous=None):
             raise Stop("clarify")
         if t == "business" and available:
             available = [p for p in available if p["by"] in ("category", "segment")] or available
+            # A missing category must not invalidate an independent, complete segment comparison.
+            available = [p for p in available if p["groups"] == len(p["rows"])]
         if not available:
             raise Stop("clarify")
         for panel in sorted(

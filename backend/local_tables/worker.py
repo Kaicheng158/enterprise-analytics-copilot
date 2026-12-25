@@ -12,8 +12,8 @@ from .engine import analyze
 from .reader import Stop, catalog, check
 
 
-# Old reports do not contain the source headers needed to check amount semantics.
-BASIS = "amount-v2"
+# Never reuse rankings or costs generated before grain and cost-basis validation.
+BASIS = "amount-v3"
 
 
 def write(path, data):

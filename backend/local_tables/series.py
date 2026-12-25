@@ -4,6 +4,7 @@ from collections import defaultdict
 from decimal import Decimal as D
 
 from .reader import check
+from .ranking import MAX_ITEM_GROUPS
 
 
 class Series:
@@ -28,7 +29,9 @@ class Series:
         for key, totals in self.totals.items():
             order = sorted(totals, key=lambda g: (-totals[g], g))
             winners = [g for i, g in enumerate(order) if i < 10 or totals[g] == totals[order[9]]]
-            check(len(winners) <= 40, "groups")
+            # Permit broad item ties without increasing the maximum number
+            # of timeline cells (40 groups × 240 periods) per metric.
+            check(len(winners) <= (MAX_ITEM_GROUPS if key[0] == "item" else 40), "groups")
             selected[key] = winners
         for (dim, metric, group, period), pt in self.points.items():
             axes[dim, metric].add(period)
@@ -36,7 +39,7 @@ class Series:
                 timelines[dim, metric, group][period] = pt
         for (dim, metric), items in selected.items():
             axis = sorted(axes[dim, metric])
-            check(len(axis) <= 240, "groups")
+            check(len(axis) <= 240 and len(axis) * len(items) <= 40 * 240, "groups")
             for item in items:
                 rows = []
                 for period in axis:

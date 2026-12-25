@@ -21,10 +21,12 @@ from fastapi import Cookie, Header, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from backend.product_facade.brief_routes import boundary
+from backend.worker_memory import worker_sample
 from backend.planning.table_scope import OFFLINE
 from .brief import MAX_TEXT, investigate_brief
 from .clean_export import EXPORT_TYPES
 from .preview import PAGE_ROWS, isolated_page
+from .ranking import check_basis
 from .reader import MAX_BYTES, MAX_COLS, MAX_ROWS, MAX_SHEETS, Stop
 from .worker import BASIS, write
 from .requirements import history_view, needs_review
@@ -82,14 +84,11 @@ def process(folder):
                     time.sleep(0.25)
                     if child.poll() is not None:
                         break
-                    sample = subprocess.run(
-                        ["/bin/ps", "-o", "rss=", "-p", str(child.pid)], timeout=2, capture_output=True
-                    )
+                    sample = worker_sample(child, 2)
                     if child.poll() is not None:
                         break
                     if (
-                        sample.returncode
-                        or int(sample.stdout) > 768 * 1024
+                        sample is None or not 0 < int(sample) <= 768 * 1024
                         or time.monotonic() - start > 240
                     ):
                         child.kill()
@@ -130,6 +129,11 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
             return hashlib.sha256(
                 f"{access.authorization_version}/{project}/{user.user_id}/{binding}".encode()
             ).hexdigest()
+
+    from .weekly_routes import mount_weekly
+
+    preview_slot = threading.BoundedSemaphore(1)
+    mount_weekly(app, base, profile, authorize, session, csrf, preview_slot)
 
     def owned(folder, owner):
         if folder.is_symlink() or not (folder / "meta").is_file():
@@ -278,8 +282,6 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
             if owned(folder, authorize(project_id, token)) != meta:
                 raise HTTPException(409, "changed")
         return dict(data, until=meta["until"], briefs=True)
-
-    preview_slot = threading.BoundedSemaphore(1)
 
     def source_output(project_id, uid, token, sheet, *, cleaned, export=None, **page):
         folder = root / uid.hex
@@ -627,9 +629,11 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
             confirm_revision()
             return json.loads(response.body)
 
-        binding = signature(uid, meta, state, dict(scope="table-scope-v1", parent=body.previous,
-                                                    source=meta["digest"], until=meta["until"]))
         try:
+            check_basis(result, body.text)
+            binding = signature(uid, meta, state, dict(
+                scope="table-scope-v1", parent=body.previous, source=meta["digest"], until=meta["until"]
+            ))
             if body.live and hybrid is not None:
                 principal = writer(token, header)
                 report = hybrid.ask(principal, body.access_version, body.funding,
@@ -643,13 +647,15 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
                                        prior_report=parent["report"] if body.previous else None,
                                        root_report=root_report)
         except Stop as exc:
+            if str(exc) in ("incomplete_cost", "refund_basis"):
+                raise HTTPException(422, str(exc)) from None
             if body.live and str(exc) in ("site_quota", "live_busy"):
                 raise HTTPException(429, str(exc)) from None
             if body.live and str(exc) in ("live_key", "live_provider"):
                 code = "live_key" if body.funding == "byok" and str(exc) == "live_key" else "live_provider"
                 raise HTTPException(422, code) from None
             if body.live and str(exc) in (
-                    "live_plan", "live_fields", "live_scope", "live_limit",
+                    "live_plan", "live_fields", "live_scope", "live_limit", "live_groups",
                     "live_context", "live_metric", "live_filter", "live_ambiguous"):
                 raise HTTPException(422, str(exc)) from None
             if str(exc) in ("planner_review", "planner_quota", "live_off", "live_review", "live_quota"):

@@ -10,6 +10,7 @@ import re
 import unicodedata
 
 from backend.datasets.column_roles import POLICY, evidence
+from .ranking import MAX_ITEM_GROUPS
 from .series import Series
 from .facets import Facets, ROLES
 from .reader import MAX_COLS, MAX_ROWS, Stop, check, tables
@@ -106,9 +107,25 @@ _CURRENCY = rf"(?:usdollars?|{POLICY['compact_code']}|美元|美金|欧元|人�
 CURRENCY_AFFIX = re.compile(rf"^{_CURRENCY}|{_CURRENCY}$")
 
 
-def measure_key(name, normalized):
+# In the ListPrice contract only, costs have a declared basis. Other table
+# families (notably freight and warehousing) retain their own field meanings.
+_PRICE_COSTS = {
+    **{k: "expense_unit" for k in FIELDS["reported_unit_cost"].split()},
+    "materialcost": "expense_material", "materialcostperunit": "expense_material",
+    "单件材料成本": "expense_material",
+    "totalcost": "expense_line", "linecost": "expense_line", "整行成本": "expense_line",
+    "orderfee": "expense_order", "整单费用": "expense_order",
+}
+_LINE_AMOUNTS = {"expense_line", "expense_order"}
+
+
+_REFUND_AMOUNTS = {"refundamount", "settledrefundamount", "refund", "退款金额", "退款", "returnamount"}
+
+
+def measure_key(name, normalized, *, pricing=False):
     bare = CURRENCY_AFFIX.sub("", normalized)
-    monetary = bare in MONEY_NAMES or bare.endswith(("cost", "fee"))
+    monetary = (bare in MONEY_NAMES or bare.endswith(("cost", "fee"))
+                or (pricing and (bare in _PRICE_COSTS or bare in _REFUND_AMOUNTS)))
     # Retain the currency evidence even when case folding obscures word boundaries.
     affixes = CURRENCY_AFFIX.findall(normalized) if monetary else []
     codes = ["usd" if a in ("usdollar", "usdollars") else a for a in affixes]
@@ -126,13 +143,31 @@ def measure_key(name, normalized):
     return (bare if monetary else normalized), hint
 
 
+def _pricing_role(k, role, index):
+    """Keep the units in the source map so all views share the same basis."""
+    if k in _PRICE_COSTS:
+        return _PRICE_COSTS[k]
+    if (role in {"expense", "inbound", "delivery", "storage", "surcharge", "duty"}
+            or "cost" in k or "成本" in k or "费用" in k
+            or re.search("fee(per|amount|total|rate)", k)):
+        # A charge per case or an unidentified fee cannot be treated as per unit.
+        raise Stop("cost_basis")
+    if k in {"recordid", "记录号", "记录编号"}:
+        return "record_id"
+    if "refund" in k or "退款" in k or k in _REFUND_AMOUNTS:
+        # The legacy path never infers refund settlement or gross/net basis.
+        return "refund_" + str(index)
+    return role
+
+
 def schema(names):
     fields, currencies = {}, set()
+    pricing = any(ALIASES.get(CURRENCY_AFFIX.sub("", key(name))) == "list" for name in names)
     for i, name in enumerate(names):
         k = key(name)
         if not k:
             continue
-        k, hint = measure_key(name, k)
+        k, hint = measure_key(name, k, pricing=pricing)
         role = ALIASES.get(k)
         if not role:
             if k.endswith("discount"):
@@ -143,11 +178,15 @@ def schema(names):
                 role = "units"
             elif k.endswith("cost") or k.endswith("fee"):
                 role = "expense"
-        if role in MONEY:
+        if pricing:
+            role = _pricing_role(k, role, i)
+        if role in MONEY or (pricing and (k in _PRICE_COSTS or k in _REFUND_AMOUNTS)):
             check(not hint.issue and (not hint.symbol or hint.unit), "currency")
             if hint.unit:
                 currencies.add(hint.unit)
-            if role == "amount":
+            if pricing and k in _PRICE_COSTS:
+                check(role not in fields and not re.search("[%‰]", unicodedata.normalize("NFKC", name)), "cost_basis")
+            elif role == "amount":
                 check(not hint.incompatible_amount and hint.role in ("", "revenue"), "schema")
             elif role in ("delivery", "storage", "inbound", "price", "list", "reported_unit_cost", "surcharge"):
                 check(not re.search("[%‰]", unicodedata.normalize("NFKC", name)), "schema")
@@ -157,6 +196,10 @@ def schema(names):
             check(role not in fields, "ambiguous")
             fields[role] = i
     check(not {"amount", "list"} <= fields.keys(), "ambiguous")
+    if "list" in fields:
+        costs = {role for role in fields if role.startswith("expense")}
+        check("expense_line" not in costs or len(costs) == 1, "cost_basis")
+        check(not {"expense_material", "expense_unit"} <= costs, "cost_basis")
     if "storage" in fields:
         for field, pos in list(fields.items()):
             if field.startswith("expense"):
@@ -191,7 +234,7 @@ class Cube:
             cell[1] = (cell[1] or 0) + weight
         cell[2] += count
 
-    def rows(self):
+    def rows(self, *, item_tail=None):
         out = []
         for (measure, dimension), groups in self.data.items():
 
@@ -248,8 +291,14 @@ class Cube:
             ):
                 check(count <= 500, "groups")
             elif count > 40 and dimension not in ("month", "year", "quarter"):
-                data = [r for i, r in enumerate(data) if i < 10 or r[1] == data[9][1]]
-                check(len(data) <= 200, "groups")
+                # Preserve the ordinary top-ten display contract, including ties.
+                # Keep its complement privately so comparisons can rank *every*
+                # item, in either direction, even across disjoint metric leaders.
+                shown = next((i for i in range(10, count) if data[i][1] != data[9][1]), count)
+                check(shown <= 200, "groups")
+                if item_tail is not None and dimension == "item" and shown < count <= MAX_ITEM_GROUPS:
+                    item_tail[measure] = data[shown:]
+                data = data[:shown]
             out.append(
                 dict(
                     metric=measure,
@@ -342,7 +391,10 @@ class Analysis:
         self.partitionable = True
         self.entities = {}
         self.edges = []
-        self.monthly_keys = {}
+        self.daily_keys = {}
+        self.fee_orders = set()
+        self.record_ids = set()
+        self.incomplete_costs = set()
         self.lineage = {}
         self.client_balance = defaultdict(lambda: [D(0), D(0)])
         self.count = 0
@@ -376,6 +428,8 @@ class Analysis:
             month = labels["month"] = d.isoformat()[:7]
             labels["year"] = str(d.year)
             labels["quarter"] = f"{d.year} Q{(d.month-1)//3+1}"
+        if "list" in r or "audience" in r:
+            check("date" in r and item, "schema")
         self.facets.observe(r, num, labels)
         if "storage" in r:
             parts = [num(k) for k in r if k.startswith("expense")]
@@ -443,35 +497,58 @@ class Analysis:
                 put("residual", dim, num("units") - expected)
                 for name in ("audience", "conversion", "frequency", "basket"):
                     put("driver_" + name, dim, num(name), 1)
-            self.track("driver", (month, item), num("units"))
+            self.track("driver", (d, item), num("units"))
             return
         if "list" in r:
             q, p = num("units"), num("list")
             discounts = [num(k) for k in r if k.startswith("discount")]
             check(all(0 <= x <= 1 for x in discounts), "number")
             price = p * math.prod(1 - x for x in discounts)
-            expenses = [num(k) for k in r if k.startswith("expense")]
-            self.track("sale", (month, item), q)
-            self.series.add("item", item, month, "sales", price * q)
+            if "record_id" in r:
+                check(r["record_id"] and r["record_id"] not in self.record_ids, "record_grain")
+                self.record_ids.add(r["record_id"])
+            if "expense_order" in r and "order" in r:
+                # No allocation rule exists for a charge spanning several rows.
+                check(r["order"] and r["order"] not in self.fee_orders, "order_grain")
+                self.fee_orders.add(r["order"])
+            if any(k.startswith("refund_") for k in r):
+                self.issues["refund_basis"] += 1
+            self.track("sale", (d, item), q)
+            revenue = price * q
+            self.series.add("item", item, month, "sales", revenue)
+            fields = [k for k in r if k.startswith("expense")]
+            if any(not r[k] for k in fields):
+                if not self.incomplete_costs:
+                    # A cross-filter must never see partial profit as a full
+                    # month/region total, irrespective of input order.
+                    for values, _ in self.cells.values():
+                        values.pop("profit", None)
+                self.incomplete_costs.add(item)
+                self.issues["incomplete_cost"] += 1
+                fields = []
+            expenses = [num(k) if k in _LINE_AMOUNTS else num(k) * q for k in fields]
             if expenses:
-                self.facets.annual[item][month] = (q, price * q, sum(expenses) * q)
-                self.series.add("item", item, month, "profit", (price - sum(expenses)) * q)
-            self.observe(
-                labels, sales=price * q, **({"profit": (price - sum(expenses)) * q} if expenses else {})
-            )
+                cost = sum(expenses)
+                profit = revenue - cost
+                annual = self.facets.annual[item]
+                n, sales, outlay = annual.get(month, (0, 0, 0))
+                annual[month] = (n + q, sales + revenue, outlay + cost)
+                self.series.add("item", item, month, "profit", profit)
+            self.observe(labels, sales=revenue,
+                         **({"profit": profit} if expenses and not self.incomplete_costs else {}))
             for dim in ("month", "year", "item"):
-                put("sales", dim, price * q)
+                put("sales", dim, revenue)
                 put("units", dim, q)
                 put("list_price", dim, p * q, q)
-                put("real_price", dim, price * q, q)
+                put("real_price", dim, revenue, q)
                 put("discount_pct", dim, 100 * (p - price) * q, p * q)
                 if expenses:
-                    put("cost", dim, sum(expenses) * q)
-                    put("unit_cost", dim, sum(expenses) * q, q)
-                    put("profit", dim, (price - sum(expenses)) * q)
-                    put("margin_pct", dim, (price - sum(expenses)) * q * 100, price * q)
+                    put("cost", dim, cost)
+                    put("unit_cost", dim, cost, q)
+                    put("profit", dim, profit)
+                    put("margin_pct", dim, profit * 100, revenue)
                     for i, value in enumerate(expenses, 1):
-                        put("expense_" + str(i), dim, value * q)
+                        put("expense_" + str(i), dim, value)
             return
         if "amount" in r:
             x = num("amount")
@@ -536,9 +613,28 @@ class Analysis:
         raise Stop("schema")
 
     def track(self, kind, key, value):
-        table = self.monthly_keys.setdefault(kind, {})
+        table = self.daily_keys.setdefault(kind, {})
         check(key not in table, "duplicate")
         table[key] = value
+
+    def _withhold_partial_costs(self):
+        """Keep only complete SKU evidence, never partial totals or comparisons."""
+        for key, groups in list(self.cube.data.items()):
+            metric, dim = key
+            if metric not in {"profit", "cost", "unit_cost", "margin_pct"} and not metric.startswith("expense_"):
+                continue
+            if dim == "item":
+                for item in self.incomplete_costs:
+                    groups.pop(item, None)
+            if dim != "item" or not groups:
+                del self.cube.data[key]
+        for item in self.incomplete_costs:
+            self.facets.annual.pop(item, None)
+        for key in list(self.series.points):
+            dim, metric, item, _ = key
+            if dim == "item" and metric == "profit" and item in self.incomplete_costs:
+                del self.series.points[key]
+                self.series.totals[dim, metric].pop(item, None)
 
     def finish(self):
         for parent, item, group in self.edges:
@@ -555,8 +651,14 @@ class Analysis:
                     parent = self.lineage["stock", parent][0]
                 mode = parent if kind == "shipment" else self.lineage["shipment", parent][0]
                 self.cube.put("linked_" + kind, "mode", mode, amount)
-        if len(self.monthly_keys) == 2:
-            check(self.monthly_keys["sale"] == self.monthly_keys["driver"], "mismatch")
+        if len(self.daily_keys) == 2:
+            check(self.daily_keys["sale"] == self.daily_keys["driver"], "mismatch")
+        sales = self.daily_keys.get("sale", {})
+        # Uniqueness of (day, item) makes this an exact coverage test without
+        # allocating the dense date × item grid or relying on equal row counts.
+        aligned = bool(sales) and len(sales) == len({d for d, _ in sales}) * len({i for _, i in sales})
+        if self.incomplete_costs:
+            self._withhold_partial_costs()
         self.facets.finish(self.client_balance)
         for name, members in self.people.items():
             self.cube.put("people", "segment", name, len(members))
@@ -591,19 +693,27 @@ class Analysis:
                 if total > 0:
                     for group, (v, _, _) in groups.items():
                         self.cube.put("share_pct", dim, group, 100 * v, total)
-        panels = self.cube.rows() + scores + forecasts
+        item_tail = {}
+        panels = self.cube.rows(item_tail=item_tail) + scores + forecasts
         check(panels, "schema")
+        if self.incomplete_costs:
+            for panel in panels:
+                metric = panel["metric"]
+                if metric in {"profit", "cost", "unit_cost", "margin_pct"} or metric.startswith("expense_"):
+                    panel["value"] = None
         return dict(
             order_groups=(
                 {g: {k:[str(v),n] for k,(v,n) in bands.items()} for g,bands in buckets.items()}
                 if self.partitionable and not (self.issues.get("order_conflict") or self.issues.get("unkeyed_sale"))
                 else None
             ),
+            item_dates_aligned=aligned,
             sources=self.sources,
+            item_tail=item_tail,
             issues=self.issues,
             rows=self.count,
             links=len(self.edges)
-            + len(self.monthly_keys.get("driver", {})) * (len(self.monthly_keys) == 2),
+            + len(self.daily_keys.get("driver", {})) * (len(self.daily_keys) == 2),
             cells=[
                 [m, g, {k: str(v) for k, v in metrics.items()}, n]
                 for (m, g), (metrics, n) in self.cells.items()

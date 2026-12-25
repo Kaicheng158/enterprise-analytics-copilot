@@ -1,5 +1,7 @@
 # Architecture
 
+[阶段 0 开发边界](stage-zero.md) · 旧定价由 engine、quality 与 ranking 共同约束，按商品日核对，完整候选与展示分离。旧报告 `amount-v2` 停用，`amount-v3` 重新导入。周检查通过 weekly_routes → preview.isolated_result → weekly 独立计算，和预览共享并发槽。三次请求都复核会话、项目授权、文件与期限，输入仅在请求期间临时落盘，正常及异常退出清理，进程被强制终止时仍需检查残留。回执绑定规则、确认值和汇总，取证重新读取同一字节。无新 SQL、外部模型、预算或历史写入。仅承接当前单账号项目边界，未实现企业行列权限。
+
 [企业平台规划 · 2026-12-26](project-data-architecture-v2.md) · 保留 Excel/CSV，逐阶段评估本机列式计算、PostgreSQL 和仓库内受控查询。AI 提议，服务端验证后在获准的数据范围执行。企业、部门、角色、行列、审计、删除及成本约束覆盖每个出口。当前容量与[目标验收](uat-enterprise.md)分开记录，未授权接入或部署。
 
 [Studio P1](studio-p1.md) · `chart-policy.js` 在浏览器里根据当前问题和单份已授权结果推荐图形。金额与排名保留原始精度，绘制坐标时才转换为比例。`collections.js` 用原始行号连接图和明细表。`workbench.js` 重新读取对应的历史报告后，`report-reading.js` 只导出当前问题的摘要。此路径不提交分析。

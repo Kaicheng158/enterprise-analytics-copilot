@@ -1,4 +1,5 @@
 import {esc,t} from "./views.js";
+import {pricingField} from "./table-labels.js";
 
 const families={
   lines:["Order lines","订单明细"],amount:["Sales","销售金额"],list:["Pricing and costs","价格与成本"],
@@ -22,7 +23,7 @@ const fields={
 };
 const field=k=>{
   const name=k.replace(/\d+$/,"");
-  return fields[name]?t(...fields[name]):k;
+  return fields[name]?t(...fields[name]):pricingField(k)||k;
 };
 const count=n=>Number(n).toLocaleString(document.documentElement.lang);
 const intent=[

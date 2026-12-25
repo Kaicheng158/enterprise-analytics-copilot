@@ -42,7 +42,8 @@ def _required(fields):
         required.update(("audience", "conversion", "frequency", "basket", "units"))
     elif "list" in fields:
         required.update(("list", "units"))
-        required.update(k for k in fields if k.startswith(("expense", "discount")))
+        # Missing costs gate profitability, not observed demand or revenue.
+        required.update(k for k in fields if k.startswith("discount"))
     elif "amount" in fields:
         required.update(("amount", "score", "units"))
         if "units" in fields:

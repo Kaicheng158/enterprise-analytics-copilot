@@ -3,6 +3,7 @@ import re
 import unicodedata
 
 from .live_evidence import check_scope, ordered, winners
+from .ranking import candidate_panels
 from .reader import Stop, check
 
 PERIOD = re.compile(
@@ -106,7 +107,7 @@ def bind(result, question, prior):
         text = text[:target.start()] + " " + text[target.end():]
         changed = True
     matched = set()
-    labels = {(p["by"], row[0]) for p in result["panels"] if p["by"] in ("item", "group", "category")
+    labels = {(p["by"], row[0]) for p in candidate_panels(result) if p["by"] in ("item", "group", "category")
               for row in p["rows"] if row[0] and row[0] != "∅"}
     # Never interpret an ambiguous field binding or a guessed name from a prompt.
     by_name = {}
@@ -197,4 +198,5 @@ def recalculate(path, indexes, preparation, filters):
         check(kept > 0, "selection")
 
     scoped = analyze(path, indexes, lambda *_: None, row_filter=select)
-    return {key: scoped[key] for key in ("rows", "links", "currency", "issues", "sources", "panels")}
+    keep = ("rows", "links", "currency", "issues", "sources", "panels", "item_tail", "item_dates_aligned")
+    return {key: scoped[key] for key in keep if key in scoped}

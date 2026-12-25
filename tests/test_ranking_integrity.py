@@ -1,0 +1,307 @@
+"""Synthetic assertions for R04–06. Exercise local aggregation, plans and PPTX only."""
+
+import csv
+from decimal import Decimal
+from hashlib import sha256
+from io import BytesIO
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import TestCase
+from zipfile import ZipFile
+
+from backend.local_tables import decision, decision_scope, engine, worker
+from backend.local_tables.live_evidence import execute, ordered
+from backend.local_tables.reader import Stop
+from backend.local_tables.slides import export
+from scripts.verify_table_brief import workbook
+
+HEADER = ["Date", "Product", "Quantity", "ListPrice", "Discount", "MaterialCost"]
+PLAN = dict(task="compare", metric="units", by="item", order="high",
+            drivers=True, decision=True, checks=["profit"])
+A = ["2025-01-01", "A", 10, 20, 0, 12]
+B = ["2025-01-01", "B", 5, 20, 0, 10]
+
+
+def products(n, tied=False):
+    return [["2025-01-01", f"P{i}", 1000 if tied else 1000-i, 10, 0, 12 if i == 0 else 5]
+            for i in range(n)]
+
+
+def compare(data, **changes):
+    return execute(data, "Compare products", dict(PLAN, **changes))
+
+
+def words(report, language=0):
+    return " ".join(pair[language] for pair in report["insights"])
+
+
+def slide(report):
+    raw = export([dict(text="Synthetic comparison", report=report)], "synthetic")
+    with ZipFile(BytesIO(raw)) as z:
+        return z.read("ppt/slides/slide1.xml").decode()
+
+
+class RankingIntegrity(TestCase):
+    def input(self, rows, header=HEADER, ext="csv"):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        path = Path(tmp.name) / ("input." + ext)
+        if ext == "xlsx":
+            workbook(path, [[header, *rows]])
+        else:
+            with path.open("w", newline="", encoding="utf-8") as stream:
+                csv.writer(stream).writerows([header, *rows])
+        return path
+
+    def build(self, rows, **opts):
+        return engine.analyze(self.input(rows, **opts), [0], lambda *_: None)
+
+    def prepared(self, rows, *, ext="csv", review=False):
+        path = self.input(rows, ext=ext)
+        folder = path.parent
+        worker.write(folder / "meta", dict(format=ext, prepare=True, digest=sha256(path.read_bytes()).hexdigest()))
+        worker.write(folder / "selection", [0])
+        worker.run(folder)
+        state = json.loads((folder / "progress").read_text())
+        if review:
+            self.assertEqual(state["stage"], "review")
+            worker.write(folder / "decision", dict(ticket=state["ticket"], incomplete="exclude"))
+            worker.run(folder)
+            state = json.loads((folder / "progress").read_text())
+        self.assertEqual(state["stage"], "ready")
+        return json.loads((folder / "report").read_text())
+
+    def test_old_basis_is_opaque_and_never_migrated_in_place(self):
+        from fastapi import HTTPException
+        from tests.test_table_preview import PreviewTests
+
+        fixture = PreviewTests()
+        fixture.setUp()
+        self.addCleanup(fixture.doCleanups)
+        fixture.csv.write_text("Date,Item,Revenue\n2024-01-01,A,5\n")
+        fixture.prepare(fixture.csv)
+        worker.run(fixture.folder)
+        args = fixture.project, fixture.uid
+        self.assertEqual(fixture.api["get"](*args)["stage"], "ready")
+        path = fixture.folder / "progress"
+        worker.write(path, dict(json.loads(path.read_text()), basis="amount-v2"))
+        snapshot = {f.name: f.read_bytes() for f in fixture.folder.iterdir()}
+        state = fixture.api["get"](*args)
+        self.assertEqual((state["stage"], state["reason"]), ("failed", "basis"))
+        fixture.denied(409, view="cleaned")
+        fixture.denied(409)
+        for method, rest in (("history", ()), ("cleaned_xlsx", ()), ("cleaned_archive", ("csv",))):
+            with self.subTest(method=method):
+                with self.assertRaises(HTTPException) as caught:
+                    fixture.api[method](*args, *rest)
+                self.assertEqual(caught.exception.status_code, 409)
+        self.assertEqual(snapshot, {f.name: f.read_bytes() for f in fixture.folder.iterdir()})
+
+    def test_missing_cost_retains_demand_but_never_ranks_partial_profit(self):
+        for ext in ("csv", "xlsx"):
+            with self.subTest(ext=ext):
+                data = self.prepared([A, B, ["2025-01-01", "C", 20, 20, 0, ""]], ext=ext)
+                self.assertEqual(data["rows"], 3)
+                report = compare(data)
+                self.assertIn("C (20.00)", words(report))
+                self.assertIn("成本", words(report, 1))
+                self.assertNotIn("试点", words(report, 1))
+                self.assertNotIn("profit", {p["metric"] for p in report["panels"]})
+                self.assertIn("cost", slide(report))
+                with self.assertRaisesRegex(Stop, "^incomplete_cost$"):
+                    compare(data, metric="profit")
+
+    def test_specialist_never_ranks_partial_cost_or_profit_panels(self):
+        from backend.local_tables.plan import answer
+
+        result = self.build([A, B, ["2025-01-01", "C", 20, 20, 0, ""]])
+        for query in ("product", "recommendations", "sales"):
+            with self.subTest(query=query):
+                report = answer(result, query)
+                self.assertIn("Missing costs", slide(report))
+                self.assertFalse({"cost", "profit", "margin_pct", "unit_cost"} &
+                                 {p["metric"] for p in report["panels"]})
+        for query in ("profit", "cost"):
+            with self.subTest(query=query), self.assertRaises(Stop):
+                answer(result, query)
+
+    def test_specialist_cross_checks_restore_the_sales_leaders_omitted_loss(self):
+        from backend.local_tables.plan import answer
+
+        data = self.build(products(100))
+        brief = answer(data, "recommendations")
+        by_metric = {p["metric"]: {r[0]: r[1] for r in p["rows"]} for p in brief["panels"]}
+        self.assertEqual(len(by_metric["profit"]), 100)
+        self.assertEqual(by_metric["profit"]["P0"], "-2000.00")
+        self.assertEqual(by_metric["units"]["P0"], "1000.00")
+
+    def test_explicit_exclusion_stays_scoped_in_summary_rescope_and_slide(self):
+        data = self.prepared([A, B, ["2025-01-01", "C", "", 20, 0, 12]], review=True)
+        for sample in (data, decision.prepare(data, "只看2025年", None, lambda _: self.build([A, B]))[0]):
+            report = compare(sample)
+            self.assertIn("2/3", report["insights"][0][0])
+            self.assertIn("排除", report["insights"][0][1])
+            self.assertIn("排名", words(report, 1))
+            self.assertNotIn("试点", words(report, 1))
+            self.assertIn("2/3", slide(report))
+            self.assertIn("incomplete", slide(report))
+
+    def test_explicit_profit_request_with_missing_cost_stops_before_budget(self):
+        from tests.test_studio_live import StudioLiveTests
+
+        fixture = StudioLiveTests()
+        fixture.setUp()
+        self.addCleanup(fixture.doCleanups)
+        fixture.result = self.build([A, B, ["2025-01-01", "C", 20, 20, 0, ""]])
+        before = fixture.service.status()
+        with self.assertRaisesRegex(Stop, "^incomplete_cost$"):
+            fixture.ask("Which product leads profit?")
+        self.assertEqual(fixture.calls, [])
+        self.assertEqual(fixture.service.status(), before)
+
+    def test_explicit_filter_changes_both_headline_and_export_scope(self):
+        data = self.prepared([A, B, ["2025-01-01", "C", "", 20, 0, 12]], review=True)
+        report = decision.reconcile(data, "Compare products", PLAN, None,
+                                    {"item": ["exclude", "Z"]}, True, "Compare products")
+        self.assertIn("2/3", report["focus"]["scope"][0])
+        self.assertIn("Product ≠ Z", words(report))
+        self.assertIn("Product ≠ Z", slide(report))
+
+    def test_refund_basis_never_authorises_a_pilot_or_net_profit_claim(self):
+        data = self.build([A + [100], B + [0]], header=HEADER + ["RefundAmount"])
+        report = compare(data)
+        self.assertIn("退款", words(report, 1))
+        self.assertNotIn("试点", words(report, 1))
+        self.assertIn("refund", slide(report))
+
+    def test_after_refund_and_contribution_are_not_aliases_for_estimated_profit(self):
+        from backend.local_tables.plan import answer
+        from tests.test_studio_live import StudioLiveTests
+
+        fixture = StudioLiveTests()
+        fixture.setUp()
+        self.addCleanup(fixture.doCleanups)
+        before = fixture.service.status()
+        for refund in (True, False):
+            data = self.build([A + [100], B + [0]], header=HEADER + ["RefundAmount"]) if refund else self.build([A, B])
+            fixture.result = data
+            for q in ("退款后哪个商品利润最高？", "净贡献额排名", "哪个商品的贡献额最高？",
+                      "Which product leads net contribution?", "Compare contribution margin",
+                      "Which product has the highest profit after refunds?"):
+                with self.subTest(refund=refund, q=q):
+                    with self.assertRaisesRegex(Stop, "^refund_basis$"):
+                        execute(data, q, dict(PLAN, metric="profit"))
+                    with self.assertRaisesRegex(Stop, "^refund_basis$"):
+                        decision.prepare(data, q, None, None)
+                    with self.assertRaisesRegex(Stop, "^refund_basis$"):
+                        answer(data, q)
+                    with self.assertRaisesRegex(Stop, "^refund_basis$"):
+                        fixture.ask(q)
+            self.assertIn("A (80.00)", words(compare(data, metric="profit")))
+            self.assertTrue(execute(data, "Product contributions to growth", PLAN)["panels"])
+        self.assertEqual(fixture.calls, [])
+        self.assertEqual(fixture.service.status(), before)
+
+    def test_unmatched_dates_no_advice_even_at_equal_counts(self):
+        for date in ("2025-01-08", "2025-02-01"):
+            with self.subTest(date=date):
+                data = self.build([A, [date] + B[1:]])
+                report = compare(data)
+                self.assertIn("日期", words(report, 1))
+                self.assertNotIn("试点", words(report, 1))
+                self.assertNotIn("test A", words(report))
+                self.assertIn("dates", slide(report))
+
+    def test_explicit_zero_is_covered_while_a_missing_day_is_not(self):
+        day = "2025-01-08"
+        base = [A, B, [day, "A", 10, 20, 0, 12]]
+        partial = self.build(base)
+        complete = self.build([*base, [day, "B", 0, 20, 0, 10]])
+        self.assertFalse(partial["item_dates_aligned"])
+        self.assertTrue(complete["item_dates_aligned"])
+        self.assertIn("missing day", words(compare(partial)))
+        self.assertNotIn("missing day", words(compare(complete)))
+        self.assertEqual(compare(partial)["panels"][0]["value"], compare(complete)["panels"][0]["value"])
+
+    def test_one_observation_is_not_a_ranking(self):
+        report = compare(self.build([A]))
+        self.assertIn("A", words(report))
+        self.assertIn("10.00", words(report))
+        self.assertNotIn("Highest", words(report))
+        self.assertIn("无法排名", words(report, 1))
+        self.assertNotIn("试点", words(report, 1))
+
+    def test_rank_all_items_before_preview_high_low_and_cross_measure(self):
+        for ext in ("csv", "xlsx"):
+            for n in (2, 40, 41, 100, 200):
+                with self.subTest(n=n, ext=ext):
+                    data = self.build(products(n), ext=ext)
+                    panel = next(p for p in data["panels"] if p["metric"] == "units" and p["by"] == "item")
+                    self.assertEqual(len(panel["rows"]), n if n <= 40 else 10)
+                    high, low = compare(data), compare(data, order="low")
+                    self.assertIn("P0 (1000.00)", words(high))
+                    self.assertIn("estimated profit is -2000.00", words(high))
+                    self.assertIn(f"P{n-1} ({1001-n}.00)", words(low))
+                    for report in (high, low):
+                        self.assertEqual(Decimal(report["panels"][0]["value"]), sum(1000-i for i in range(n)))
+                        self.assertEqual(report["panels"][0]["groups"], n)
+                        self.assertEqual(len(report["panels"][0]["rows"]), n)
+
+    def test_oversized_product_comparison_stops_before_budget_or_transport(self):
+        from tests.test_studio_live import StudioLiveTests
+
+        fixture = StudioLiveTests()
+        fixture.setUp()
+        self.addCleanup(fixture.doCleanups)
+        # The pricing file also has 201 *tied* list prices. That exceeds
+        # the ordinary import tie cap before a plan can be requested.
+        with self.assertRaisesRegex(Stop, "groups"):
+            self.build(products(201))
+        fixture.result = self.build([row[:3] + [row[2] * 10] for row in products(201)],
+                                    header=["Date", "Product", "Quantity", "Sales"])
+        before = fixture.service.status()
+        with self.assertRaisesRegex(Stop, "live_groups"):
+            fixture.ask()
+        self.assertEqual(before, fixture.service.status())
+        self.assertEqual(fixture.calls, [])
+        with self.assertRaisesRegex(Stop, "live_groups"):
+            compare(fixture.result)
+
+    def test_large_ties_keep_every_candidate_without_a_single_winner(self):
+        for ext in ("csv", "xlsx"):
+            for n in (41, 100, 200):
+                with self.subTest(n=n, ext=ext):
+                    report = compare(self.build(products(n, tied=True), ext=ext))
+                    self.assertEqual(len(report["panels"][0]["rows"]), n)
+                    self.assertIn("并列", words(report, 1))
+                    self.assertIn("no unique leader", words(report))
+                    self.assertNotIn("试点", words(report, 1))
+
+    def test_followup_binds_and_reranks_a_product_beyond_the_preview(self):
+        path = self.input(products(100))
+        data = engine.analyze(path, [0], lambda *_: None)
+        rules, changed, _ = decision_scope.bind(data, "exclude P99", None)
+        self.assertTrue(changed)
+        self.assertEqual(rules, {"item": ["exclude", "P99"]})
+        scoped = decision_scope.recalculate(path, [0], dict(sources=data["sources"], excluded=[]), rules)
+        report = compare(scoped, order="low")
+        self.assertEqual(ordered(report["panels"][0], True)[0][0], "P98")
+        self.assertEqual(scoped["rows"], 99)
+
+    def test_refund_request_before_local_or_hybrid_planning_does_not_write_history(self):
+        from fastapi import HTTPException
+        from backend.local_tables.routes import Question
+        from tests.test_table_preview import PreviewTests
+
+        fixture = PreviewTests()
+        fixture.setUp()
+        self.addCleanup(fixture.doCleanups)
+        with fixture.csv.open("w", encoding="utf-8", newline="") as stream:
+            csv.writer(stream).writerows([HEADER + ["RefundAmount"], A + [100], B + [0]])
+        fixture.prepare(fixture.csv)
+        worker.run(fixture.folder)
+        with self.assertRaises(HTTPException) as error:
+            fixture.api["ask"](fixture.project, fixture.uid, Question(text="退款后哪个商品利润最高？"))
+        self.assertEqual((error.exception.status_code, error.exception.detail), (422, "refund_basis"))
+        self.assertFalse((fixture.folder / "turns").exists())

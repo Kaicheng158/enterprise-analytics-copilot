@@ -1,0 +1,352 @@
+// Weekly checks use an independent, short-lived input. Never add a file,
+// report or source row to project memory, drafts, URLs or model requests.
+import {esc,t} from "./views.js";
+import {glyph} from "./orbit.js";
+
+const columns=["RecordID","Date","Product","Quantity","SalesAmount","RefundAmount","NetVariableCost","Currency","Deadline"];
+const zones=["Australia/Melbourne","Asia/Shanghai","UTC"];
+const day=(iso,offset)=>new Date(Date.parse(iso+"T00:00:00Z")+86400000*offset).toISOString().slice(0,10);
+
+export function weeklyTemplate(){
+  const rows=Array.from({length:14},(_,i)=>["Demo-"+(i+1),day("2026-01-05",i),"Demo",10,"200.00","0.00","120.00","AUD","2026-01-21T12:00"]);
+  return [columns,...rows].map(row=>row.join(",")).join("\r\n")+"\r\n";
+}
+
+const errors={
+  format:["Use a UTF-8 CSV or one visible XLSX sheet. Replace formulas with verified values.","请使用 UTF-8 CSV 或仅一张可见表的 XLSX，将公式替换为核实过的数值。"],
+  limit:["Keep up to 100 products, 2,000 rows including blanks and 64 characters per cell. Use a file up to 2 MiB (16 MiB expanded).","请限制在 100 个商品、含空白行 2,000 行以内，每格最多 64 个字符。文件限 2 MiB，解压后限 16 MiB。"],
+  schema:["Use one sheet and the nine template headers in order, including Deadline. Supply rows of values without formulas.","请只保留一张表，严格按模板顺序填写九个表头，含 Deadline。数据行请填核实过的数值，不含公式。"],
+  duplicate:["Verify unique RecordID values and one row per product per day. Reconcile valid transactions before aggregating.","请核实记录号唯一、同商品同日仅一行，先核对合法交易再汇总。"],
+  grain:["Check product codes, record IDs and shipped units. Aggregate to one row per product and day.","请检查商品编码、记录号和发货件数，按商品和经营日汇总，每日一行。"],
+  date:["Check dates (YYYY-MM-DD) and keep two consecutive Monday–Sunday weeks.","请核对日期（YYYY-MM-DD），仅保留连续两个周一至周日。"],
+  money:["Use whole-line amounts to two decimal places. Enter SalesAmount on every row. Before-refund sales and settled refunds cannot be negative.","整行金额最多两位小数，销售额必填。退款前销售额及已结算退款均不能为负，请核实销售额口径。"],
+  currency:["Use the same three-letter currency code for every row. Check the source before converting.","请统一填写同一三字母币种代码，换算前先核实原表。"],
+  deadline:["Use one local deadline per product (YYYY-MM-DDTHH:MM) or leave it blank. Check clock changes.","每种商品请填同一当地截止时间（YYYY-MM-DDTHH:MM）或留空，并核实夏令时。"],
+  confirm:["Confirm the refund basis and business time zone. Choose an unambiguous time after the second week.","请确认退款口径和业务时区，选择第二周结束后无歧义的时间。"],
+  expired:["This check expired. Choose the file again and reconfirm the scope.","本次检查已过期，请重新选取文件并确认范围。"],
+  changed:["The source or calculation changed. Choose the intended version and check again.","来源或计算版本已变，请重新选择正确文件并确认。"],
+  busy:["Another check is running. Wait for it to finish, then retry.","有其他检查正在运行，请稍后重试。"],
+  resource:["The check could not finish. Retry later or select fewer products and reconfirm the scope.","未能完成检查。请稍后重试，或缩小商品范围并重新确认。"]
+};
+
+export function weeklyError(e){
+  if([401,403,404].includes(e?.status))return t("Reopen the project and verify access before choosing the file again.","请重新打开项目、核对访问权限，再选择文件。");
+  const key=e?.code?.replace(/^weekly_/,"");
+  if(Object.hasOwn(errors,key))return t(...errors[key]);
+  return t("Could not verify this check. Confirm project access and retry with the template.","未能核实检查结果，请确认项目权限，再按模板重试。");
+}
+
+function save(text,name,type){
+  const url=URL.createObjectURL(new Blob([text],{type}));
+  const a=document.createElement("a");
+  a.href=url;a.download=name;
+  try{a.click();}finally{setTimeout(()=>URL.revokeObjectURL(url),30000);}
+}
+
+function grid(headers,rows,caption){
+  return `<div class="wkGrid" tabindex="0" role="region" aria-label="${esc(caption)}">
+    <table><thead><tr>${headers.map(h=>`<th scope="col">${esc(h)}</th>`).join("")}</tr></thead>
+    <tbody>${rows.map(row=>`<tr>${row.map(cell=>`<td>${esc(cell??"—")}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+}
+
+const weeks=s=>`${t("Prior week","上周")} ${esc(s.start)} – ${day(s.start,6)} · ${t("Current week","本周")} ${day(s.start,7)} – ${esc(s.end)}`;
+const source=s=>[s.sheet,s.revision,s.currency,t(s.products+" products",s.products+" 种商品"),t(s.rows+" rows",s.rows+" 行")].map(esc).join(" · ");
+const sale=basis=>basis==="gross"?t("SalesAmount before refunds","SalesAmount 未扣退款"):t("SalesAmount after refunds","SalesAmount 已扣退款");
+const formula=basis=>t("Contribution","贡献额")+" = SalesAmount"+(basis==="gross"?" − RefundAmount":"")+" − NetVariableCost";
+const definitions=()=>t(
+  "Quantity counts shipped units. SalesAmount is the discounted line total. RefundAmount covers refunds settled that day. NetVariableCost includes fulfilment less recovered costs for the entire line. Contribution excludes fixed costs.",
+  "销量按发货件数计算。销售额取整行折后金额，退款归入结算日。净变动成本取整行合计，含履约成本，已抵扣回收成本。贡献额未扣固定成本。");
+function rules(){
+  return `<details class="wkRules"><summary>${t("How this check works","查看筛查规则")}</summary>
+    <p>${t("Risk · Top two by current units including ties, at least 100 units and contribution ≤ −100. Impact is the loss magnitude.",
+      "风险 · 本周销量前两名含并列，销量至少 100 件且贡献额 ≤ −100，影响额为亏损绝对值。")}</p>
+    <p>${t("Opportunity · Both contributions positive, prior units above zero, units up ≥ 20% and contribution up ≥ 100. Impact is the contribution increase.",
+      "机会 · 两周贡献额均为正，上周销量大于零，销量增长至少 20% 且贡献额增加至少 100，影响额为贡献增量。")}</p>
+    <p>${t("Up to three findings. Open deadlines within 48 hours come first, then impact, deadline and product code. These trial thresholds apply to this check only.",
+      "最多展示三项。尚未截止且 48 小时内到期的优先，再按影响额、截止时间和商品编码排序。试验阈值仅适用于本次筛查。")}</p>
+  </details>`;
+}
+
+export function weeklyForm(s){
+  return `<form id="weeklyScope" autocomplete="off">
+    <h3>${t("Confirm two full weeks","确认两个完整经营周")}</h3>
+    <p>${weeks(s)}</p><p>${source(s)}</p>
+    <details><summary>${t("Check the first row","核对首行记录")}</summary>
+      ${grid(columns,[s.sample],t("First row","首行记录"))}</details>
+    <div class="wkFields">
+      <label>${t("Sales basis","销售额口径")}
+        <select id="weeklyBasis" required><option value="">${t("Choose a basis","请选择")}</option>
+          <option value="gross">${sale("gross")}</option><option value="net">${sale("net")}</option></select></label>
+      <label>${t("Business time zone","业务时区")}
+        <select id="weeklyZone" required><option value="">${t("Choose a zone","请选择")}</option>
+          ${zones.map(z=>`<option>${z}</option>`).join("")}</select></label>
+      <label>${t("Decision time after week two","第二周结束后的决策时点")}
+        <input id="weeklyAsOf" required type="datetime-local" min="${day(s.end,1)}T00:00"></label>
+    </div>
+    <p>${definitions()}</p><strong id="weeklyFormula" aria-live="polite"></strong>
+    ${rules()}
+    <label class="wkConsent"><input id="weeklyConfirm" required type="checkbox">
+      ${t("I confirm these dates, currency, amounts, deadlines and definitions for this file.",
+          "我已核对本次文件的日期范围、币种、金额、截止时间和计算口径。")}</label>
+    <button id="weeklyCheck" type="submit" class="primary">${t("Confirm and check","确认并检查")}${glyph("right",16)}</button>
+  </form>`;
+}
+
+const gaps={
+  days0:["Prior week incomplete","上周缺日"],days1:["Current week incomplete","本周缺日"],
+  cost0:["Prior cost missing","上周缺成本"],cost1:["Current cost missing","本周缺成本"],
+  refund0:["Prior refund missing","上周缺退款"],refund1:["Current refund missing","本周缺退款"],
+  rank:["Rank unavailable","排名待核"],deadline:["Deadline unknown","截止时间待核"]
+};
+function gapDetail(g){
+  const reasons=g.reasons.map(r=>t(...gaps[r]));
+  if(g.missingDates?.length)reasons.push(t("Missing dates ","缺少日期 ")+g.missingDates.join(", "));
+  if(g.missingRows?.length)reasons.push(t("Check source rows ","核对原行 ")+g.missingRows.join(", "));
+  return reasons.join(" · ");
+}
+const urgency={
+  soon:["Due within 48 h","48 小时内截止"],later:["More than 48 h left","距截止超过 48 小时"],
+  overdue:["Deadline passed","已过截止时间"],unknown:["Deadline unknown","截止时间待核"]
+};
+function evidenceLink(i,product){
+  return `<button class="link" type="button" data-weekly-evidence="${i}" aria-controls="weeklyRows"
+    aria-label="${esc(t("Source rows for ","查看原始记录 · ")+product)}">${t("Source rows","原始记录")}${glyph("right",14)}</button>`;
+}
+
+function finding(s,f){
+  const risk=f.kind==="risk",index=s.items.findIndex(item=>item.product===f.product);
+  const {weeks:[,week],rank,delta}=s.items[index];
+  const next=f.urgency==="overdue"?t("Confirm the next ordering window before acting.","请先核实下一次补货窗口。"):
+    risk?t("Reconcile costs and refunds before reordering.","补货前先核对成本与退款。"):
+      t("Verify demand and stock before considering a small trial.","先核对需求和库存，再考虑小范围试验。");
+  return `<article class="wkFinding ${risk?"wkRisk":"wkOpportunity"}">
+    <div class="between wrap">
+      <h3>${t(risk?"Risk":"Opportunity",risk?"风险":"机会")} · ${esc(f.product)}</h3>
+      <b>${risk?t("Loss","亏损"):t("Increase in contribution","贡献增量")} ${esc(s.currency)} ${esc(f.impact)}</b>
+    </div>
+    <p>${t("Current units","本周销量")} ${esc(week.units)}${rank==null?"":" · "+t("Rank","排名")+" "+esc(rank)}
+      · ${t("Contribution","贡献额")} ${esc(week.contribution)}
+      ${delta==null?"":" · "+t("Change","变化")+" "+esc(delta)}</p>
+    <p>${t(...urgency[f.urgency])} ${esc(f.deadline||"")} · ${next}</p>
+    ${evidenceLink(index,f.product)}
+  </article>`;
+}
+
+export function weeklyReport(s){
+  const headline=s.status==="clear"?t("No matching risks or opportunities","未发现符合条件的风险或机会"):
+    s.status==="insufficient"?t("Insufficient evidence","证据不足，暂不能下结论"):
+    t("Priority findings","优先核对")+" · "+s.findings.length+" / "+s.totalFindings;
+  const gapsByProduct=new Map(s.gaps.map(g=>[g.product,gapDetail(g)]));
+  const headers=[t("Product","商品"),t("Current rank","本周排名"),t("Prior units","上周销量"),t("Current units","本周销量"),
+    t("Prior contribution","上周贡献额"),t("Current contribution","本周贡献额"),t("Change","变化"),
+    t("Days · prior/current","天数 · 上周/本周"),t("Deadline","截止时间"),t("To verify","待核实")];
+  const body=s.items.map(({product,rank,weeks:[a,b],delta,deadline},i)=>{
+    const values=[rank,a.units,b.units,a.contribution,b.contribution,delta,a.days+" / "+b.days,deadline,gapsByProduct.get(product)];
+    return `<tr><th scope="row">${esc(product)} ${evidenceLink(i,product)}</th>
+      ${values.map(value=>`<td>${esc(value??"—")}</td>`).join("")}</tr>`;
+  });
+  return `<section id="weeklyReport" tabindex="-1">
+    <div class="between wrap"><h2>${headline}</h2>
+      <button id="weeklyExport" type="button" class="border" aria-describedby="weeklyDownloadNote">${glyph("download",16)}${t("All evidence · JSON","导出全部依据 · JSON")}</button></div>
+    <p>${weeks(s)}</p><p>${source(s)} · ${t("As of","决策时点")} ${esc(s.asOf)} ${esc(s.zone)}</p>
+    ${s.status==="clear"?`<p>${t("Keep these figures as a baseline. Check again after the next settlement.",
+      "可保留本次结果作为基准，下一次结算后再核对。")}</p>`:""}
+    ${s.gaps.length?`<div class="wkCaution">${t("Verify missing inputs. A missing day is not zero. Rankings and amounts are checked separately.",
+      "请补核缺失项。缺日无法视为零销量，排名和金额分别核算。")}
+      <ul>${s.gaps.slice(0,3).map(g=>`<li>${esc(g.product)} · ${esc(gapsByProduct.get(g.product))}
+        ${evidenceLink(s.items.findIndex(i=>i.product===g.product),g.product)}</li>`).join("")}</ul>
+      ${t("Check source records and fill any gaps before rerunning. Defer affected decisions.",
+        "请核对原行，补齐缺口后重新检查。涉及缺失项的决策请暂缓。")}
+      ${s.gaps.length>3?t("See all gaps in the product table.","其余缺口见商品明细。"):""}</div>`:""}
+    ${s.findings.map(f=>finding(s,f)).join("")}
+    ${s.totalFindings>3?`<p>${t("Only the first three are shown. Review all products below.","仅列优先级最高的三项，可在下表核对全部商品。")}</p>`:""}
+    <h3>${t("All products","全部商品")} · ${esc(s.currency)}</h3>
+    <small>${t("— means unavailable. Select source rows to verify a product.","— 表示无法核定。点击原始记录可复核对应商品。")}</small>
+    <div class="wkGrid" role="region" aria-label="${t("Product comparison","商品对比")}" tabindex="0">
+      <table><thead><tr>${headers.map(h=>`<th scope="col">${h}</th>`).join("")}</tr></thead>
+      <tbody>${body.join("")}</tbody></table></div>
+    <div id="weeklyRows" tabindex="-1"></div>
+    <p><b>${formula(s.basis)}</b> · ${sale(s.basis)} · ${esc(s.rule)}</p>
+    <p>${definitions()} ${t("Blank rows excluded","排除空白行")} · ${esc(s.excluded.join(", ")||"0")}</p>
+    ${rules()}
+    <small id="weeklyDownloadNote">${t("Downloads include the source records for all products. Local copies remain after expiry.",
+      "下载包含全部商品的原始记录，本地副本不会随检查过期而删除。")}</small>
+  </section>`;
+}
+
+export function weeklyRows(s,product){
+  const rows=s.records.filter(r=>r.product===product).map(r=>[
+    r.row,r.week===0?t("Prior","上周"):t("Current","本周"),...r.values,r.contribution
+  ]);
+  const item=s.items.find(i=>i.product===product),gap=s.gaps.find(g=>g.product===product);
+  return `<div class="between wrap"><h3>${esc(product)} · ${esc(s.sheet)} · ${esc(s.revision)}</h3>
+    <button type="button" id="weeklyBack" class="link">${t("Back to comparison","返回对比")}</button></div>
+    ${gap?`<p>${esc(gapDetail(gap))}</p>`:""}
+    <p>${formula(s.basis)} · ${esc(s.currency)}</p>
+    ${grid([t("Week","周期"),t("Units","销量"),"SalesAmount","RefundAmount","NetVariableCost",t("Contribution","贡献额")],
+      item.weeks.map((w,i)=>[i===0?t("Prior","上周"):t("Current","本周"),w.units,w.sales,w.refund,w.cost,w.contribution]),t("Weekly sums","分周合计"))}
+    ${grid([t("Source row","原行号"),t("Week","周期"),...s.headers,t("Contribution","贡献额")],rows,t("Source records","原始记录"))}`;
+}
+
+
+// The same file and confirmation are submitted on every evidence request.
+// No branch of the UI can download stale report markup or cached source rows.
+const fail=code=>{throw Object.assign(new Error("Weekly check unavailable"),{code:"weekly_"+code});};
+export async function weeklyRequest(request,file,op,opts,signal){
+  const fmt=file.name.toLowerCase().split(".").pop();
+  if(!["csv","xlsx"].includes(fmt)||!file.size)fail("format");
+  if(file.size>2*1024*1024)fail("limit");
+  if(op!=="inspect"){
+    if(!(opts.until*1000>Date.now()))fail("expired");
+    if(!opts.ticket||opts.confirmed!==true||!["gross","net"].includes(opts.basis)||
+       !zones.includes(opts.zone)||!opts.asOf)fail("confirm");
+  }
+  const result=await request("/weekly/"+fmt+"/"+op,{method:"POST",redirect:"error",signal,
+    headers:{"Content-Type":"application/octet-stream","X-Weekly":JSON.stringify(opts)},body:file});
+  signal.throwIfAborted();
+  if(!(result?.until*1000>Date.now()))fail("expired");
+  if(!result.ticket||!result.revision)fail("changed");
+  if(op!=="inspect"&&(!result.receipt||["ticket","until","basis","zone","asOf"].some(k=>result[k]!==opts[k])||
+    (op==="evidence"&&result.receipt!==opts.receipt)))fail("changed");
+  return result;
+}
+
+export function weeklyExport(result){
+  const {ticket,...copy}=result;
+  return JSON.stringify(copy,null,2);
+}
+
+function start(){
+  return `<details id="weekly">
+    <summary>${glyph("checks",19)}<strong>${t("Weekly business check","检查本周经营")}</strong>
+      <small>${t("Two weeks · No question needed","两周对比 · 无需提问")}</small>${glyph("down",16)}</summary>
+    <div class="wkBody">
+      <div class="between wrap">
+        <div><h2>${t("Are bestsellers losing money?","畅销商品是否在亏损？")}</h2>
+          <p>${t("Select a separate file for a local check. No model call. Closing the panel clears the result.","单独选取文件在本机检查，不调用模型。收起面板即清除本次结果。")}</p></div>
+        <button class="border" id="weeklyTemplate" type="button">${glyph("download",16)}${t("Synthetic CSV template","合成示例模板 · CSV")}</button>
+      </div>
+      <details class="wkRules"><summary>${t("File format and example","字段格式与示例")}</summary>
+        <p>${t("Use the nine headers below in order. One unique ID per row and one row per product and day, including explicit zeros on days without sales.",
+          "按以下顺序填写九个表头，记录号唯一。每个商品每日一行，无销售日请明确填零。")}</p>
+        ${grid(columns,[weeklyTemplate().split("\r\n")[1].split(",")],t("Synthetic row","合成示例行"))}
+        <p>${definitions()}</p>
+        <p>${t("Use two Monday–Sunday weeks. Keep one local restock deadline per product or leave it blank. Use one currency and up to two decimal places. Missing costs or refunds may leave amounts unverified.",
+          "连续两个周一至周日，每个商品统一填写当地补货截止时间或留空。使用单一币种，金额最多两位小数，缺成本或退款可能导致金额无法核定。")}</p>
+      </details>
+      <div class="row wrap"><label class="wkChoose"><span id="weeklyPick"></span>
+        <input type="file" id="weeklyFile" accept=".csv,.xlsx" autocomplete="off"
+        aria-label="${t("Weekly file","经营检查文件")}" aria-describedby="weeklyInfo"></label>
+        <small id="weeklyInfo"></small></div>
+      <p id="weeklyAlert" role="alert"></p>
+      <div id="weeklyView"></div>
+      <p id="weeklyStatus" role="status"></p>
+    </div>
+  </details>`;
+}
+
+export function mountWeekly(box,request,active){
+  box.querySelector(".rawTitle").insertAdjacentHTML("afterend",start());
+  const area=box.querySelector("#weekly"),get=id=>area.querySelector("#weekly"+id);
+  const picker=get("File"),view=get("View"),alert=get("Alert"),status=get("Status");
+  let pending,expiry;
+  function clear(message=""){
+    clearTimeout(expiry);
+    pending?.abort();pending=null;
+    picker.value="";picker.disabled=false;get("Template").disabled=false;view.replaceChildren();
+    get("Pick").textContent=t("Choose file","选择文件");
+    get("Info").textContent=t("CSV or single-sheet XLSX · Up to 2 MiB","CSV 或单表 XLSX · 最大 2 MiB");
+    status.textContent="";alert.textContent=message;
+  }
+  function reset(){
+    clear();area.open=false;
+  }
+  function valid(){
+    return active()&&area.isConnected&&area.open;
+  }
+  async function run(file,op,opts,done){
+    if(!valid()||pending)return;
+    const controller=pending=new AbortController();
+    const controls=area.querySelectorAll("button:not(:disabled),input:not(:disabled),select:not(:disabled)");
+    for(const control of controls)control.disabled=true;
+    alert.textContent="";
+    status.textContent=op==="inspect"?t("Reading file…","正在核对文件…"):op==="check"?
+      t("Checking both weeks…","正在检查两周经营…"):t("Verifying source…","正在核对原始记录…");
+    try{
+      const result=await weeklyRequest(request,file,op,opts,controller.signal);
+      if(!valid()||pending!==controller)return;
+      status.textContent="";
+      done(result);
+    }catch(error){
+      if(!valid()||pending!==controller)return;
+      const message=weeklyError(error);
+      if(op==="inspect"||["weekly_expired","weekly_changed"].includes(error.code)||[401,403,404].includes(error.status))clear(message);
+      else{
+        status.textContent="";alert.textContent=message;
+        if(get("Confirm"))get("Confirm").checked=false;
+        alert.scrollIntoView({block:"nearest"});
+      }
+    }finally{
+      if(pending===controller){
+        pending=null;
+        for(const control of controls)control.disabled=false;
+      }
+    }
+  }
+  function inspect(file,scope){
+    expiry=setTimeout(()=>clear(weeklyError({code:"weekly_expired"})),scope.until*1000-Date.now());
+    view.innerHTML=weeklyForm(scope);
+    get("Pick").textContent=t("Change file","更换文件");
+    get("Info").textContent=file.name+" · "+t("Available until ","有效期至 ")+new Date(scope.until*1000).toLocaleString(t("en-AU","zh-CN"))+t(" (device time)","（设备时间）");
+    const form=get("Scope"),basis=get("Basis"),confirm=get("Confirm");
+    form.oninput=e=>{
+      if(e.target!==confirm)confirm.checked=false;
+      get("Formula").textContent=basis.value?formula(basis.value):"";
+    };
+    form.onsubmit=e=>{
+      e.preventDefault();
+      if(!confirm.checked||!form.reportValidity())return;
+      const opts={ticket:scope.ticket,until:scope.until,confirmed:true,basis:basis.value,
+        zone:get("Zone").value,asOf:get("AsOf").value};
+      run(file,"check",opts,result=>{
+        if(result.revision!==scope.revision)fail("changed");
+        view.innerHTML=weeklyReport(result);
+        const report=get("Report"),rows=get("Rows");
+        report.focus();
+        function evidence(use){
+          run(file,"evidence",{...opts,receipt:result.receipt},data=>{
+            if(data.revision!==result.revision||data.rule!==result.rule||data.records?.length!==result.rows)fail("changed");
+            use(data);
+          });
+        }
+        for(const button of report.querySelectorAll("[data-weekly-evidence]")){
+          button.onclick=()=>evidence(data=>{
+            const item=result.items[Number(button.dataset.weeklyEvidence)];
+            rows.innerHTML=weeklyRows(data,item.product);
+            get("Back").onclick=()=>{rows.replaceChildren();button.focus();};
+            rows.focus();rows.scrollIntoView({block:"start"});
+          });
+        }
+        get("Export").onclick=()=>evidence(data=>{
+          save(weeklyExport(data),"weekly-evidence.json","application/json");
+          status.textContent=t("Download started. The local copy includes all source records.","下载已开始。本地副本包含全部原始记录。");
+        });
+      });
+    };
+    basis.focus();
+  }
+  clear();
+  picker.onchange=()=>{
+    const file=picker.files[0];
+    if(!file)return;
+    clear();
+    run(file,"inspect",{},scope=>inspect(file,scope));
+  };
+  get("Template").onclick=()=>save(weeklyTemplate(),"weekly-synthetic.csv","text/csv;charset=utf-8");
+  area.ontoggle=()=>{if(!area.open)clear();};
+  window.addEventListener("pagehide",reset);
+  return {reset,dispose(){
+    window.removeEventListener("pagehide",reset);
+    reset();area.remove();
+  }};
+}

@@ -3,7 +3,7 @@
 import csv
 import json
 import re
-from xml.sax.saxutils import escape, quoteattr
+from html import escape
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from .engine import MONEY, schema
@@ -45,7 +45,7 @@ def _text(value):
     # sequence like "_x0001_" needs its leading underscore protected first.
     value = _LITERAL_ESCAPE.sub("_x005F_", value)
     value = _INVALID_XML.sub(lambda m: f"_x{ord(m[0]):04X}_", value)
-    return escape(value).replace("\r", "&#13;")
+    return escape(value, quote=False).replace("\r", "&#13;")
 
 
 def _name(raw, used):
@@ -193,6 +193,8 @@ def _relationships(parts):
 
 
 def _xlsx(stream, sheets):
+    from xml.sax.saxutils import quoteattr
+
     with ZipFile(stream, "w", ZIP_DEFLATED, compresslevel=3) as archive:
         entries, links, used = [], [], {"history"}
         for i, (name, header, rows) in enumerate(sheets, 1):

@@ -1,5 +1,6 @@
 // Read the upload itself. Never reuse report rows or persist preview data.
 import {t} from "./views.js";
+import {label} from "./table-labels.js";
 import {glyph as g} from "./orbit.js";
 
 export function columnName(index){
@@ -216,12 +217,12 @@ export function openPreview({id,title,xlsx,request,valid,chosen,ready=false,clea
     line.textContent=message;
     grid.replaceChildren(line);
   }
-  function accessEnded(){
+  function accessEnded(error){
     ++serial;
     select.replaceChildren();select.hidden=true;
     find("Modes").hidden=exports.hidden=find("Rows").hidden=true;
     notice.textContent=find("Note").textContent=find("Size").textContent="";
-    status(t("Access ended. Reopen the project to check this file.","无法再访问此文件，请重新打开项目查看。"));
+    status(error?.code==="changed"?label("changed"):t("Access ended. Reopen the project to check this file.","无法再访问此文件，请重新打开项目查看。"));
   }
   const denied=error=>[401,403,404].includes(error.status)||error.code==="changed";
 
@@ -296,7 +297,7 @@ export function openPreview({id,title,xlsx,request,valid,chosen,ready=false,clea
     }catch(error){
       if(token!==serial||!dialog.open)return;
       if(!valid())return close();
-      if(denied(error))return accessEnded();
+      if(denied(error))return accessEnded(error);
       notice.textContent=error.status===413?t("This export is too large. Try a different format.","导出文件过大，请尝试另一种格式。"):
         error.code==="preview_busy"?t("Another file is being read. Try again shortly.","正在读取其他文件，请稍后重试。"):
         t("Couldn’t export the data. Please try again.","暂时无法导出，请重试。");
@@ -352,7 +353,7 @@ export function openPreview({id,title,xlsx,request,valid,chosen,ready=false,clea
       if(!valid())return close();
       select.disabled=select.options.length<2;
       if(error.status===413&&error.code==="preview_size"&&page.limit!==1)return load({...page,limit:1});
-      if(denied(error))return accessEnded();
+      if(denied(error))return accessEnded(error);
       if([413,422].includes(error.status))return status(t("This page could not be read. Try a smaller file.","无法读取此页，请尝试较小的文件。"));
       status(error.code==="preview_busy"?t("Another file is being read. Try again shortly.","正在读取其他文件，请稍后重试。"):
         t("Preview is temporarily unavailable.","暂时无法预览。"));

@@ -1,0 +1,54 @@
+/* Weekly source lifetime is separate from Studio uploads and saved reports. */
+#localTables.workbench:is(.hasAnswer,[data-empty=pending]) #weekly,
+#localTables.workbench:has(>#weekly[open]) :is(#rawGrid,.rawTitle,#rawWarning) {display:none}
+#localTables.workbench #weekly {
+  min-width:0;order:-9;margin:0 0 18px;background:linear-gradient(108deg,#f0f6ff,#fbfcfe 72%,#fff7f0);
+  border:1px solid var(--raw-line);border-radius:12px;font-size:14px;
+}
+#weekly>summary {display:flex;align-items:center;gap:10px;list-style:none;padding:13px 17px;font-size:14px;color:var(--navy);border-radius:12px}
+#weekly>summary::-webkit-details-marker {display:none}
+#weekly>summary>svg {flex:none;color:var(--raw-blue)}
+#weekly>summary>svg:last-child {margin-left:auto}
+#weekly>summary:hover {background:#eaf3ff}
+#weekly[open]>summary>svg:last-child {transform:rotate(180deg)}
+#weekly .wkBody {background:white;padding:20px;border-top:1px solid var(--raw-line);border-radius:0 0 12px 12px}
+#weekly button {font-size:13px}
+#weeklyFile {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+#weekly .wkChoose:focus-within {outline:2px solid #628ac1;outline-offset:2px}
+#weekly .wkChoose {position:relative;
+  border-radius:8px;border:0;background:var(--navy);color:white;padding:9px 15px;
+  cursor:pointer;
+}
+#weeklyAlert:empty,#weeklyStatus:empty {display:none}
+#weekly :is(.wkCaution,#weeklyAlert:not(:empty)) {padding:11px 14px;margin:14px 0;background:#fff5eb;border-radius:9px;color:#884926}
+#weekly .wkCaution button {padding:1px 6px}
+#weekly ul {margin:5px 0 0;padding-left:19px}
+#weekly .wkRules {margin:10px 0 16px}
+#weekly :is(#weeklyScope,#weeklyReport) {border-top:1px solid var(--line);padding-top:18px;margin-top:18px}
+#weekly .wkFields {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:14px;margin:16px 0}
+#weekly .wkFields label {display:grid;gap:4px;font-size:13px}
+#weekly .wkFields :is(select,input) {width:100%;height:41px;padding:8px;font:inherit;color:var(--navy);border:1px solid var(--raw-line);background:white;border-radius:8px}
+#weekly .wkConsent {display:flex;align-items:flex-start;gap:8px;margin:16px 0;cursor:pointer}
+#weeklyConfirm {accent-color:var(--raw-blue);width:16px;height:16px;flex:none;margin:3px 0}
+#weekly .wkFinding {margin:14px 0;border-left:3px solid;padding:12px 18px;border-radius:4px 10px 10px 4px}
+#weekly .wkFinding p {margin:4px 0}
+#weekly .wkRisk {border-color:#d78856;background:#fff8f2}
+#weekly .wkOpportunity {border-color:#52998f;background:#eff9f7}
+#weekly .wkFinding button,#weekly .wkGrid button {padding:5px 0;gap:3px}
+#weeklyReport>h3 {margin-top:20px}
+#weekly .wkGrid {max-width:100%;max-height:410px;overflow:auto;border:1px solid var(--line);border-radius:9px;margin:10px 0 13px}
+#weekly .wkGrid th {background:#f5f8fc;vertical-align:middle;position:sticky;top:0}
+#weekly .wkGrid tbody th {left:0;position:sticky;max-width:250px;white-space:normal;text-align:left;overflow-wrap:anywhere}
+#weekly .wkGrid thead th {z-index:1}
+#weekly .wkGrid th button {white-space:nowrap}
+#weekly .wkGrid td {white-space:pre}
+#weeklyReport>.wkGrid td:last-child {min-width:144px;max-width:280px;white-space:normal}
+#weeklyRows:not(:empty) {margin:15px 0;padding:10px 0;border-block:1px solid var(--line);scroll-margin-top:20px}
+#weekly :is(.wkGrid,input):focus-visible {outline:2px solid #628ac1;outline-offset:2px}
+@media(max-width:630px){
+  #weekly .wkBody {padding:14px}
+  #weekly>summary {display:grid;grid-template-columns:auto 1fr auto;gap:1px 10px}
+  #weekly>summary>small {grid-column:2}
+  #weekly>summary>svg:last-child {grid-area:1/3/3/4}
+  #weekly .wkGrid tbody th {max-width:125px;min-width:95px}
+}

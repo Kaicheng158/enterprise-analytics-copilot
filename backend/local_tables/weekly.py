@@ -1,0 +1,245 @@
+"""Public weekly-v1 trial. Independent of estimated profit, planner and saved reports."""
+
+from collections import defaultdict
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
+from decimal import Decimal
+import json
+from pathlib import Path
+import re
+import resource
+import signal
+import sys
+from zipfile import ZipFile
+from zoneinfo import ZoneInfo
+
+from .reader import Stop, catalog, check, tables
+
+RULE = "weekly-v1"
+HEADERS = ["RecordID", "Date", "Product", "Quantity", "SalesAmount", "RefundAmount",
+           "NetVariableCost", "Currency", "Deadline"]
+LIMIT = 2 * 1024**2
+MAX_RESPONSE = 4 * 1024**2
+ZONES = ("Australia/Melbourne", "Asia/Shanghai", "UTC")
+ERRORS = {"format", "limit", "schema", "duplicate", "grain", "date", "money", "currency",
+          "deadline", "confirm", "resource"}
+
+
+def cents(value, *, signed=False):
+    if not value:
+        return None
+    check(re.fullmatch(r"-?[0-9]{1,14}(?:\.[0-9]{1,2})?", value), "money")
+    amount = int(Decimal(value) * 100)
+    check(signed or amount >= 0, "money")
+    return amount
+
+
+def display(value):
+    return None if value is None else format(Decimal(value) / 100, ".2f")
+
+
+def calendar(value, excel, *, minute=False):
+    code = "deadline" if minute else "date"
+    if excel and re.fullmatch(r"[0-9]{1,6}(?:\.[0-9]{1,14})?", value):
+        # The workbook catalog rejects the alternate 1904 epoch.
+        minutes = Decimal(value) * 1440
+        check(abs(minutes - round(minutes)) < Decimal("0.00001"), code)
+        parsed = datetime(1899, 12, 30) + timedelta(minutes=round(minutes))
+        check(minute or not (parsed.hour or parsed.minute), code)
+    else:
+        try:
+            parsed = datetime.fromisoformat(value)
+            literal = parsed.isoformat(timespec="minutes") if minute else parsed.date().isoformat()
+            check(parsed.tzinfo is None and literal == value, code)
+        except ValueError:
+            raise Stop(code) from None
+    check(1901 <= parsed.year <= 9998, code)
+    return parsed if minute else parsed.date()
+
+
+def instant(local, zone):
+    # Reject both missing and ambiguous wall times instead of silently choosing a DST fold.
+    first = local.replace(tzinfo=zone)
+    check(first.utcoffset() == first.replace(fold=1).utcoffset(), "deadline")
+    return int(first.timestamp())
+
+
+@dataclass(frozen=True)
+class Entry:
+    row: int
+    raw: list
+    day: date
+    product: str
+    units: int
+    sales: int
+    refund: int | None
+    cost: int | None
+
+    def amount(self, gross):
+        if self.cost is None or (gross and self.refund is None):
+            return None
+        return self.sales - (self.refund if gross else 0) - self.cost
+
+
+def read(path):
+    check(0 < path.stat().st_size <= LIMIT, "limit")
+    excel = path.suffix == ".xlsx"
+    if excel:
+        with ZipFile(path) as archive:
+            check(sum(i.file_size for i in archive.infolist()) <= 16 * 1024**2, "limit")
+    sheets = catalog(path)
+    check(len(sheets) == 1, "schema")
+    entries, excluded, deadlines = [], [], {}
+    ids, keys, currencies = set(), set(), set()
+    for _, encoding, rows in tables(path, [0], lambda *_: None, preserve=True):
+        check(encoding in ("utf-8-sig", "xlsx"))
+        check(next(rows, None) == (1, HEADERS, set()), "schema")
+        for number, raw, formulas in rows:
+            check(not formulas)
+            check(len(raw) <= len(HEADERS), "schema")
+            check(number <= 2001 and all(len(cell) <= 64 for cell in raw), "limit")
+            if not any(cell.strip() for cell in raw):
+                excluded.append(number)
+                continue
+            raw += [""] * (len(HEADERS) - len(raw))
+            rid, when, product, qty, sales, refund, cost, currency, deadline = (s.strip() for s in raw)
+            check(rid and product and rid.isprintable() and product.isprintable(), "grain")
+            day = calendar(when, excel)
+            check(rid not in ids, "duplicate")
+            check((product, day) not in keys, "grain")
+            ids.add(rid)
+            keys.add((product, day))
+            currencies.add(currency)
+            check(len(currencies) == 1 and re.fullmatch("[A-Z]{3}", currency), "currency")
+            check(re.fullmatch("[0-9]{1,10}", qty), "grain")
+            check(sales, "money")
+            due = calendar(deadline, excel, minute=True) if deadline else None
+            check(deadlines.setdefault(product, due) == due, "deadline")
+            check(len(deadlines) <= 100 and len(entries) < 1400, "limit")
+            entries.append(Entry(number, raw, day, product, int(qty), cents(sales, signed=True),
+                                 cents(refund), cents(cost, signed=True)))
+    check(entries, "schema")
+    first = min(row.day for row in entries)
+    start = first - timedelta(days=first.weekday())
+    end = start + timedelta(days=13)
+    check(max(row.day for row in entries) <= end, "date")
+    scope = dict(start=start.isoformat(), end=end.isoformat(), currency=currencies.pop(),
+                 rows=len(entries), products=len(deadlines), sheet=sheets[0][0])
+    return entries, excluded, deadlines, scope
+
+
+def summarize(group, index, gross, gaps):
+    complete = len(group) == 7
+    if not complete:
+        gaps.append(f"days{index}")
+    if any(r.cost is None for r in group):
+        gaps.append(f"cost{index}")
+    if gross and any(r.refund is None for r in group):
+        gaps.append(f"refund{index}")
+
+    def total(values):
+        return sum(values) if complete and None not in values else None
+
+    return dict(days=len(group), units=total([r.units for r in group]),
+                sales=total([r.sales for r in group]), refund=total([r.refund for r in group]),
+                cost=total([r.cost for r in group]), contribution=total([r.amount(gross) for r in group]))
+
+
+def candidate(rank, previous, current):
+    amount, before = current["contribution"], previous["contribution"]
+    if amount is not None:
+        if rank is not None and rank <= 2 and current["units"] >= 100 and amount <= -10000:
+            return "risk", -amount
+        if (before is not None and before > 0 and amount - before >= 10000
+                and previous["units"] > 0 and current["units"] * 5 >= previous["units"] * 6):
+            return "opportunity", amount - before
+    return None
+
+
+def diagnose(path, op, *, basis=None, zone=None, asOf=None):
+    entries, excluded, deadlines, scope = read(path)
+    if op == "inspect":
+        return dict(scope, sample=entries[0].raw)
+    check(op in ("check", "evidence") and basis in ("gross", "net") and zone in ZONES
+          and isinstance(asOf, str), "confirm")
+    gross = basis == "gross"
+    start = date.fromisoformat(scope["start"])
+    tz = ZoneInfo(zone)
+    local = calendar(asOf, False, minute=True)
+    check(local.date() > date.fromisoformat(scope["end"]), "confirm")
+    now = instant(local, tz)
+    groups = defaultdict(list)
+    records = []
+    for entry in entries:
+        check(not gross or entry.sales >= 0, "money")
+        week = (entry.day - start).days // 7
+        groups[entry.product, week].append(entry)
+        if op == "evidence":
+            records.append(dict(row=entry.row, product=entry.product, week=week,
+                                values=entry.raw, contribution=display(entry.amount(gross))))
+    # Rank over all current records, even when costs are missing. No rank on partial coverage.
+    totals = {p: sum(r.units for r in groups[p, 1]) for p in deadlines if len(groups[p, 1]) == 7}
+    ranked = len(totals) == len(deadlines)
+    gaps, findings, items = [], [], []
+    for product, deadline in sorted(deadlines.items()):
+        reasons = []
+        weeks = [summarize(groups[product, i], i, gross, reasons) for i in range(2)]
+        rank = 1 + sum(v > totals[product] for v in totals.values()) if ranked else None
+        if rank is None:
+            reasons.append("rank")
+        due = deadline.isoformat(timespec="minutes") if deadline else None
+        if due is None:
+            reasons.append("deadline")
+            urgency = "unknown"
+        else:
+            seconds = instant(deadline, tz) - now
+            urgency = "overdue" if seconds < 0 else "soon" if seconds <= 48 * 3600 else "later"
+        if reasons:
+            rows = groups[product, 0] + groups[product, 1]
+            seen = {r.day for r in rows}
+            missing_dates = [(start + timedelta(days=i)).isoformat() for i in range(14)
+                             if start + timedelta(days=i) not in seen]
+            missing_rows = sorted(r.row for r in rows if r.cost is None or (gross and r.refund is None))
+            gaps.append(dict(product=product, reasons=reasons,
+                             missingDates=missing_dates, missingRows=missing_rows))
+        found = candidate(rank, *weeks)
+        if found:
+            kind, impact = found
+            findings.append(dict(product=product, kind=kind, impact=display(impact),
+                                 urgency=urgency, deadline=due))
+        before, after = [w["contribution"] for w in weeks]
+        delta = None if None in (before, after) else display(after - before)
+        for w in weeks:
+            for key in ("sales", "refund", "cost", "contribution"):
+                w[key] = display(w[key])
+        items.append(dict(product=product, rank=rank, weeks=weeks, delta=delta, deadline=due))
+    findings.sort(key=lambda f: (f["urgency"] != "soon", -Decimal(f["impact"]),
+                                 f["deadline"] or "~", f["product"]))
+    status = "findings" if findings else "insufficient" if gaps else "clear"
+    result = dict(scope, rule=RULE, zone=zone, asOf=asOf, basis=basis, status=status,
+                  formula="SalesAmount - " + ("RefundAmount - " if gross else "") + "NetVariableCost",
+                  thresholds=dict(maxRank=2, minUnits=100, loss="100.00", growthPercent=20,
+                                  minIncrease="100.00", urgentHours=48),
+                  findings=findings[:3], totalFindings=len(findings), items=items, gaps=gaps, excluded=excluded)
+    if op == "evidence":
+        result.update(headers=HEADERS, records=records)
+    return result
+
+
+if __name__ == "__main__":
+    resource.setrlimit(resource.RLIMIT_CPU, (20, 20))
+    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+    if sys.platform != "darwin":
+        resource.setrlimit(resource.RLIMIT_AS, (512 * 1024**2, 512 * 1024**2))
+    signal.alarm(25)
+    try:
+        report = diagnose(Path(sys.argv[1]), **json.load(sys.stdin))
+        payload = json.dumps(report, ensure_ascii=False, separators=(",", ":")).encode()
+        check(len(payload) <= MAX_RESPONSE, "limit")
+        sys.stdout.buffer.write(payload)
+    except MemoryError:
+        sys.exit(5)
+    except Stop as exc:
+        print(json.dumps({"error": str(exc) if str(exc) in ERRORS else "format"}))
+    except Exception:
+        print('{"error":"format"}')

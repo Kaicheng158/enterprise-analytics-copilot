@@ -5,6 +5,7 @@ import re
 
 from .reader import check
 from .region_scope import SIGNAL
+from .ranking import COST_METRICS, MAX_ITEM_GROUPS, candidate_panels, check_basis, limits_for
 
 # Never derive the outbound vocabulary from uploaded names, labels or cell values.
 METRICS = {
@@ -52,11 +53,15 @@ def check_scope(result, text):
     # The ranking tool cannot filter. Reject explicit subset requests even if
     # the provider proposes an all-data calculation. Other tools own filters.
     check(not (RESTRICT.search(text) or SIGNAL.search(text.casefold())), "live_scope")
-    for p in result["panels"]:
+    seen = set()
+    for p in candidate_panels(result):
         if p["by"] not in DIMENSIONS[:6]:
             continue
         for row in p["rows"]:
             label = row[0]
+            if label in seen:
+                continue
+            seen.add(label)
             if len(label) > 1 and label.isascii():
                 found = re.search(r"(?<!\w)" + re.escape(label) + r"(?!\w)", text, re.I)
             elif len(label) > 1:
@@ -67,7 +72,7 @@ def check_scope(result, text):
 
 
 def usable(p):
-    return (p and len(p["rows"]) == p["groups"] and p["groups"] >= 2
+    return (p and len(p["rows"]) == p["groups"] and p["groups"] >= 1
             and len({r[0] for r in p["rows"]}) == p["groups"]
             and all(r[0] != "∅" and r[1] is not None for r in p["rows"]))
 
@@ -78,6 +83,11 @@ def ordered(panel, low=False):
 
 def winners(rows):
     return [r[0] for r in rows if Decimal(r[1]) == Decimal(rows[0][1])]
+
+
+def _names(labels):
+    """Keep large ties readable. The underlying panel contains every name."""
+    return ", ".join(labels[:3]) + (f" (+{len(labels)-3})" if len(labels) > 3 else "")
 
 
 def amount(metric, value, currency):
@@ -211,7 +221,7 @@ def _service_check(selected, metric, choice, currency, issues):
         current = amount(name, _values(selected[name])[choice], currency)
         top = amount(name, rows[0][1], currency)
         if choice not in winners_list:
-            other = ", ".join(winners_list)
+            other = _names(winners_list)
             return [f"For {en}, {choice} leads. On {label}, {choice} recorded {current} against {top} for {other}. "
                     "Check the same routes and shipment sizes before switching.",
                     f"按{zh}看，{choice} 领先。对比{cn}，{choice} 为 {current}，{other} 为 {top}。"
@@ -239,7 +249,7 @@ def _decision(selected, metric, ranking, low, currency, issues):
     alternate = ordered(selected[cross])
     top = winners(alternate)
     value = amount(cross, alternate[0][1], currency)
-    other = ", ".join(top)
+    other = _names(top)
     current = _values(selected[cross])[choice]
     if Decimal(alternate[0][1]) <= 0:
         return [f"No positive {label} was verified. Defer expansion and review costs and demand.",
@@ -267,12 +277,19 @@ def _decision(selected, metric, ranking, low, currency, issues):
             "正式投入前，建议在同等曝光下对比两者的复购与单件盈利。"]
 
 
-def execute(result, text, plan, *, scope_checked=False):
+def execute(result, text, plan, *, scope_checked=False, scope=None):
+    check_basis(result, text)
     if scope_checked is not True:
         check_scope(result, text)
     metric, by = plan["metric"], plan["by"]
-    panels = {p["metric"]: p for p in result["panels"] if p["by"] == by and p["metric"] in METRICS}
+    panels = {p["metric"]: p for p in candidate_panels(result) if p["by"] == by and p["metric"] in METRICS}
+    if result["issues"].get("incomplete_cost"):
+        for key in COST_METRICS:
+            panels.pop(key, None)
+        check(metric not in COST_METRICS, "incomplete_cost")
     panel = panels.get(metric)
+    if panel and by == "item":
+        check(panel["groups"] <= MAX_ITEM_GROUPS, "live_groups")
     check(usable(panel), "live_fields")
     keys = {r[0] for r in panel["rows"]}
     low = plan["order"] == "low"
@@ -290,19 +307,25 @@ def execute(result, text, plan, *, scope_checked=False):
     selected = {m: panels[m] for m in want if m in panels and usable(panels[m])
                 and {r[0] for r in panels[m]["rows"]} == keys}
     currency, issues = result["currency"], result["issues"]
-    if plan["task"] == "trend":
+    limits = limits_for(result, by, scope)
+    if len(keys) == 1:
+        name, value = panel["rows"][0][:2]
+        figure = amount(metric, value, currency)
+        notes.append([f"{name} recorded {figure} for {en}. Only one observation group. No ranking or trend is possible.",
+                      f"{name} 的{zh}为 {figure}。仅一组观测，无法排名或判断趋势。"])
+    elif plan["task"] == "trend":
         notes = _trend(panel, plan, currency)
     else:
         ranking = ordered(panel, low)
         leaders = winners(ranking)
-        names = ", ".join(leaders)
+        names = _names(leaders)
         best = amount(metric, ranking[0][1], currency)
         tie = len(leaders) > 1
         lead = [f"{'Lowest' if low else 'Highest'} {en} · {names} ({best}{' each, tied' if tie else ''}).",
                 f"按{zh}衡量，{names} {'并列' if tie else ''}{'最低' if low else '最高'}，为 {best}。"]
         if not tie:
             seconds = winners(ranking[1:])
-            next_best = ", ".join(seconds)
+            next_best = _names(seconds)
             gap, diff = _gap(metric, ranking[0][1], ranking[1][1], currency)
             lead[0] += f" {gap} {'below' if low else 'above'} {next_best}."
             lead[1] += f"比 {next_best} {'低' if low else '高'} {diff}。"
@@ -319,10 +342,10 @@ def execute(result, text, plan, *, scope_checked=False):
         if tie and (plan["drivers"] or plan["decision"]):
             notes.append(["There is no unique leader. Use a second criterion before choosing one.",
                           "出现并列，需先确定另一项筛选标准才能选出一个候选。"])
-        if plan["decision"] and not tie:
+        if plan["decision"] and not tie and not limits:
             if metric == "profit" and "margin_pct" in selected:
                 margin = ordered(selected["margin_pct"])
-                other = ", ".join(winners(margin))
+                other = _names(winners(margin))
                 compared = (plan["drivers"] and len(seconds) == 1 and other == seconds[0]
                             and any(note[0].startswith("Comparing estimated margin,") for note in notes))
                 if other != names and not compared:
@@ -333,6 +356,12 @@ def execute(result, text, plan, *, scope_checked=False):
     if set(plan["checks"]) - set(selected):
         notes.append(["Some requested comparisons lack complete, matching groups and were withheld.",
                       "部分对比指标缺少完整且一致的分组，已保留为证据缺口。"])
+    if limits:
+        for i in range(2):
+            notes[0][i] = " ".join(pair[i] for pair in [*limits, notes[0]])
+        if plan["decision"]:
+            notes.append(["Defer investment until the scope and evidence above can be verified.",
+                          "请先按上述范围和证据缺口复核，暂缓投入决策。"])
     return dict(topic="comparison", context={"topic": "comparison"}, insights=notes,
-                panels=list(selected.values()),
+                ranking_limits=limits, panels=list(selected.values()),
                 **{k: result[k] for k in ("currency", "sources", "rows", "links", "issues")})

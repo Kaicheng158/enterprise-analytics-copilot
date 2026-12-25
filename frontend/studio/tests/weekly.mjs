@@ -1,0 +1,188 @@
+import test,{beforeEach} from "node:test";
+import assert from "node:assert/strict";
+import {weeklyTemplate,weeklyForm,weeklyReport,weeklyRows,weeklyRequest,weeklyError,weeklyExport,mountWeekly} from "../weekly.js";
+import {label,pricingField} from "../table-labels.js";
+import {report} from "../tables.js";
+import {focusDescription} from "../report-reading.js";
+import {exportRows} from "../collections.js";
+
+beforeEach(()=>{globalThis.document={documentElement:{lang:"en"}};});
+const headers="RecordID,Date,Product,Quantity,SalesAmount,RefundAmount,NetVariableCost,Currency,Deadline".split(",");
+const scope=()=>({
+  ticket:"ephemeral-ticket",until:Math.floor(Date.now()/1000)+60,revision:"123456abcdef",
+  start:"2026-01-05",end:"2026-01-18",currency:"AUD",products:2,rows:28,sheet:"Demo <sheet>",
+  sample:["1","2026-01-05","<A>","20","200.00","100.00","120.00","AUD","2026-01-21T09:00"]
+});
+const options=({ticket,until})=>({ticket,until,confirmed:true,basis:"gross",zone:"UTC",asOf:"2026-01-19T09:00"});
+function result(){
+  const s=scope(),before={days:7,units:100,sales:"1200.00",refund:"0.00",cost:"840.00",contribution:"360.00"};
+  const current={days:7,units:140,sales:"1400.00",refund:"700.00",cost:"840.00",contribution:"-140.00"};
+  return {...s,...options(s),receipt:"report-receipt",rule:"weekly-v1",status:"findings",
+    findings:[{product:"<A>",kind:"risk",impact:"140.00",urgency:"soon",deadline:"2026-01-21T09:00"}],totalFindings:1,
+    items:[{product:"<A>",rank:2,weeks:[before,current],delta:"-500.00",deadline:"2026-01-21T09:00"},
+      {product:"C",rank:1,weeks:[before,{...current,units:150,cost:null,contribution:null}],delta:null,deadline:null}],
+    gaps:[{product:"C",reasons:["cost1","deadline"],missingRows:[18]}],excluded:[2]};
+}
+
+test("Synthetic practice template has a unique product-day grain and no hidden answers",()=>{
+  const [head,...data]=weeklyTemplate().trimEnd().split("\r\n").map(row=>row.split(","));
+  assert.deepEqual(head,headers);
+  assert.equal(data.length,14);
+  assert.equal(new Set(data.map(row=>row[0])).size,14);
+  assert.deepEqual(data.map(row=>row[1]),Array.from({length:14},(_,i)=>"2026-01-"+String(i+5).padStart(2,"0")));
+  assert.ok(data.every(row=>row.length===head.length&&row[2]==="Demo"));
+});
+
+for(const lang of ["zh-CN","en"]){
+  const cn=lang==="zh-CN";
+  test("Requires explicit confirmation and renders escaped source values · "+lang,()=>{
+    document.documentElement.lang=lang;
+    const html=weeklyForm(scope());
+    for(const field of ["Basis","Zone","AsOf","Confirm"])assert.match(html,new RegExp('id="weekly'+field+'"[^>]*required'));
+    assert.equal(html.match(/<option value="">/g)?.length,2);
+    assert.doesNotMatch(html,/<A>|<sheet>| checked| selected|ephemeral-ticket/);
+    assert.match(html,/&lt;A&gt;/);
+    assert.match(html,/min="2026-01-19T00:00"/);
+    assert.match(html,/2026-01-05 – 2026-01-11.*2026-01-12 – 2026-01-18/);
+    assert.match(html,cn?/确认并检查/:/Confirm and check/);
+  });
+
+  test("A missing cost keeps units and rank. Insufficient and clear states are distinct · "+lang,()=>{
+    document.documentElement.lang=lang;
+    const s=result(),html=weeklyReport(s);
+    assert.doesNotMatch(html,/<A>|<sheet>|ephemeral-ticket/);
+    assert.match(html,/&lt;A&gt;/);
+    assert.match(html,/AUD 140\.00/);
+    assert.match(html,/− RefundAmount − NetVariableCost/);
+    assert.match(html,/data-weekly-evidence="0"/);
+    assert.match(html,/data-weekly-evidence="1"/);
+    assert.match(html,/<td>1<\/td><td>100<\/td><td>150<\/td><td>360.00<\/td><td>—<\/td><td>—<\/td>/);
+    assert.match(html,cn?/本周缺成本/:/Current cost missing/);
+    assert.match(html,cn?/核对原行 18/:/Check source rows 18/);
+    assert.match(html,cn?/暂缓/:/Defer affected decisions/);
+    const none={...s,findings:[],totalFindings:0,status:"insufficient",basis:"net"};
+    assert.match(weeklyReport(none),cn?/证据不足/:/Insufficient evidence/);
+    assert.doesNotMatch(weeklyReport(none),/− RefundAmount/);
+    const clear=weeklyReport({...none,status:"clear",gaps:[]});
+    assert.match(clear,cn?/未发现符合条件/:/No matching risks/);
+    assert.match(clear,cn?/基准/:/baseline/);
+    const dates=weeklyReport({...none,gaps:[{product:"C",reasons:["days1"],missingDates:["2026-01-14"]}]});
+    assert.match(dates,cn?/缺少日期 2026-01-14/:/Missing dates 2026-01-14/);
+  });
+
+  test("Direct evidence filters by product, retaining source numbers, values and exact decimals · "+lang,()=>{
+    document.documentElement.lang=lang;
+    const s=result();
+    s.headers=headers;
+    s.records=[{row:4,product:"C",values:["OTHER-ID"],week:1,contribution:null},
+      {row:27,product:"<A>",values:["<img>",...s.sample.slice(1)],week:1,contribution:"-20.00"}];
+    const html=weeklyRows(s,"<A>");
+    assert.match(html,/<td>27<\/td>/);
+    assert.match(html,/&lt;img&gt;/);
+    assert.match(html,/<td>-20\.00<\/td>/);
+    assert.doesNotMatch(html,/OTHER-ID|<img>|<A>|ephemeral-ticket/);
+    const copy=JSON.parse(weeklyExport(s));
+    assert.deepEqual(copy.records,s.records);
+    assert.deepEqual(copy.items,s.items);
+    assert.equal(copy.receipt,s.receipt);
+    assert.equal(copy.ticket,undefined);
+  });
+
+  test("Errors explain recovery without disclosing server details · "+lang,()=>{
+    document.documentElement.lang=lang;
+    const messages=["format","limit","schema","duplicate","grain","date","money","currency","deadline","confirm","expired","changed","busy","resource"]
+      .map(code=>weeklyError({code:"weekly_"+code}));
+    assert.equal(new Set(messages).size,14);
+    assert.ok(messages.every(m=>m.length>12&&cn===/\p{Script=Han}/u.test(m)));
+    assert.doesNotMatch(weeklyError({code:"sensitive-error"}),/sensitive/);
+    assert.match(label("refund_basis"),cn?/检查本周经营.*结算日/:/Weekly business check.*settlement date/);
+    for(const code of ["basis","changed"])assert.match(label(code),/重新上传|[Uu]pload the source again/);
+    for(const code of ["cost_basis","order_grain","record_grain","basis","incomplete_cost","refund_basis","live_groups","duplicate"]){
+      const message=label(code);
+      assert.notEqual(message,label("unlisted"));
+      assert.equal(/\p{Script=Han}/u.test(message),cn);
+    }
+  });
+
+  test("Constrained business reports withhold the price trial and propagate scope to exported rows · "+lang,()=>{
+    document.documentElement.lang=lang;
+    const limits=[["Retained rows only <A>","仅比较保留行 <A>"]];
+    const r={topic:"business",revision:"rev1",sources:[],issues:{},currency:"AUD",links:0,rows:3,ranking_limits:limits,
+      focus:{by:"item",metric:"units",order:"high"},
+      panels:[{by:"item",metric:"units",groups:1,value:"10",rows:[["A","10",2,null,null]]}]};
+    assert.doesNotMatch(focusDescription(r),/Highest|最高/);
+    assert.doesNotMatch(report(r),/Highest|最高/);
+    assert.match(pricingField("refund_5"),cn?/未计入/:/excluded/);
+    const costs=["expense_material","expense_unit","expense_line","expense_order"].map(pricingField);
+    assert.equal(new Set(costs).size,4);
+    assert.ok(costs.every(Boolean));
+    for(const compact of [true,false]){
+      const html=report(r,compact).split('id="sourceEvidence"')[0];
+      assert.match(html,cn?/暂缓投入/:/Defer investment/);
+      assert.doesNotMatch(html,/小范围对照试价|small price test|<A>/);
+    }
+    assert.equal(exportRows(r)[1][4],limits[0][+cn]);
+  });
+}
+
+test("Every inspect, check and evidence read posts the same file with the required scope only",async()=>{
+  const s=scope(),opts=options(s),file=new File(["demo"],"private-data.CSV");
+  const calls=[];
+  const request=async(path,init)=>{
+    calls.push(path);
+    assert.equal(init.method,"POST");
+    assert.equal(init.redirect,"error");
+    assert.equal(init.body,file);
+    assert.equal(init.headers["Content-Type"],"application/octet-stream");
+    const expected=[{},opts,{...opts,receipt:"verify"}][calls.length-1];
+    assert.deepEqual(JSON.parse(init.headers["X-Weekly"]),expected);
+    return {...s,...opts,receipt:"verify"};
+  };
+  const signal=new AbortController().signal;
+  await weeklyRequest(request,file,"inspect",{},signal);
+  await weeklyRequest(request,file,"check",opts,signal);
+  await weeklyRequest(request,file,"evidence",{...opts,receipt:"verify"},signal);
+  assert.deepEqual(calls,["/weekly/csv/inspect","/weekly/csv/check","/weekly/csv/evidence"]);
+});
+
+test("No requests for expired scopes, skipped confirmations or oversized files. Stale evidence cannot be used.",async()=>{
+  const s=scope(),opts=options(s),file=new File(["demo"],"demo.xlsx");
+  const unexpected=async()=>assert.fail("Must stop locally");
+  const c=new AbortController();
+  await assert.rejects(weeklyRequest(unexpected,file,"check",{...opts,confirmed:false},c.signal),{code:"weekly_confirm"});
+  await assert.rejects(weeklyRequest(unexpected,file,"check",{...opts,until:1},c.signal),{code:"weekly_expired"});
+  await assert.rejects(weeklyRequest(unexpected,{name:"a.csv",size:2*1024*1024+1},"inspect",{},c.signal),{code:"weekly_limit"});
+  for(const change of [{receipt:"other"},{ticket:"other"},{zone:"Australia/Melbourne"},{basis:"net"}]){
+    const fake=async()=>({...s,...opts,receipt:"old",...change});
+    await assert.rejects(weeklyRequest(fake,file,"evidence",{...opts,receipt:"old"},c.signal),{code:"weekly_changed"});
+  }
+  const aborted=async()=>{c.abort();return s;};
+  await assert.rejects(weeklyRequest(aborted,file,"inspect",{},c.signal),{name:"AbortError"});
+});
+
+test("Project disposal aborts a pending read and discards the report and file selection",async()=>{
+  globalThis.window=new EventTarget();
+  const elements=new Map(),removed=[];
+  const node=key=>{
+    if(!elements.has(key))elements.set(key,{isConnected:true,insertAdjacentHTML(){},replaceChildren(){this.innerHTML="";},
+      querySelector:node,querySelectorAll:()=>[],remove(){removed.push(key);}});
+    return elements.get(key);
+  };
+  const check=node("#weekly");
+  let signal,finish;
+  const controller=mountWeekly(node("box"),(_,init)=>{
+    signal=init.signal;
+    return new Promise(resolve=>{finish=resolve;});
+  },()=>true);
+  check.open=true;
+  node("#weeklyFile").files=[new File(["demo"],"product.csv")];
+  node("#weeklyFile").onchange();
+  assert.equal(signal.aborted,false);
+  controller.dispose();
+  assert.equal(signal.aborted,true);
+  finish(scope());
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(node("#weeklyView").innerHTML,"");
+  assert.equal(node("#weeklyFile").value,"");
+  assert.deepEqual(removed,["#weekly"]);
+});

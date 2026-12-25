@@ -39,7 +39,8 @@ function scope({report:r,p}){
   const filter=r.scope?(r.scope.op==="exclude"?t("Excluded","排除"):t("Only","仅统计"))+" "+r.scope.group:group;
   const period=base?.length&&target?.length?range(base)+" → "+range(target):months?.length&&range(months);
   const partial=p.rows.length<p.groups?p.rows.length+"/"+p.groups+t(" groups"," 组"):"";
-  return [focusRange(r)||filter,period,partial].filter(Boolean).join(" · ");
+  const limits=(r.ranking_limits||[]).map(pair=>t(...pair));
+  return [focusRange(r)||filter,period,partial,...limits].filter(Boolean).join(" · ");
 }
 
 // Export the supplied decimal strings, including unavailable values and the original calculation basis.

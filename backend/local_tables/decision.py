@@ -3,6 +3,7 @@ import re
 
 from .decision_scope import bind, describe, UNBOUND
 from .live_evidence import DEMAND, catalog, check_scope, execute
+from .ranking import COST_METRICS, check_basis, oversized_items
 from .reader import Stop, check
 
 TIME = {"month", "quarter", "year"}
@@ -72,6 +73,7 @@ def standalone(text):
 
 def prepare(result, text, prior, rescope):
     """Bind relative requests before spending, and fresh comparisons after routing."""
+    check_basis(result, text)
     if prior:
         prior_plan(prior)
     rules, changed, remaining = bind(result, text, prior)
@@ -89,6 +91,18 @@ def prepare(result, text, prior, rescope):
                 raise Stop("live_filter") from None
             raise
         check(scoped.get("rows") and scoped["rows"] <= result["rows"], "live_filter")
+        if "preparation" in result:
+            # File preparation precedes any follow-up filter. Retain the original
+            # denominator even when the narrowed rows happen to be complete.
+            scoped = dict(scoped, preparation=result["preparation"])
+    if scoped["issues"].get("incomplete_cost"):
+        known = criteria(remaining)
+        check(not known or known[0] not in COST_METRICS, "incomplete_cost")
+    if oversized_items(scoped) and not DIRECTION.search(remaining):
+        dims = [k for k, pattern in DIMS.items() if re.search(pattern, remaining, re.I)]
+        previous_item = prior and prior_plan(prior)["by"] == "item"
+        if dims == ["item"] or (not dims and previous_item):
+            raise Stop("live_groups")
     return scoped, rules, changed, remaining
 
 
@@ -163,7 +177,14 @@ def reconcile(result, text, proposal, prior, rules, changed, remaining):
                 decision=proposal["decision"] or action or bool(previous and prior["context"].get("decision")
                                                                   and (changed or known)),
                 checks=list(dict.fromkeys(checks))[:6])
-    report = execute(result, text, plan, scope_checked=bool(prior or changed or rules))
-    report["focus"] = dict(by=by, metric=metric, order=order, followup=bool(previous), scope=describe(rules))
+    scope = describe(rules)
+    report = execute(result, text, plan, scope_checked=bool(prior or changed or rules), scope=scope)
+    prep = result.get("preparation") or {}
+    if prep.get("excluded"):
+        q = prep["quality"]
+        count = str(q["total"] - sum(q[k] for k in prep["excluded"])) + "/" + str(q["total"])
+        kept = [f"Retained {count} rows", f"导入保留 {count} 行"]
+        scope = [f"{a} · {b}" for a, b in zip(kept, scope)] if scope else kept
+    report["focus"] = dict(by=by, metric=metric, order=order, followup=bool(previous), scope=scope)
     report["context"] = dict(topic="comparison", filters=rules, decision=plan["decision"])
     return report

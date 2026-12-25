@@ -43,6 +43,7 @@ export function focusDescription(r){
   const focus=r.focus||r.panels?.[0];
   if(!focus)return "";
   const direction=["month","quarter","year"].includes(focus.by)?t("Trend","趋势"):
+    r.panels?.find(p=>p.metric===focus.metric&&p.by===focus.by)?.groups===1?"":
     focus.order==="low"?t("Lowest","最低"):focus.order==="high"?t("Highest","最高"):"";
   return [label(focus.by),label(focus.metric),direction,focusRange(r)||t("Full dataset","全部已导入数据")]
     .filter(Boolean).join(" · ");
@@ -63,7 +64,7 @@ export function followupIdeas(r){
   return ideas;
 }
 
-const isAdvice=([en])=>/^(For |Shortlist |This ranking alone |No positive |There is no unique leader)/.test(en);
+const isAdvice=([en])=>/^(Defer investment |For |Shortlist |This ranking alone |No positive |There is no unique leader)/.test(en);
 export function hasBrief(r){
   return r?.topic==="comparison"&&r.planning?.provider==="deepseek"&&r.insights?.length>0&&!!r.panels?.length;
 }
@@ -79,9 +80,7 @@ export function briefText(snapshot,turn,now=Date.now()){
   const limits=notes.filter(n=>n!==advice&&!n[0].startsWith("Comparing "));
   const comparisons=notes.filter(n=>n[0].startsWith("Comparing "));
   const checks=Object.entries(r.issues||{}).filter(([,v])=>v>0).map(([key,n])=>label(key)+" ("+n+")");
-  if(r.sources?.some(s=>"list" in s.fields))checks.push(t(
-    "Confirm that discounts are proportional reductions and all cost columns are per unit.",
-    "请确认折扣为扣减比例，各项成本按件计算。"));
+  if(r.sources?.some(s=>"list" in s.fields))checks.push(costAssumptions());
   const basis=[focusDescription(r),r.rows+t(" rows"," 行"),r.currency==="¤"?t("Currency unspecified","币种未注明"):r.currency]
     .filter(Boolean).join(" · ");
   const section=(name,lines)=>lines.length?[name,...lines].join("\n"):"";
@@ -93,6 +92,11 @@ export function briefText(snapshot,turn,now=Date.now()){
     section(t("Checks and limitations","检查与限制"),[...limits.map(n=>t(...n)),...checks]),
     t("Planned by DeepSeek · Calculated locally","DeepSeek 规划 · 本机计算")
   ].filter(Boolean).join("\n\n")+"\n";
+}
+
+export function costAssumptions(){
+  return t("Discounts are fractional reductions. Costs per unit are multiplied by units sold. Each line total or order fee is counted once. Validate before relying on profit.",
+    "折扣为扣减比例，单位成本按件计算，整行成本和整单费用各计一次。使用推算利润前请确认。");
 }
 
 export function reading(r){

@@ -10,6 +10,7 @@ import sys
 import time
 from zipfile import ZipFile
 
+from backend.worker_memory import worker_sample
 from .reader import (
     MAX_BYTES, MAX_COLS, MAX_ROWS, Stop, catalog, cells, check, shared_strings, tables,
 )
@@ -106,7 +107,13 @@ def isolated_page(path, **options):
         from .clean_view import MAX_EXPORT_BYTES
 
         bound, timeout = MAX_EXPORT_BYTES, 240
-    cmd = [sys.executable, "-B", "-m", "backend.local_tables.preview", str(path)]
+    return isolated_result("backend.local_tables.preview", path, options, bound, timeout)
+
+
+def isolated_result(module, path, options, bound, timeout):
+    """Run only the two internal readers with identical process and memory controls."""
+    check(module in ("backend.local_tables.preview", "backend.local_tables.weekly"), "resource")
+    cmd = [sys.executable, "-B", "-m", module, str(path)]
     start = time.monotonic()
     try:
         with subprocess.Popen(
@@ -125,13 +132,8 @@ def isolated_page(path, **options):
                         if time.monotonic() - start >= timeout:
                             raise Stop("resource") from None
                         if sys.platform == "darwin" and child.poll() is None:
-                            rss = subprocess.run(
-                                ["/bin/ps", "-o", "rss=", "-p", str(child.pid)],
-                                timeout=2, capture_output=True,
-                            )
-                            if child.poll() is None and (
-                                rss.returncode or int(rss.stdout) > 512 * 1024
-                            ):
+                            rss = worker_sample(child, 2)
+                            if child.poll() is None and (rss is None or not 0 < int(rss) <= 512 * 1024):
                                 raise Stop("resource") from None
             finally:
                 if child.poll() is None:

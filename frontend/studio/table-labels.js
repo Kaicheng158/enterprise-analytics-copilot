@@ -54,11 +54,17 @@ const terms={
  mismatch:["Keys disagree. No joined totals.","关联属性冲突，不合并汇总。"],
  profiling:["Checking data","检查数据中"],selection:["Review your choices.","请核对所选内容。"],
  missing:["A cell contains an error or a formula without a saved value. Check the source.","单元格存在错误或公式缺少缓存值，请核对原表。"],
- changed:["This version changed. Reopen Data files.","版本已变化，请重新打开数据文件。"],
+ changed:["Reopen the project. If this version is outdated, upload the source again and verify costs, refunds and dates.","请重新打开项目。若版本失效，请重新上传原表并复核成本、退款和日期范围。"],
  queued:["Queued","排队中"],index:["Indexing selected sheets","索引所选工作表"],scan:["Scanning rows","逐行处理"],summarize:["Checking totals","核对汇总"],
  quota:["Eight files per session. End the instance to release storage.","本实例最多八个文件，结束实例释放存储。"],
  limit:["Limit reached. No partial report. Check size, rows, columns and cell length.","超出限额，未发布部分结果。请核对大小、行列数或单元格长度。"],
- unsafe:["Active content or external link blocked.","已阻止活动内容或外链。"],duplicate:["Duplicate keys. Check grain.","键重复，请核对粒度。"],
+ unsafe:["Active content or external link blocked.","已阻止活动内容或外链。"],
+ duplicate:["Repeated keys. Check the date and product. Aggregate valid transactions at the required grain before importing again.","记录键重复。请核对日期和商品，按要求汇总合法交易后再导入。"],
+ record_grain:["RecordID must be unique and present. Verify the source and aggregate transactions by product and day.","请补全并核对唯一记录号 RecordID，逐笔交易须先按商品和日期汇总。"],
+ cost_basis:["Check cost units. Use a line total (TotalCost) or per-unit costs (UnitCost or MaterialCost). Remove any overlapping totals and components.","请核对成本单位。整行用 TotalCost，每件用 UnitCost 或 MaterialCost，合计与明细不能重复计入。"],
+ order_grain:["Check order keys and fees. Allocate each order fee once, verify totals and import the line costs.","请核对订单号和整单费用。先分摊每笔订单费并核对合计，再按整行成本导入。"],
+ refund_basis:["Estimated profit excludes refunds. To check contribution, use the Weekly business check template for two weeks. Assign refunds by settlement date and confirm the sales basis.","推算利润未扣退款。要核对贡献额，请按「检查本周经营」模板整理两周数据，退款归入结算日，并确认销售额是否已扣退款。"],
+ incomplete_cost:["Some costs are missing. Sales volume remains available. Supply the missing costs to assess affected profits and totals.","部分成本缺失。销量仍可比较，请补齐成本后再判断相关商品的利润及合计。"],
  schema:["Required fields not found. Check headers and selected tables.","缺少必要字段，请核对列头与所选表。"],ambiguous:["Conflicting columns or tables. Select one source per measure.","列或表含义冲突，每个指标只选一份来源。"],
  number:["Missing or invalid numeric input.","数值缺失或格式不正确。"],calendar:["Date not recognized. Use ISO or month/day/year.","日期无法识别，请用 ISO 或月/日/年。"],
  private_request:["Only ask about your data. Keep keys and passwords out of questions. Internal instructions and private information are unavailable.","请只提数据分析问题，不要在问题中填写密钥或密码。内部指令和隐私信息不可查询。"],
@@ -77,14 +83,26 @@ const terms={
  live_metric:["Which measure should determine the result? Name a measure available in your data.","想按什么指标判断？请指定数据中已有的指标。"],
  live_filter:["I couldn’t verify this filter. The scope hasn’t been widened. Specify the exact values or clear the filters.","无法核对这项筛选，未扩大分析范围。请写明具体条件，或清除条件后重新提问。"],
  live_ambiguous:["Which result are you referring to? Specify the group or measure you want to compare.","你指的是哪项结果？请写明希望对比的分组或指标。"],
+ live_groups:["Ranking supports up to 200 products. Narrow the region, dates or product selection and try again.","单次最多比较 200 个商品。请缩小地区、日期或商品范围后重试。"],
  live_fields:["The selected data lacks the required measures. Check the source sheets or name an available measure.","所选数据缺少所需指标。请核对原表，或指定已有指标。"],
  planner_review:["The local planning result needs review. No automatic retry.","本机规划结果待核对，系统不会自动重试。"],
  planner_quota:["Local planning allowance exhausted. No request sent.","本机规划额度已用完，本次未发送。"],
  clarify:["This question needs a different field or scope. Try one available measure.","当前字段或范围不足，请选择一个已有指标。"],
- groups:["Too many groups or periods. No partial totals.","分组或期间过多，未发布不完整结果。"],
- basis:["This report predates the amount checks. Upload the source again to verify it.","旧报告缺少金额口径验证，请重新上传原表核验。"],
+ groups:["Too many groups or periods. Narrow the scope or aggregate the source before retrying. No partial totals.","分组或期间过多，未发布不完整结果。请缩短时间范围或先按目标粒度汇总后重试。"],
+ basis:["Calculation rules changed. Upload the source again and verify costs, refunds and dates.","计算规则已更新，请重新上传原表并复核成本、退款和日期范围。"],
  currency:["Check the currency and amount scale. No automatic conversion.","请核对币种和金额量级，系统不会自动换算。"],resource:["Worker limit reached.","处理资源超限。"],interrupted:["Worker interrupted.","处理已中断。"]
 };
+const priceFields={
+  expense_material:["Material cost per unit","单件材料成本"],
+  expense_unit:["Total cost per unit","单件总成本"],
+  expense_line:["Line total cost","整行总成本"],
+  expense_order:["Fee per order","整单费用"],
+  record_id:["Record ID","记录号"]
+};
+export function pricingField(key){
+  if(/^refund_\d+$/.test(key))return t("Refund field · excluded from estimated profit","退款信息 · 未计入推算利润");
+  return Object.hasOwn(priceFields,key)?t(...priceFields[key]):"";
+}
 export function label(k){
   if(k.startsWith("projection_")){
     const [,method,metric]=k.split("_");
