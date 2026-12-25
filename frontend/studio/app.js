@@ -6,12 +6,14 @@ import {sampleCSV} from "./samples.js";
 import {saveLocale} from "/i18n.js";
 import {sessionLock,sessionWrite} from "/session-write.js";
 import * as ui from "./shell.js";
+import {avatarPreference,bindProfile,initial,profileForm} from "./profile-editor.js";
 import {bindModelAccess} from "./model-access.js";
 import {monthly,goals,lab,previewTable} from "./panels.js";
 import {icon} from "./art.js";
 import {$,t,esc,button as btn,file,describe,board,conversation,report,evidence,norm,money,errorText} from "./views.js";
 
-let auth, sessions;
+let auth, sessions, studioUser, avatar;
+const profileEditable=!!document.querySelector('meta[name="studio-profile-edit"]');
 const durableTables=document.querySelector('meta[name="local-tables"]')?.content==="persistent";
 const localTables=!!document.querySelector('meta[name="local-tables"]');
 const hybrid=localTables&&!!document.querySelector('meta[name="studio-hybrid"]');
@@ -73,6 +75,7 @@ async function sameUser(g) {
   const s=await sessionLock(()=>api(g,"/auth-api/session"));
   if(s.session_id!==auth.session?.session_id || s.user?.user_id!==auth.session?.user.user_id) changed();
   fresh(g);
+  studioUser=s.user;
 }
 async function run(action,interrupt=false) {
   if(pending&&!interrupt) return;
@@ -296,7 +299,7 @@ function archive(){
 }
 function render(){
   if(!auth.session)return changed();
-  const {page,pid}=state, user=auth.session.user;
+  const {page,pid}=state, user=studioUser;
   const note=durableTables?t("Private local workspace","本机私有工作区"):localTables?
     t("Isolated temporary session","本机隔离临时会话"):t("Local · Synthetic only","本机 · 仅合成数据");
   let body;
@@ -308,7 +311,7 @@ function render(){
       page==="history"?archive():page==="reports"?ui.reports(state):monthly(state,foundation);
     body=ui.projectBar(state,note)+panel;
   }
-  app.innerHTML=ui.navigation(page,user)+`<main class="page ${page}">${body}</main>`;
+  app.innerHTML=ui.navigation(page,user,avatar.color)+`<main class="page ${page}">${body}</main>`;
   if(localTables&&$("localTables")){
     const box=$("localTables"),g=generation,project=root(),input=state.pendingInput;
     state.pendingInput="";
@@ -351,6 +354,44 @@ function menu(open){
   if(open)$("tasks")?.querySelector('[aria-current="page"]')?.focus();
   else control?.focus();
 }
+function reflectProfile(){
+  // Do not remount the workspace while a file is loading or a question is being edited.
+  const name=studioUser.display_name;
+  const label=app.querySelector(".accountSlot b"),badge=app.querySelector(".accountSlot .avatar");
+  const greeting=app.querySelector(".welcome h1 em");
+  if(label)label.textContent=name;
+  if(badge){
+    badge.textContent=initial(name);
+    badge.dataset.tone=avatar.color;
+  }
+  if(greeting)greeting.textContent=name+t(".","。");
+}
+
+function showProfile(g){
+  const user=studioUser;
+  reflectProfile();
+  const summary=ui.profile(user,avatar.color);
+  dialog(t("My profile","个人资料"),summary+(profileEditable?profileForm(user,avatar.color):""));
+  if(!profileEditable)return;
+  modal.className="profileDialog";
+  modal.querySelector("h2").id="profileTitle";
+  modal.setAttribute("aria-labelledby","profileTitle");
+  bindProfile(modal,user,avatar.color,async (name,tone)=>{
+    if(name!==user.display_name){
+      const result=await api(g,"/product-api/v2/profile",post({display_name:name,expected_display_name:user.display_name}));
+      if(result.display_name!==name)throw Error("Unconfirmed name");
+    }
+    await sameUser(g);
+    fresh(g);
+    if(studioUser.display_name!==name)throw Object.assign(Error("Changed"),{status:409});
+    const stored=tone===avatar.color||avatar.set(tone);
+    reflectProfile();
+    modal.close();
+    notify(stored?t("Profile saved","个人资料已保存"):
+      t("Profile saved. Avatar color is temporary in this browser.","个人资料已保存，浏览器只能临时保留头像颜色。"));
+  });
+  $("profileName").focus({preventScroll:true});
+}
 function showPrefs(tab){
   if(tab==="model"&&!hybrid)return;
   modal.className=tab?"settingsPage":"accountPop";
@@ -388,7 +429,7 @@ modal.addEventListener("click",e=>{
   if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)modal.close();
 });
 modal.addEventListener("close",()=>{
-  if(!modal.open){modal.className="";modal.replaceChildren();}
+  if(!modal.open){modal.removeAttribute("aria-labelledby");modal.className="";modal.replaceChildren();}
 });
 
 
@@ -554,7 +595,7 @@ document.addEventListener("click",async e=>{
     try { await sameUser(g); }
     catch { if(g===generation) changed(); return; }
     if(g!==generation)return;
-    if(k==="profile")return dialog(t("My profile","个人资料"),ui.profile(auth.session.user));
+    if(k==="profile")return showProfile(g);
     if(k==="preference"){
       const [key,value]=i.split(":");
       if(!Object.hasOwn(prefs,key))return;
@@ -634,7 +675,12 @@ export function startStudio(client,channel,destination){
   if(!Number.isFinite(expires))throw Error("Missing expiry");
   const timer=setTimeout(()=>changed(true),Math.max(0,expires-Date.now()));
   const projectLink=localTables&&new RegExp("^#"+uuid+"$","i").test(destination)?[destination.slice(1)]:[];
-  run(g=>workspace(g,...(link?link.slice(1).map(x=>x.toLowerCase()):projectLink)));
+  run(async g=>{
+    const preference=await avatarPreference(auth.session.user.user_id);
+    fresh(g);
+    avatar=preference;
+    await workspace(g,...(link?link.slice(1).map(x=>x.toLowerCase()):projectLink));
+  });
   return watchAccess(auth.session,()=>{
     const {pid,page,revision,history,active}=state;
     const current=page==="lab"?active:null;

@@ -31,6 +31,7 @@
   padding-top:8px;
   border-bottom:1px solid var(--raw-line);
 }
+#localTables #rawTabs:not(:has(#rawTurns option)) {display:none}
 #localTables #rawTabs button {
   justify-content:flex-start;
   color:var(--raw-muted);
@@ -261,6 +262,10 @@
 #localTables .sheetOptions em.recommended {color:#19695d}
 #localTables #rawPreparation button {font-size:13px; padding:9px 15px; margin:7px 0}
 #localTables #rawPreparation button:disabled {opacity:.55; cursor:default}
+#localTables #readTables.primary {min-height:42px; padding:10px 20px; color:white; background:var(--navy)}
+#localTables #readTables.primary:hover:enabled {background:#315779}
+#localTables #readTables.primary:focus-visible {outline:3px solid #6086b4; outline-offset:3px}
+#localTables #readTables.primary:disabled {opacity:1; color:#61748b; background:#e1e9f3; box-shadow:none; cursor:not-allowed}
 #localTables .qualitySummary dl {margin:9px 0; background:#ffffffbf; border:1px solid var(--raw-line); border-radius:9px; padding:7px 12px}
 #localTables .qualitySummary dl div {display:flex; justify-content:space-between; gap:14px; padding:3px 0}
 #localTables .qualitySummary dd {margin:0; font-weight:550; font-variant-numeric:tabular-nums}
@@ -281,3 +286,61 @@
 #localTables .rawInsights p:first-child {font-size:17px;font-weight:550}
 #localTables #rawModelSettings {padding:0;margin:10px 0 0;color:var(--raw-blue);font-size:13px}
 #localTables #rawMode {max-width:calc(100% - 16px);min-width:0}
+
+/* Keep a single useful action on each project page before the first analysis. */
+#localTables[data-empty="pending"] :is(.rawSource,.rawNotice,.rawTitle > button),
+#localTables:not([data-page="studio"]):not(:has(#rawForm)) .rawSource .rawLabel,
+#localTables[data-empty="true"] .rawTitle > button,
+#localTables:has(#rawEmpty) .rawTitle :is(button,p) {display:none}
+#localTables[data-empty="true"]:has(#rawEmpty) :is(.rawSource,.rawNotice) {display:none}
+#localTables[data-empty="true"]:not([data-page="studio"]) :is(#rawEmpty,.rawSource) {grid-column:1 / -1}
+#localTables[data-page="library"][data-empty="true"] .rawBox {min-height:clamp(245px,36vh,360px)}
+#localTables[data-page="library"][data-empty="true"] #rawDrop span {
+  background:var(--navy); color:white; border-color:transparent; margin-top:6px;
+}
+#localTables[data-page="library"][data-empty="true"] #rawDrop:hover span {background:#315779}
+#localTables #rawEmpty {
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  padding:clamp(26px,4.5vw,58px) clamp(20px,4vw,54px); text-align:center;
+  border-radius:16px; border:1px solid var(--raw-line);
+  background:linear-gradient(135deg,#f7faff,#fbfdff 62%,#fff8f1);
+}
+#localTables #rawEmpty p {max-width:49ch; margin:7px 0 21px; font-size:14px; text-wrap:pretty}
+#localTables #rawEmpty button {font-size:13.5px; min-height:42px; gap:10px}
+#localTables #rawEmpty .rawEmblem {
+  display:grid; place-items:center; flex:none; width:54px; height:54px;
+  margin:0 0 16px; border-radius:50%; background:#e3efff; color:#436994;
+}
+#localTables[data-page="reports"] #rawEmpty .rawEmblem {
+  width:53px; height:60px; border-radius:10px; margin-bottom:22px;
+  background:white; box-shadow:0 4px 16px #52432612,6px -5px #ffdeca,-6px -5px #d3e4fb;
+}
+#localTables[data-page="history"] #rawEmpty {
+  flex-direction:row; justify-content:flex-start; align-items:flex-start; gap:21px;
+  background:linear-gradient(112deg,#f8faff,#fff); text-align:left;
+}
+#localTables[data-page="history"] #rawEmpty .rawEmblem {position:relative; background:#e9ebfa; color:#646f9d}
+#localTables[data-page="history"] .rawEmblem::after {
+  position:absolute; content:""; width:1px; height:66px; top:calc(100% + 8px);
+  background:linear-gradient(#c1d2eb,transparent);
+}
+#localTables #rawEmpty ul {
+  display:grid; text-align:left; gap:12px; list-style:none; margin:0 0 24px;
+  padding:16px 20px; font-size:14px; border-radius:10px; background:#ffffffc9;
+}
+#localTables #rawEmpty li {display:flex; align-items:center; gap:12px}
+#localTables #rawEmpty li svg {color:var(--raw-blue); flex:none}
+@media (min-width:881px) {
+  #localTables[data-empty="true"][data-page="checks"] #rawEmpty {
+    display:grid; grid-template-columns:1.15fr 1fr; justify-items:start; gap:0 7%; text-align:left;
+  }
+  #localTables[data-empty="true"][data-page="checks"] #rawEmpty > div:last-child {display:contents}
+  #localTables #rawEmpty ul {
+    width:100%; grid-column:2; grid-row:1 / span 4; padding:24px; gap:17px; margin:0;
+    border:1px solid var(--raw-line);
+  }
+}
+@media (max-width:560px) {
+  #localTables[data-page="history"] #rawEmpty {flex-direction:column; gap:0}
+  #localTables[data-page="history"] .rawEmblem::after {display:none}
+}

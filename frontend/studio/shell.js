@@ -1,5 +1,6 @@
 // Task navigation and presentation only. All data comes from the current authenticated session.
 import {t,esc,button as btn,file} from "./views.js";
+import {initial} from "./profile-editor.js";
 import {heading} from "./reconciliation.js";
 import {mark,planet,folder,glyph as g} from "./orbit.js";
 
@@ -11,8 +12,8 @@ export const names=()=>({
 const symbols={landing:"home",home:"library",analysis:"studio"};
 const create=()=>btn("create",g("plus",16)+t("Create project","创建项目"),"primary create");
 const accountName=user=>user.display_name?.trim()||t("My account","我的账户");
-const textAvatar=user=>`<span class="avatar">${esc(Array.from(accountName(user))[0].toUpperCase())}</span>`;
-export function navigation(page,user) {
+const textAvatar=(user,tone)=>`<span class="avatar" data-tone="${esc(tone)}" aria-hidden="true">${esc(initial(accountName(user)))}</span>`;
+export function navigation(page,user,tone="peach") {
   const current=["lab","studio","goal"].includes(page)?"analysis":page;
   const labels=names();
   const tasks=keys=>keys.map(k=>`<button type="button" data-action="${k}" ${current===k?'aria-current="page"':""}>
@@ -28,7 +29,7 @@ export function navigation(page,user) {
       <small id="projectNav">${t("Current project","当前项目")}</small>${tasks(["home","checks","analysis","reports","history"])}
     </div>
     <div class="accountSlot"><button data-action="settings" aria-haspopup="dialog" aria-label="${t("Account menu","账户菜单")}">
-    ${textAvatar(user)}<span><b>${esc(accountName(user))}</b><small>${t("My account","我的账户")}</small></span>${g("switch",15)}</button></div>
+    ${textAvatar(user,tone)}<span><b>${esc(accountName(user))}</b><small>${t("My account","我的账户")}</small></span>${g("switch",15)}</button></div>
     </nav>`;
 }
 
@@ -67,8 +68,17 @@ export function projectList(state) {
     ${state.pid?rows(state,true):emptyPage("projects",false)}`;
 }
 export function emptyPage(page,action=true){
-  return `<section class="first">${folder(0)}<h1>${action?names()[page]||names().analysis:t("No projects yet","还没有项目")}</h1>
-    <p>${t("Create a private project to get started.","创建一个私人项目，开始工作。")}</p>${action?create():""}</section>`;
+  const task=page==="studio"?"analysis":page;
+  const descriptions={
+    home:t("Create a project to upload and manage its data files.","先创建项目，即可上传和管理数据文件。"),
+    checks:t("Create a project and import a file to check for missing values and duplicate rows.","创建项目并导入数据后，在这里检查缺失值和重复行。"),
+    analysis:t("Create a project to choose your data and ask your first question.","创建项目后，在工作台选择数据并提出第一个问题。"),
+    reports:t("Create a project and run an analysis to see its findings and charts here.","创建项目并完成分析后，在这里查看结论和图表。"),
+    history:t("Create a project to keep its questions and revisit past results here.","创建项目后，在这里回顾提过的问题和分析结果。")
+  };
+  const art=action&&descriptions[task]?`<span class="taskIcon">${g(symbols[task]||task,31)}</span>`:folder(0);
+  return `<section class="first">${art}<h1>${action?names()[task]||names().analysis:t("No projects yet","还没有项目")}</h1>
+    <p>${descriptions[task]||t("Create a private project to get started.","创建一个私人项目，开始工作。")}</p>${action?create():""}</section>`;
 }
 export function projectBar(state,note,tools=""){
   return `<div class="projectBar between wrap"><div class="row">${folder(0)}${projectSelect(state)}</div>
@@ -104,9 +114,10 @@ export function accountMenu(){
     btn("prefs",g("settings")+t("Settings","设置"),"","general")+
     btn("logout",g("signout")+t("Sign out","退出登录"),"signOut");
 }
-export function profile(user){
-  return `<div class="profileSummary">${textAvatar(user)}
+export function profile(user,tone="peach"){
+  return `<div class="profileSummary">${textAvatar(user,tone)}
     <div><strong>${esc(accountName(user))}</strong><small>${esc(user.account)}</small></div>
+    <div class="profileOrbit">${planet()}</div>
   </div>`;
 }
 const defaults={motion:"on",palette:"echo",start:"landing"};

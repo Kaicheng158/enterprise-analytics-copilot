@@ -1,5 +1,7 @@
 # Architecture
 
+[ST-UX](studio-interactions.md) · `frontend/studio/tables.js` 根据当前任务、文件版本列表和分析记录区分加载中、项目无文件、版本无结果等状态。`profile-editor.js` 提供预览，`app.js` 保存后局部更新问候语和侧栏，保留工作区草稿。`POST /product-api/v2/profile` 只接收新旧显示名。`backend/product_facade/studio_account.py` 校验请求，`backend/auth/store.py` 在 PostgreSQL 事务内锁定当前账号、复核会话与原名。原名不符返回 409。头像颜色保存在浏览器，按账号区分。
+
 [ST-HYBRID](studio-hybrid.md) · 本机原表模式由 `model_access.py` 在已鉴权的会话中选择凭据。`hybrid_budget.py` 以独立 SQLite 事务在调用前预留次数，按账号、墨尔本日期和站点累计执行上限。用户、项目和访问权限仍由 PostgreSQL 管理。`routes.py` 校验项目与数据版本，并从回答和历史中去除内部计划和回执。界面只读取密钥状态、到期时间、版本和可用额度。
 
 [EAC-STUDIO-DS-01](studio-deepseek-v1.md) · 已授权的本机工作台由 local_product_facade_app 挂载 StudioLive。tables.js 提交当前问题，routes.py 在鉴权、版本和签名检查后分流。live_studio.py 向 DeepSeek 提交标准化能力，live_budget.py 在服务端独占写入预留与完成记录，live_evidence.py 用已核对的分组计算。数据不经模型计算。关闭开关的旧实例继续使用原有 SP2 路径。

@@ -67,6 +67,39 @@ class PostgresAuthStore:
             self._audit(connection, "register", "success", user_id, None, now)
         return self._user(row)
 
+    def update_display_name(
+        self, principal: AuthPrincipal, csrf: str, expected: str, name: str,
+    ) -> str | None:
+        """The caller authenticated this session. Recheck it under the same lock as the edit."""
+        uid = principal.user_id
+        with self._connection() as connection, connection.transaction():
+            # Match the user-before-session lock order of credential recovery.
+            user = connection.execute(
+                """SELECT display_name FROM product_auth.users
+                   WHERE user_id=%s AND state='active' FOR UPDATE""",
+                (uid,),
+            ).fetchone()
+            session = connection.execute(
+                """SELECT csrf_token_hash,expires_at FROM product_auth.sessions
+                   WHERE user_id=%s AND session_id=%s AND state='active' FOR UPDATE""",
+                (uid, principal.session_id),
+            ).fetchone()
+            if not user or not session:
+                raise AuthServiceError("auth_required")
+            if not self.verify_csrf_hash(session[0], csrf):
+                raise AuthServiceError("auth_csrf_invalid")
+            if user[0] != expected:
+                return None
+            # Use the database clock after any lock wait, never the transaction start time.
+            row = connection.execute(
+                """UPDATE product_auth.users SET display_name=%s, updated_at=clock_timestamp()
+                   WHERE user_id=%s AND clock_timestamp()<%s RETURNING display_name""",
+                (name, uid, session[1]),
+            ).fetchone()
+            if not row:
+                raise AuthServiceError("auth_required")
+            return row[0]
+
     def credential_for_account(self, account: str) -> tuple[UserRecord, str] | None:
         with self._connection() as connection:
             row = connection.execute(

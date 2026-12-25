@@ -1,5 +1,6 @@
 import {esc,t} from "./views.js";
 import {names} from "./shell.js";
+import {glyph} from "./orbit.js";
 import {hintIndex,overlap,picker,qualitySummary,review,scopeWarning} from "./preparation.js";
 
 const terms={
@@ -344,12 +345,50 @@ function report(r){
 const fileLimit = () => "CSV / XLSX · 64 MiB · 750,000 " + t("rows", "行") + " · 64 " + t("columns", "列") + " · 8 " + t("sheets", "张表");
 const openStudio = () => '<button type="button" class="border" data-action="studio">'+t("Open studio ↗","打开分析工作台 ↗")+'</button>';
 
+// Only describe an empty project after the server has confirmed the revision list.
+// Once a file is ready, the empty state refers to that revision alone.
+function emptyTask(page,ready=false) {
+  if(page==="library"||page==="studio")return "";
+  const checks=page==="checks";
+  const [title,detail]={
+    checks:ready?[
+      t("Check the source of a result","核对分析依据"),
+      t("Run an analysis to see which sheets and columns contributed to the result.","分析后可在这里核对结果用到的工作表和列。")
+    ]:[
+      t("No data to check yet","暂无可检查的数据"),
+      t("Checks start automatically when you import a file. You decide which rows to exclude.","导入文件后会自动检查。需要排除哪些记录，由你确认。")
+    ],
+    reports:[
+      ready?t("No report for this version","当前版本还没有报告"):t("No reports yet","暂无分析报告"),
+      t("Run an analysis to review the findings and charts here. You can export the results as PowerPoint slides.","完成分析后，可在这里查看结论与图表，并导出为 PowerPoint 演示文稿。")
+    ],
+    history:[
+      ready?t("No saved questions for this version","当前版本还没有分析记录"):t("No analysis history yet","暂无分析记录"),
+      t("Completed questions appear here, newest first. Reopen a result without running the analysis again.","分析完成后，最近的问题会排在最前。打开已保存的结果无需重新分析。")
+    ]
+  }[page];
+  const library=checks&&!ready;
+  const preview=library?`<ul>
+    <li>${glyph("table")}${t("Missing values","缺失值")}</li>
+    <li>${glyph("layers")}${t("Duplicate rows","完全重复的行")}</li>
+    <li>${glyph("file")}${t("Blank rows and extra spaces","空白行和多余空格")}</li>
+  </ul>`:"";
+  return `<section id="rawEmpty" aria-labelledby="rawEmptyTitle">
+    <div class="rawEmblem">${glyph(page,27)}</div>
+    <div><h2 id="rawEmptyTitle">${title}</h2>
+    <p>${detail}</p>${preview}
+    <button type="button" class="primary" data-action="${library?"home":"studio"}">
+      ${library?t("Go to data files","前往数据文件"):t("Open analysis studio","打开分析工作台")}${glyph("right",16)}
+    </button></div>
+  </section>`;
+}
+
 function rawLayout(page,durable) {
   const studio = page==="studio";
   const labels=names();
   const [heading,description] = {
     studio:[t("New analysis","新分析"),t("Choose your data and describe what you want to learn.","选择数据，写下你想了解的问题。")],
-    library:[labels.home,t("Choose a revision or import another file. Each upload has its own expiry time.","选择一个版本或添加文件。每次上传都有独立的到期时间。")],
+    library:[labels.home,t("Import a spreadsheet or choose a file version for this project.","为当前项目导入数据，或选择已有的文件版本。")],
     checks:[labels.checks,t("Review the import status and source evidence available for this revision.","核对当前版本的导入状态和分析依据。")],
     reports:[labels.reports,t("Review a saved analysis or export the selected revision’s results.","查阅已保存的分析，或导出所选版本的结果。")],
     history:[labels.history,t("Select a question to review its saved result without running it again.","选择问题查看已保存的结果，无需重新分析。")]
@@ -511,9 +550,10 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
     input.oninput();
     el("#rawForm").onsubmit=e=>e.preventDefault();
   }
-  function blank(){
+  function blank(noFiles){
+    box.dataset.empty=String(noFiles);
     if(studio)question(false,true);
-    else content().innerHTML=`<div class="rawEmpty">${t("Select a file to get started.","请选择一个文件开始。")}</div>`;
+    else content().innerHTML=noFiles?emptyTask(page):`<div class="rawEmpty">${t("Select a file version to continue.","请选择文件版本。")}</div>`;
   }
   function fail(e){
     if(!box.isConnected||e.name==="AbortError")return;
@@ -673,7 +713,7 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
       else confirmRows(s);
       if(!studio)content().innerHTML=`<div class="rawSummary">${s.stage==="choose"?
         t("Review which sheets to import.","核对要导入的工作表。"):
-        t("Review the data choices to finish importing.","确认处理方式后完成导入。")}${openStudio()}</div>`;
+        t("Review the data choices to finish importing.","确认处理方式后完成导入。")}</div>`;
     }else if(s.stage==="ready"){
       const h=await request(path()+"/history"+(turn?"?turn="+encodeURIComponent(turn):""));
       if(!current(n))return;
@@ -683,14 +723,17 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
       el("#rawPreparation").innerHTML=qualitySummary(s,label,page==="checks");
       if(page==="library"){
         content().innerHTML=`<div class="rawSummary"><h2>${t("Import complete","导入完成")}</h2>
-          <p>${esc(s.rows)} ${t("rows","行")} · ${h.turns.length} ${t("saved analyses","次已保存分析")}</p>${openStudio()}</div>`;
+          <p>${esc(s.rows)} ${t("rows","行")} · ${h.turns.length} ${t("saved analyses","次已保存分析")}</p></div>`;
+        return;
+      }
+      if(!studio&&!h.turns.length){
+        content().innerHTML=emptyTask(page,true);
         return;
       }
       const canAsk=page!=="checks";
       if(canAsk)question(true,s.briefs);
       content().insertAdjacentHTML("beforeend",`
         ${page==="history"?'<div id="rawSaved"></div>':""}
-        ${!h.turns.length&&!studio?`<p class="rawSummary">${t("Import complete. Run an analysis to see its saved evidence.","导入已完成。运行分析后可查看相关依据。")}</p>`:""}
         ${canAsk?`<div class="rawActions">
           <button id="rawFollow" type="button" class="primary">${t("Explore further","继续探索")}</button>
           <button id="rawReset" class="border" type="button">${t("Start without filters","清除条件重新提问")}</button>
@@ -856,6 +899,7 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
   }
   async function start(url,opts,turn){
     const n=++serial;
+    box.dataset.empty="false";
     resetView();
     if(studio)question(false,true);
     show(t("Reading…","读取中…"));
@@ -871,7 +915,11 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
     }catch(e){if(current(n))fail(e);}
   }
 
-  blank();
+  if(studio)question(false,true);
+  else{
+    box.dataset.empty="pending";
+    show(t("Loading files…","正在读取文件…"));
+  }
   turns().onchange=e=>start("",null,e.target.value);
   el("#rawWorkspace").onclick=()=>{
     if(!studio){
@@ -905,7 +953,7 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
       id="";
       el("#rawFile").value="";
       list(jobs);
-      blank();
+      blank(!jobs.ids.length);
       show(result.pending?t("Access blocked · cleanup pending","已禁止读取，等待清理"):t("Deleted","已删除"));
     }catch(e){if(current(n))fail(e);}
   };
@@ -941,6 +989,14 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
       if(id===revision)draft=input;
       else draft="";
       start("",null,id===revision?turn:"");
-    }else if(revision)show(t("This revision is unavailable. Select a file to continue.","当前版本已不可用，请重新选择文件。"));
-  }).catch(e=>{if(!serial)fail(e);});
+    }else{
+      blank(!data.ids.length);
+      show(revision?t("This revision is unavailable. Select a file to continue.","当前版本已不可用，请重新选择文件。"):"");
+    }
+  }).catch(e=>{
+    if(!serial){
+      box.dataset.empty="false";
+      fail(e);
+    }
+  });
 }

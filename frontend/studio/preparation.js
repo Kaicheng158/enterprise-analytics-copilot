@@ -71,7 +71,7 @@ export function picker(s){
     <p>${t("Choose up to 8 source sheets. Check that their rows do not overlap.","最多选择 8 张原始表，请确认数据范围没有重叠。")}</p>
     <div class="sheetOptions">${list.join("")}</div></details>
     <small id="sheetHint" role="status"></small>
-    <button type="button" class="border" id="readTables">${t("Import selected sheets","导入所选表")}</button>`;
+    <button type="button" class="primary" id="readTables" aria-describedby="sheetHint">${t("Import selected sheets","导入所选表")}</button>`;
 }
 
 export function review(s){

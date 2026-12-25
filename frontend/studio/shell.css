@@ -233,7 +233,8 @@ body:has(#modal.accountPop[open], #modal.settingsPage[open]) #tasks .accountSlot
   padding: 12vh 12px 5vh;
 }
 .page .first > svg { width: 65px; height: auto; color: var(--b); }
-.page .first > p { color: var(--muted); }
+.page .first > p { color: var(--muted); max-width:50ch; text-wrap:balance; }
+.page .first .taskIcon { display:grid; place-items:center; width:62px; height:62px; color:#426a97; background:#e7f1ff; border-radius:18px; margin-bottom:5px; }
 #modal .checkRow { padding-block: 16px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 
 /* Native modal focus and escape handling, with the profile anchored to the rail. */
@@ -296,7 +297,7 @@ body:has(#modal.accountPop[open], #modal.settingsPage[open]) #tasks .accountSlot
 }
 #modal .profileSummary .avatar { width: 48px; height: 48px; font-size: 20px; }
 #modal .profileSummary strong { font-size: 17px; }
-#modal .profileSummary small { display: block; margin-top: 3px; font-size: 14px; }
+#modal .profileSummary small { display:block; margin-top:3px; font-size:13px; word-break:break-all; text-wrap:balance; line-height:1.45; max-height:4.35em; overflow:auto; }
 .settingsPage .sheetTabs {
   display: flex;
   gap: clamp(12px, 3vw, 50px);
@@ -437,4 +438,45 @@ body:has(#modal.accountPop[open], #modal.settingsPage[open]) #tasks .accountSlot
 @media(max-width: 740px){
   .settingsPage #modelAccess .prefRow > div { width: 100%; }
   .settingsPage .modelOwn #modelKey { flex-basis: 100%; font-size: 16px; }
+}
+
+/* The preview and the navigation use the same palette. */
+:is(#tasks,#modal) [data-tone="peach"] { color:#6b4436; background:linear-gradient(135deg,#ffdcc4,#f7bb97); }
+:is(#tasks,#modal) [data-tone="sky"]   { color:#26486d; background:linear-gradient(135deg,#d8ecff,#91b9ee); }
+:is(#tasks,#modal) [data-tone="mint"]  { color:#195649; background:linear-gradient(135deg,#caf2e8,#85cfbd); }
+:is(#tasks,#modal) [data-tone="lilac"] { color:#493d78; background:linear-gradient(135deg,#e9e4ff,#baa9ee); }
+:is(#tasks,#modal) [data-tone="rose"]  { color:#733548; background:linear-gradient(135deg,#ffe0e8,#efa4b8); }
+:is(#tasks,#modal) [data-tone="slate"] { color:#253d52; background:linear-gradient(135deg,#e5eaf3,#a3b5ca); }
+#modal.profileDialog { max-width:min(480px,94vw); padding:24px 26px; }
+#modal .profileSummary { position:relative; isolation:isolate; overflow:hidden; }
+#modal .profileSummary .avatar { box-shadow:0 0 0 3px #ffffffdf,0 5px 16px #23436a12; }
+#modal .profileSummary > div:nth-child(2) { min-width:0; flex:1; }
+#modal .profileSummary strong { display:block; line-height:1.35; max-height:2.7em; overflow:auto; }
+#modal .profileOrbit { width:64px; flex:none; }
+#modal .profileOrbit svg { display:block; width:100%; height:auto; }
+#profileForm { margin-top:22px; }
+#profileForm label, #profileForm legend { margin:0; font-size:14px; font-weight:550; padding:0; }
+#profileForm .box { min-height:42px; margin-block:7px 3px; }
+#profileForm .box[aria-invalid="true"] { border-color:#af583e; }
+#profileForm fieldset { margin:20px 0 0; border:0; padding:0; min-width:0; }
+#profileForm .profileSwatches { display:flex; gap:clamp(5px,2vw,13px); margin:10px 0 6px; flex-wrap:wrap; }
+#profileForm .profileSwatches label { display:grid; place-items:center; position:relative; cursor:pointer; width:36px; height:36px; }
+#profileForm input[type=radio] { position:absolute; width:100%; height:100%; opacity:0; margin:0; cursor:pointer; }
+#profileForm .profileSwatches span {
+  width:30px; height:30px; border-radius:50%; display:grid; place-items:center;
+  outline:2px solid transparent; outline-offset:2px;
+}
+#profileForm .profileSwatches svg { stroke-width:2.4; visibility:hidden; }
+#profileForm input:checked + span svg { visibility:visible; }
+#profileForm .profileSwatches label:hover span { outline-color:#d3dfed; }
+#profileForm .profileSwatches input:checked + span { outline-color:#47668c; }
+#profileForm .profileSwatches input:focus-visible + span { outline:3px solid #3567ab; outline-offset:3px; }
+#profileForm .profileActions { justify-content:flex-end; border-top:1px solid var(--line); margin-top:21px; padding-top:18px; }
+#profileForm #profileError:not(:empty) { margin-top:12px; color:#a6462b; font-size:13px; }
+#profileForm button:disabled { cursor:default; }
+@media(max-width:500px){
+  #modal.profileDialog { padding:18px; }
+  #modal .profileSummary { gap:10px; padding:16px 12px; }
+  #modal .profileOrbit { display:none; }
+  #profileForm .box { font-size:16px; }
 }
