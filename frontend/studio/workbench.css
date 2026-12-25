@@ -310,7 +310,7 @@ body:has(#sourcePreview[open]) {overflow:hidden}
 #localTables .reportReading h3:lang(zh-CN) {font-size:12.5px;letter-spacing:.05em}
 #localTables .reportReading p {font-size:16px;margin:0;color:var(--navy);font-weight:600}
 #localTables .reportReading small {color:#5c7088;font-size:12.5px;line-height:1.5;margin-top:5px;display:block}
-#localTables .reportReading .reportDecision p {font-size:14px;font-weight:450;line-height:1.6}
+#localTables .reportReading :is(.reportDecision,.reportContrast) p {font-size:14px;font-weight:450;line-height:1.6}
 #localTables .reportNumber {font-variant-numeric:tabular-nums}
 #localTables #rawReport .reportGap {margin:0 0 14px;color:#845027;font-size:13px}
 #localTables #workbenchHighlights .cvVisual {margin-bottom:10px}
@@ -343,3 +343,20 @@ body:has(#sourcePreview[open]) {overflow:hidden}
   #localTables.workbench #reportPath small {letter-spacing:.5px;font-size:10px}
   #localTables.workbench #reportDownloads .reportChoices {right:0}
 }
+
+/* A follow-up stays in the existing editor. Keep the active comparison visible
+   without adding a second title or exposing any historical question in a draft. */
+#localTables.workbench.rawEditing:has(#rawFocus:not([hidden])) .rawTitle {display:none}
+#localTables #rawFocus[hidden],#localTables #rawSuggestions[hidden] {display:none}
+#localTables #rawFocus {padding:1px 0 1px 14px;border-left:3px solid #86addb;margin:2px 0 18px}
+#localTables #rawFocus h2 {font-size:19px;line-height:1.4;margin:0;font-weight:600;color:var(--navy)}
+#localTables #rawFocus p,#localTables #rawReport .reportFocus {
+  color:#476a91;margin:4px 0 0;overflow-wrap:anywhere;font-size:13px;line-height:1.55
+}
+#localTables #rawReport .reportFocus {margin:0 0 14px}
+#localTables #rawSuggestions {display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+#localTables #rawSuggestions button {
+  background:#f3f7fc;border:1px solid #dfe8f4;padding:6px 10px;font-size:12.5px;
+  color:#365c85;line-height:1.45;border-radius:8px;text-align:left;white-space:normal
+}
+#localTables #rawSuggestions button:hover {background:#e6f0fc;border-color:#a8c4e6}

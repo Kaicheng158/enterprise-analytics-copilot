@@ -212,7 +212,7 @@ class ModelAccess:
             with self.lock:
                 self.inflight.discard(uid)
 
-    def ask(self, user, version, mode, result, text, revision, recheck):
+    def ask(self, user, version, mode, result, text, revision, recheck, *, prior_report=None, rescope=None):
         guard_question(text)
 
         def verify():
@@ -229,7 +229,7 @@ class ModelAccess:
                 revision = hmac.digest(self.profile.signing.encode(),
                     (revision + "/" + credentials.api_key.get_secret_value()).encode(), "sha256").hex()
             service = StudioLive(budget, credentials, account=budget.owner)
-            return service.ask(result, text, revision, verify)
+            return service.ask(result, text, revision, verify, prior_report=prior_report, rescope=rescope)
 
 
 def configured_access(profile):

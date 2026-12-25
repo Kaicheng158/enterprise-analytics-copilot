@@ -678,3 +678,9 @@ C3 首版合成题全过，实际说明仍暴露方法被拆成另一项。检�
 ## ST-READ · 2026-12-25
 
 Scope and format are independent. Check the second page of one worksheet, then read the entire downloaded file and compare the other sheets. ZIP member names cannot determine the permitted scope. The prepared report supplies it. Rounded badges are only for reading. Numeric comparisons and the result download must keep the original decimal strings.
+
+## 2026-12-25 · ST-DECIDE
+
+A short follow-up has two independent dependencies. The user chooses which result to continue. The data must still support the comparison. An authenticated parent identifies the branch, while the selected worksheets, filtering policy and file revision determine the arithmetic. The model proposes a change. Only a verified local recomputation can apply the change. Returning to an older report should reproduce its analysis without consuming a fresh allowance.
+
+Review question. If the volume leader loses money and the profit leader has fewer recorded periods, what would justify a pilot? Check the units of costs, the same selling periods and comparable exposure. State unresolved differences before recommending a commitment.

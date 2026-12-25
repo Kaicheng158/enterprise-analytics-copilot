@@ -1,5 +1,7 @@
 # Architecture
 
+[ST-DECIDE](studio-decisions.md) · 混合工作台把本轮问题和标准化指标清单交给 DeepSeek。服务端按账号、项目、文件版本及签名确认上轮报告，模型看不到上轮内容。`decision.py` 核对分析目标和候选维度，`decision_scope.py` 解释可验证的范围变更。变更范围时，`preview.py` 在受限子进程里按原表选择和清洗选项重新计算。`live_evidence.py` 比较完整分组并给出有条件的建议。报告回看和导出只读取已保存的结果。
+
 [ST-READ](studio-reading.md) · 导出范围由后端核对。清洗后数据由同一隔离进程按已确认的表顺序生成，支持 XLSX、JSON 和分隔文本。多表 CSV、TSV 使用带总大小上限的 ZIP。前端 `source-preview.js` 与 `app.js` 校验下载路径、附件响应和类型。`report-reading.js` 只负责展示已有的结论和证据。`workbench.js` 请求历史结果并核验有效期后生成结果表，演示文稿沿用原接口。
 
 [ST-CLEAN](studio-clean.md) · 已就绪的导入版本通过 `local_tables/routes.py` 复核账号、项目、文件有效期和报告校验和。独立进程在 `clean_view.py` 中重用分析的 `quality.filtered`，按报告中的源表索引、表头行号和排除选项读取原文件。核对首尾行和记录总数后，返回预览或由 `clean_export.py` 写出纯数值与文本。响应前再次核验。预览和下载复用同一资源限制，无额外持久化、模型调用或数据库迁移。

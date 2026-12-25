@@ -163,3 +163,33 @@ test("Report CSV and TSV protect labels, while JSON keeps exact decimals, bases 
   assert.deepEqual(JSON.parse(await json.text()),{headers:rows[0],rows:rows.slice(1)});
   assert.throws(()=>resultsFile(rows,"html"),/Unsupported format/);
 });
+
+for(const lang of ["en","zh-CN"]){
+  test("A scoped follow-up describes the active measure in the report and exported data · "+lang,()=>{
+    document.documentElement.lang=lang;
+    const zh=lang==="zh-CN";
+    const r={...sample(),focus:{by:"item",metric:"units",order:"low",followup:true,scope:["<West>","<西部>"]}};
+    const html=report(r,true);
+    const scope=zh?"&lt;西部&gt;":"&lt;West&gt;";
+    assert.ok(html.includes(scope));
+    assert.doesNotMatch(html,/Full dataset|全部已导入数据|<West>|<西部>/);
+    ordered(html,zh?"追问结果":"Follow-up",zh?"最低":"Lowest",scope,zh?"核心结论":"Key finding",scope);
+    for(const row of exportRows(r).slice(1))assert.equal(row[4],r.focus.scope[+zh]);
+  });
+}
+
+for(const lang of ["en","zh-CN"]){
+  test("A why follow-up highlights one comparison and its limit, retaining the full evidence · "+lang,()=>{
+    document.documentElement.lang=lang;
+    const zh=lang==="zh-CN";
+    const r={...sample(),focus:{by:"item",metric:"units",order:"high",followup:true,scope:null}};
+    assert.doesNotMatch(reading(r).summary,/reportContrast/);
+    r.insights=r.insights.slice(0,-1);
+    const {summary,detail}=reading(r);
+    ordered(summary,zh?"核心结论":"Key finding",zh?"关键差异":"Observed difference",
+      r.insights[2][+zh],zh?"不能确定原因":"cannot establish a cause");
+    assert.ok(detail.includes(r.insights[2][+zh])&&detail.includes(r.insights[3][+zh]));
+    r.focus.followup=false;
+    assert.doesNotMatch(reading(r).summary,/reportContrast/);
+  });
+}

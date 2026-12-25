@@ -33,6 +33,36 @@ function shown(text,panels){
   }).join("");
 }
 
+// Only the server interprets scope. These localized descriptions are for display,
+// never inserted into a question or used to reconstruct an analysis request.
+export function focusRange(r){
+  return r?.focus?.scope?t(...r.focus.scope):"";
+}
+
+export function focusDescription(r){
+  const focus=r.focus||r.panels?.[0];
+  if(!focus)return "";
+  const direction=["month","quarter","year"].includes(focus.by)?t("Trend","趋势"):
+    focus.order==="low"?t("Lowest","最低"):focus.order==="high"?t("Highest","最高"):"";
+  return [label(focus.by),label(focus.metric),direction,focusRange(r)||t("Full dataset","全部已导入数据")]
+    .filter(Boolean).join(" · ");
+}
+
+// Use a closed vocabulary. A display name, question or cell can contain private text.
+export function followupIdeas(r){
+  const basis=r.focus||r.panels?.[0];
+  if(!basis||["month","quarter","year"].includes(basis.by))return [];
+  const available=new Set(r.panels.filter(p=>p.by===basis.by).map(p=>p.metric));
+  const ideas=[t("Why?","为什么？")];
+  if(basis.metric!=="profit"&&available.has("profit")){
+    ideas.push(t("What if we prioritize profit?","如果优先考虑利润呢？"));
+  }else if(!["units","observed_units"].includes(basis.metric)&&
+           (available.has("units")||available.has("observed_units"))){
+    ideas.push(t("What if we prioritize units sold?","如果优先考虑销量呢？"));
+  }
+  return ideas;
+}
+
 export function reading(r){
   const live=r.planning?.provider==="deepseek";
   const pairs=live&&r.topic==="comparison"?r.insights||[]:[];
@@ -44,14 +74,21 @@ export function reading(r){
   const context=notes.filter(pair=>pair!==decision);
   const contrast=context.filter(([en])=>en.startsWith("Comparing "));
   const limits=context.filter(pair=>!contrast.includes(pair));
+  // A short "why?" follow-up should make its comparison visible on first read.
+  // Keep the same evidence and the full caveat in the expanded panel.
+  const driver=r.focus?.followup&&!decision&&contrast.length&&
+    limits.some(([en])=>en.startsWith("These are associations."))?contrast[0]:null;
   const lead=shown(t(...main),r.panels);
   const advice=decision?shown(t(...decision),r.panels):"";
   const quick=limits.filter(([en])=>!en.startsWith("These are associations.")&&!en.startsWith("Units measure "));
   const demand=notes.some(([en])=>en.startsWith("Units measure "));
-  const summary=`<section class="reportReading${decision?" withDecision":""}">
+  const summary=`<section class="reportReading${decision||driver?" withDecision":""}">
     <div><h3>${t("Key finding","核心结论")}</h3><p>${lead}</p>
     ${demand?`<small>${t("Units reflect demand. Individual preferences remain unknown.","销量反映需求，无法据此判断个人偏好。")}</small>`:""}</div>
     ${decision?`<div class="reportDecision"><h3>${t("Next step","行动建议")}</h3><p>${advice}</p></div>`:""}
+    ${driver?`<div class="reportContrast"><h3>${t("Observed difference","关键差异")}</h3>
+      <p>${shown(t(...driver),r.panels)}</p>
+      <small>${t("This association alone cannot establish a cause.","这项对比只能说明关联，不能确定原因。")}</small></div>`:""}
     </section>
     ${quick.map(pair=>`<p class="reportGap">${esc(t(...pair))}</p>`).join("")}`;
   const detail=`<div class="reportContext">

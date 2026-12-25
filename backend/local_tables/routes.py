@@ -555,15 +555,21 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
             history = folder / "turns"
             turns = load(history) if history.is_file() else {}
             if body.live:
-                if body.previous is not None:
+                if body.previous is not None and hybrid is None:
                     raise HTTPException(422, "live_scope")
                 if len(turns) >= 128:
                     raise HTTPException(413, "quota")
             previous = root_report = None
+            parent = None
             if body.previous:
                 parent = turns.get(body.previous)
                 if not parent or signature(uid, meta, state, parent) != body.previous:
                     raise HTTPException(409, "changed")
+                if body.live and parent["report"].get("topic") != "comparison":
+                    raise HTTPException(422, "live_context")
+                # The legacy independent calculator cannot inherit scoped comparisons.
+                if not body.live and parent["report"].get("topic") == "comparison" and parent["context"].get("filters"):
+                    raise HTTPException(422, "live_context")
                 previous = parent["context"]
                 if needs_review(previous):
                     raise HTTPException(409, "changed")
@@ -590,13 +596,34 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
                 if fresh != meta or evidence(folder, fresh)[0]["checksum"] != state["checksum"]:
                     raise HTTPException(409, "changed")
 
+                if parent is not None and body.live:
+                    saved = load(history) if history.is_file() else {}
+                    if saved.get(body.previous) != parent or signature(uid, meta, state, parent) != body.previous:
+                        raise HTTPException(409, "changed")
+
+        def rescope(filters):
+            # Never hold the revision lock during a large read. Use the same worker
+            # bounds and readiness checks as a cleaned preview. This option has no URL.
+            confirm_revision()
+            try:
+                response = source_output(project_id, uid, token, None, cleaned=True, restrictions=filters)
+            except HTTPException as exc:
+                if exc.detail == "preview_busy":
+                    raise Stop("live_busy") from None
+                if exc.status_code == 422:
+                    raise Stop("live_filter") from None
+                raise
+            confirm_revision()
+            return json.loads(response.body)
+
         binding = signature(uid, meta, state, dict(scope="table-scope-v1", parent=body.previous,
                                                     source=meta["digest"], until=meta["until"]))
         try:
             if body.live and hybrid is not None:
                 principal = writer(token, header)
                 report = hybrid.ask(principal, body.access_version, body.funding,
-                                    result, body.text, binding, confirm_revision)
+                                    result, body.text, binding, confirm_revision,
+                                    prior_report=parent["report"] if parent else None, rescope=rescope)
             elif body.live:
                 report = live.ask(result, body.text, binding, confirm_revision)
             else:
@@ -610,7 +637,9 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
             if body.live and str(exc) in ("live_key", "live_provider"):
                 code = "live_key" if body.funding == "byok" and str(exc) == "live_key" else "live_provider"
                 raise HTTPException(422, code) from None
-            if body.live and str(exc) in ("live_plan", "live_fields", "live_scope", "live_limit"):
+            if body.live and str(exc) in (
+                    "live_plan", "live_fields", "live_scope", "live_limit",
+                    "live_context", "live_metric", "live_filter", "live_ambiguous"):
                 raise HTTPException(422, str(exc)) from None
             if str(exc) in ("planner_review", "planner_quota", "live_off", "live_review", "live_quota"):
                 raise HTTPException(503,str(exc)) from None

@@ -1,6 +1,6 @@
 // Presentation of already authorized history. No provider calls, browser storage or data joins.
 import {esc,t} from "./views.js";
-import {readable} from "./report-reading.js";
+import {focusRange,readable} from "./report-reading.js";
 import {glyph} from "./orbit.js";
 import {label,unit} from "./table-labels.js";
 
@@ -38,7 +38,7 @@ function scope({report:r,p}){
   const filter=r.scope?(r.scope.op==="exclude"?t("Excluded","排除"):t("Only","仅统计"))+" "+r.scope.group:group;
   const period=base?.length&&target?.length?range(base)+" → "+range(target):months?.length&&range(months);
   const partial=p.rows.length<p.groups?p.rows.length+"/"+p.groups+t(" groups"," 组"):"";
-  return [filter,period,partial].filter(Boolean).join(" · ");
+  return [focusRange(r)||filter,period,partial].filter(Boolean).join(" · ");
 }
 
 // Export the supplied decimal strings, including unavailable values and the original calculation basis.
@@ -199,7 +199,7 @@ export function mountVisuals(host,reply,panelIndex=0) {
   function draw(index){
     const item=items[index],chart=values(item);
     // The primary requested ranking may target a minimum. Never change a secondary chart.
-    const low=index===0&&reply.insights?.[0]?.[0]?.startsWith("Lowest ");
+    const low=index===0&&(reply.focus?.order==="low"||reply.insights?.[0]?.[0]?.startsWith("Lowest "));
     body.innerHTML=`${headline(chart,low?"low":"")}<section class="cvPlot">
       <div class="cvLine"><div><h3>${esc(title(item))}</h3><small>${esc(caption(item))}</small></div>
         ${toggle(["chart","table"],"chart")}</div>
@@ -232,7 +232,7 @@ function reportRow(entry,index){
   return `<button type="button" class="cvReport" data-cv-entry="${index}">
     <span class="cvDoc">${glyph("reports",21)}</span><span class="cvDesc"><small>${esc(entry.source)}
     ${count!=null?" · "+esc(format(count))+t(" rows"," 行"):""}</small>
-    <b>${esc(entry.q)}</b><small>${esc(hint)}</small></span>
+    <b>${esc(entry.q)}</b><small>${esc([hint,focusRange(entry.reply)].filter(Boolean).join(" · "))}</small></span>
     <span class="cvSparks" aria-hidden="true">${sparks}</span>${glyph("right",17)}</button>`;
 }
 function card({entry,item,index,panel},num){

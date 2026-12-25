@@ -1,6 +1,6 @@
 """Constrain Studio plans to complete, already checked aggregates. No provider prose."""
 
-from decimal import Decimal
+from decimal import Decimal, localcontext
 import re
 
 from .reader import check
@@ -68,6 +68,7 @@ def check_scope(result, text):
 
 def usable(p):
     return (p and len(p["rows"]) == p["groups"] and p["groups"] >= 2
+            and len({r[0] for r in p["rows"]}) == p["groups"]
             and all(r[0] != "∅" and r[1] is not None for r in p["rows"]))
 
 
@@ -88,8 +89,187 @@ def amount(metric, value, currency):
     return value
 
 
-def execute(result, text, plan):
-    check_scope(result, text)
+def _gap(metric, a, b, currency):
+    """Magnitude for reading. Use percentage points for rates and avoid a zero/negative base."""
+    with localcontext() as ctx:
+        ctx.prec = max(34, len(a) + len(b) + 4)
+        target, base = Decimal(a), Decimal(b)
+        delta = abs(target - base)
+        text = format(delta, "f")
+        if delta and len(text.partition(".")[2]) > 4:
+            digits = max(2, 1 - delta.adjusted())
+            short = f"{delta:.{digits}f}".rstrip("0").rstrip(".")
+            text = ("≈" if Decimal(short) != delta else "") + short
+        if metric.endswith("_pct"):
+            return text + " percentage points", text + " 个百分点"
+        value = amount(metric, text, currency)
+        if metric in (*DEMAND, "sales", "profit", "gross", "net") and target >= 0 and base > 0:
+            rate = delta * 100 / base
+            if Decimal(".01") <= rate < 10000:
+                value += f" ({rate:.2f}%)"
+        return value, value
+
+
+def _trend(panel, plan, currency):
+    rows = panel["rows"]  # ordered by calendar in Cube.rows
+    first, last = rows[0], rows[-1]
+    metric = plan["metric"]
+    en, zh = METRICS[metric]
+    start, end = [amount(metric, r[1], currency) for r in (first, last)]
+    change = Decimal(last[1]).compare(Decimal(first[1]))
+    gap, diff = _gap(metric, last[1], first[1], currency)
+    direction = "rose by " if change > 0 else "fell by "
+    direction_zh = "增加 " if change > 0 else "减少 "
+    summary = direction + gap if change else "was unchanged"
+    summary_zh = direction_zh + diff if change else "持平"
+    notes = [[f"Observed {en} went from {start} ({first[0]}) to {end} ({last[0]}). It {summary}.",
+              f"{zh}从 {first[0]} 的 {start} 变为 {last[0]} 的 {end}，首尾{summary_zh}。"]]
+    if len(rows) >= 3:
+        rises = sum(Decimal(a[1]) < Decimal(b[1]) for a, b in zip(rows, rows[1:]))
+        falls = sum(Decimal(a[1]) > Decimal(b[1]) for a, b in zip(rows, rows[1:]))
+        notes.append([f"Comparing successive observations across {len(rows)} periods, {rises} rose and {falls} fell.",
+                      f"逐次比较 {len(rows)} 个有记录的时期，{rises} 次上升、{falls} 次下降。"])
+    if plan["drivers"] or plan["decision"]:
+        notes.append(["Check period coverage and seasonal effects before interpreting the change. Causes and future returns remain uncertain.",
+                      "请先核对首尾期间是否完整，并对照往年同期。仅凭这些观测无法确定原因或未来回报。"])
+    return notes
+
+
+def _values(panel):
+    return {row[0]: row[1] for row in panel["rows"]}
+
+
+def _profit_bridge(selected, first, second, currency):
+    """Explain a profit difference by accounting identity only when both groups reconcile."""
+    if not {"profit", "cost", "sales"} <= selected.keys():
+        return None
+    differences = []
+    for name in (first, second):
+        points = [next(row for row in selected[m]["rows"] if row[0] == name)
+                  for m in ("profit", "sales", "cost")]
+        profit, sales, cost = [Decimal(row[1]) for row in points]
+        if len({r[2] for r in points}) != 1 or profit != sales - cost:
+            return None
+        differences.append((sales, cost))
+    sale, cost = [amount("sales", format(a - b, "+f"), currency)
+                  for a, b in zip(*differences)]
+    return [f"Comparing {first} with {second}, sales changed by {sale} and costs by {cost}. "
+            "The profit gap equals the sales gap less the cost gap.",
+            f"对比 {first} 与 {second}，销售额差为 {sale}，成本差为 {cost}。两项相减即为推算利润差。"]
+
+
+def _contrasts(selected, metric, first, second, currency, issues):
+    """Align labels, not sort positions. Never use unreconciled modeled drivers to explain quantity."""
+    contrasts = []
+    for name, panel in selected.items():
+        if name == metric or (metric in DEMAND and name in DEMAND):
+            continue
+        if name in DRIVERS and issues.get("volume_gap"):
+            continue
+        data = _values(panel)
+        if Decimal(data[first]) == Decimal(data[second]):
+            continue
+        a, b = (amount(name, data[k], currency) for k in (first, second))
+        contrasts.append((name, a, b))
+    priority = {
+        "profit": ("margin_pct", "units", "sales", "unit_cost"),
+        "margin_pct": ("unit_cost", "real_price", "profit"),
+        "sales": ("units", "real_price"),
+    }.get(metric, (*DRIVERS, "profit", "real_price"))
+    contrasts.sort(key=lambda c: priority.index(c[0]) if c[0] in priority else len(priority))
+    notes = [[f"Comparing {METRICS[m][0]}, {first} recorded {a} and {second} recorded {b}.",
+              f"对比{METRICS[m][1]}，{first} 为 {a}，{second} 为 {b}。"]
+             for m, a, b in contrasts[:2]]
+    if metric == "profit":
+        bridge = _profit_bridge(selected, first, second, currency)
+        if bridge:
+            notes = [bridge, *notes[:1]]
+    if notes:
+        notes.append(["These are associations. Check coverage and exposure over the same period before attributing a cause.",
+                      "这些差异只能说明关联。判断原因前，请核对各组同期覆盖范围及曝光机会。"])
+    else:
+        notes.append(["No verified contrast explains the gap. Compare groups over matched periods with consistent coverage.",
+                      "没有可靠的对比项能解释差距，请补充同期、覆盖范围一致的数据。"])
+    return notes
+
+
+# True selects the lower observed figure. Total spend is not a unit cost.
+_SERVICE = {"unit_inbound": True, "delay": True, "duration": True, "on_time_pct": False}
+
+
+def _service_check(selected, metric, choice, currency, issues):
+    en, zh = METRICS[metric]
+    if issues.get("unit_cost_gap") or issues.get("orphan") or issues.get("mismatch"):
+        return ["This ranking alone cannot justify a switch. Reconcile shipment records and unit costs first.",
+                "请先核对运输记录与单件成本，暂缓切换方案。"]
+    for name, low in _SERVICE.items():
+        if name == metric or name not in selected:
+            continue
+        rows = ordered(selected[name], low)
+        winners_list = winners(rows)
+        label, cn = METRICS[name]
+        current = amount(name, _values(selected[name])[choice], currency)
+        top = amount(name, rows[0][1], currency)
+        if choice not in winners_list:
+            other = ", ".join(winners_list)
+            return [f"For {en}, {choice} leads. On {label}, {choice} recorded {current} against {top} for {other}. "
+                    "Check the same routes and shipment sizes before switching.",
+                    f"按{zh}看，{choice} 领先。对比{cn}，{choice} 为 {current}，{other} 为 {top}。"
+                    "请先按相同线路和运量复核两种方案。"]
+    return [f"For {en}, shortlist {choice}. Verify unit cost, service targets and route coverage before switching.",
+            f"可按{zh}将 {choice} 列为候选，切换前请核对单件成本、时效要求和线路覆盖。"]
+
+
+def _decision(selected, metric, ranking, low, currency, issues):
+    choice = ranking[0][0]
+    en, zh = METRICS[metric]
+    if selected[metric]["by"] in ("carrier", "mode") and _SERVICE.get(metric) == low:
+        return _service_check(selected, metric, choice, currency, issues)
+    if metric not in (*DEMAND, "profit", "margin_pct", "sales") or low:
+        return ["This ranking alone cannot determine investment priority. Confirm the target and acceptable cost.",
+                "单项排名不足以确定投入优先级。请确认目标和可接受的成本。"]
+    if Decimal(ranking[0][1]) <= 0:
+        return [f"No positive {en} was verified. Defer expansion and review costs and demand.",
+                f"未核实到正的{zh}，建议暂缓扩张并复核成本与需求。"]
+    cross = ("units" if "units" in selected else "observed_units") if metric == "profit" else "profit"
+    label, cn = METRICS[cross]
+    if cross not in selected:
+        return [f"This ranking alone puts {choice} first on {en}. Verify {label} across the same groups before investing.",
+                f"{choice} 的{zh}领先。请先补充同一组候选的{cn}，再决定是否投入。"]
+    alternate = ordered(selected[cross])
+    top = winners(alternate)
+    value = amount(cross, alternate[0][1], currency)
+    other = ", ".join(top)
+    current = _values(selected[cross])[choice]
+    if Decimal(alternate[0][1]) <= 0:
+        return [f"No positive {label} was verified. Defer expansion and review costs and demand.",
+                f"未核实到正的{cn}，建议暂缓扩张并复核成本与需求。"]
+    if Decimal(current) <= 0:
+        own = amount(cross, current, currency)
+        return [f"For {choice}, {label} is {own}. Defer expansion. Check {other} ({value}) against the original goal first.",
+                f"{choice} 的{cn}为 {own}，建议暂缓扩张。可先核对{cn}领先的 {other}（{value}）是否满足原目标。"]
+    if issues.get("volume_gap") or issues.get("price_gap") or issues.get("cost_gap"):
+        return [f"For {en}, {choice} leads. The highest {label} is {value} for {other}. Reconcile the flagged inputs before a pilot.",
+                f"按{zh}看，{choice} 领先。按{cn}看，{other} 最高（{value}）。请先核对数据检查中标出的差异，再考虑试点。"]
+    if metric in (*DEMAND, "sales", "profit") and len({r[2] for r in ranking}) > 1:
+        return [f"For {en}, {choice} leads. The highest {label} is {value} for {other}. "
+                "Record counts vary. Compare matched periods and selling days before a pilot.",
+                f"{choice} 的{zh}领先，{other} 的{cn}最高（{value}）。各组记录数不同，请先按同期、相同在售天数复核。"]
+    if len(top) > 1:
+        return [f"For {en}, {choice} leads. {other} tie on {label} ({value}). Compare repeat demand before choosing.",
+                f"{choice} 的{zh}领先。{other} 的{cn}并列最高（{value}），请再比较复购表现后选择。"]
+    if choice == other:
+        return [f"For both {en} and {label}, {choice} leads. Run a small pilot and track repeat purchases and profit per unit.",
+                f"{choice} 的{zh}与{cn}均领先。建议先小规模试点，跟踪复购和单件盈利。"]
+    return [f"For {en}, test {choice} first. The highest {label} is {value} for {other}. "
+            "Compare repeat sales and profit per unit under equal exposure before committing.",
+            f"优先{zh}可先试点 {choice}。按{cn}看，{other} 领先（{value}）。"
+            "正式投入前，建议在同等曝光下对比两者的复购与单件盈利。"]
+
+
+def execute(result, text, plan, *, scope_checked=False):
+    if scope_checked is not True:
+        check_scope(result, text)
     metric, by = plan["metric"], plan["by"]
     panels = {p["metric"]: p for p in result["panels"] if p["by"] == by and p["metric"] in METRICS}
     panel = panels.get(metric)
@@ -101,78 +281,55 @@ def execute(result, text, plan):
     want = [metric, *plan["checks"]]
     if plan["drivers"]:
         want.extend([*DRIVERS, "real_price", "units", "sales", "unit_cost"])
+        if metric in ("profit", "margin_pct"):
+            want.extend(["margin_pct", "profit", "cost"])
+    if (plan["drivers"] or plan["decision"]) and by in ("carrier", "mode"):
+        want.extend(_SERVICE)
     if plan["decision"]:
-        want.extend(["profit", "units" if "units" in panels else "observed_units", "sales"])
+        want.extend(["profit", "units" if "units" in panels else "observed_units", "sales", "margin_pct"])
     selected = {m: panels[m] for m in want if m in panels and usable(panels[m])
                 and {r[0] for r in panels[m]["rows"]} == keys}
-    currency = result["currency"]
+    currency, issues = result["currency"], result["issues"]
     if plan["task"] == "trend":
-        first, last = panel["rows"][0], panel["rows"][-1]
-        start, end = [amount(metric, r[1], currency) for r in (first, last)]
-        notes.append([f"Observed {en} went from {start} ({first[0]}) to {end} ({last[0]}).",
-                      f"{zh}从 {first[0]} 的 {start} 变为 {last[0]} 的 {end}。"])
-        if plan["drivers"] or plan["decision"]:
-            notes.append(["These period totals alone cannot establish a cause or select an investment.",
-                          "单凭各期汇总无法确定原因或投资方向。"])
+        notes = _trend(panel, plan, currency)
     else:
         ranking = ordered(panel, low)
         leaders = winners(ranking)
         names = ", ".join(leaders)
         best = amount(metric, ranking[0][1], currency)
         tie = len(leaders) > 1
-        notes.append([f"{'Lowest' if low else 'Highest'} {en} · {names} ({best}{' each, tied' if tie else ''}).",
-                      f"按{zh}衡量，{names} {'并列' if tie else ''}{'最低' if low else '最高'}，为 {best}。"])
+        lead = [f"{'Lowest' if low else 'Highest'} {en} · {names} ({best}{' each, tied' if tie else ''}).",
+                f"按{zh}衡量，{names} {'并列' if tie else ''}{'最低' if low else '最高'}，为 {best}。"]
+        if not tie:
+            seconds = winners(ranking[1:])
+            next_best = ", ".join(seconds)
+            gap, diff = _gap(metric, ranking[0][1], ranking[1][1], currency)
+            lead[0] += f" {gap} {'below' if low else 'above'} {next_best}."
+            lead[1] += f"比 {next_best} {'低' if low else '高'} {diff}。"
+        notes.append(lead)
         if metric in DEMAND:
             notes.append(["Units measure observed demand. They do not establish how many buyers prefer an item.",
                           "这里用销量衡量已观察到的需求。仅凭销量无法判断有多少人偏爱该商品。"])
         if plan["drivers"] and not tie:
-            leader, second = ranking[0][0], ranking[1][0]
-            contrasts = []
-            for m, other in selected.items():
-                if m == metric or m in DEMAND and metric in DEMAND:
-                    continue
-                if m in DRIVERS and result["issues"].get("volume_gap"):
-                    continue
-                data = {r[0]: r[1] for r in other["rows"]}
-                if Decimal(data[leader]) == Decimal(data[second]):
-                    continue
-                a, b = (amount(m, data[k], currency) for k in (leader, second))
-                contrasts.append((m, a, b))
-            contrasts.sort(key=lambda c: c[0] not in DRIVERS)
-            for m, a, b in contrasts[:2]:
-                notes.append([f"Comparing {METRICS[m][0]}, {leader} recorded {a} against {b} for {second}.",
-                              f"对比{METRICS[m][1]}，{leader} 为 {a}，第二名 {second} 为 {b}。"])
-            if contrasts:
-                notes.append(["These are associations. Check period coverage and promotion exposure before attributing a cause.",
-                              "这些差异只能说明关联。判断原因前，还需核对各组覆盖的时期和促销曝光。"])
+            if len(seconds) == 1:
+                notes.extend(_contrasts(selected, metric, names, seconds[0], currency, issues))
             else:
-                notes.append(["No verified contrasting measure explains the gap. Check exposure and conversion data.",
-                              "现有可比指标无法解释差距，请补充曝光和转化数据。"])
+                notes.append(["The next rank is tied. Choose a comparison group before assessing drivers.",
+                              "下一名有并列，请先选定对比对象再分析原因。"])
         if tie and (plan["drivers"] or plan["decision"]):
             notes.append(["There is no unique leader. Use a second criterion before choosing one.",
                           "出现并列，需先确定另一项筛选标准才能选出一个候选。"])
         if plan["decision"] and not tie:
-            choice = leaders[0]
-            cross = ("profit" if metric in DEMAND else "units" if "units" in selected else "observed_units")
-            if metric not in (*DEMAND, "profit") or low or Decimal(ranking[0][1]) <= 0:
-                notes.append(["This ranking alone is insufficient for an investment decision. Confirm the business goal and costs.",
-                              "单项排名不足以支持投入决策。请先核对业务目标和成本。"])
-            elif cross in selected:
-                alternate = ordered(selected[cross])
-                other = ", ".join(winners(alternate))
-                value = amount(cross, alternate[0][1], currency)
-                label, cn = METRICS[cross]
-                if Decimal(alternate[0][1]) <= 0:
-                    notes.append([f"No positive {label} was verified. Defer expansion and review costs and demand.",
-                                  f"未核实到正的{cn}，建议暂缓扩张并复核成本与需求。"])
-                else:
-                    notes.append([f"For {en}, test {choice} first. For {label}, the highest value is {value} for {other}. "
-                                  "Run a small pilot and check repeat demand and unit economics before committing. Future results remain uncertain.",
-                                  f"如果优先考虑{zh}，建议先小规模测试 {choice}。如果优先考虑{cn}，领先的是 {other}（{value}）。"
-                                  "正式投入前请验证复购和单件盈利能力，未来表现仍有不确定性。"])
-            else:
-                notes.append([f"Shortlist {choice} on {en} alone. Verify {METRICS[cross][0]} before committing.",
-                              f"仅按{zh}可将 {choice} 列入候选。投入前还需核实{METRICS[cross][1]}。"])
+            if metric == "profit" and "margin_pct" in selected:
+                margin = ordered(selected["margin_pct"])
+                other = ", ".join(winners(margin))
+                compared = (plan["drivers"] and len(seconds) == 1 and other == seconds[0]
+                            and any(note[0].startswith("Comparing estimated margin,") for note in notes))
+                if other != names and not compared:
+                    own = _values(selected["margin_pct"])[names]
+                    notes.append([f"Comparing estimated margins, {names} earned {own}%. {other} led at {margin[0][1]}%.",
+                                  f"对比推算利润率，{names} 为 {own}%，{other} 最高（{margin[0][1]}%）。"])
+            notes.append(_decision(selected, metric, ranking, low, currency, issues))
     if set(plan["checks"]) - set(selected):
         notes.append(["Some requested comparisons lack complete, matching groups and were withheld.",
                       "部分对比指标缺少完整且一致的分组，已保留为证据缺口。"])

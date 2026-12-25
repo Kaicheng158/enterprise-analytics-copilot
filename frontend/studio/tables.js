@@ -1,5 +1,5 @@
 import {esc,t} from "./views.js";
-import {reading} from "./report-reading.js";
+import {focusDescription,focusRange,followupIdeas,reading} from "./report-reading.js";
 import {names} from "./shell.js";
 import {glyph,planet} from "./orbit.js";
 import {hintIndex,overlap,picker,qualitySummary,review,scopeWarning} from "./preparation.js";
@@ -227,7 +227,10 @@ function brief(r,compact=false){
 // retain the complete report and the original evidence-only renderer.
 export function report(r,compact=false){
   const live=r.planning?.provider==="deepseek";
-  const header=live?`<p class="rawProvider">${t("Planned by DeepSeek · Calculated locally","DeepSeek 规划 · 本机计算")}${r.insights?.length?t(" · Full dataset"," · 全部已导入数据"):""}</p>`:"";
+  const range=live?focusRange(r):"";
+  const context=live&&(r.focus?.followup||range)?`<p class="reportFocus">
+    ${r.focus.followup?t("Follow-up","追问结果"):t("Scope","分析范围")} · ${esc(focusDescription(r))}</p>`:"";
+  const header=live?`<p class="rawProvider">${t("Planned by DeepSeek · Calculated locally","DeepSeek 规划 · 本机计算")}${range?" · "+esc(range):r.insights?.length?t(" · Full dataset"," · 全部已导入数据"):""}</p>`:"";
   const insights=live&&r.insights?.length?`<div class="rawInsights">${r.insights.map(([en,cn])=>`<p>${esc(t(en,cn))}</p>`).join("")}</div>`:"";
   if(r.topic==="brief"){
     if(!compact)return header+insights+brief(r);
@@ -244,7 +247,7 @@ export function report(r,compact=false){
     const read=reading(r);
     const summaryAbove=!read.summary&&(!r.panels.length||!!r.context?.metric);
     const flags=Object.entries(r.issues).filter(([,n])=>n>0);
-    return `${read.summary||(summaryAbove?summary:"")}${scoped}
+    return `${context}${read.summary||(summaryAbove?summary:"")}${scoped}
       <section id="workbenchHighlights"></section>
       <section id="sourceEvidence" hidden>
         <div class="reportMeta">${header}<small>${esc(r.rows)} ${t("rows","行")} · ${esc(r.links)} ${t("key checks","次关联检查")} · ${esc(r.revision)}</small></div>
@@ -261,7 +264,7 @@ export function report(r,compact=false){
           <div class="reportGrid">${r.panels.map(p=>panel(p,r.currency)).join("")}</div></details>`:""}
       </section>`;
   }
-  return `${header}${summary}${scoped}<small>${esc(r.rows)} ${t("rows","行")} · ${esc(r.revision)} · ${esc(r.links)} ${t("key checks","次关联检查")}</small>
+  return `${header}${context}${summary}${scoped}<small>${esc(r.rows)} ${t("rows","行")} · ${esc(r.revision)} · ${esc(r.links)} ${t("key checks","次关联检查")}</small>
     ${Object.entries(r.issues).map(([k,n])=>`<p role="status">${label(k)} (${n})</p>`).join("")}
     <details><summary>${t("Sources and field positions","来源和字段位置")}</summary>${r.sources.map(s=>
       `<p>#${s.index+1} · ${s.start}–${s.end} · ${s.rows} · ${s.encoding}<br>${Object.entries(s.fields).map(([k,v])=>esc(k)+" ["+(v+1)+"]").join(" · ")}</p>`).join("")}</details>
@@ -360,10 +363,12 @@ function questionField(ready,briefs){
   const limit=briefs?2880:240;
   return `<form id="rawForm">
     <label class="rawLabel" for="rawQuestion"><span>2</span>${t("Analysis question","分析问题")}</label>
+    <div id="rawFocus" hidden></div>
     <div class="rawQuestionBox">
-      <textarea rows="5" id="rawQuestion" required aria-describedby="rawHint" placeholder="${t("What would you like to find out?","你想从这份数据中了解什么？")}"></textarea>
+      <textarea rows="5" id="rawQuestion" required aria-describedby="rawFocus rawHint" placeholder="${t("What would you like to find out?","你想从这份数据中了解什么？")}"></textarea>
       <small id="rawLength">0 / ${limit}</small>
     </div>
+    <div id="rawSuggestions" hidden></div>
     <div class="rawFormEnd">
       <small id="rawHint">${!ready?t("Add a file to run.","添加文件后即可分析。"):briefs?
         t("Up to 12 goals, 240 characters each. Specify any scope changes.","最多 12 项，每项 240 字。请明确说明范围变化。"):
@@ -386,7 +391,7 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
   // Only bind a draft to the exact revision that was reauthorized after a rerender.
   let id="",serial=0,previous=null,timer,draft=revision?"":input;
   // A draft restored after navigation may have been composed for local tools.
-  let mode=input?"local":"deepseek",liveParent=false;
+  let mode=input?"local":"deepseek",liveParent=false,comparison=null;
   if(page==="home")page="library";
   if(page==="analysis")page="studio";
   const studio=page==="studio";
@@ -420,6 +425,32 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
     updateMode(activeModel.live);
   });
   const usesDeepSeek=()=>el("#rawMode")?.value==="deepseek";
+  // The reference belongs to the open report, even if a newer report exists.
+  // Only the local Studio endpoint receives the signed turn reference.
+  const anchor=status=>status?.mode&&comparison?.turn===previous?previous:null;
+  function showIdeas(){
+    const area=el("#rawSuggestions");
+    if(area)area.hidden=!area.innerHTML||!!el("#rawQuestion").value;
+  }
+  function renderFollowup(enabled){
+    const field=el("#rawQuestion"),head=el("#rawFocus"),area=el("#rawSuggestions");
+    field.placeholder=enabled?t("What would you like to explore next?","接下来想比较或追问什么？"):
+      t("What would you like to find out?","你想从这份数据中了解什么？");
+    head.hidden=!enabled;
+    head.innerHTML=enabled?`<h2>${t("Explore further","继续探索")}</h2>
+      <p>${t("Based on","沿用上次分析")} · ${esc(focusDescription(comparison))}</p>`:"";
+    const ideas=enabled?followupIdeas(comparison):[];
+    area.innerHTML=ideas.map((idea,i)=>`<button type="button" id="rawIdea${i}">${esc(idea)}</button>`).join("");
+    ideas.forEach((idea,i)=>{
+      el("#rawIdea"+i).onclick=()=>{
+        if(field.readOnly||field.value||!usesDeepSeek())return;
+        field.value=idea;
+        field.oninput();
+        field.focus();
+      };
+    });
+    showIdeas();
+  }
   function updateMode(status){
     const select=el("#rawMode"),ask=el("#rawAsk");
     if(!select||!ask||flow?.busyNow())return;
@@ -431,6 +462,8 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
     else if(status.mode==="platform")select.options[0].textContent=t(
       `DeepSeek · ${remaining}/5 free today`,`DeepSeek · 今日免费 ${remaining}/5`);
     const live=usesDeepSeek(),follow=previous&&!liveParent&&!live;
+    const continuing=live&&!!anchor(status);
+    renderFollowup(continuing);
     const blocked=status.status!=="ready"?status.status:!personal&&remaining<=0?"live_quota":"";
     ask.disabled=live&&!!blocked;
     ask.textContent=live?t("Run with DeepSeek","用 DeepSeek 分析"):follow?t("Follow up","继续追问"):t("Run analysis","开始分析");
@@ -445,8 +478,11 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
       if(!blocked){
         const billing=personal?t("Billed to your DeepSeek account. ","费用由你的 DeepSeek 账号承担。"):
           t("Uses the platform allowance. ","使用平台免费额度。");
-        el("#rawHint").textContent=billing+t("Only your question and available measures go to DeepSeek. Omit sensitive details.",
-          "只发送问题和可用分析指标，请勿填写敏感信息。");
+        el("#rawHint").textContent=billing+(continuing?t(
+          "Studio keeps context local. DeepSeek receives only this question and available measures. Omit sensitive details.",
+          "本机衔接上文，DeepSeek 只接收这次追问和可用指标。请勿填写敏感信息。"):t(
+          "Only your question and available measures go to DeepSeek. Omit sensitive details.",
+          "只发送问题和可用分析指标，请勿填写敏感信息。"));
         ask.textContent=personal?t("Run with my key","用个人密钥分析"):t("Run with DeepSeek","用 DeepSeek 分析");
       }
     }
@@ -454,6 +490,7 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
   function resetView(){
     flow?.reset();
     activeModel=null;
+    comparison=null;
     liveParent=false;
     previous=null;
     content().replaceChildren();
@@ -478,6 +515,7 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
     const input=el("#rawQuestion");
     input.oninput=event=>{
       draft=input.value;
+      showIdeas();
       if(event!==false)flow?.save(id,draft,previous||opening);
       el("#scopeReview")?.remove();
       el("#rawLength").textContent=Array.from(draft).length+" / "+(briefs?2880:240);
@@ -525,6 +563,7 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
     if(Date.now()>=r.until*1000){expire(n);return;}
     previous=r.turn;
     liveParent=r.planning?.provider==="deepseek"&&!r.planning.specialist&&r.planning.plan?.task!=="local";
+    comparison=liveParent&&r.topic==="comparison"?r:null;
     onTurn(r.turn);
     show(q);
     el(".rawSummary")?.remove();
@@ -753,6 +792,7 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
       el("#rawReset").onclick=()=>{
         if((el("#rawMode")||el("#rawAsk")).disabled)return;
         previous=null;
+        comparison=null;
         liveParent=false;
         el("#scopeReview")?.remove();
         onTurn(null);
@@ -790,7 +830,7 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
         }
         el("#scopeReview")?.remove();
         const live=usesDeepSeek(),select=el("#rawMode");
-        const payload=live?{text:q,previous:null,live:true}:{text:q,previous:liveParent?null:previous};
+        const payload=live?{text:q,previous:anchor(s.live),live:true}:{text:q,previous:liveParent?null:previous};
         if(live&&s.live?.mode){
           payload.funding=s.live.mode;
           payload.access_version=s.live.version;

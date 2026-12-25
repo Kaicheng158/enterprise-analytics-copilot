@@ -129,6 +129,9 @@ def page(entry, revision, index, total):
         + "   /   "
         + unit(p, report["currency"])
     )
+    focus = report.get("focus", {})
+    if focus.get("scope"):
+        desc += "   /   " + focus["scope"][0]
     if p.get("label"):
         desc += "   /   " + p["label"]
     if p.get("change"):

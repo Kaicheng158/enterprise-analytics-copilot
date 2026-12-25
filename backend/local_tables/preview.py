@@ -63,7 +63,7 @@ def _grid(path, part, offset, limit, column):
 
 
 def build_page(path, digest, until, selected, sheet, offset=0, limit=PAGE_ROWS, column=0,
-               preparation=None, export=None):
+               preparation=None, export=None, restrictions=None):
     check(0 <= offset < MAX_ROWS + 64 and 1 <= limit <= PAGE_ROWS
           and 0 <= column < MAX_COLS, "selection")
     check(not path.is_symlink() and path.is_file() and path.stat().st_size <= MAX_BYTES, "changed")
@@ -75,7 +75,12 @@ def build_page(path, digest, until, selected, sheet, offset=0, limit=PAGE_ROWS, 
         sheet = selected[0] if selected else 0
     if sheet is not None:
         check(0 <= sheet < len(sheets), "selection")
-    if preparation is None:
+    if restrictions is not None:
+        from .decision_scope import recalculate
+
+        check(preparation is not None and not export, "selection")
+        result = recalculate(path, selected, preparation, restrictions)
+    elif preparation is None:
         check(export is None, "selection")
         result = _grid(path, sheets[sheet][1], offset, limit, column)
         visible = range(len(sheets))
@@ -87,7 +92,7 @@ def build_page(path, digest, until, selected, sheet, offset=0, limit=PAGE_ROWS, 
         visible = selected
     latest = path.stat()
     check(original.st_ino == latest.st_ino and original.st_ctime_ns == latest.st_ctime_ns, "changed")
-    if export:
+    if export or restrictions is not None:
         return result
     return dict(result, sheet=sheet, column=column, offset=offset, limit=limit,
                 selected=selected, until=until,

@@ -39,7 +39,10 @@ async function setup(status,opts={},history=null){
  globalThis.document.documentElement.lang="en";
  nodes={};calls.length=0;reply=result;error=null;
  const req=async(url,opts)=>{
-  if(url==="")return {ids:["r1"],jobs:[[until,"r1","digest","csv"]]};
+  if(url==="")return {ids:["r1","r2"],jobs:[[until,"r1","digest","csv"],[until,"r2","another","csv"]]};
+  if(url==="/r2")return {stage:"ready",rows:12,briefs:true,until,live:status};
+  if(url==="/r2/history")return {turns:[]};
+  if(url==="/r2/ask"){calls.push(JSON.parse(opts.body));return reply}
   if(url==="/r1")return {stage:"ready",rows:10,briefs:true,until,live:status};
   if(url.startsWith("/r1/history"))return history||{turns:[]};
   if(url==="/r1/ask"){calls.push(JSON.parse(opts.body));if(error)throw error;return reply}
@@ -146,4 +149,124 @@ test("Privacy refusal clears the unsafe draft and does not retry",async t=>{
   assert.equal(nodes.rawQuestion.value,"");
   assert.equal(calls.length,1);
   assert.match(nodes.rawWarning.textContent,/private information/);
+});
+
+const hybrid={mode:"platform",version:"1".repeat(64),status:"ready",remaining:5};
+const demand={metric:"units",by:"item",order:"high",scope:null,followup:false};
+const comparison=(turn,focus=demand)=>({
+  ...result,topic:"comparison",turn,focus,live:hybrid,planning:{provider:"deepseek",specialist:false},
+  panels:[focus.metric,focus.metric==="profit"?"units":"profit"].map(metric=>({
+    metric,by:focus.by,groups:2,value:"12.00",rows:[["<private-item>","7.00",3,null,null],["B","5.00",1,null,null]]
+  }))
+});
+
+for(const locale of ["en","zh-CN"]){
+  test("A follow-up references only its active signed parent and the current draft · "+locale,async t=>{
+    t.mock.method(globalThis,"setTimeout",()=>0);
+    const parent="a".repeat(64),next="b".repeat(64);
+    await setup(hybrid);
+    document.documentElement.lang=locale;
+    const zh=locale==="zh-CN";
+    reply=comparison(parent);
+    await submit("Previous private question");
+    assert.equal(calls[0].previous,null);
+    nodes.rawFollow.onclick();
+    assert.equal(nodes.rawFocus.hidden,false);
+    assert.match(nodes.rawFocus.innerHTML,zh?/商品 · 数量 · 最高 · 全部已导入数据/:/Item · Units · Highest · Full dataset/);
+    assert.match(nodes.rawHint.textContent,zh?/本机衔接上文/:/context local/);
+    assert.doesNotMatch(nodes.rawSuggestions.innerHTML,/private-item|Previous private/);
+    assert.equal(nodes.rawSuggestions.hidden,false);
+    nodes.rawIdea1.onclick();
+    const q=zh?"如果优先考虑利润呢？":"What if we prioritize profit?";
+    assert.equal(nodes.rawQuestion.value,q);
+    assert.equal(nodes.rawSuggestions.hidden,true);
+    nodes.rawIdea0.onclick();
+    assert.equal(nodes.rawQuestion.value,q);
+    assert.equal(calls.length,1);
+    reply=comparison(next,{...demand,metric:"profit",followup:true});
+    await submit(q);
+    assert.deepEqual(calls[1],{text:q,previous:parent,live:true,funding:"platform",access_version:hybrid.version});
+    assert.match(nodes.rawFocus.innerHTML,zh?/推算利润/:/Calculated profit/);
+    assert.match(nodes.rawSuggestions.innerHTML,zh?/销量/:/units sold/);
+    nodes.rawIdea0.onclick();
+    assert.equal(calls.length,2);
+    assert.equal(nodes.rawQuestion.value,zh?"为什么？":"Why?");
+    await submit(nodes.rawQuestion.value);
+    assert.equal(calls[2].previous,next);
+    nodes.rawReset.onclick();
+    assert.equal(nodes.rawFocus.hidden,true);
+    assert.equal(nodes.rawSuggestions.hidden,true);
+    await submit("Fresh");
+    assert.equal(calls[3].previous,null);
+  });
+
+  test("History keeps a selected branch and escaped scope local across clarification · "+locale,async t=>{
+    t.mock.method(globalThis,"setTimeout",()=>0);
+    const parent="c".repeat(64),newer="d".repeat(64);
+    const personal={...hybrid,mode:"byok",remaining:null};
+    const original=comparison(parent,{...demand,order:"low",scope:["<private>","<私有>"]});
+    await setup(personal,{revision:"r1",turn:parent},{
+      turns:[[parent,"older report"],[newer,"latest report"]],reply:original
+    });
+    document.documentElement.lang=locale;
+    choose("deepseek");
+    assert.match(nodes.rawFocus.innerHTML,locale==="zh-CN"?/最低 · &lt;私有&gt;/:/Lowest · &lt;private&gt;/);
+    assert.doesNotMatch(nodes.rawReport.innerHTML,/Full dataset|<private>/);
+    assert.equal(calls.length,0);
+    const question=locale==="zh-CN"?"为什么？":"Why?";
+    const messages=new Set();
+    for(const code of ["live_context","live_filter","live_ambiguous","live_metric"]){
+      error={status:422,code};
+      await submit(question);
+      const text=nodes.rawWarning.textContent;
+      assert.match(text,locale==="zh-CN"?/[一-龥]/:/[A-Za-z]/);
+      messages.add(text);
+      assert.equal(nodes.rawQuestion.value,question);
+      assert.deepEqual(calls.at(-1),{text:question,live:true,previous:parent,funding:"byok",access_version:personal.version});
+    }
+    assert.equal(messages.size,4);
+    assert.equal(calls.length,4);
+    choose("local");
+    assert.equal(nodes.rawFocus.hidden,true);
+    assert.equal(nodes.rawSuggestions.hidden,true);
+    choose("deepseek");
+    assert.equal(nodes.rawQuestion.value,"");
+  });
+}
+
+test("Legacy Studio, specialist reports and local tools keep their existing boundaries",async t=>{
+  t.mock.method(globalThis,"setTimeout",()=>0);
+  const prior=comparison("a".repeat(64));
+  for(const [access,report] of [
+    [live,{...prior,live}],
+    [hybrid,{...prior,planning:{provider:"deepseek",specialist:true}}],
+    [hybrid,{...prior,planning:{provider:"local"}}],
+    [hybrid,{...prior,topic:"item"}]
+  ]){
+    await setup(access);
+    reply=report;
+    await submit();
+    assert.equal(nodes.rawFocus.hidden,true);
+    await submit("New question");
+    assert.equal(calls[1].previous,null);
+  }
+  await setup(hybrid);
+  reply=prior;
+  await submit();
+  choose("local");
+  await submit("New local question");
+  assert.deepEqual(calls[1],{previous:null,text:"New local question"});
+});
+
+test("Changing the file clears the signed question and comparison before a new submission",async t=>{
+  t.mock.method(globalThis,"setTimeout",()=>0);
+  await setup(hybrid);
+  reply=comparison("a".repeat(64));
+  await submit();
+  nodes.rawJobs.onchange({target:{value:"r2"}});
+  await flush();
+  assert.equal(nodes.rawFocus.hidden,true);
+  assert.equal(nodes.rawSuggestions.hidden,true);
+  await submit("Fresh question");
+  assert.equal(calls[1].previous,null);
 });
