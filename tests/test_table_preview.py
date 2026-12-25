@@ -278,3 +278,37 @@ class PreviewTests(TestCase):
             with self.assertRaises(HTTPException) as caught:
                 self.api["cleaned_xlsx"](self.project, self.uid)
             self.assertEqual((caught.exception.status_code, caught.exception.detail), (413, "export_size"))
+
+    def test_export_scope_uses_original_sheet_index_and_import_order(self):
+        from io import BytesIO
+        from tests.test_studio_live import fixture
+
+        path = self.folder / "input.xlsx"
+        fixture(path)
+        self.prepare(path, (1, 0))
+        worker.run(self.folder)
+        meta = routes.load(self.folder / "meta")
+        report = routes.load(self.folder / "report")
+        plan = dict(sources=report["sources"], excluded=report["preparation"]["excluded"])
+
+        def read(fmt, sheet=None):
+            return preview.build_page(path, meta["digest"], meta["until"], [1, 0], sheet,
+                                      preparation=plan, export=fmt)
+
+        both = json.loads(read("json"))["sheets"]
+        self.assertEqual([s["name"] for s in both], ["Facts2", "Facts1"])
+        self.assertEqual([len(s["rows"]) for s in both], [72, 72])
+        self.assertEqual(json.loads(read("json", 0)), {"sheets": [both[1]]})
+        with ZipFile(BytesIO(read("xlsx", 0))) as z:
+            self.assertIn(b'name="Facts1"', z.read("xl/workbook.xml"))
+            self.assertNotIn("xl/worksheets/sheet2.xml", z.namelist())
+        for fmt in ["csv", "tsv"]:
+            with ZipFile(BytesIO(read(fmt + ".zip"))) as z:
+                self.assertEqual(z.namelist(), [f"01-Facts2.{fmt}", f"02-Facts1.{fmt}"])
+                self.assertEqual(z.read(z.namelist()[1]), read(fmt, 0))
+            with self.assertRaisesRegex(preview.Stop, "selection"):
+                read(fmt)
+            with self.assertRaisesRegex(preview.Stop, "selection"):
+                read(fmt + ".zip", 1)
+        with self.assertRaisesRegex(preview.Stop, "selection"):
+            read("json", 2)

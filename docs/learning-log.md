@@ -674,3 +674,7 @@ C3 首版合成题全过，实际说明仍暴露方法被拆成另一项。检�
 只从当前页面的表格导出会漏掉其他页。在浏览器中再做一次去重也会造成偏差。例如原值两端的空格可能影响重复判断，公式结果相同的两行仍应保留。现在服务器从已校验的报告获取表头位置与清洗决定，按导入时的相同规则读取记录，再核对总数及源行。导出无需运行分析或再次调用模型。
 
 自查题：原表第 3 行和第 5 行都被排除后，清洗后第 3 条记录对应原表哪一行？需要哪些信息才能确认？如果文件在生成下载时到期，只在请求开始时检查一次权限会有什么问题？
+
+## ST-READ · 2026-12-25
+
+Scope and format are independent. Check the second page of one worksheet, then read the entire downloaded file and compare the other sheets. ZIP member names cannot determine the permitted scope. The prepared report supplies it. Rounded badges are only for reading. Numeric comparisons and the result download must keep the original decimal strings.

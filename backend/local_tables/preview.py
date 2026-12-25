@@ -71,9 +71,10 @@ def build_page(path, digest, until, selected, sheet, offset=0, limit=PAGE_ROWS, 
     with path.open("rb") as source:
         check(hashlib.file_digest(source, "sha256").hexdigest() == digest, "changed")
     sheets = catalog(path)
-    if sheet is None:
+    if sheet is None and export is None:
         sheet = selected[0] if selected else 0
-    check(0 <= sheet < len(sheets), "selection")
+    if sheet is not None:
+        check(0 <= sheet < len(sheets), "selection")
     if preparation is None:
         check(export is None, "selection")
         result = _grid(path, sheets[sheet][1], offset, limit, column)
@@ -81,7 +82,7 @@ def build_page(path, digest, until, selected, sheet, offset=0, limit=PAGE_ROWS, 
     else:
         from .clean_view import cleaned_output
 
-        check(export in (None, "csv", "xlsx") and sheet in selected, "selection")
+        check(selected and (sheet is None or sheet in selected), "selection")
         result = cleaned_output(path, sheets, selected, preparation, sheet, offset, limit, column, export)
         visible = selected
     latest = path.stat()

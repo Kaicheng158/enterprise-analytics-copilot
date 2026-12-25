@@ -1,4 +1,5 @@
 import {esc,t} from "./views.js";
+import {reading} from "./report-reading.js";
 import {names} from "./shell.js";
 import {glyph,planet} from "./orbit.js";
 import {hintIndex,overlap,picker,qualitySummary,review,scopeWarning} from "./preparation.js";
@@ -168,7 +169,7 @@ function highlights(r){
   }
   return lines.length?lines.join(" / ")+" · ":"";
 }
-function brief(r){
+function brief(r,compact=false){
   const gaps={
     scope:t("The selected scope cannot be verified. Check the region and resubmit the full request.",
       "无法核对所选范围。请确认地区并重新提交完整问题。"),
@@ -199,13 +200,16 @@ function brief(r){
     seasonality:t("Compare seasons within markets","核对市场内的季节差异"),
     service:t("Compare carriers under two cost priorities","换两种成本偏好复核承运商")
   };
-  const item=a=>report({...a,revision:r.revision});
+  const item=a=>{
+    const content=report({...a,revision:r.revision});
+    return compact?`<details class="stepData"><summary>${t("Findings and figures","分项结论与数据")} · ${a.rows} ${t("rows","行")}</summary>${content}</details>`:content;
+  };
   const pending=r.sections.filter(s=>s.missing.length).length;
   return `<p>${t("Investigation steps","调查项")} · ${r.sections.length} · ${pending} ${t("with evidence gaps","项有证据缺口")}</p>
     ${r.context?.operations?`<p>${t("All observed groups. Any schema diagram is descriptive only. Links use verified source keys.","展示已观测各组。结构图仅供说明，关联使用已核对的原表键。")}</p>`:""}
     <small>${r.rows} ${r.source_rows?t("selected rows of ","行，原表共 ")+r.source_rows+t(" rows"," 行"):t("rows","行")} · ${esc(r.revision)}</small>
-    ${r.delivery?`<p>${t("Use Export saved results to download the requested slides. Review any gaps first.","请先复查缺口，再用「导出本版结果」下载所需演示。")}</p>`:""}
-    <p>${t("Choose a missing value or type it. With several questions, use #2 West to answer step 2 or #2 more details to inspect it.",
+    ${r.delivery?`<p>${t("Review the gaps before exporting the saved slides.","请先复查缺口，再导出已保存的演示文稿。")}</p>`:""}
+    <p ${compact&&!pending?"hidden":""}>${t("Choose a missing value or type it. With several questions, use #2 West to answer step 2 or #2 more details to inspect it.",
       "可直接选择或回复缺少的条件。多项待确认时，可用「#2 西部」回答第 2 项，或用「#2 展开」查看依据。")}</p>
     ${r.sections.map((s,i)=>`<article data-objective="${i+1}" style="overflow-wrap:anywhere">
       <h2>#${i+1} · ${esc(s.text)}</h2>
@@ -219,16 +223,44 @@ function brief(r){
     </article>`).join("")}`;
 }
 
-function report(r){
+// The active workspace has a chart and an inline evidence drawer. Other views
+// retain the complete report and the original evidence-only renderer.
+export function report(r,compact=false){
   const live=r.planning?.provider==="deepseek";
   const header=live?`<p class="rawProvider">${t("Planned by DeepSeek · Calculated locally","DeepSeek 规划 · 本机计算")}${r.insights?.length?t(" · Full dataset"," · 全部已导入数据"):""}</p>`:"";
   const insights=live&&r.insights?.length?`<div class="rawInsights">${r.insights.map(([en,cn])=>`<p>${esc(t(en,cn))}</p>`).join("")}</div>`:"";
-  if(r.topic==="brief")return header+insights+brief(r);
+  if(r.topic==="brief"){
+    if(!compact)return header+insights+brief(r);
+    return `${insights}<section class="reportSteps">${brief(r,true)}</section>
+      <section id="workbenchHighlights"></section>
+      <section id="sourceEvidence" hidden>${header}${sourceChecks(r)}</section>`;
+  }
   const s=r.scope;
-  const scoped=s?`<p data-scope>${s.op==="exclude"?t("Excluded","排除"):t("Included only","仅统计")} · ${esc(s.group)} · ${s.rows} ${t("rows","行")}${s.orders?" · "+s.orders+" "+t("orders","单"):""}</p>`:"";
+  const scoped=s?`<p data-scope>${s.op==="exclude"?t("Excluded","排除"):t("Included only","仅统计")} · ${esc(s.group)} · ${s.rows} ${t("rows","行")}${s.orders?" · "+s.orders+" "+t(s.orders===1?"order":"orders","单"):""}</p>`:"";
   const derived=r.sources.some(s=>"list" in s.fields);
   const assumption=derived?t(" Assumption: discounts are fractional reductions, each cost column is per unit. Validate before relying on profit."," 假设折扣为扣减比例，各成本列按件计。使用推算利润前请确认。"):"";
   const summary=insights?insights+(assumption?`<p>${assumption}</p>`:""):`<p>${esc(highlights(r)+explain(r))}${assumption}</p>`;
+  if(compact){
+    const read=reading(r);
+    const summaryAbove=!read.summary&&(!r.panels.length||!!r.context?.metric);
+    const flags=Object.entries(r.issues).filter(([,n])=>n>0);
+    return `${read.summary||(summaryAbove?summary:"")}${scoped}
+      <section id="workbenchHighlights"></section>
+      <section id="sourceEvidence" hidden>
+        <div class="reportMeta">${header}<small>${esc(r.rows)} ${t("rows","行")} · ${esc(r.links)} ${t("key checks","次关联检查")} · ${esc(r.revision)}</small></div>
+        ${read.summary?read.detail:summaryAbove?"":summary}
+        ${flags.length||assumption&&!summaryAbove&&read.summary?`<div class="reportNotes">
+          <h3>${t("Checks and assumptions","检查与假设")}</h3>
+          ${flags.map(([k,n])=>`<p>${esc(label(k))} (${esc(n)})</p>`).join("")}
+          ${assumption&&read.summary?`<p>${assumption}</p>`:""}</div>`:""}
+        <details class="reportSources"><summary>${t("Sources and field positions","来源和字段位置")} · ${r.sources.length}</summary>
+          <small>${t("Column numbers start at 1.","字段位置从第 1 列开始计数。")}</small>
+          ${r.sources.map(s=>`<p>#${s.index+1} · ${s.start}–${s.end} · ${s.rows} ${t("rows","行")} · ${esc(s.encoding)}<br>
+          ${Object.entries(s.fields).map(([k,v])=>esc(k)+" ["+(v+1)+"]").join(" · ")}</p>`).join("")}</details>
+        ${r.panels.length?`<details class="reportMeasures"><summary>${t("All calculation tables","全部计算明细")} · ${r.panels.length}</summary>
+          <div class="reportGrid">${r.panels.map(p=>panel(p,r.currency)).join("")}</div></details>`:""}
+      </section>`;
+  }
   return `${header}${summary}${scoped}<small>${esc(r.rows)} ${t("rows","行")} · ${esc(r.revision)} · ${esc(r.links)} ${t("key checks","次关联检查")}</small>
     ${Object.entries(r.issues).map(([k,n])=>`<p role="status">${label(k)} (${n})</p>`).join("")}
     <details><summary>${t("Sources and field positions","来源和字段位置")}</summary>${r.sources.map(s=>
@@ -500,8 +532,8 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
     box.classList.remove("rawEditing");
     tabs();
     if(page==="history")savedRows();
-    el("#rawReport").innerHTML=page==="checks"?sourceChecks(r):report(r);
-    flow?.answer(id,q,r,sourceChecks(r));
+    el("#rawReport").innerHTML=page==="checks"?sourceChecks(r):report(r,!!flow);
+    flow?.answer(id,q,r);
     for(const select of el("#rawReport").querySelectorAll("[data-resolve]")){
       select.onchange=()=>{
         if(!current(n)||!select.value)return;

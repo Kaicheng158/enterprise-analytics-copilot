@@ -1,6 +1,7 @@
 // The workbench groups existing, authenticated table revisions. No model calls here.
 import {esc,t} from "./views.js";
 import {glyph as g} from "./orbit.js";
+import {reportMenu,review} from "./report-reading.js";
 import {openPreview} from "./source-preview.js";
 import {studioLinks} from "./shell.js";
 import {mountCollection,chartCount,mountVisuals,exportRows} from "./collections.js";
@@ -22,19 +23,25 @@ export function projectMemory(){
     }
   };
 }
-export function csvText(rows){
+export function csvText(rows,separator=","){
   const cell=value=>{
     let s=String(value??"");
     // Preserve signed numbers. Never evaluate group names or labels as formulas.
     if(!/^-?\d+(?:\.\d+)?$/.test(s)&&/^[\s\u0000-\u001f\ufeff]*[=+\-@＝＋－＠]|^[\t\r\n]/.test(s))s="'"+s;
     return '"'+s.replaceAll('"','""')+'"';
   };
-  return "\ufeff"+rows.map(row=>row.map(cell).join(",")).join("\r\n")+"\r\n";
+  return "\ufeff"+rows.map(row=>row.map(cell).join(separator)).join("\r\n")+"\r\n";
 }
-function download(rows){
-  const url=URL.createObjectURL(new Blob([csvText(rows)],{type:"text/csv;charset=utf-8"}));
+export function resultsFile(rows,fmt){
+  if(fmt==="json")return new Blob([JSON.stringify({headers:rows[0],rows:rows.slice(1)})],{type:"application/json"});
+  if(!["tsv","csv"].includes(fmt))throw Error("Unsupported format");
+  const type=fmt==="tsv"?"text/tab-separated-values":"text/csv";
+  return new Blob([csvText(rows,fmt==="tsv"?"\t":",")],{type:type+";charset=utf-8"});
+}
+function download(rows,fmt){
+  const url=URL.createObjectURL(resultsFile(rows,fmt));
   const link=document.createElement("a");
-  link.href=url;link.download="Studio-results.csv";link.click();
+  link.href=url;link.download="Studio-results."+fmt;link.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 
@@ -105,12 +112,18 @@ export function workbench(box,request,memory){
     shelf.hidden=true;
     box.hidden=false;
   }
+  function clearReportPath(){
+    // Keep the original bound slide control alive for the next answer or draft.
+    const deck=node("#reportPath #rawDeck");
+    if(deck)node(".rawActions")?.append(deck);
+    node("#reportPath").replaceChildren();
+  }
   function compose(){
     leaveShelf();
     view="analyze";from="reports";panel=0;answer=null;memory.turn=null;
     const text=node("#rawQuestion")?.value;
     if(text)memory.save(current,text,null);
-    node("#reportPath").replaceChildren();
+    clearReportPath();
     node("#workbenchHighlights")?.remove();
     node("#sourceEvidence")?.remove();
     node("#rawInfo").textContent="";
@@ -252,7 +265,7 @@ export function workbench(box,request,memory){
     else {await previews(list.slice(0,6));draw(list);}
   }
 
-  function showAnswer(id,q,r,evidence){
+  function showAnswer(id,q,r){
     if(!active()||id!==current||!versions.has(id)||!alive(versions.get(id)))return;
     const items=answers.get(id)||[];
     let item=items.find(e=>e.turn===r.turn);
@@ -265,38 +278,60 @@ export function workbench(box,request,memory){
     if(entries().length===1)memory.folded=false;
     memory.turn=r.turn;
     view="detail";
-    const path=node("#reportPath");
-    const exportable=exportRows(r).length>0;
+    const path=node("#reportPath"),deck=node("#rawDeck");
     path.innerHTML=`<div class="row"><button class="link" data-action="${from}">${g("left",15)}${from==="charts"?charts():reports()}</button>
       <span>/</span><small>${t("Report","报告")} ${pad(item.number)}</small></div>
-      ${exportable?`<button class="link" id="saveCSV">${g("download",16)}${t("Export CSV","导出 CSV")}</button>`:""}`;
-    const csv=node("#saveCSV");
-    if(csv)csv.onclick=async()=>{
-      if(!active()||csv.disabled)return;
-      csv.disabled=true;
-      try{
-        // Check that the source and signed turn are still accessible in this session.
-        const {reply}=await request("/"+id+"/history?turn="+encodeURIComponent(r.turn));
-        if(!active()||answer!==item||!csv.isConnected||box.hidden)return;
-        if(reply?.turn!==r.turn||Date.now()>=reply.until*1000)throw Error("Expired");
-        download(exportRows(reply));
-      }catch{
-        if(active()&&answer===item)location.reload();
-      }finally{csv.disabled=false;}
+      ${reportMenu(exportRows(r).length>0)}`;
+    const menu=node("#reportDownloads"),trigger=menu.querySelector("summary");
+    deck.textContent=t("PowerPoint · PPTX","演示文稿 · PPTX");
+    menu.querySelector("[data-slides]").append(deck);
+    const dismiss=()=>{menu.open=false;trigger.focus({preventScroll:true});};
+    menu.onkeydown=e=>{
+      if(e.key==="Escape"&&menu.open){e.preventDefault();dismiss();}
     };
-    const detail=node("#rawReport");
-    node("#workbenchHighlights")?.remove();
-    detail.insertAdjacentHTML("beforebegin",`<section id="workbenchHighlights"></section>`);
+    // Keep focus inside the disclosure on browsers where a mouse click
+    // doesn't focus a button until after the summary loses focus.
+    menu.onmousedown=e=>{if(e.target.closest(".reportChoices"))e.preventDefault();};
+    menu.onfocusout=e=>{
+      if(!menu.contains(e.relatedTarget))menu.open=false;
+    };
+    menu.onclick=async e=>{
+      const button=e.target.closest("button");
+      if(!button||!active()||!menu.open)return;
+      dismiss();
+      const fmt=button.dataset.format;
+      if(!fmt||button.disabled)return;
+      button.disabled=true;
+      try{
+        // Reauthorize this exact signed answer, including after navigation.
+        const {reply}=await request("/"+id+"/history?turn="+encodeURIComponent(r.turn));
+        if(!active()||answer!==item||!button.isConnected||box.hidden)return;
+        if(reply?.turn!==r.turn||Date.now()>=reply.until*1000)throw Error("Expired");
+        download(exportRows(reply),fmt);
+      }catch{
+        if(active()&&answer===item&&button.isConnected)location.reload();
+      }finally{button.disabled=false;}
+    };
     const host=node("#workbenchHighlights");
     mountVisuals(host,r,panel);
     panel=0;
-    const basis=esc(versions.get(id)[2])+" · "+esc(r.rows==null?node("#rawProgress").textContent:r.rows+t(" rows"," 行"));
+    const basis=esc(r.rows==null?node("#rawProgress").textContent:r.rows+t(" rows"," 行"));
     host.insertAdjacentHTML("beforeend",`<div class="workTools">
-      ${canPreview?`<button class="link" type="button" id="showSource" aria-controls="sourceEvidence" aria-expanded="${box.dataset.source==="source"}">
-        ${g("layers",15)}${t("View evidence","查看依据")} · ${basis}</button>`:
-      `<small>${g("layers",15)}${basis}</small>`}
-      <button class="link" id="reuseQuestion">${g("edit",16)}${t("Edit this question","编辑此问题")}</button></div>`);
-    if(canPreview)node("#showSource").onclick=()=>toggleSource("source");
+      <button class="link" type="button" id="showSource" aria-controls="sourceEvidence" aria-expanded="false">
+        ${g("layers",15)}${t("View evidence","查看依据")} · ${basis}${g("down",14)}</button>
+      ${review(r)}</div>`);
+    const evidence=node("#sourceEvidence"),button=host.querySelector("#showSource");
+    button.onclick=()=>{
+      evidence.hidden=!evidence.hidden;
+      button.setAttribute("aria-expanded",String(!evidence.hidden));
+      if(!evidence.hidden&&button.getBoundingClientRect().bottom>window.innerHeight-180){
+        button.scrollIntoView({block:"start"});
+      }
+    };
+    // Put follow-up controls after the result in keyboard reading order too.
+    node("#rawReport").after(node(".rawActions"));
+    node("#reuseQuestion")?.remove();
+    node("#rawFollow").insertAdjacentHTML("beforebegin",`<button type="button" class="link" id="reuseQuestion">${g("edit",16)}${t("Edit this question","编辑此问题")}</button>`);
     node("#reuseQuestion").onclick=()=>{
       if(waiting)return;
       const field=node("#rawQuestion");
@@ -307,8 +342,6 @@ export function workbench(box,request,memory){
       node("#rawReset").click();
       field.value=q;field.oninput();field.focus();
     };
-    node("#sourceEvidence")?.remove();
-    node(".rawBox").insertAdjacentHTML("beforeend",`<div id="sourceEvidence">${evidence}</div>`);
     paint();
   }
   function sourceBar(id,s){
@@ -319,7 +352,7 @@ export function workbench(box,request,memory){
       <span class="fileTile">${g("table",21)}</span><span><b>${esc(source(id))}</b><small>${info.join(" · ")}</small></span>${g("down",15)}</button>
       <div class="row wrap">${s.quality?`<button id="checkSource" class="${issues?"review":"pass"}">
       ${g(issues?"checks":"check",17)}${issues?t("Review checks","查看检查"):t("Checks passed","检查通过")}${g("right",15)}</button>`:""}
-      ${canPreview?previewButton():`<button id="showSource" class="border">${g("eye",17)}${t("View source","查看来源")}</button>`}</div>`;
+      ${canPreview?previewButton():`<button id="showFileSource" class="border">${g("eye",17)}${t("View source","查看来源")}</button>`}</div>`;
     const area=node(".rawSource");
     area.id="dataPanel";
     node("#fileSwitch").onclick=()=>toggleSource("files");
@@ -333,16 +366,15 @@ export function workbench(box,request,memory){
           ${g("table",15)}${t("View cleaned data","查看清洗后数据")}</button>`);
         node("#viewCleaned").onclick=()=>preview(id,true,true);
       }
-    }else node("#showSource").onclick=()=>toggleSource("source");
+    }else node("#showFileSource").onclick=()=>toggleSource("source");
   }
   function toggleSource(k){
     const open=box.dataset.source!==k;
     box.dataset.source=open?k:"";
     node("#fileSwitch").setAttribute("aria-expanded",String(open));
-    node("#showSource")?.setAttribute("aria-expanded",String(open&&k==="source"));
+    node("#showFileSource")?.setAttribute("aria-expanded",String(open&&k==="source"));
     const checks=node(".qualitySummary");
     if(checks)checks.open=open&&k!=="files";
-    if(open&&k==="source")node("#sourceEvidence")?.scrollIntoView({block:"nearest"});
   }
 
   return {

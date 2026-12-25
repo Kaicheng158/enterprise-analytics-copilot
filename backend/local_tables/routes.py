@@ -23,6 +23,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from backend.product_facade.brief_routes import boundary
 from backend.planning.table_scope import OFFLINE
 from .brief import MAX_TEXT, investigate_brief
+from .clean_export import EXPORT_TYPES
 from .preview import PAGE_ROWS, isolated_page
 from .reader import MAX_BYTES, MAX_COLS, MAX_ROWS, MAX_SHEETS, Stop
 from .worker import BASIS, write
@@ -332,8 +333,7 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
         if export:
             headers["Content-Disposition"] = f'attachment; filename="Studio-cleaned.{export}"'
             headers["X-Content-Type-Options"] = "nosniff"
-            media = ("text/csv" if export == "csv" else
-                     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+            media = EXPORT_TYPES[export]
         return Response(payload, media_type=media, headers=headers)
 
     @app.get(base + "/{uid}/preview")
@@ -357,9 +357,35 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
     ):
         return source_output(project_id, uid, token, sheet, cleaned=True, export="csv")
 
+    @app.get(base + "/{uid}/cleaned.tsv")
+    def cleaned_tsv(
+        project_id: UUID, uid: UUID, sheet: Annotated[int, Query(ge=0, lt=64)],
+        token: str | None = session,
+    ):
+        return source_output(project_id, uid, token, sheet, cleaned=True, export="tsv")
+
     @app.get(base + "/{uid}/cleaned.xlsx")
-    def cleaned_xlsx(project_id: UUID, uid: UUID, token: str | None = session):
-        return source_output(project_id, uid, token, None, cleaned=True, export="xlsx")
+    def cleaned_xlsx(
+        project_id: UUID, uid: UUID, token: str | None = session,
+        sheet: Annotated[int | None, Query(ge=0, lt=64)] = None,
+    ):
+        return source_output(project_id, uid, token, sheet, cleaned=True, export="xlsx")
+
+    @app.get(base + "/{uid}/cleaned.json")
+    def cleaned_json(
+        project_id: UUID, uid: UUID, token: str | None = session,
+        sheet: Annotated[int | None, Query(ge=0, lt=64)] = None,
+    ):
+        return source_output(project_id, uid, token, sheet, cleaned=True, export="json")
+
+    @app.get(base + "/{uid}/cleaned.{fmt}.zip")
+    def cleaned_archive(
+        project_id: UUID, uid: UUID, fmt: Literal["csv", "tsv"], token: str | None = session,
+        sheet: Annotated[int | None, Query(ge=0, lt=64)] = None,
+    ):
+        if sheet is not None:
+            raise HTTPException(422, "selection")
+        return source_output(project_id, uid, token, None, cleaned=True, export=fmt + ".zip")
 
     @app.post(base + "/{uid}/select")
     def select(

@@ -1,13 +1,23 @@
 """Write prepared rows once, with no source workbook objects or executable cells."""
 
-import codecs
 import csv
+import json
 import re
 from xml.sax.saxutils import escape, quoteattr
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from .engine import MONEY, schema
 from .reader import MAX_COLS, MAX_ROWS, MAX_SHEETS, Stop, check
+
+EXPORT_TYPES = {
+    "csv": "text/csv",
+    "tsv": "text/tab-separated-values",
+    "csv.zip": "application/zip",
+    "tsv.zip": "application/zip",
+    "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "json": "application/json",
+}
+MAX_EXPORT_BYTES = 128 * 1024**2
 
 _NS = "http://schemas.openxmlformats.org/"
 _MAIN = _NS + "spreadsheetml/2006/main"
@@ -62,14 +72,65 @@ def _rows(header, rows):
         yield values
 
 
-def _csv(stream, sheets):
-    writer = csv.writer(codecs.getwriter("utf-8-sig")(stream), quoting=csv.QUOTE_ALL, lineterminator="\r\n")
+class _Delimited:
+    """Apply the download bound to the combined uncompressed members too."""
+
+    def __init__(self, stream, remaining):
+        self.stream = stream
+        self.remaining = remaining
+        self.write("\ufeff")
+
+    def write(self, text):
+        data = text.encode("utf-8")
+        self.remaining -= len(data)
+        check(self.remaining >= 0, "export_size")
+        self.stream.write(data)
+
+
+def _delimited(stream, fmt, header, rows, remaining=MAX_EXPORT_BYTES):
+    output = _Delimited(stream, remaining)
+    writer = csv.writer(output, delimiter="\t" if fmt == "tsv" else ",",
+                        quoting=csv.QUOTE_ALL, lineterminator="\r\n")
+    for row in _rows(header, rows):
+        writer.writerow(map(_csv_cell, row))
+    return output.remaining
+
+
+def _archive(stream, fmt, sheets):
+    remaining = MAX_EXPORT_BYTES
     count = 0
-    for count, (_, header, rows) in enumerate(sheets, 1):
-        check(count == 1, "selection")
-        for row in _rows(header, rows):
-            writer.writerow(map(_csv_cell, row))
-    check(count == 1, "selection")
+    with ZipFile(stream, "w", ZIP_DEFLATED, compresslevel=3) as archive:
+        for count, (name, header, rows) in enumerate(sheets, 1):
+            check(count <= MAX_SHEETS, "selection")
+            # No source paths, extensions or control characters. The ordinal is
+            # unique even for colliding names, reserved words and case folding.
+            label = re.sub(r"[^\w -]+", "_", name)[:48].strip(" _-") or "Sheet"
+            with archive.open(f"{count:02}-{label}.{fmt}", "w") as member:
+                remaining = _delimited(member, fmt, header, rows, remaining)
+    check(count > 0, "selection")
+
+
+def _json(stream, sheets):
+    # Arrays retain column order and duplicate/blank headings. Keep IDs, large
+    # numbers and cached values as strings. Encode one row at a time.
+    def encoded(value):
+        return json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+
+    count = 0
+    stream.write(b'{"sheets":[')
+    for count, (name, header, rows) in enumerate(sheets, 1):
+        check(count <= MAX_SHEETS, "selection")
+        if count > 1:
+            stream.write(b",")
+        values = _rows(header, rows)
+        stream.write(b'{"name":' + encoded(name) + b',"headers":' + encoded(next(values)) + b',"rows":[')
+        for i, row in enumerate(values):
+            if i:
+                stream.write(b",")
+            stream.write(encoded(row))
+        stream.write(b"]}")
+    check(count > 0, "selection")
+    stream.write(b"]}")
 
 
 def _numeric_columns(header):
@@ -167,8 +228,19 @@ def write_export(stream, fmt, sheets):
 
     The caller owns the output stream and must discard partial bytes on failure.
     """
-    check(fmt in ("csv", "xlsx"), "selection")
+    check(fmt in EXPORT_TYPES, "selection")
     try:
-        (_csv if fmt == "csv" else _xlsx)(stream, sheets)
+        if fmt == "xlsx":
+            _xlsx(stream, sheets)
+        elif fmt == "json":
+            _json(stream, sheets)
+        elif fmt.endswith(".zip"):
+            _archive(stream, fmt.removesuffix(".zip"), sheets)
+        else:
+            count = 0
+            for count, (_, header, rows) in enumerate(sheets, 1):
+                check(count == 1, "selection")
+                _delimited(stream, fmt, header, rows)
+            check(count == 1, "selection")
     except (UnicodeError, csv.Error):
         raise Stop("format") from None

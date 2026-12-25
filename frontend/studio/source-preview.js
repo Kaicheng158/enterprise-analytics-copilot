@@ -20,12 +20,30 @@ export function previewPath(id,{sheet,offset=0,column=0,limit=pageSize,cleaned=f
   return "/"+encodeURIComponent(id)+"/preview?"+params;
 }
 
-// A binary response is allowed only for one of the two complete export formats.
-// The project prefix comes from the active workspace, never from the upload.
+// Exact attachment paths only. A sheet index always addresses the original
+// workbook, even when the import contains a non-contiguous subset.
+const mime={
+  xlsx:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  csv:"text/csv",tsv:"text/tab-separated-values",json:"application/json",
+  "csv.zip":"application/zip","tsv.zip":"application/zip"
+};
 export function cleanedExportType(path){
-  const match=/^\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\/cleaned\.(xlsx|csv\?sheet=(?:[0-9]|[1-5][0-9]|6[0-3]))$/.exec(path);
-  if(!match)throw Error("Invalid export path");
-  return match[1]==="xlsx"?"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":"text/csv";
+  if(typeof path!=="string")throw Error("Invalid export path");
+  const match=/^\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\/cleaned\.(xlsx|json|csv|tsv|csv\.zip|tsv\.zip)(?:\?sheet=([0-9]|[1-5][0-9]|6[0-3]))?$/.exec(path);
+  if(!match||(!match[2]&&["csv","tsv"].includes(match[1]))||
+     (match[2]&&match[1].endsWith(".zip")))throw Error("Invalid export path");
+  return mime[match[1]];
+}
+
+export function cleanedDownload(id,format,scope,sheet){
+  if(!["sheet","all"].includes(scope)||!["xlsx","json","csv","tsv"].includes(format))
+    throw Error("Invalid download");
+  const single=scope==="sheet";
+  if(single&&!Number.isInteger(sheet))throw Error("Invalid sheet");
+  const extension=!single&&["csv","tsv"].includes(format)?format+".zip":format;
+  const path="/"+encodeURIComponent(id)+"/cleaned."+extension+(single?"?sheet="+sheet:"");
+  cleanedExportType(path);
+  return {path,filename:"Studio-cleaned"+(single?"-sheet-"+(sheet+1):"")+"."+extension};
 }
 
 // Preserve all source rows, including blank lines, duplicates and potential headers.
@@ -56,7 +74,7 @@ export function sourceGrid(data,name){
         cell.append(symbol);
       }
       text.textContent=value??"";
-      if(/^-?\d+(\.\d+)?$/.test(value))cell.className="numeric";
+      if(/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[Ee][+-]?\d+)?$/.test(value))cell.className="numeric";
       cell.append(text);
     }
   }
@@ -82,8 +100,34 @@ export function openPreview({id,title,xlsx,request,valid,chosen,ready=false,clea
       <small id="previewSize"></small>
       <small id="previewBefore">${t("Read only · Before cleaning","只读 · 清洗前")}</small>
       <div id="previewExports" hidden>
-        <button type="button" class="border" id="previewCSV">${g("download",15)}${t("CSV · This sheet","CSV · 当前表")}</button>
-        <button type="button" class="primary" id="previewXLSX">${g("download",15)}${t("Excel · All imported sheets","Excel · 全部导入表")}</button>
+        <button type="button" class="primary" id="previewExport" aria-haspopup="dialog"
+          aria-expanded="false" aria-controls="previewExportPanel">
+          ${g("download",16)}${t("Export","导出")}${g("down",14)}
+        </button>
+        <dialog id="previewExportPanel" aria-labelledby="previewExportTitle">
+          <h3 id="previewExportTitle">${t("Export cleaned data","导出清洗后数据")}</h3>
+          <label for="previewFormat">${t("File format","文件格式")}
+            <select id="previewFormat">
+              <option value="xlsx">Excel (.xlsx)</option>
+              <option value="csv">CSV (.csv)</option>
+              <option value="tsv">TSV (.tsv)</option>
+              <option value="json">JSON (.json)</option>
+            </select>
+          </label>
+          <label for="previewScope">${t("Worksheets","导出范围")}
+            <select id="previewScope">
+              <option value="sheet">${t("Current sheet","当前工作表")}</option>
+              <option value="all">${t("All imported sheets","全部已导入工作表")}</option>
+            </select>
+          </label>
+          <small id="previewExportHint" aria-live="polite"></small>
+          <div class="previewExportActions">
+            <button type="button" id="previewExportCancel">${t("Cancel","取消")}</button>
+            <button type="button" id="previewDownload" class="primary" aria-describedby="previewExportHint">
+              ${g("download",15)}${t("Download","下载")}
+            </button>
+          </div>
+        </dialog>
       </div>
     </div>
     <small id="previewStatus" role="status"></small>
@@ -102,8 +146,9 @@ export function openPreview({id,title,xlsx,request,valid,chosen,ready=false,clea
   const grid=find("Grid"),select=find("Sheet");
   find("File").textContent=title;
   const original=find("Original"),after=find("Cleaned"),exports=find("Exports");
-  const csv=find("CSV"),excel=find("XLSX"),notice=find("Status");
-  let serial=0,currentSheet,returnSheet,selected=[],exporting=false;
+  const trigger=find("Export"),picker=find("ExportPanel"),notice=find("Status");
+  const format=find("Format"),scope=find("Scope"),hint=find("ExportHint");
+  let serial=0,currentSheet,returnSheet,selected=[],exporting=false,scopeInitialized=false;
   function switchMode(next){
     if(!ready||next===cleaned||exporting)return;
     cleaned=next;
@@ -117,6 +162,8 @@ export function openPreview({id,title,xlsx,request,valid,chosen,ready=false,clea
   after.onclick=()=>switchMode(true);
   function close(){
     ++serial;
+    window.removeEventListener("resize",placePicker);
+    picker.close();
     dialog.onclose=null;
     if(dialog.open)dialog.close();
     grid.replaceChildren();select.replaceChildren();
@@ -178,12 +225,60 @@ export function openPreview({id,title,xlsx,request,valid,chosen,ready=false,clea
   }
   const denied=error=>[401,403,404].includes(error.status)||error.code==="changed";
 
-  async function download(format){
-    if(exporting||!cleaned||exports.hidden||!valid()||!dialog.open)return;
-    const token=serial,sheet=currentSheet;
-    const path="/"+encodeURIComponent(id)+"/cleaned."+format+(format==="csv"?"?sheet="+sheet:"");
+  // A second dialog keeps Tab and Escape local to the picker. Position it in
+  // the viewport so the preview never clips the menu on a short worksheet.
+  function placePicker(){
+    if(!picker.open)return;
+    const bounds=trigger.getBoundingClientRect();
+    const left=Math.min(innerWidth-picker.offsetWidth-10,bounds.right-picker.offsetWidth);
+    const top=Math.min(innerHeight-picker.offsetHeight-10,bounds.bottom+7);
+    picker.style.left=Math.max(10,left)+"px";
+    picker.style.top=Math.max(10,top)+"px";
+  }
+  function updateHint(){
+    const type=format.value.toUpperCase();
+    hint.textContent=scope.value==="sheet"?
+      t("Includes every row on this sheet.","包含当前工作表的全部记录。"):
+      ["CSV","TSV"].includes(type)?
+        t(`A ZIP with one ${type} per sheet.`,`每张表单独保存为 ${type}，打包为 ZIP。`):
+        t(`All ${count(selected.length)} sheets in a single file.`,`将 ${count(selected.length)} 张表保存在同一个文件中。`);
+    placePicker();
+  }
+  trigger.onclick=()=>{
+    if(!valid())return close();
+    if(!cleaned||exporting||picker.open)return;
+    if(!scopeInitialized){
+      scope.value=selected.length>1?"all":"sheet";
+      scope.disabled=selected.length===1;
+      scopeInitialized=true;
+    }
+    notice.textContent="";
+    trigger.setAttribute("aria-expanded","true");
+    picker.showModal();
+    updateHint();
+    format.focus({preventScroll:true});
+    window.addEventListener("resize",placePicker);
+  };
+  format.onchange=scope.onchange=updateHint;
+  find("ExportCancel").onclick=()=>picker.close();
+  picker.onclose=()=>{
+    if(picker.open)return;
+    window.removeEventListener("resize",placePicker);
+    trigger.setAttribute("aria-expanded","false");
+  };
+  picker.onclick=e=>{
+    if(e.target!==picker)return;
+    const b=picker.getBoundingClientRect();
+    if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)picker.close();
+  };
+  find("Download").onclick=async()=>{
+    if(!valid())return close();
+    if(exporting||!cleaned||exports.hidden||!dialog.open||!picker.open)return;
+    const token=serial;
+    const {path,filename}=cleanedDownload(id,format.value,scope.value,currentSheet);
+    picker.close();
     exporting=true;
-    csv.disabled=excel.disabled=original.disabled=after.disabled=true;
+    trigger.disabled=original.disabled=after.disabled=true;
     select.disabled=true;
     const pager=find("Rows");
     pager.inert=true;
@@ -193,7 +288,7 @@ export function openPreview({id,title,xlsx,request,valid,chosen,ready=false,clea
       if(token!==serial||!dialog.open)return;
       if(!valid())return close();
       const a=document.createElement("a");
-      a.download=format==="csv"?"Studio-cleaned-sheet-"+(sheet+1)+".csv":"Studio-cleaned.xlsx";
+      a.download=filename;
       a.href=URL.createObjectURL(file);
       try{a.click();}
       finally{setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
@@ -202,20 +297,19 @@ export function openPreview({id,title,xlsx,request,valid,chosen,ready=false,clea
       if(token!==serial||!dialog.open)return;
       if(!valid())return close();
       if(denied(error))return accessEnded();
-      notice.textContent=error.status===413?t("This export is too large. Try the other format.","导出文件过大，请尝试另一种格式。"):
+      notice.textContent=error.status===413?t("This export is too large. Try a different format.","导出文件过大，请尝试另一种格式。"):
         error.code==="preview_busy"?t("Another file is being read. Try again shortly.","正在读取其他文件，请稍后重试。"):
         t("Couldn’t export the data. Please try again.","暂时无法导出，请重试。");
     }finally{
       if(token===serial&&dialog.open){
         exporting=false;
-        csv.disabled=excel.disabled=original.disabled=after.disabled=false;
+        trigger.disabled=original.disabled=after.disabled=false;
         select.disabled=select.options.length<2;
         pager.inert=false;
+        if(document.activeElement===document.body)trigger.focus({preventScroll:true});
       }
     }
-  }
-  csv.onclick=()=>download("csv");
-  excel.onclick=()=>download("xlsx");
+  };
 
   async function load(page){
     if(!valid()||!dialog.open)return close();

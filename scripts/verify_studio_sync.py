@@ -2,6 +2,7 @@
 
 import csv
 import io
+import json
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing, contextmanager
 from copy import copy
@@ -12,6 +13,7 @@ from threading import Thread
 from time import monotonic, sleep
 from unittest.mock import patch
 from uuid import UUID, uuid4
+from zipfile import ZipFile
 
 import uvicorn
 
@@ -87,7 +89,11 @@ def ready(client, path, expected="ready"):
 
 
 def denied(client, path, code, sheet=0, **opts):
-    for suffix in (f"/preview?view=cleaned&sheet={sheet}", f"/cleaned.csv?sheet={sheet}", "/cleaned.xlsx"):
+    for suffix in (
+        f"/preview?view=cleaned&sheet={sheet}", f"/cleaned.csv?sheet={sheet}", "/cleaned.xlsx",
+        f"/cleaned.tsv?sheet={sheet}", f"/cleaned.json?sheet={sheet}", "/cleaned.json",
+        f"/cleaned.xlsx?sheet={sheet}", "/cleaned.tsv.zip", "/cleaned.csv.zip",
+    ):
         error = client.call(path + suffix, expected=(code,), **opts)
         if code == 409:
             assert error["detail"] == "changed"
@@ -110,12 +116,41 @@ def read_book(path):
     return result
 
 
-def download_book(client, path, root):
+def download_book(client, path, root, sheet=None):
     # Require the whole workbook to open again with the Studio import reader.
     out = root / "exported.xlsx"
     mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-    out.write_bytes(client.download(path + "/cleaned.xlsx", mime))
+    query = "" if sheet is None else f"?sheet={sheet}"
+    out.write_bytes(client.download(path + "/cleaned.xlsx" + query, mime))
     return read_book(out)
+
+
+def check_formats(client, path, root, expected):
+    # The second worksheet is selected, including rows beyond the preview page.
+    assert download_book(client, path, root, 1) == [expected[1]]
+    data = [dict(name=name, headers=rows[0], rows=rows[1:]) for name, rows in expected]
+    for query, content in (("", data), ("?sheet=1", data[1:])):
+        raw = client.download(path + "/cleaned.json" + query, "application/json")
+        assert json.loads(raw) == {"sheets": content}
+
+    def records(payload, delimiter):
+        return list(csv.reader(io.StringIO(payload.decode("utf-8-sig"), newline=""),
+                               delimiter=delimiter, strict=True))
+
+    tsv = client.download(path + "/cleaned.tsv?sheet=1", "text/tab-separated-values")
+    assert records(tsv, "\t") == expected[1][1]
+    for fmt, delimiter in (("csv", ","), ("tsv", "\t")):
+        raw = client.download(path + f"/cleaned.{fmt}.zip", "application/zip")
+        with ZipFile(io.BytesIO(raw)) as archive:
+            assert archive.testzip() is None
+            assert len(archive.namelist()) == len(expected)
+            for member, (_, values) in zip(archive.namelist(), expected):
+                assert member.endswith("." + fmt)
+                assert records(archive.read(member), delimiter) == values
+    for suffix in (".tsv", ".csv", ".tsv.zip?sheet=1", ".csv.zip?sheet=1",
+                   ".json?sheet=64", ".xlsx?sheet=-1"):
+        client.call(path + "/cleaned" + suffix, expected=(422,))
+    print("Single-sheet and complete Excel, CSV, TSV and JSON exports passed", flush=True)
 
 
 def decisions(a, b, base, root):
@@ -155,7 +190,8 @@ def decisions(a, b, base, root):
         if fmt == "xlsx":
             assert exported[0] == "Facts2"
             assert b.call(path + "/preview?sheet=0")["rows"] == [["Reference only"]]
-            for suffix in ("/preview?view=cleaned&sheet=0", "/cleaned.csv?sheet=0"):
+            for suffix in ("/preview?view=cleaned&sheet=0", "/cleaned.csv?sheet=0", "/cleaned.xlsx?sheet=0",
+                           "/cleaned.tsv?sheet=0", "/cleaned.json?sheet=0"):
                 b.call(path + suffix, expected=(422,))
         assert b.call(raw)["rows"] == before and b.call(path + "/history")["turns"] == []
     print("Confirmed exclusions, retained duplicates, source rows and selected-sheet exports passed", flush=True)
@@ -233,6 +269,7 @@ def exercise(profile):
         assert last["rows"] == expected[1][1][51:]
         assert download_csv(b, book, 1) == expected[1][1]
         assert download_book(b, book, profile.root) == expected
+        check_formats(b, book, profile.root, expected)
         decisions(a, b, base, profile.root)
         print("Full workbook, later pages, download headers and read authorization passed", flush=True)
 

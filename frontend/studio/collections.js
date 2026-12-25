@@ -1,5 +1,6 @@
 // Presentation of already authorized history. No provider calls, browser storage or data joins.
 import {esc,t} from "./views.js";
+import {readable} from "./report-reading.js";
 import {glyph} from "./orbit.js";
 import {label,unit} from "./table-labels.js";
 
@@ -75,6 +76,10 @@ function format(x){
 // Preserve decimal precision for ties and signs. Convert only bounded drawing coordinates to floats.
 const display=(p,x)=>["units","observed_units","people","orders","active","new","repeat"].includes(p.metric)&&!p.rate?
   format(x).replace(/\.0+$/,""):format(x);
+function quickValue(p,x){
+  const short=readable(x);
+  return /^≈/.test(short)?short:display(p,x);
+}
 const additive=new Set(["sales","units","observed_units","profit","gross","net","returns","cost","delivery","storage","inbound","duty","surcharge"]);
 function values({p}){
   const digits=x=>String(x).split(".")[1]?.length||0;
@@ -93,10 +98,10 @@ function values({p}){
   return {p,points,max,total,share,observed,signed:observed.some(a=>a.x<0n)};
 }
 
-function headline(chart){
+function headline(chart,order){
   const {p,observed,points,total,share}=chart;
   const recent=["month","quarter","year","future"].includes(p.by);
-  const low=p.change==="down"||/^(mae_|wape_)/.test(p.metric);
+  const low=order==="low"||p.change==="down"||/^(mae_|wape_)/.test(p.metric);
   const peak=observed.reduce((best,a)=>(low?a.x<best.x:a.x>best.x)?a:best);
   const key=recent?observed.at(-1):peak;
   const ties=recent?[]:observed.filter(a=>a.x===key.x);
@@ -108,11 +113,11 @@ function headline(chart){
       <circle cx="34" cy="34" r="26" stroke="#e0eaf6" fill="none" stroke-width="9"/>
       <circle cx="34" cy="34" r="26" stroke="#5685bc" fill="none" stroke-width="9" pathLength="100"
         stroke-dasharray="${percent(key.x,total)} 100" transform="rotate(-90 34 34)"/></svg>
-      <span><b>${fraction(key.x,total)}</b><small>${t("of ","占总计 ")}${esc(display(p,p.value))}</small></span>`:
+      <span><b>${fraction(key.x,total)}</b><small>${t("of ","占总计 ")}${esc(quickValue(p,p.value))}</small></span>`:
     tied?ties.length+t(" tied groups"," 组并列"):`N · ${esc(format(key.n))}`;
   return `<section class="cvLead"><small class="cvKicker">${esc(caption)}</small>
     <b title="${esc(names)}">${esc(names)}</b>
-    <div><strong>${esc(display(p,key.raw))}</strong><span>${esc(measure(p))}</span></div>
+    <div><strong title="${esc(display(p,key.raw))}">${esc(quickValue(p,key.raw))}</strong><span>${esc(measure(p))}</span></div>
     <div class="cvRatio">${bottom}</div></section>`;
 }
 
@@ -127,7 +132,7 @@ function bars(chart,interactive=false){
     return `<${tag} class="cvBar" ${inspect} title="${esc(name)}">
       <span class="cvClip">${esc(name)}</span>
       <span class="cvTrack" aria-hidden="true"><span style="left:${left}%;width:${size}%;background-color:${color(x,i)}"></span></span>
-      <b>${esc(display(p,raw))}</b></${tag}>`;
+      <b title="${esc(display(p,raw))}">${esc(quickValue(p,raw))}</b></${tag}>`;
   }).join("");
   const note=points.length>shown?shown+"/"+points.length+t(" shown"," 已展示"):"";
   const caption=[note,signed?t("Zero at center","中线为零"):"",interactive?t("Select a bar to see its values in the table.","点击柱形条查看对应的表格数据。"):""].filter(Boolean).join(" · ");
@@ -193,7 +198,9 @@ export function mountVisuals(host,reply,panelIndex=0) {
   const body=host.querySelector(".cvBody");
   function draw(index){
     const item=items[index],chart=values(item);
-    body.innerHTML=`${headline(chart)}<section class="cvPlot">
+    // The primary requested ranking may target a minimum. Never change a secondary chart.
+    const low=index===0&&reply.insights?.[0]?.[0]?.startsWith("Lowest ");
+    body.innerHTML=`${headline(chart,low?"low":"")}<section class="cvPlot">
       <div class="cvLine"><div><h3>${esc(title(item))}</h3><small>${esc(caption(item))}</small></div>
         ${toggle(["chart","table"],"chart")}</div>
       <div class="cvPlotArea">${bars(chart,true)}</div></section>`;

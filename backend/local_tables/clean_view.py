@@ -2,14 +2,12 @@
 
 from io import BytesIO
 
+from .clean_export import MAX_EXPORT_BYTES, write_export
 from .quality import filtered
 from .reader import check, tables
 
 # A CSV may grow after encoding, quoting and padding. Keep the complete download
 # bounded in the worker until integrity and authorization have been rechecked.
-MAX_EXPORT_BYTES = 128 * 1024**2
-
-
 class _Output(BytesIO):
     def write(self, data):
         check(self.tell() + len(data) <= MAX_EXPORT_BYTES, "export_size")
@@ -49,11 +47,15 @@ def _sheets(path, catalog, selected, preparation, indexes):
 
 
 def cleaned_output(path, catalog, selected, preparation, sheet, offset, limit, column, export):
-    indexes = selected if export == "xlsx" else [sheet]
+    # None means all imported sheets only for an explicit multi-sheet format.
+    if sheet is None:
+        check(export in ("xlsx", "json", "csv.zip", "tsv.zip"), "selection")
+        indexes = selected
+    else:
+        check(export in (None, "xlsx", "json", "csv", "tsv"), "selection")
+        indexes = [sheet]
     sheets = _sheets(path, catalog, selected, preparation, indexes)
     if export:
-        from .clean_export import write_export
-
         with _Output() as stream:
             write_export(stream, export, sheets)
             return stream.getvalue()

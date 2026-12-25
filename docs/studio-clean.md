@@ -1,5 +1,7 @@
 # ST-CLEAN · Review and export the analysis input
 
+For the current format and scope selector, see [ST-READ](studio-reading.md). The two original download shortcuts below describe the earlier release. The same preparation decisions and retention rules apply.
+
 ## Acceptance plan · 2026-12-25
 
 Base da20422. Test only with synthetic inputs, a disposable PostgreSQL profile, and no paid requests. Each acceptance condition is required. Record failed checks, then rerun affected cases after fixes. This is a local Studio change. Keep all existing release holds and separate user review.

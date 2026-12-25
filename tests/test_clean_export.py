@@ -1,11 +1,14 @@
 """Synthetic writer checks. No network, persisted files or live provider."""
 
 import csv
+import json
 from io import BytesIO, StringIO
 from unittest import TestCase
+from unittest.mock import patch
 from xml.etree import ElementTree
 from zipfile import ZipFile
 
+from backend.local_tables import clean_export
 from backend.local_tables.clean_export import write_export
 from backend.local_tables.reader import Stop, records
 
@@ -102,3 +105,45 @@ class CleanExportTests(TestCase):
         for n, (fmt, sheets) in enumerate(cases):
             with self.subTest(case=n), self.assertRaises(Stop):
                 export(fmt, *sheets)
+
+    def test_tsv_retains_quoted_tabs_multiline_fields_and_formula_guards(self):
+        raw = export("tsv", sheet("Test", ["@ID", "Sales"], ["+abc", "-1.25"], ['a,"b"\n\tc', ""]))
+        self.assertTrue(raw.startswith(b'\xef\xbb\xbf"\'@ID"\t"Sales"\r\n'))
+        parsed = list(csv.reader(StringIO(raw.decode("utf-8-sig"), newline=""), delimiter="\t"))
+        self.assertEqual(parsed, [["'@ID", "Sales"], ["'+abc", "-1.25"], ['a,"b"\n\tc', ""]])
+
+    def test_json_retains_labeled_sheet_order_and_exact_string_values(self):
+        header = ["", "Repeated", "Repeated", "名称", "Note"]
+        values = ["00123", "9007199254740993", "-1.2345e-10", "", '公式\n"\t=1\0']
+        names = ['\\test"\n', "同名", "同名"]
+        result = export("json", *(sheet(n, header, values, ["=1+2"] * 5) for n in names))
+        self.assertEqual(json.loads(result), {"sheets": [
+            dict(name=n, headers=header, rows=[values, ["=1+2"] * 5]) for n in names
+        ]})
+
+    def test_zip_members_are_flat_unique_and_match_single_sheet_downloads(self):
+        names = ["../../notes", "CON", ".\\folder/a.b", "同名", "同名", "sales\u202eexe", "🧭" * 75, "  "]
+        for fmt in ("csv", "tsv"):
+            def data(n):
+                return sheet(names[n], ["Date", "Sales"], [str(n), "=1+2"])
+
+            raw = export(fmt + ".zip", *(data(i) for i in range(len(names))))
+            with self.subTest(fmt=fmt), ZipFile(BytesIO(raw)) as z:
+                self.assertEqual(len(set(z.namelist())), len(names))
+                self.assertIsNone(z.testzip())
+                for i, name in enumerate(z.namelist()):
+                    self.assertRegex(name, rf"^\d{{2}}-[\w -]+\.{fmt}$")
+                    self.assertEqual(z.read(name), export(fmt, data(i)))
+
+    def test_archives_bound_uncompressed_outputs_and_do_not_truncate(self):
+        # Each member fits the cap alone, their uncompressed total would exceed it.
+        with patch.object(clean_export, "MAX_EXPORT_BYTES", 100):
+            for fmt in ("csv.zip", "tsv.zip"):
+                with self.subTest(fmt=fmt), self.assertRaisesRegex(Stop, "export_size"):
+                    export(fmt, *(sheet(n, ["x"], ["A" * 60]) for n in ["Sheet", "Other"]))
+
+    def test_additional_formats_reject_empty_too_many_or_inconsistent_sheets(self):
+        for fmt in ("tsv", "csv.zip", "tsv.zip", "json"):
+            for data in ([], [sheet("A", ["x"])] * 9, [sheet("A", ["x"], ["1", "2"])]):
+                with self.subTest(fmt=fmt, count=len(data)), self.assertRaises(Stop):
+                    export(fmt, *data)

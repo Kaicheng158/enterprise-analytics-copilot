@@ -72,7 +72,8 @@ async function api(g,path,init,skipDenied=false,media=null) {
     await fetch(path,{cache:"no-store",credentials:"same-origin",redirect:media?"error":"follow"});
   if(media&&res.ok){
     fresh(g);
-    if(res.status!==200||res.redirected||res.headers.get("Content-Type")?.split(";")[0]!==media)
+    if(res.status!==200||res.redirected||!/^attachment(?:;|$)/i.test(res.headers.get("Content-Disposition")||"")||
+       res.headers.get("Content-Type")?.split(";")[0]!==media)
       throw Error("Unexpected export type");
     const file=await res.blob();
     fresh(g);
