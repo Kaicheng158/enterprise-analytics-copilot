@@ -1,0 +1,75 @@
+"""Local HTTP checks for the synthetic browser fixture, separate from UI sign-off."""
+from contextlib import closing
+from hashlib import sha256
+from http.client import HTTPConnection
+import json
+from threading import Thread
+from unittest import TestCase
+
+from scripts.weekly_browser import isolated_server
+from tests.test_weekly import JANUARY, OPTIONS
+
+
+class WeeklyBrowserTests(TestCase):
+    def setUp(self):
+        self.server, self.origin, paths = self.enterContext(isolated_server())
+        self.samples = {path.name: path.read_bytes() for path in paths}
+        worker = Thread(target=self.server.serve_forever, args=(0.05,))
+        worker.start()
+        self.addCleanup(worker.join)
+        self.addCleanup(self.server.shutdown)
+
+    def call(self, path, body=None, opts=None, **headers):
+        defaults = {"Origin": self.origin, "Content-Type": "application/octet-stream",
+                    "X-Weekly": json.dumps(opts or {})}
+        with closing(HTTPConnection(*self.server.server_address, timeout=35)) as conn:
+            conn.request("GET" if body is None else "POST", path, body, defaults | headers)
+            response = conn.getresponse()
+            content = response.read()
+            if response.status == 200:
+                self.assertEqual(response.getheader("Cache-Control"), "no-store")
+            return response.status, content
+
+    def test_only_fixed_assets_origin_and_matching_generated_bytes(self):
+        for path in ("/", "/en", "/weekly.js", "/studio.css"):
+            self.assertEqual(self.call(path)[0], 200)
+        self.assertEqual(self.call("/../README.md")[0], 404)
+        self.assertEqual(self.call("/", Host="invalid")[0], 404)
+        driver = self.call("/test.js")[1]
+        for data in self.samples.values():
+            self.assertIn(sha256(data).hexdigest().encode(), driver)
+        path = "/weekly/csv/inspect"
+        data = self.samples["six.csv"]
+        for body, params in [(data, {"Origin": "null"}), (data, {"Host": "invalid"}),
+                             (data[:-1], {}), (self.samples["loss.xlsx"], {})]:
+            self.assertEqual(self.call(path, body, **params)[0], 403)
+        status, raw = self.call(path, data)
+        self.assertEqual(status, 200)
+        scope = json.loads(raw)
+        options = dict(OPTIONS, confirmed=True, ticket=scope["ticket"], until=scope["until"])
+        status, raw = self.call("/weekly/csv/check", data, options)
+        self.assertEqual(status, 200)
+        report = json.loads(raw)
+        self.assertEqual((report["rows"], report["products"], report["status"]), (84, 6, "clear"))
+
+    def test_inspect_recover_and_revalidate_download(self):
+        def post(name, op, options=None, expected=200):
+            status, content = self.call("/weekly/xlsx/" + op, self.samples[name + ".xlsx"], options)
+            self.assertEqual(status, expected)
+            return json.loads(content)
+
+        self.assertEqual(post("boolean", "inspect", expected=422)["detail"], "weekly_boolean")
+        scope = post("loss", "inspect")
+        options = dict(JANUARY, confirmed=True, ticket=scope["ticket"], until=scope["until"])
+        summary = post("loss", "check", options)
+        self.assertNotIn("records", summary)
+        proof = options | {"receipt": summary["receipt"]}
+        data = post("loss", "evidence", proof)
+        self.assertEqual(data["sourceSHA256"], sha256(self.samples["loss.xlsx"]).hexdigest())
+        self.assertEqual(len(data["records"]), 14)
+        self.assertEqual(data["records"][7]["contribution"], "-100.00")
+        for name, status in (("zero", "clear"), ("missing", "insufficient")):
+            self.assertEqual(post(name, "evidence", proof, 409)["detail"], "weekly_changed")
+            scope = post(name, "inspect")
+            fresh = dict(JANUARY, confirmed=True, ticket=scope["ticket"], until=scope["until"])
+            self.assertEqual(post(name, "check", fresh)["status"], status)

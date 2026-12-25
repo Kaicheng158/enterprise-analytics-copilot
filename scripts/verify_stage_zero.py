@@ -1,4 +1,4 @@
-"""Offline stage 0 regression entry point. No live runs, server starts or state changes."""
+"""Synthetic stage 0 gate. No models. Docker checks require --runtime."""
 import argparse
 from hashlib import sha256
 from pathlib import Path
@@ -20,6 +20,8 @@ def fingerprint(paths):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--full", action="store_true", help="Include the complete offline Python suite")
+    parser.add_argument("--runtime", action="store_true",
+                        help="Include the loopback browser fixture, Docker preflight and disposable Studio sync")
     args = parser.parse_args()
     if not __debug__:
         raise SystemExit("Assertions required")
@@ -43,11 +45,23 @@ def main():
     ]
     if args.full:
         checks.append(("All offline tests", [*python, "unittest", "discover", "-s", "tests"]))
+    if args.runtime:
+        checks.extend([
+            ("Synthetic browser fixture and Docker preflight tests",
+             [*python, "unittest", "tests.test_weekly_browser", "tests.test_studio_docker_check"]),
+            ("Read-only Docker preflight", [*python, "scripts.check_studio_docker"]),
+        ])
     failed = []
     for name, command in checks:
         print("\n" + name, flush=True)
         if command is None or subprocess.run(command, cwd=ROOT).returncode:
             failed.append(name)
+    if args.runtime:
+        if failed:
+            print("BLOCKED disposable Studio sync, prerequisites failed", flush=True)
+        elif subprocess.run([*python, "scripts.verify_studio_sync"], cwd=ROOT).returncode:
+            failed.append("Disposable Studio sync")
+        print("Interactive browser verification is separate. See docs/stage-zero.md.", flush=True)
     if failed:
         print("Failed or unavailable:", ", ".join(failed), file=sys.stderr)
     return int(bool(failed))

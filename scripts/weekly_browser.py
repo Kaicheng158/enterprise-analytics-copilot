@@ -1,0 +1,132 @@
+"""Serve the Studio weekly component against the synthetic ASGI fixture on loopback.
+
+For a browser already available to the developer. No Docker, model, live account,
+or installed browser driver required. This is not the authenticated Studio gate.
+"""
+from contextlib import contextmanager
+from hashlib import sha256
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+from pathlib import Path
+import re
+
+from tests.test_weekly import WeeklyTests
+
+
+STUDIO = Path(__file__).resolve().parents[1] / "frontend/studio"
+PAGE = """<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Studio · Synthetic weekly check</title>
+<link rel="stylesheet" href="/studio.css">
+<main class="page">
+  <p>Synthetic fixtures only · 仅限本次合成文件 · <a href="/en">English</a> · <a href="/">中文</a></p>
+  <section id="localTables" class="workbench"><div class="rawTitle"></div></section>
+</main>
+<script type="module" src="/test.js"></script></html>"""
+DRIVER = """
+import {mountWeekly} from "/weekly.js";
+const allowed = new Set(FIXTURE_DIGESTS);
+async function request(path, options) {
+  const data = await options.body.arrayBuffer();
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", data));
+  if (!allowed.has(Array.from(hash, n => n.toString(16).padStart(2, "0")).join(""))) {
+    throw Object.assign(new Error(), {code:"weekly_format"});
+  }
+  const response = await fetch(path, {...options, credentials:"omit", cache:"no-store"});
+  const payload = await response.json();
+  if (!response.ok) throw Object.assign(new Error(), {code:payload.detail, status:response.status});
+  return payload;
+}
+mountWeekly(document.getElementById("localTables"), request, () => true);
+"""
+
+
+def fixtures(case):
+    paths = [case.source().rename(case.root / "six.csv")]
+    for name, kind, value in (("boolean", "b", "0"), ("loss", "n", "100"),
+                              ("zero", "n", "0"), ("missing", "n", "")):
+        paths.append(case.typed_week(kind=kind, value=value).rename(case.root / (name + ".xlsx")))
+    return paths
+
+
+@contextmanager
+def isolated_server():
+    case = WeeklyTests()
+    case.setUp()
+    try:
+        files = fixtures(case)
+        bodies = {p.read_bytes(): p.suffix[1:] for p in files}
+        post, _ = case.api()
+        hashes = [sha256(data).hexdigest() for data in bodies]
+        assets = {
+            "/": ("text/html", PAGE.encode()),
+            "/en": ("text/html", PAGE.replace('lang="zh-CN"', 'lang="en"').encode()),
+            "/test.js": ("text/javascript", DRIVER.replace("FIXTURE_DIGESTS", json.dumps(hashes)).encode()),
+        }
+        for name in ("weekly.js", "views.js", "orbit.js", "art.js", "studio.css", "weekly.css",
+                     "shell.css", "raw.css", "project-controls.css", "workbench.css", "collections.css"):
+            mime = "text/css" if name.endswith(".css") else "text/javascript"
+            assets["/" + name] = (mime, (STUDIO / name).read_bytes())
+
+        class Handler(BaseHTTPRequestHandler):
+            timeout = 10
+
+            def log_message(self, *args):
+                pass
+
+            def reply(self, status, mime, body):
+                self.send_response(status)
+                self.send_header("Content-Type", mime + "; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; base-uri 'none'")
+                self.end_headers()
+                self.wfile.write(body)
+
+            def do_GET(self):
+                if self.headers.get("Host") != host or self.path not in assets:
+                    return self.send_error(404)
+                self.reply(200, *assets[self.path])
+
+            def do_POST(self):
+                route = re.fullmatch(r"/weekly/(xlsx|csv)/(inspect|check|evidence)", self.path)
+                if (not route or self.headers.get("Host") != host or self.headers.get("Origin") != origin
+                        or self.headers.get("Content-Type") != "application/octet-stream"
+                        or self.headers.get("Transfer-Encoding") or len(self.headers.get_all("X-Weekly", [])) != 1):
+                    return self.send_error(403)
+                try:
+                    length = int(self.headers.get("Content-Length", "0"))
+                    options = self.headers["X-Weekly"]
+                    if not 0 < length <= max(map(len, bodies)) or len(options) > 1024:
+                        return self.send_error(413)
+                    options = json.loads(options)
+                except (ValueError, RecursionError):
+                    return self.send_error(400)
+                data = self.rfile.read(length)
+                fmt, op = route.groups()
+                if len(data) != length or bodies.get(data) != fmt:
+                    return self.send_error(403)
+                result = post(op, options, data, fmt=fmt)
+                print(fmt, op, result.status_code, flush=True)
+                self.reply(result.status_code, "application/json", result.text.encode())
+
+        with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+            # Finish in-flight work before the temporary ASGI profile is removed.
+            server.daemon_threads = False
+            host = f"127.0.0.1:{server.server_port}"
+            origin = f"http://127.0.0.1:{server.server_port}"
+            yield server, origin, files
+    finally:
+        case.doCleanups()
+
+
+if __name__ == "__main__":
+    if not __debug__:
+        raise SystemExit("Assertions required")
+    with isolated_server() as (httpd, address, inputs):
+        print(address, *inputs, sep="\n", flush=True)
+        try:
+            httpd.serve_forever()
+        except KeyboardInterrupt:
+            pass
