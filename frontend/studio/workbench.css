@@ -1,0 +1,140 @@
+/* Project workbench. Other Studio profiles keep their original layout. */
+#tasks #studioNav {display:grid;gap:7px}
+#tasks .studioParent {background:#e3eefb;color:#264e7c;font-weight:600;padding-right:10px;gap:10px}
+#tasks .studioParent>svg:last-child {margin-left:auto;transition:transform .18s}
+#tasks .studioParent[aria-expanded=false]>svg:last-child {transform:rotate(-90deg)}
+#tasks .studioParent:hover {background:#daeafb}
+#studioViews {position:relative;display:grid;padding:1px 0 1px 38px;gap:2px}
+#studioViews::before {content:"";position:absolute;left:24px;top:7px;bottom:9px;width:1px;background:#d1deef}
+#tasks #studioViews button {font-size:13.5px;color:#516880;min-height:39px;padding:8px 10px 8px 8px;gap:10px;line-height:20px;border-radius:8px}
+#tasks #studioViews button[aria-current] {color:#275987;background:#eaf2fdbb;font-weight:600}
+#tasks #studioViews button[aria-current]::before {left:-15px;height:18px}
+#tasks #studioViews svg {color:#667f9e}
+#tasks #studioViews button[aria-current] svg {color:#3f70a6}
+#tasks #studioViews button:hover {background:#e6effa}
+.subcount {font-size:12px;font-weight:500;font-variant-numeric:tabular-nums;margin-left:auto;color:#58718e}
+[aria-current] .subcount {color:#295b8b;font-weight:600}
+.draftDot {width:6px;height:6px;border-radius:50%;background:#dc9360;margin-left:auto}
+@media(prefers-reduced-motion:reduce){#tasks .studioParent>svg:last-child{transition:none}}
+#app #studioViews[hidden], #app #projectShelf[hidden], #app #newAnalysis[hidden],
+#app #localTables[hidden], #app .draftDot[hidden], #newAnalysis:empty {display:none}
+main.page:has(#projectShelf) {max-width:1290px;padding-top:17px}
+main.page:has(#projectShelf) .projectBar {min-height:65px;padding-bottom:21px;border-bottom:1px solid var(--line);margin:0 0 29px}
+#newAnalysis {min-height:40px;white-space:nowrap;font-size:13.5px}
+#projectShelf {min-width:0}
+#projectShelf .shelfMore {margin:18px auto;display:flex}
+
+#localTables.workbench #rawTabs,
+#localTables.workbench .rawSource>.rawLabel,
+#localTables.workbench #rawGrid>#sourceStrip:empty,
+#localTables.workbench #reportPath:empty,
+#localTables.workbench .miniOrbit,
+#localTables.workbench[data-empty=pending] #rawGrid,
+#localTables.workbench[data-empty=pending] .rawTitle,
+#localTables.workbench #rawDrop>svg,
+#localTables.workbench .rawLabel span,
+#localTables.workbench:not(.hasAnswer) .rawActions {display:none}
+#localTables.workbench .rawTitle {margin:32px 0 24px}
+#localTables.workbench #rawGrid {grid-template-columns:minmax(0,1fr);row-gap:20px;margin-top:0}
+#localTables.workbench .rawSource {order:-7}
+#localTables.workbench #rawInfo {font-size:14px}
+#localTables.workbench #rawInfo:empty {display:none}
+#localTables.workbench .rawBox {min-height:0}
+#localTables.workbench #rawSourceDetail {padding:13px 22px 16px}
+#localTables.workbench #rawDrop {padding:12px 22px}
+#localTables.workbench #rawDrop span {padding:7px 16px}
+#localTables.workbench:not(.hasFile) #rawDrop {padding:22px 18px 32px;gap:9px}
+#localTables.workbench:not(.hasFile) .miniOrbit {display:block;width:min(162px,48vw);margin-bottom:4px}
+#localTables.workbench .miniOrbit svg {width:100%;height:auto}
+#localTables.workbench:not(.hasFile) .rawBox {background:radial-gradient(ellipse 28% 55% at 52% 29%,#e6efff,transparent),linear-gradient(130deg,#f5f9ff,white 61%,#fff4eb)}
+#localTables.workbench:not(.hasFile) #rawDrop b {font-size:20px;font-weight:570;letter-spacing:-.35px}
+#localTables.workbench:not(.hasFile) #rawDrop span {background:var(--navy);color:white;border:0;font-weight:530;padding:10px 22px;margin-top:6px}
+#localTables.workbench:not(.hasFile) #rawDrop:hover span {background:#315779}
+#localTables.workbench .rawLabel {font-size:14px;margin:5px 0 10px}
+#localTables.workbench .rawQuestionBox {min-height:0}
+#localTables.workbench #rawQuestion {min-height:80px;font-size:15px;line-height:1.6;padding:16px 19px}
+#localTables.workbench:not(.imported) #rawQuestion {height:76px;min-height:64px}
+#localTables.workbench:not(.imported) .rawFormEnd {display:none}
+#localTables.workbench:not(.imported) .rawNotice {margin-top:21px}
+#localTables.workbench #rawJobs {max-width:min(100%,460px);margin:0 0 0 15px}
+#localTables.workbench #rawDelete {align-self:start;justify-self:start}
+#localTables.workbench #rawPreparation {margin-top:8px}
+#localTables.workbench #rawForm:has(#rawMode) .rawFormEnd {margin:15px 0 0}
+#localTables.workbench #rawForm:has(#rawMode) .rawQuestionBox {grid-template-columns:minmax(0,1fr) auto}
+#localTables.workbench .rawFormEnd {margin-top:16px}
+#localTables.workbench #rawHint {max-width:75ch}
+#localTables.workbench .rawNotice small {font-size:12px}
+#localTables.workbench:not(.hasFile) #rawSourceDetail {display:none}
+
+#localTables.workbench.imported {display:flex;flex-direction:column}
+#localTables.workbench.imported #rawGrid {display:contents}
+#localTables.workbench.imported #sourceStrip {
+  order:-9;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  border:1px solid #e0e7ee;background:linear-gradient(110deg,#f6f9fe,#fafcfd);
+  padding:14px 20px;border-radius:14px;margin:0 0 28px;
+}
+#localTables.workbench.imported .rawSource {display:none}
+#localTables.workbench.imported:is([data-source="checks"],[data-source="files"],[data-source="source"]) .rawSource {display:block;margin:-17px 0 28px}
+#localTables.workbench.imported:not([data-source="source"]) #sourceEvidence,
+#localTables.workbench.imported[data-source="checks"] :is(#rawDrop,#rawJobs,label[for=rawJobs],#rawDelete,#rawProgress),
+#localTables.workbench.imported[data-source="source"] :is(#rawDrop,#rawJobs,label[for=rawJobs],#rawDelete),
+#localTables.workbench.imported[data-source="files"] #rawPreparation {display:none}
+#localTables.workbench #sourceEvidence {border-top:1px solid var(--line)}
+#localTables.workbench #sourceEvidence .rawChecks {background:white;border:0;border-radius:0}
+#localTables.workbench #sourceEvidence p {font-size:13px}
+#localTables.workbench #fileSwitch {gap:13px;text-align:left;padding:4px;min-width:0;justify-content:flex-start;max-width:100%}
+#localTables.workbench #fileSwitch svg {flex:none}
+#fileSwitch[aria-expanded=true]>svg {transform:rotate(180deg)}
+#localTables.workbench #fileSwitch>span:nth-child(2) {display:grid;gap:2px;min-width:0}
+#fileSwitch b {display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:15px;font-weight:550;max-width:min(35vw,510px)}
+#localTables.workbench .fileTile {display:grid;place-items:center;width:44px;height:44px;flex:none;background:linear-gradient(140deg,#e4efff,#e9eafd);color:#527aa3;border-radius:11px}
+#sourceStrip .row button {font-size:13.5px;padding:9px 13px}
+#sourceStrip .row .pass {color:#246e62}
+#sourceStrip .row .review {color:#96502f}
+#sourceStrip .row .border {border:1px solid var(--line)}
+#localTables.workbench.imported .rawTitle {margin:10px 0 20px;order:-5}
+#localTables.workbench.imported #rawForm .rawLabel {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+#localTables.workbench.imported #rawWarning {order:-6}
+#localTables.workbench.imported #rawInfo {margin-bottom:12px}
+#localTables.workbench.hasAnswer:not(.rawEditing) #rawInfo {order:-3;font:400 clamp(25px,2.55vw,34px)/1.22 Georgia,serif;letter-spacing:-.035em;margin:9px 0 22px;color:#162e4b}
+#localTables.workbench.hasAnswer #rawInfo:lang(zh-CN) {font-family:inherit;font-size:25px;font-weight:550}
+#localTables.workbench #reportPath {display:flex;justify-content:space-between;align-items:center;gap:9px;flex-wrap:wrap;order:-4}
+#localTables.workbench #reportPath>.row {gap:9px;color:#9aafc6}
+#localTables.workbench #reportPath small {text-transform:uppercase;letter-spacing:1.3px;font-size:11px;font-weight:550}
+#localTables.workbench #reportPath button {gap:4px;padding:7px 0;font-size:13px}
+#localTables.workbench #workbenchHighlights {order:-2}
+#localTables.workbench .workTools {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:12px 0 23px}
+#localTables.workbench .workTools small {display:flex;align-items:center;gap:8px;min-width:0}
+#localTables.workbench .workTools button {padding:7px 0;font-size:13px}
+#localTables.workbench.hasAnswer #rawReport {order:0}
+#localTables.workbench.hasAnswer .rawActions {order:-1;margin:0 0 18px;padding:12px 0;border-block:1px solid var(--line)}
+#localTables.workbench.hasAnswer #rawForm {order:1;margin-top:23px}
+#localTables.workbench .rawNotice {order:6}
+#localTables.workbench.hasAnswer.rawEditing #rawForm {order:-5;margin:0 0 32px}
+#localTables.workbench.rawEditing #rawInfo {order:-3;font-size:20px}
+#localTables.workbench.hasAnswer.rawEditing .rawActions {order:-5;margin:0 0 17px;padding:0;border:0}
+@media(max-width:740px){
+  main.page:has(#projectShelf) .projectBar {padding-bottom:15px;margin-bottom:20px;min-height:55px}
+  main.page:has(#projectShelf) .projectBar>.row:first-child {flex-wrap:nowrap;flex:1 1 165px}
+  main.page:has(#projectShelf) .projectBar #project {font-size:16px;padding:5px 2px;max-width:calc(100% - 41px)}
+  #localTables.workbench.imported #sourceStrip {padding:12px;margin-bottom:20px;gap:7px}
+  #localTables.workbench #fileSwitch {width:100%}
+  #fileSwitch b {max-width:calc(100vw - 160px)}
+  #fileSwitch>svg:last-child {margin-left:auto}
+  #sourceStrip .row {width:100%;justify-content:space-between;gap:5px}
+  #sourceStrip .row button {padding:7px;font-size:12.5px}
+  #localTables.workbench #rawJobs {margin:6px 0}
+  #localTables.workbench #rawMode {max-width:calc(100% - 10px);margin-left:6px}
+  #localTables.workbench #rawLength {padding-right:9px;font-size:11px}
+  #localTables.workbench .rawBox #rawDrop {padding:13px}
+  #localTables.workbench #rawSourceDetail {padding:14px}
+  #localTables.workbench .rawFormEnd {flex-direction:column;align-items:stretch;gap:12px}
+  #localTables.workbench .rawFormEnd .primary {width:100%}
+  #localTables.workbench #rawHint {flex:auto}
+  #localTables.workbench .workTools {margin:8px 0 15px}
+}
+@media(max-width:420px){
+  #newAnalysis {padding:9px 12px;font-size:13px}
+  #localTables.workbench #rawDrop {flex-wrap:wrap}
+  #rawDrop small {font-size:12px}
+}

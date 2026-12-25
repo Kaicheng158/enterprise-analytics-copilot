@@ -1,5 +1,8 @@
 @import "./shell.css";
 @import "./raw.css";
+@import "./project-controls.css";
+@import "./workbench.css";
+@import "./collections.css";
 
 *{box-sizing:border-box}
 body{

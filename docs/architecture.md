@@ -1,5 +1,7 @@
 # Architecture
 
+[ST-NAV](studio-navigation.md) · 在启用 local-tables 的实例中，`app.js` 把服务端当前可访问的项目交给 `project-controls.js` 叠加账号和浏览器范围的显示偏好。工作台的 `tables.js` 沿用文件版本、智能导入、权限与提交协议。`workbench.js` 只读取已授权的文件清单、状态与签名历史，把报告和图表绑定到文件版本及分析记录。切换报告不请求模型。`collections.js` 按服务端指标与原始精度展示图表，并保留完整数值、来源和核对路径。旧月报流程继续使用原导航。
+
 [ST-UX](studio-interactions.md) · `frontend/studio/tables.js` 根据当前任务、文件版本列表和分析记录区分加载中、项目无文件、版本无结果等状态。`profile-editor.js` 提供预览，`app.js` 保存后局部更新问候语和侧栏，保留工作区草稿。`POST /product-api/v2/profile` 只接收新旧显示名。`backend/product_facade/studio_account.py` 校验请求，`backend/auth/store.py` 在 PostgreSQL 事务内锁定当前账号、复核会话与原名。原名不符返回 409。头像颜色保存在浏览器，按账号区分。
 
 [ST-HYBRID](studio-hybrid.md) · 本机原表模式由 `model_access.py` 在已鉴权的会话中选择凭据。`hybrid_budget.py` 以独立 SQLite 事务在调用前预留次数，按账号、墨尔本日期和站点累计执行上限。用户、项目和访问权限仍由 PostgreSQL 管理。`routes.py` 校验项目与数据版本，并从回答和历史中去除内部计划和回执。界面只读取密钥状态、到期时间、版本和可用额度。

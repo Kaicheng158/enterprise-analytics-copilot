@@ -1,115 +1,10 @@
 import {esc,t} from "./views.js";
 import {names} from "./shell.js";
-import {glyph} from "./orbit.js";
+import {glyph,planet} from "./orbit.js";
 import {hintIndex,overlap,picker,qualitySummary,review,scopeWarning} from "./preparation.js";
 
-const terms={
-  all_orders:["All positive orders","全部正向订单"],
-  linear:["Lag regression","滞后线性回归"],neighbors:["Nearest neighbors","近邻回归"],stump:["Regression stump","单层回归树"],
-  carry:["Monthly naïve","上月末值"],median3:["Three-month median","近三月中位数"],level:["Exponential smoothing","指数平滑"],damped:["Damped Holt trend","阻尼趋势"],
-  mean_inbound:["Mean landed cost","平均到岸成本"],
-  bridge:["Item × years","商品 × 年度"],sales_delta:["Change in sales","交易额变化"],profit_delta:["Change in profit","利润变化"],
-  volume_effect:["Sales · volume effect","交易额 · 数量影响"],margin_volume:["Profit · volume effect","利润 · 数量影响"],
-  price_effect:["Price effect","成交价影响"],cost_effect:["Cost effect on profit","单位成本对利润的影响"],
-  origin:["Origin","起运国"],destination:["Destination","目的地"],lane:["Origin × destination","起运国 × 目的地"],
-  route:["Origin × destination × mode","起运国 × 目的地 × 运输方式"],season:["Reported season","原表季节"],
-  season_market:["Market × season","市场 × 季节"],util:["Mean reported utilization","原报利用率均值"],
-  service:["Service","配送服务"],service_carrier:["Service × carrier","服务 × 承运商"],service_zone:["Service × zone","服务 × 分区"],
-  balanced:["Balanced score","均衡评分"],budget:["Cost-priority score","成本优先评分"],frequency:["Positive orders per buyer","每位买家正向订单数"],
-  per_buyer:["Net amount per buyer","人均净额"],age:["Age range","年龄段"],age_segment:["Age × membership","年龄 × 会员等级"],
-  age_payment:["Age × payment method","年龄 × 支付方式"],order_conflict:["Shared references · positive orders keyed by customer and reference","跨客户复用单号数 · 正向订单按客户与单号联合识别"],
-  unkeyed_sale:["Positive lines without a complete order key · excluded from order counts only","缺完整订单键的正向记录数 · 不计入订单分组及频次"],
+import {label,unit} from "./table-labels.js";
 
- discount_pct:["Effective discount","实际折扣率"],share_pct:["Share of amount","金额占比"],duty:["Duty","关税"],
- driver_audience:["Mean audience per row","每行平均人数"],driver_conversion:["Mean conversion fraction","行均转化比例"],
- driver_frequency:["Mean frequency","行均频次"],driver_basket:["Mean units per order field","每行的每单件数均值"],residual:["Reported − modeled units","原表数量 − 推算数量"],
- mix:["Region","地区"],market_quarter:["Market","市场"],
- comparison:["Comparison","比较"],
- population:["Population","人群"],identified:["Identified","已识别客户"],buyers:["Buyers","有正向销售的客户"],
- buyer_pct:["Mean buyer reversal rate","有购买客户的平均冲销率"],pooled_pct:["Pooled reversal rate","已识别客户总额冲销率"],
- zero_base:["Zero positive sales · excluded from mean rate","正向销售为零，不计个体平均比率"],
- margin_pct:["Calculated margin","推算利润率"],future:["Scenario month","情景月份"],
- linked_stock:["Warehouse cost by shipment mode","按运输方式归属的仓储成本"],
- linked_dispatch:["Delivery cost by shipment mode","按运输方式归属的配送成本"],
- sales:["Sales","销售额"],gross:["Positive sales","正向销售"],returns:["Reversals","冲销额"],net:["Net amount","净额"],
- return_pct:["Reversals / positive sales","冲销额 / 正向销售"],units:["Units","数量"],profit:["Calculated profit","推算利润"],
- list_price:["Weighted list price","加权标价"],real_price:["Weighted discounted price","加权成交价"],unit_cost:["Cost per unit","单位成本"],
- cost:["Total cost","总成本"],observed_units:["Reported units","原表数量"],modeled_units:["Modeled units","驱动推算数量"],
- people:["Distinct customers","去重客户"],active:["Buying customers","购买客户"],new:["First observed","首次出现"],repeat:["Seen earlier","此前已出现"],
- score:["Mean rating","平均评分"],mean_row:["Mean record amount","每行平均金额"],basket:["Mean order amount","平均订单金额"],orders:["Orders","订单数"],
- inbound:["Landed cost","到岸成本"],storage:["Warehouse cost","仓储成本"],delivery:["Delivery cost","配送成本"],
- unit_inbound:["Cost per unit","每件运输成本"],unit_storage:["Storage per unit","每件仓储成本"],mean_delivery:["Mean delivery cost","平均配送成本"],
- on_time_pct:["On time","准时率"],duty_pct:["Duty / landed cost","关税 / 到岸成本"],turnover:["Mean reported turnover","平均已报周转率"],
- duration:["Delivery time","配送天数"],delay:["Mean delay","平均延误天数"],
- month:["Month","月份"],year:["Year","年度"],quarter:["Quarter","季度"],item:["Item","商品"],category:["Category","品类"],
- group:["Market / region","市场或地区"],segment:["Segment","客群"],carrier:["Carrier","承运商"],mode:["Transport","运输方式"],
- method:["Method","方法"],band:["Unit band · upper bound","件数区间上界"],
- last:["Last value","末值"],mean7:["7-day mean","近七日均值"],week:["Weekly naïve","上周同日"],weekday8:["8-week weekday mean","八周同星期均值"],
-  late_pct:["Late shipments (delay > 0 days)","延误率（延误天数大于零的运输记录占比）"],
-  long_storage:["Long-term storage fee","长期仓储费"],
-  surcharge:["Fuel surcharge","燃油附加费"],surcharge_pct:["Fuel surcharge / landed cost","燃油附加费占到岸成本比例"],
-  unit_cost_gap:["Unit rate cannot be reconciled to the reported total. Using totals and quantities.","原表单价无法与总费用核对，按总费用和总件数计算。"],
-  cost_gap:["Cost components do not reconcile. Reported total retained.","成本分项与总额不符，保留原表总额。"],
-  sign_check:["Some invoice prefixes and quantity signs differ. Reversals use signed amounts.","部分单号前缀与数量符号不一致。冲销按金额符号计算。"],
-  cached:["Cached inputs used, formulas never executed. Verify the source.","使用输入缓存值，未运行公式。请核对来源。"],
- volume_gap:["Modeled and reported units differ.","推算数量与原表不符。"],price_gap:["Listed price × units differs from recorded amounts.","标价乘件数与实际金额不符。"],
- anonymous:["Missing customer keys excluded from customer counts only.","缺少客户键，仅从客户计数中排除。"],orphan:["Unmatched keys. No joined totals.","关联键缺失，不合并汇总。"],
- mismatch:["Keys disagree. No joined totals.","关联属性冲突，不合并汇总。"],
- profiling:["Checking data","检查数据中"],selection:["Review your choices.","请核对所选内容。"],
- missing:["A cell contains an error or a formula without a saved value. Check the source.","单元格存在错误或公式缺少缓存值，请核对原表。"],
- changed:["This version changed. Reopen Data files.","版本已变化，请重新打开数据文件。"],
- queued:["Queued","排队中"],index:["Indexing selected sheets","索引所选工作表"],scan:["Scanning rows","逐行处理"],summarize:["Checking totals","核对汇总"],
- quota:["Eight files per session. End the instance to release storage.","本实例最多八个文件，结束实例释放存储。"],
- limit:["Limit reached. No partial report. Check size, rows, columns and cell length.","超出限额，未发布部分结果。请核对大小、行列数或单元格长度。"],
- unsafe:["Active content or external link blocked.","已阻止活动内容或外链。"],duplicate:["Duplicate keys. Check grain.","键重复，请核对粒度。"],
- schema:["Required fields not found. Check headers and selected tables.","缺少必要字段，请核对列头与所选表。"],ambiguous:["Conflicting columns or tables. Select one source per measure.","列或表含义冲突，每个指标只选一份来源。"],
- number:["Missing or invalid numeric input.","数值缺失或格式不正确。"],calendar:["Date not recognized. Use ISO or month/day/year.","日期无法识别，请用 ISO 或月/日/年。"],
- private_request:["Only ask about your data. Keep keys and passwords out of questions. Internal instructions and private information are unavailable.","请只提数据分析问题，不要在问题中填写密钥或密码。内部指令和隐私信息不可查询。"],
- live_changed:["Model settings changed or expired. Check the payment source before submitting again.","模型设置已更改或过期。请核对费用来源，再决定是否提交。"],
- live_busy:["A request is in progress or the rate limit was reached. Please wait.","有请求正在进行或操作过于频繁，请稍后再试。"],
- site_quota:["The shared allowance has run out. Use your own key or local tools.","平台共享额度已用完，可使用个人密钥或本地工具。"],
- live_provider:["DeepSeek declined this request. The same request with this key and data won’t be resent.","DeepSeek 拒绝了本次请求。同一密钥、同一数据版本下，相同问题不会重复发送。"],
- live_key:["DeepSeek rejected your key. Check it in Model & API. No platform allowance was used.","DeepSeek 未接受你的密钥。请在「模型与 API」中核对，未使用平台额度。"],
- live_review:["A DeepSeek call needs review. No automatic retry.","有一次 DeepSeek 调用待核对，系统不会自动重试。"],
- live_off:["DeepSeek is unavailable in this workspace.","当前工作区未启用 DeepSeek。"],
- live_quota:["No DeepSeek calls left. Open Analysis history for saved results.","DeepSeek 次数已用完。可在「分析记录」查看已保存的结果。"],
- live_limit:["Shorten the question to fit the DeepSeek request limit.","问题超出 DeepSeek 请求上限，请精简后再提交。"],
- live_plan:["The DeepSeek plan could not be verified. No automatic retry.","无法核验 DeepSeek 的分析方案，系统不会自动重试。"],
- live_scope:["This scope cannot be verified. Ask about the full dataset or choose Local tools for filters.","无法核实此分析范围。请针对全部数据提问，或选择「本地工具」设置筛选条件。"],
- live_fields:["The selected data lacks the required measures. Check the source sheets or name an available measure.","所选数据缺少所需指标。请核对原表，或指定已有指标。"],
- planner_review:["The local planning result needs review. No automatic retry.","本机规划结果待核对，系统不会自动重试。"],
- planner_quota:["Local planning allowance exhausted. No request sent.","本机规划额度已用完，本次未发送。"],
- clarify:["This question needs a different field or scope. Try one available measure.","当前字段或范围不足，请选择一个已有指标。"],
- groups:["Too many groups or periods. No partial totals.","分组或期间过多，未发布不完整结果。"],
- basis:["This report predates the amount checks. Upload the source again to verify it.","旧报告缺少金额口径验证，请重新上传原表核验。"],
- currency:["Check the currency and amount scale. No automatic conversion.","请核对币种和金额量级，系统不会自动换算。"],resource:["Worker limit reached.","处理资源超限。"],interrupted:["Worker interrupted.","处理已中断。"]
-};
-function label(k){
-  if(k.startsWith("projection_")){
-    const [,method,metric]=k.split("_");
-    return label(method)+" · "+label(metric);
-  }
-  if(k.startsWith("scenario_")){
-    const parts=k.split("_");
-    return label(parts.length===3?parts[1]:"weekday8")+" · "+label(parts.at(-1));
-  }
-  if(k.startsWith("expense_"))return t("Cost component ","成本分项 ")+k.slice(8);
-  if(k.startsWith("part_"))return t("Cost component ","成本分项 ")+k.slice(5);
-  if(terms[k])return t(...terms[k]);
-  for(const prefix of ["mae","wape","estimate"])if(k.startsWith(prefix+"_"))
-    return (prefix==="estimate"?t("28-day estimate","未来 28 日估计"):prefix.toUpperCase())+" · "+label(k.slice(prefix.length+1));
-  return t("Unavailable. Check the file or session.","不可用，请检查文件或会话。");
-}
-function unit(k,currency){
-  if(k.endsWith("_pct")||k.startsWith("wape_"))return "%";
-  if(["budget","balanced"].includes(k))return t("points out of 100","分（满分100）");
-  if(k==="util")return t("source scale","原表量纲");
-  if(k==="residual")return t("units","件");
-  if(k.startsWith("driver_")||["score","turnover"].includes(k))return t("source scale","原表量纲");
-  if(["duration","delay"].includes(k))return t("days","天");
-  if(["active","new","repeat","people","units","orders","observed_units","modeled_units"].includes(k))return t("count","数量");
-  return currency==="¤"?t("source units · currency unspecified","原金额单位 · 币种未注明"):currency;
-}
 function exact(values){
   const scale=Math.max(2,...values.map(v=>v.split(".")[1]?.length||0));
   return {scale,integers:values.map(v=>{
@@ -309,7 +204,7 @@ function brief(r){
   return `<p>${t("Investigation steps","调查项")} · ${r.sections.length} · ${pending} ${t("with evidence gaps","项有证据缺口")}</p>
     ${r.context?.operations?`<p>${t("All observed groups. Any schema diagram is descriptive only. Links use verified source keys.","展示已观测各组。结构图仅供说明，关联使用已核对的原表键。")}</p>`:""}
     <small>${r.rows} ${r.source_rows?t("selected rows of ","行，原表共 ")+r.source_rows+t(" rows"," 行"):t("rows","行")} · ${esc(r.revision)}</small>
-    ${r.delivery?`<p>${t("Use Export above to download the requested slides. Review any gaps first.","请先复查缺口，再用上方导出按钮下载所需演示。")}</p>`:""}
+    ${r.delivery?`<p>${t("Use Export saved results to download the requested slides. Review any gaps first.","请先复查缺口，再用「导出本版结果」下载所需演示。")}</p>`:""}
     <p>${t("Choose a missing value or type it. With several questions, use #2 West to answer step 2 or #2 more details to inspect it.",
       "可直接选择或回复缺少的条件。多项待确认时，可用「#2 西部」回答第 2 项，或用「#2 展开」查看依据。")}</p>
     ${r.sections.map((s,i)=>`<article data-objective="${i+1}" style="overflow-wrap:anywhere">
@@ -383,7 +278,7 @@ function emptyTask(page,ready=false) {
   </section>`;
 }
 
-function rawLayout(page,durable) {
+function rawLayout(page,durable,flow) {
   const studio = page==="studio";
   const labels=names();
   const [heading,description] = {
@@ -404,10 +299,12 @@ function rawLayout(page,durable) {
     </div>
     <div id="rawWarning" role="alert"></div>
     <div id="rawGrid">
+      ${flow?'<div id="sourceStrip"></div><div id="reportPath"></div>':""}
       <div class="rawSource">
         <div class="rawLabel"><span>1</span>${t("Data source","数据来源")}</div>
         <div class="rawBox">
           <label id="rawDrop">
+            ${flow?`<div class="miniOrbit">${planet()}</div>`:""}
             <svg width="52" height="52" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="26" fill="#e6effd"/>
               <path d="M26 31V15m-6 6 6-6 6 6M16 29v5q0 2 2 2h16q2 0 2-2v-5" stroke="#5078a5" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
             <b>${t("Drop your spreadsheet here","将数据文件拖入此处")}</b><small>CSV / XLSX · 64 MiB</small>
@@ -427,7 +324,7 @@ function rawLayout(page,durable) {
       <span id="rawInfo" role="status"></span>
     </div>
     <div class="rawNotice"><small>${fileLimit()}</small>
-      <small>${durable?t("Private workspace · sign back in within one hour of upload. After processing stops, expired files are removed when you next open Data files or upload a file.","私有工作区 · 上传后一小时内可重新登录查看。过期后拒读，处理结束后，下次打开“数据文件”或上传时清理。"):t("Local session only · readable for one hour. End the instance to erase temporary data.","仅限本机当前会话，可读一小时。关闭实例清理临时数据。")}</small>
+      <small>${durable?t("Private workspace · sign back in within one hour of upload. After processing stops, expired files are removed when you next open the studio or upload a file.","私有工作区 · 上传后一小时内可重新登录查看。过期后拒读，处理结束后，下次打开工作台或上传时清理。"):t("Local session only · readable for one hour. End the instance to erase temporary data.","仅限本机当前会话，可读一小时。关闭实例清理临时数据。")}</small>
     </div>`;
 }
 
@@ -457,7 +354,7 @@ function sourceChecks(data){
     <small>${t("Field positions are one-based. Only evidence returned for this question is shown.","字段从第 1 列开始计数。只显示当前问题返回的依据。")}</small></section>`;
 }
 
-export function bindTables(box,request,{page="studio",revision="",turn="",input="",onRevision=()=>{},onTurn=()=>{}}={}){
+export function bindTables(box,request,{page="studio",revision="",turn="",input="",flow=null,onRevision=()=>{},onTurn=()=>{}}={}){
   // Only bind a draft to the exact revision that was reauthorized after a rerender.
   let id="",serial=0,previous=null,timer,draft=revision?"":input;
   // A draft restored after navigation may have been composed for local tools.
@@ -473,7 +370,17 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
   const warn=s=>{el("#rawWarning").textContent=s;};
   const show=s=>{warn("");el("#rawInfo").textContent=s;};
   box.dataset.page=page;
-  box.innerHTML=rawLayout(page,durable);
+  box.innerHTML=rawLayout(page,durable,flow);
+  let restoring=false,opening=null;
+  if(flow)flow.bind({open:(key,answer,resume)=>{
+    restoring=resume&&!!answer;
+    draft=flow.parent(key)===answer?flow.read(key):"";
+    if(draft)mode="local";
+    id=key;
+    el("#rawJobs").value=id;
+    onRevision(id);
+    start("",null,answer);
+  }});
 
   let activeModel=null;
   box.addEventListener?.("studio-model-updated",event=>{
@@ -488,7 +395,7 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
   const usesDeepSeek=()=>el("#rawMode")?.value==="deepseek";
   function updateMode(status){
     const select=el("#rawMode"),ask=el("#rawAsk");
-    if(!select||!ask)return;
+    if(!select||!ask||flow?.busyNow())return;
     const remaining=status.remaining;
     select.options[0].textContent=["ready","live_quota"].includes(status.status)?
       t(`DeepSeek · ${remaining} left`,`DeepSeek · 剩余 ${remaining} 次`):"DeepSeek";
@@ -518,6 +425,7 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
     }
   }
   function resetView(){
+    flow?.reset();
     activeModel=null;
     liveParent=false;
     previous=null;
@@ -541,26 +449,30 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
       el("#rawHint").textContent=t("Up to 12 goals, 240 characters each. Specify any scope changes.","最多 12 项，每项 240 字。请明确说明范围变化。");
     }
     const input=el("#rawQuestion");
-    input.oninput=()=>{
+    input.oninput=event=>{
       draft=input.value;
+      if(event!==false)flow?.save(id,draft,previous||opening);
       el("#scopeReview")?.remove();
       el("#rawLength").textContent=Array.from(draft).length+" / "+(briefs?2880:240);
     };
     if(input.value!==draft)input.value=draft;
-    input.oninput();
+    input.oninput(false);
     el("#rawForm").onsubmit=e=>e.preventDefault();
   }
   function blank(noFiles){
+    flow?.blank(noFiles);
     box.dataset.empty=String(noFiles);
     if(studio)question(false,true);
     else content().innerHTML=noFiles?emptyTask(page):`<div class="rawEmpty">${t("Select a file version to continue.","请选择文件版本。")}</div>`;
   }
   function fail(e){
     if(!box.isConnected||e.name==="AbortError")return;
-    if(e.code!=="clarify"){draft="";resetView();}
+    if(e.code!=="clarify"){draft="";resetView();flow?.failed(e);}
+    else if(flow&&el("[data-resolve]")){warn(label(e.code));return;}
     else if(!el("[data-resolve]")){
       el("#rawReport")?.replaceChildren();
       box.classList.remove("hasAnswer");
+      flow?.compose();
     }
     show(label(typeof e.code==="string"?e.code:"error"));
   }
@@ -568,6 +480,7 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
     const select=turns(),links=el("#rawLinks");
     links.replaceChildren();
     select.hidden=!select.options.length;
+    if(flow)return;
     const last=Math.max(0,select.options.length-3);
     const first=Math.min(last,Math.max(0,select.selectedIndex-1));
     for(const o of Array.from(select.options).slice(first,first+3)){
@@ -593,9 +506,11 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
     tabs();
     if(page==="history")savedRows();
     el("#rawReport").innerHTML=page==="checks"?sourceChecks(r):report(r);
+    flow?.answer(id,q,r,sourceChecks(r));
     for(const select of el("#rawReport").querySelectorAll("[data-resolve]")){
       select.onchange=()=>{
         if(!current(n)||!select.value)return;
+        flow?.edit();
         if(usesDeepSeek()){
           select.value="";
           warn(t("Switch to Local tools to refine a saved analysis.","要补充已保存的分析，请选择「本地工具」。"));
@@ -614,7 +529,7 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
   }
   function expire(n){
     if(!current(n))return;
-    ++serial;
+    const ticket=++serial;
     draft="";
     resetView();
     id="";
@@ -623,13 +538,21 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
     el("#rawJobs").disabled=el("#rawDelete").disabled=true;
     el("#rawFile").value="";
     box.classList.remove("hasFile");
-    show(t("Access expired. Refresh Data files.","已过期，请刷新“数据文件”页面。"));
+    flow?.expired();
+    show(t("Access expired. Reopen the studio to refresh.","文件已过期，请重新进入工作台。"));
+    if(flow)request("").then(data=>{
+      if(!current(ticket))return;
+      list(data);
+      blank(!data.ids.length);
+      show(t("This file expired. Choose another file.","文件已过期，请选择其他文件。"));
+    }).catch(()=>{ /* No prior data remains on screen. */ });
   }
   function list(data){
+    flow?.list(data,id);
     const select=el("#rawJobs");
     select.replaceChildren();
     for(const [until,uid,digest,format] of data.jobs){
-      select.add(new Option(format.toUpperCase()+" · "+digest+" · "+new Date(until*1000).toLocaleTimeString(),uid,false,uid===id));
+      select.add(new Option((flow?.source(uid)||format.toUpperCase()+" · "+digest)+" · "+new Date(until*1000).toLocaleTimeString(),uid,false,uid===id));
     }
     select.disabled=!data.jobs.length;
     const found=data.ids.includes(id);
@@ -706,6 +629,7 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
     clearTimeout(timer);
     if(s.until*1000<=Date.now()){expire(n);return;}
     timer=setTimeout(()=>expire(n),s.until*1000-Date.now());
+    flow?.status(id,s);
     if(s.stage==="choose"||s.stage==="review"){
       show("");
       el("#rawProgress").textContent="";
@@ -742,6 +666,8 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
         </div>`:""}
         <section id="rawReport"></section>`);
       for(const [key,q] of h.turns)addTurn(key,q);
+      flow?.ready(id,s,h,turn);
+      opening=null;
       if(h.reply&&!(turn===null&&studio)){
         if(turn&&h.reply.turn!==turn){fail({code:"error"});return;}
         turns().value=h.reply.turn;
@@ -778,7 +704,9 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
         };
         updateMode(s.live);
       }
-      el("#rawFollow").onclick=()=>el("#rawQuestion").focus();
+      if(restoring&&previous&&draft)flow?.edit();
+      restoring=false;
+      el("#rawFollow").onclick=()=>{flow?.edit();el("#rawQuestion").focus();};
       el("#rawDeck").onclick=async e=>{
         const button=e.currentTarget;
         if(button.disabled)return;
@@ -802,6 +730,7 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
         el("#scopeReview")?.remove();
         onTurn(null);
         box.classList.remove("hasAnswer","rawEditing");
+        flow?.compose();
         if(s.live)updateMode(s.live);
         else el("#rawAsk").textContent=t("Run analysis","开始分析");
         el("#rawTurns").selectedIndex=-1;
@@ -814,7 +743,7 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
       form.onsubmit=async e=>{
         e.preventDefault();
         const q=el("#rawQuestion").value.trim(),ask=el("#rawAsk");
-        if(!q||ask.disabled)return;
+        if(!q||ask.disabled||flow?.busyNow())return;
         if(!s.briefs&&Array.from(q).length>240){warn(t("Use up to 240 characters.","请输入 240 字以内的问题。"));return;}
         if(Array.from(q).length>2880){
           warn(t("The brief exceeds 2,880 characters. Split it before submitting.","整份要求超过 2880 字，请拆分后再提交。"));
@@ -840,6 +769,7 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
           payload.access_version=s.live.version;
         }
         ask.disabled=true;
+        flow?.busy(true);
         if(select)select.disabled=true;
         if(live){
           el("#rawQuestion").readOnly=true;
@@ -855,7 +785,8 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
           if(!current(n))return;
           el("#rawQuestion").value="";
           el("#rawQuestion").oninput();
-          el("#rawInfo").scrollIntoView({block:"nearest"});
+          if(flow)window.scrollTo(0,0);
+          else el("#rawInfo").scrollIntoView({block:"nearest"});
         }catch(e){
           if(!current(n))return;
           if(e.code==="private_request"){
@@ -864,7 +795,12 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
             warn(label(e.code));
             return;
           }
-          if(!live||[401,403,404].includes(e.status)||e.code==="changed"){fail(e);return;}
+          if(([401,403,404,409].includes(e.status)&&e.code!=="live_changed")||e.code==="changed"){fail(e);return;}
+          if(!live){
+            if(!flow||e.code==="clarify")fail(e);
+            else warn(label(e.code||"error"));
+            return;
+          }
           // Read current availability only. Never retry a paid request or erase the draft.
           const code=String(e.code||"live_review");
           warn(label(code));
@@ -875,6 +811,7 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
           }catch{/* Unverified state remains blocked. */}
         }finally{
           if(current(n)){
+            flow?.busy(false);
             if(live&&el("#rawQuestion"))el("#rawQuestion").readOnly=false;
             if(select){select.disabled=false;updateMode(s.live);}
             else ask.disabled=false;
@@ -899,6 +836,7 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
   }
   async function start(url,opts,turn){
     const n=++serial;
+    opening=turn||null;
     box.dataset.empty="false";
     resetView();
     if(studio)question(false,true);
@@ -915,7 +853,10 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
     }catch(e){if(current(n))fail(e);}
   }
 
-  if(studio)question(false,true);
+  if(studio){
+    if(flow)box.dataset.empty="pending";
+    question(false,true);
+  }
   else{
     box.dataset.empty="pending";
     show(t("Loading files…","正在读取文件…"));
@@ -931,12 +872,15 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
     el("#rawQuestion")?.focus();
   };
   el("#rawJobs").onchange=e=>{
+    if(flow?.busyNow())return;
     id=e.target.value;
-    draft="";
+    draft=flow?.read(id)||"";
+    if(draft)mode="local";
     onRevision(id);
     el("#rawFile").value="";
     el("#rawDelete").disabled=false;
-    start("");
+    restoring=!!draft;
+    start("",null,draft?flow.parent(id):"");
   };
   el("#rawDelete").onclick=async()=>{
     if(!id||!confirm(t("Delete this revision, its questions and reports?","删除这个版本及关联提问与报告？")))return;
@@ -958,7 +902,7 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
     }catch(e){if(current(n))fail(e);}
   };
   function upload(f){
-    if(!f)return;
+    if(!f||flow?.busyNow())return;
     const ext=f.name.split(".").pop().toLowerCase();
     if(f.size>64*1024**2||!["csv","xlsx"].includes(ext)){
       warn(label("limit"));
@@ -967,6 +911,8 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
     }
     if(id)draft="";
     id=crypto.randomUUID();
+    flow?.upload(id,f.name);
+    if(draft)flow?.save(id,draft,null);
     el("#rawJobs").selectedIndex=-1;
     el("#rawDelete").disabled=true;
     start("/upload/"+ext+"?prepare=true",{method:"POST",body:f,headers:{"Content-Type":"application/octet-stream"}});
@@ -986,9 +932,11 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
     id=revision?(data.ids.includes(revision)?revision:""):(data.ids[0]||"");
     list(data);
     if(id){
-      if(id===revision)draft=input;
+      if(flow){draft=flow.read(id);if(draft)mode="local";}
+      else if(id===revision)draft=input;
       else draft="";
-      start("",null,id===revision?turn:"");
+      if(flow&&draft)restoring=true;
+      start("",null,flow&&draft?flow.parent(id):id===revision?turn:"");
     }else{
       blank(!data.ids.length);
       show(revision?t("This revision is unavailable. Select a file to continue.","当前版本已不可用，请重新选择文件。"):"");

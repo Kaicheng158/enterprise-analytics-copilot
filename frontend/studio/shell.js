@@ -1,3 +1,4 @@
+import {moreProject,projectTools} from "./project-controls.js";
 // Task navigation and presentation only. All data comes from the current authenticated session.
 import {t,esc,button as btn,file} from "./views.js";
 import {initial} from "./profile-editor.js";
@@ -13,7 +14,22 @@ const symbols={landing:"home",home:"library",analysis:"studio"};
 const create=()=>btn("create",g("plus",16)+t("Create project","创建项目"),"primary create");
 const accountName=user=>user.display_name?.trim()||t("My account","我的账户");
 const textAvatar=(user,tone)=>`<span class="avatar" data-tone="${esc(tone)}" aria-hidden="true">${esc(initial(accountName(user)))}</span>`;
-export function navigation(page,user,tone="peach") {
+export function studioLinks({view,folded,reports,charts,draft}){
+  const label=names().analysis;
+  if(!reports)return `<button data-action="analysis" ${view?'aria-current="page"':""}>${g("studio")}<span>${label}</span></button>`;
+  const item=(key,icon,text,after)=>`<button data-action="${key}" ${view===key?'aria-current="page"':""}>
+    ${g(icon,16)}${text}${after}</button>`;
+  const count=n=>n==null?"":`<span class="subcount">${Number(n)}</span>`;
+  return `<button type="button" data-action="foldStudio" aria-controls="studioViews" aria-expanded="${!folded}" class="studioParent">
+    ${g("studio")}<span>${label}</span>${g("down",15)}</button>
+    <div id="studioViews" role="group" aria-label="${t("Project views","项目视图")}" ${folded?"hidden":""}>
+      ${item("analyze","analyze",t("Analyze","提问分析"),`<span class="draftDot" ${draft?"":"hidden"} title="${t("Draft in this tab","本页有草稿")}"></span>`)}
+      ${item("reports","reports",names().reports,count(reports))}
+      ${item("charts","grid",t("Charts","图表库"),count(charts))}
+    </div>`;
+}
+
+export function navigation(page,user,tone="peach",workbench=null) {
   const current=["lab","studio","goal"].includes(page)?"analysis":page;
   const labels=names();
   const tasks=keys=>keys.map(k=>`<button type="button" data-action="${k}" ${current===k?'aria-current="page"':""}>
@@ -24,10 +40,11 @@ export function navigation(page,user,tone="peach") {
     <button data-action="landing" class="wordmark">${mark} Analytics Copilot</button>
     <div class="navGroup" role="group" aria-labelledby="workspaceNav">
       <small id="workspaceNav">${t("Workspace","工作区")}</small>${tasks(["landing","projects"])}
+      ${workbench?`<div id="studioNav">${studioLinks(workbench)}</div>`:""}
     </div>
-    <div class="navGroup" role="group" aria-labelledby="projectNav">
+    ${workbench?"":`<div class="navGroup" role="group" aria-labelledby="projectNav">
       <small id="projectNav">${t("Current project","当前项目")}</small>${tasks(["home","checks","analysis","reports","history"])}
-    </div>
+    </div>`}
     <div class="accountSlot"><button data-action="settings" aria-haspopup="dialog" aria-label="${t("Account menu","账户菜单")}">
     ${textAvatar(user,tone)}<span><b>${esc(accountName(user))}</b><small>${t("My account","我的账户")}</small></span>${g("switch",15)}</button></div>
     </nav>`;
@@ -43,15 +60,22 @@ function rows(state,all){
   const items=state.projects.slice().reverse();
   const selected=items.findIndex(p=>p.project_id===state.pid);
   if(selected>0)items.unshift(...items.splice(selected,1));
-  return `<div class="projectRows">${items.slice(0,all?items.length:4).map((p,i)=>{
-    const active=p.project_id===state.pid;
-    return btn("project",`${folder(i%3)}<strong>${esc(p.name)}</strong>
-      <span>${active?g("check",16)+t("Selected project","当前项目"):g("shield",16)+t("Private project","私人项目")}</span>
-      <span>${state.raw?t("Local tables","本机原表"):capacity(p)}</span>${g("arrow",17)}`,"projectRow",p.project_id);
-  }).join("")}</div>`;
+  return `<div class="projectRows">
+    <div class="projectHead" aria-hidden="true">
+      <span>${t("Project","项目")}</span><span>${t("Status","状态")}</span><span>${state.raw?t("Next step","下一步"):t("Storage","存储")}</span>
+    </div>
+    ${items.slice(0,all?items.length:4).map((p,i)=>{
+      const active=p.project_id===state.pid;
+      return `<div class="projectLine">
+        ${btn("project",folder(i%3)+`<strong title="${esc(p.name)}">${esc(p.name)}</strong>
+          <span class="projectState ${active?"selected":""}">${active?t("Current project","当前项目"):t("Private project","私人项目")}</span>
+          <span class="projectNext">${state.raw?t("Open studio","打开工作台"):capacity(p)}</span>`,"projectRow",p.project_id)}
+        ${moreProject(p)}
+      </div>`;
+    }).join("")}</div>`;
 }
 export function landing(state,user){
-  const hour=new Date().getHours(), empty=!state.pid;
+  const hour=new Date().getHours(), empty=!state.pid&&!state.hiddenProjects?.length;
   const hello=hour<5?t("Welcome,","欢迎，"):hour<12?t("Good morning,","早上好，"):hour<18?t("Good afternoon,","下午好，"):t("Good evening,","晚上好，");
   return `<section class="hero ${empty?"empty":""}"><div class="heroInner"><div class="welcome">
     <h1>${hello}<em>${esc(accountName(user))}${t(".","。")}</em></h1>
@@ -59,13 +83,13 @@ export function landing(state,user){
       t("Continue a project or start with new data.","继续已有项目，或添加新数据开始分析。")}</p>
     ${create()}</div><div class="planet">${planet()}</div></div></section>
     ${empty?"":`<section class="homeList"><div class="between wrap"><h2>${t("Your projects","我的项目")}</h2>
-      <div class="row wrap">${projectSelect(state)}${btn("projects",names().projects+g("arrow",16),"link")}</div></div>
-      ${rows(state,false)}</section>`}`;
+      <div class="row wrap">${state.pid?projectSelect(state):""}${btn("projects",names().projects+g("right",16),"link")}</div></div>
+      ${state.pid?rows(state,false):`<p>${t("Restore a project from All projects → Trash.","可以在「全部项目」的回收站中恢复项目。")}</p>`}</section>`}`;
 }
 export function projectList(state) {
   return `<div class="between wrap"><h1>${names().projects}</h1>${create()}</div>
-    <p>${t("Open a project to work with its files and analyses.","打开项目，继续处理数据和分析。")}</p>
-    ${state.pid?rows(state,true):emptyPage("projects",false)}`;
+    ${projectTools(state.hiddenProjects?.length||0)}
+    <div id="projectActive">${state.pid?rows(state,true):emptyPage("projects",false)}</div>`;
 }
 export function emptyPage(page,action=true){
   const task=page==="studio"?"analysis":page;
@@ -134,7 +158,7 @@ export function applyPreferences(p){
   document.body.classList.toggle("noMotion",p.motion==="off");
   document.body.classList.toggle("contrast",p.palette==="contrast");
 }
-export function settingsPage(tab,p,recovery,raw,hybrid=false){
+export function settingsPage(tab,p,recovery,raw,hybrid=false,workbench=false){
   const items=[["general","sliders",t("General","通用")],
     ["analysis","chart",t("Analysis & export","分析与导出")],["privacy","shield",t("Data & privacy","数据与隐私")]];
   if(hybrid)items.splice(2,0,["model","layers",t("Model & API","模型与 API")]);
@@ -144,10 +168,10 @@ export function settingsPage(tab,p,recovery,raw,hybrid=false){
   const title=items.find(([id])=>id===tab)?.[2];
   const body={
     general:pref(t("Language","界面语言"),t("Applies across the workspace.","应用于整个工作区。"),option("language","en","English",zh)+option("language","zh-CN","简体中文",!zh))+
-      pref(t("Start page","起始页面"),t("When you open Studio without a deep link.","直接打开工作台时使用，已有链接仍然有效。"),option("start","landing",names().landing,p.start!=="landing")+option("start","home",names().home,p.start!=="home"))+
+      pref(t("Start page","起始页面"),t("When you open Studio without a deep link.","直接打开工作台时使用，已有链接仍然有效。"),option("start","landing",names().landing,p.start!=="landing")+option("start","home",workbench?names().analysis:names().home,p.start!=="home"))+
       pref(t("Reduce motion","减少动态效果"),t("Pause the orbit illustration.","暂停星轨插画动效。"),option("motion","off",t("On","开"),p.motion!=="off")+option("motion","on",t("Off","关"),p.motion!=="on")),
     analysis:pref(t("Chart colors","图表配色"),t("Adjust the contrast of chart marks.","调整图形标记的对比度。"),option("palette","echo",t("Default","默认"),p.palette!=="echo")+option("palette","contrast",t("High contrast","高对比度"),p.palette!=="contrast"))+
-      pref(t("Reports","报告"),raw?t("Use a saved revision to export its questions and evidence.","在已保存的修订中导出问题及证据。"):t("Pinned results are stored with the analysis.","固定结果保存在对应分析中。"),raw?"PPTX":t("In Studio","工作台内")),
+      pref(t("Reports","报告"),raw?t("Use a saved revision to export its questions and evidence.","在已保存的修订中导出问题及证据。"):t("Pinned results are stored with the analysis.","固定结果保存在对应分析中。"),raw?(workbench?"CSV · PPTX":"PPTX"):t("In Studio","工作台内")),
     model:hybrid?`<section id="modelAccess"><p role="status">${t("Loading model access…","正在读取模型设置…")}</p></section>`:"",
     privacy:(recovery?pref(t("Account recovery","账户恢复"),t("Manage a one-time recovery code.","管理一次性恢复码。"),
       btn("recovery",t("Recovery code","恢复码"),"border")):"")+

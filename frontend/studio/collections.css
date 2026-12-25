@@ -1,0 +1,151 @@
+/* Scoped report summary and project collections. Entries are rendered from authorized results. */
+.cvVisual, .cvShelf {
+  --cv-ink:#203955;
+  --cv-muted:#58718e;
+  --cv-line:#dfe7f1;
+  min-width:0;
+  color:var(--cv-ink);
+  overflow-wrap:anywhere;
+  container-type:inline-size;
+}
+.cvLine { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px }
+.cvLine > div:first-child { flex:1 1 160px; min-width:0 }
+.cvKicker { color:#476b94; letter-spacing:1.28px; text-transform:uppercase; font-size:11px; font-weight:600; line-height:1.45 }
+.cvClip { min-width:0; white-space:nowrap; text-overflow:ellipsis; overflow:hidden }
+.cvSwitch { display:flex; gap:2px; background:#edf3f9; padding:3px; border-radius:9px }
+.cvSwitch button { border-radius:7px; font-size:12.5px; padding:5px 10px; color:#526985; gap:6px; line-height:1.55 }
+.cvSwitch button[aria-pressed=true] { background:white; color:var(--cv-ink); box-shadow:0 1px 3px #24395919 }
+.cvVisual { margin-bottom:20px }
+.cvPanelSelect { width:min(100%,460px); margin-bottom:12px }
+.cvBody { display:grid; grid-template-columns:minmax(204px,31%) minmax(0,1fr); gap:20px }
+.cvLead {
+  display:flex; flex-direction:column; min-width:0; padding:clamp(19px,3cqw,31px);
+  border:1px solid #e3edf9; border-radius:18px;
+  background:radial-gradient(ellipse 78% 56% at 94% 100%,#ffdccb9c,transparent),
+    radial-gradient(ellipse 50% 68% at 88% 2%,#dfebff88,transparent),linear-gradient(135deg,#f2f7ff,#f9fbfe);
+}
+.cvLead > b {
+  font-size:23px; line-height:1.28; font-weight:580; letter-spacing:-.45px; margin:13px 0 8px;
+  display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden;
+}
+.cvLead > div { display:flex; flex-wrap:wrap; align-items:baseline; column-gap:10px }
+.cvLead > div:first-of-type { color:#596f88; font-size:14px; margin-bottom:22px }
+.cvLead strong { max-width:100%; font-weight:550; font-size:clamp(30px,4.7cqw,42px); line-height:1.16; letter-spacing:-1.8px; color:#2b517f }
+.cvLead > .cvRatio { margin-top:auto; padding-top:20px; border-top:1px solid var(--cv-line); gap:14px; align-items:center }
+.cvRatio b { font-size:19px; font-weight:600 }
+.cvRatio small { display:block; font-size:12px }
+.cvRatio span { flex:1 1 80px }
+.cvPlot,.cvCard { min-width:0; border:1px solid #dce5ef; border-radius:16px; display:flex; flex-direction:column }
+.cvPlot { padding:22px 26px; gap:18px }
+.cvPlot h3 { line-height:1.35; margin:0 0 4px; font-size:16px }
+.cvPlot small,.cvCard small { font-size:12px; line-height:1.6; color:var(--cv-muted); font-weight:400 }
+.cvPlotArea,.cvPreview { flex:1; display:flex; align-items:stretch; min-width:0 }
+.cvBars { flex:1; display:flex; flex-direction:column; justify-content:space-evenly; width:100%; gap:12px; min-width:0 }
+.cvBars small { margin-top:auto; font-weight:400 }
+.cvBar {
+  display:grid; grid-template-columns:minmax(68px,24%) minmax(20px,1fr) minmax(36px,auto);
+  align-items:center; width:100%; gap:11px; padding:4px 0;
+  color:#344f6c; text-align:left; font-size:13px; font-weight:400; line-height:1.45; white-space:normal;
+}
+.cvBar b,.cvKeys b { font-variant-numeric:tabular-nums; text-align:right; font-weight:570; max-width:12ch }
+.cvTrack { height:15px; position:relative; border-radius:5px; background:#f4f7fb }
+.cvSigned .cvTrack { background:linear-gradient(90deg,#f4f7fb 49.5%,#758699 49.5% 50.5%,#f4f7fb 50.5%) }
+.cvTrack span { position:absolute; height:100%; border-radius:4px; background-image:linear-gradient(90deg,#ffffff30,#ffffff00) }
+button.cvBar:hover { background:#f6f9fe; box-shadow:0 0 0 5px #f6f9fe }
+button.cvBar:hover .cvTrack span { filter:saturate(1.3) }
+.cvScroll { width:100%; min-width:0; max-height:290px; overflow:auto }
+.cvScroll th { text-align:left }
+.cvScroll thead { position:sticky; top:0; background:#f5f8fc }
+.cvScroll tr:focus { outline:2px solid #618abc; outline-offset:-2px; background:#e7f2fe }
+.cvScroll tbody tr { scroll-margin-top:40px }
+.cvHead { align-items:flex-end; margin:38px 0 28px; gap:18px }
+.cvHead p { margin:9px 0 0; font-size:14px }
+.cvHead .cvSwitch { margin-bottom:3px }
+.cvGrid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:21px }
+.cvGrid.cvStack { grid-template-columns:minmax(0,1fr) }
+.cvCard { padding:21px 25px 0; background:linear-gradient(150deg,#f4f8ff,white 40%); transition:box-shadow .18s,border-color .18s }
+.cvCard:nth-child(even) { background:linear-gradient(146deg,#fff7f1,white 40%) }
+.cvCard:hover { border-color:#bbcee4; box-shadow:0 8px 26px #2a50710d }
+.cvCard .cvLine { min-height:35px }
+.cvCard .cvKicker { font-size:10.5px }
+.cvCard .cvSwitch button { padding:6px 9px }
+button.cvOpen {
+  display:flex; flex:1; flex-direction:column; align-items:stretch; text-align:left;
+  justify-content:flex-start; gap:5px; padding:8px 0 0; border-radius:6px; min-width:0;
+  overflow-wrap:anywhere; white-space:normal;
+}
+button.cvOpen:hover { background:none; color:inherit }
+.cvOpen > b { font-size:18px; font-weight:580; letter-spacing:-.35px; line-height:1.35 }
+.cvPreview { justify-content:center; align-items:center; padding:24px 0; min-height:220px }
+.cvPreview:empty { min-height:45px }
+.cvPreview .cvTrack { height:14px }
+.cvFooter { font-size:13px; font-weight:450; display:flex; gap:10px; color:#45688e; justify-content:space-between; align-items:center; border-top:1px solid var(--cv-line); padding:16px 0 }
+.cvOpen:hover .cvFooter { color:#224e82 }
+.cvShare { width:100%; display:flex; align-items:center; justify-content:space-evenly; gap:7% }
+.cvDisc { width:min(44%,170px); position:relative; flex:none }
+.cvDisc > span { position:absolute; inset:20%; display:flex; align-items:center; justify-content:center; flex-direction:column }
+.cvDisc svg { width:100%; height:auto }
+.cvDisc b { font-size:clamp(15px,2.4cqw,22px); line-height:1.2; letter-spacing:-.4px; max-width:100%; text-overflow:ellipsis; white-space:nowrap; overflow:hidden }
+.cvKeys { display:grid; gap:17px; width:49%; min-width:0 }
+.cvKeys > span { display:flex; align-items:center; gap:9px; font-size:13px; font-weight:400; min-width:0 }
+.cvKeys i { width:9px; height:9px; border-radius:3px; flex:none }
+.cvKeys b { margin-left:auto }
+.cvStack .cvPreview { padding-inline:4%; min-height:250px }
+.cvStack .cvKeys { max-width:300px }
+.cvStack .cvShare { justify-content:center; gap:11% }
+.cvMore { display:flex; margin:20px auto 0 }
+.cvMore[hidden] { display:none }
+.cvFind {
+  display:flex; align-items:center; min-width:0; max-width:100%; gap:9px; padding:0 12px;
+  font-size:13.5px; border:1px solid #d4e0eb; border-radius:10px; color:var(--cv-muted);
+}
+.cvFind svg { flex:none }
+.cvFind input[type=search] { background:none; border:none; outline:none; box-shadow:none; padding:10px 0; width:195px; color:var(--cv-ink) }
+.cvFind:focus-within { box-shadow:0 0 0 3px #e8f1fc; border-color:#6589b6 }
+.cvList { border-top:1px solid var(--cv-line) }
+.cvReport {
+  width:100%; padding:24px 12px; text-align:left; gap:22px; white-space:normal;
+  justify-content:flex-start; border-bottom:1px solid var(--cv-line); border-radius:0;
+}
+.cvDoc { display:grid; place-items:center; flex:none; width:48px; height:53px; border:1px solid #d7e6f8; border-radius:10px; color:#5a82b1; background:linear-gradient(135deg,#f4f8ff,#e9f2fd) }
+.cvReport:nth-child(even) .cvDoc { border-color:#f1dfd4; background:linear-gradient(135deg,#fff9f4,#fbe9db); color:#b36c41 }
+.cvDesc { flex:1; min-width:0; display:flex; flex-direction:column; gap:3px; font-weight:400 }
+.cvDesc b { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; font-size:16px; font-weight:580; line-height:1.4 }
+.cvReport > svg { color:#617d9d }
+.cvSparks { display:flex; gap:5px; height:35px; width:90px; justify-content:center; align-items:flex-end; margin-right:12px }
+.cvSparks i { width:9px; border-radius:3px }
+.cvEmpty { grid-column:1/-1; text-align:center; padding:46px 18px; border:1px dashed #d4e0eb; border-radius:13px }
+.contrast :is(.cvBars,.cvShare,.cvSparks,.cvRatio svg) { filter:saturate(1.25) contrast(1.3) }
+@container (max-width:780px) {
+  .cvCard,.cvPlot { padding:17px 17px 0 }
+  .cvPlot { padding-bottom:17px }
+  .cvBar,.cvKeys > span { gap:6px; font-size:12px }
+  .cvShare { gap:5% }
+  .cvGrid { gap:15px }
+  .cvTrack,.cvPreview .cvTrack { height:12px }
+}
+@container (max-width:640px) {
+  .cvHead { align-items:flex-start; flex-direction:column; margin:25px 0 19px }
+  .cvHead > div:first-child { flex:none }
+  .cvHead p { font-size:13px }
+  .cvHead .cvSwitch,.cvReport .cvSparks { display:none }
+  .cvBody,.cvGrid { grid-template-columns:minmax(0,1fr); gap:16px }
+  .cvLead > b { margin:5px 0 1px; font-size:20px }
+  .cvLead > div:first-of-type { margin-bottom:10px }
+  .cvLead > .cvRatio { padding-top:10px }
+  .cvRatio svg { width:43px; height:43px }
+  .cvReport { padding:18px 3px; gap:12px }
+  .cvDoc { width:36px; height:42px }
+  .cvDesc b { font-size:15px }
+  .cvDesc small { font-size:12px }
+  .cvPreview,.cvStack .cvPreview { padding-inline:0; min-height:190px }
+  .cvOpen > b { font-size:17px }
+}
+@container (max-width:305px) {
+  .cvShare { flex-direction:column; gap:16px }
+  .cvKeys { width:100% }
+  .cvBar { grid-template-columns:64px minmax(15px,1fr) minmax(35px,auto) }
+}
+
+.cvDisc {container-type:inline-size}
+.cvDisc b {font-size:clamp(12px,10cqw,20px)}

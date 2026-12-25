@@ -1,0 +1,404 @@
+// The workbench groups existing, authenticated table revisions. No model calls here.
+import {esc,t} from "./views.js";
+import {glyph as g} from "./orbit.js";
+import {studioLinks} from "./shell.js";
+import {mountCollection,chartCount,mountVisuals,exportRows} from "./collections.js";
+
+// Never persist filenames, questions or report contents in browser storage.
+export function projectMemory(){
+  const drafts=new Map(),files=new Map(),parents=new Map();
+  return {
+    folded:false,revision:"",turn:"",drafts,files,
+    parent:id=>parents.get(id)??null,
+    save(id,text,parent=null){
+      drafts.delete(id);
+      parents.delete(id);
+      if(text){drafts.set(id,text);parents.set(id,parent);}
+    },
+    prune(ids){
+      for(const key of drafts.keys())if(key&&!ids.includes(key))this.save(key,"");
+      for(const key of files.keys())if(!ids.includes(key))files.delete(key);
+    }
+  };
+}
+export function csvText(rows){
+  const cell=value=>{
+    let s=String(value??"");
+    // Preserve signed numbers. Never evaluate group names or labels as formulas.
+    if(!/^-?\d+(?:\.\d+)?$/.test(s)&&/^[\s\u0000-\u001f\ufeff]*[=+\-@＝＋－＠]|^[\t\r\n]/.test(s))s="'"+s;
+    return '"'+s.replaceAll('"','""')+'"';
+  };
+  return "\ufeff"+rows.map(row=>row.map(cell).join(",")).join("\r\n")+"\r\n";
+}
+function download(rows){
+  const url=URL.createObjectURL(new Blob([csvText(rows)],{type:"text/csv;charset=utf-8"}));
+  const link=document.createElement("a");
+  link.href=url;link.download="Studio-results.csv";link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
+export function historyEntries(job,history,source){
+  const [until,id]=job;
+  if(until*1000<=Date.now())return [];
+  return history.turns.map(([turn,q],n)=>({id,turn,q,source,until,number:n+1,
+    reply:history.reply?.turn===turn&&history.reply.until*1000>Date.now()?history.reply:null})).reverse();
+}
+
+const reports=()=>t("Reports","分析报告");
+const charts=()=>t("Charts","图表库");
+const byId=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,"0");
+const alive=job=>job[0]*1000>Date.now();
+
+export function workbench(box,request,memory){
+  const node=sel=>box.querySelector(sel);
+  const shelf=byId("projectShelf"),nav=byId("studioNav"),create=byId("newAnalysis");
+  const versions=new Map(),answers=new Map();
+  let control,current="",view="analyze",from="reports",panel=0,loading=0,reading=0,expiry;
+  let answer=null,waiting=false,partial=false;
+  const active=()=>box.isConnected&&shelf.isConnected;
+  const entries=()=>Array.from(versions.keys()).flatMap(key=>answers.get(key)||[])
+    .filter(e=>e.until*1000>Date.now());
+  const source=id=>{
+    const job=versions.get(id);
+    if(!job)return "";
+    const title=key=>memory.files.get(key)||versions.get(key)[3].toUpperCase()+" · "+versions.get(key)[2];
+    const same=[...versions.keys()].filter(key=>title(key)===title(id));
+    return title(id)+(same.length>1?" · "+id.slice(0,8):"");
+  };
+  const draftID=()=>memory.drafts.has(current)?current:Array.from(memory.drafts.keys()).at(-1);
+  const read=id=>memory.drafts.get(id)||"";
+  const select=(id,turn,resume=false)=>{
+    if(!active()||waiting||!versions.has(id)||!alive(versions.get(id)))return;
+    memory.revision=id;memory.turn=turn;
+    leaveShelf();
+    control.open(id,turn,resume);
+    window.scrollTo(0,0);
+  };
+  function paint(){
+    if(!active())return;
+    const list=entries(),known=list.every(e=>e.reply);
+    const count=known?list.reduce((n,e)=>n+chartCount(e.reply),0):null;
+    const focus=nav.contains(document.activeElement)?document.activeElement.dataset.action:null;
+    nav.innerHTML=studioLinks({view:view==="detail"?"reports":view,reports:list.length,
+      charts:count,draft:!!memory.drafts.size,folded:memory.folded});
+    if(focus)nav.querySelector(`[data-action="${focus}"]`)?.focus({preventScroll:true});
+    create.hidden=view==="analyze";
+    create.disabled=waiting;
+    create.innerHTML=memory.drafts.size?g("edit",16)+t("Resume draft","继续草稿"):g("plus",16)+t("New analysis","新分析");
+  }
+  function leaveShelf(){
+    ++reading;
+    shelf.replaceChildren();
+    shelf.hidden=true;
+    box.hidden=false;
+  }
+  function compose(){
+    leaveShelf();
+    view="analyze";from="reports";panel=0;answer=null;memory.turn=null;
+    const text=node("#rawQuestion")?.value;
+    if(text)memory.save(current,text,null);
+    node("#reportPath").replaceChildren();
+    node("#workbenchHighlights")?.remove();
+    node("#sourceEvidence")?.remove();
+    node("#rawInfo").textContent="";
+    paint();
+  }
+  function edit(){
+    if(waiting)return;
+    leaveShelf();
+    view="analyze";
+    box.classList.add("rawEditing");
+    paint();
+    node("#rawQuestion")?.focus();
+  }
+  function analyze(){
+    if(!active()||waiting)return;
+    const key=draftID()||current;
+    if(key&&(key!==current||!node("#rawQuestion")||
+       (read(key)&&memory.parent(key)!==(answer?.turn??null))))return select(key,memory.parent(key),true);
+    leaveShelf();
+    if(answer&&read(current))return edit();
+    if(answer){
+      // A new analysis must not inherit filters even after the platform limit was reached.
+      node("#rawReset").click();
+    }else{
+      view="analyze";paint();
+      node("#rawQuestion")?.focus();
+    }
+    window.scrollTo(0,0);
+  }
+  create.onclick=analyze;
+
+  // Read one index per file. Fetch older panels in small batches on demand.
+  async function otherFiles(skip){
+    const token=++loading;
+    partial=false;
+    for(const [key,job] of versions){
+      if(!active()||token!==loading)break;
+      if(key===skip||!alive(job))continue;
+      try{
+        const s=await request("/"+key);
+        if(!active()||token!==loading)break;
+        if(s.stage!=="ready")continue;
+        const history=await request("/"+key+"/history");
+        if(!active()||token!==loading)break;
+        answers.set(key,historyEntries(job,history,source(key)));
+        paint();
+      }catch(err){
+        if(!active()||token!==loading)break;
+        if(err.status!==404)partial=true;
+      }
+    }
+  }
+  let indexing=Promise.resolve();
+  function armExpiry(){
+    clearTimeout(expiry);
+    const deadlines=[...versions.values()].filter(alive).map(job=>job[0]*1000);
+    if(!deadlines.length)return;
+    expiry=setTimeout(()=>{
+      if(!active())return;
+      for(const [key,job] of versions)if(!alive(job)){
+        answers.delete(key);versions.delete(key);
+      }
+      memory.prune([...versions.keys()]);
+      if(!shelf.hidden){
+        if(entries().length)browse(view);
+        else{leaveShelf(); view="analyze";}
+      }
+      paint();armExpiry();
+    },Math.max(0,Math.min(...deadlines)-Date.now()));
+  }
+
+  async function browse(target){
+    if(!active()||waiting)return;
+    const token=++reading;
+    const valid=()=>active()&&token===reading;
+    view=target;memory.folded=false;
+    box.hidden=true;shelf.hidden=false;
+    shelf.innerHTML=`<p role="status">${t("Reading saved results…","正在读取已保存的结果…")}</p>`;
+    paint();
+    window.scrollTo(0,0);
+    await indexing;
+    if(!valid())return;
+    // Re-check visibility before showing any questions from another revision.
+    let jobs;
+    try{({jobs}=await request(""));}
+    catch{
+      if(valid())shelf.textContent=t("Unable to verify access. Reopen the project.","无法确认访问权限，请重新打开项目。");
+      return;
+    }
+    if(!valid())return;
+    const allowed=jobs.filter(alive).map(job=>job[1]);
+    if([...versions.keys()].some(k=>!allowed.includes(k))||allowed.some(k=>!versions.has(k))){
+      // A different tab changed the file set. Discard the entire previous scope.
+      location.reload();return;
+    }
+    const list=entries();
+    let end=0;
+    async function previews(batch){
+      for(const e of batch){
+        if(!valid())return;
+        if(e.reply)continue;
+        try{
+          const {reply}=await request("/"+e.id+"/history?turn="+encodeURIComponent(e.turn));
+          if(!valid())return;
+          if(reply?.turn===e.turn&&reply.until*1000>Date.now())e.reply=reply;
+          else partial=true;
+        }catch(err){
+          if(!valid())return;
+          if([403,404,409].includes(err.status)){location.reload();return;}
+          partial=true;
+        }
+      }
+    }
+    async function more(){
+      if(!valid())return;
+      const batch=list.slice(end,end+12);
+      const footer=shelf.querySelector(".shelfMore");
+      if(footer)footer.disabled=true;
+      await previews(batch);
+      end+=batch.length;
+      draw(list.slice(0,end));
+    }
+    function draw(items){
+      if(!valid())return;
+      paint();
+      shelf.innerHTML=`<div class="shelfBody"></div>`;
+      const host=shelf.firstElementChild;
+      mountCollection(host,target,items.filter(e=>e.until*1000>Date.now()),(entry,index=0)=>{
+        from=target;panel=index;select(entry.id,entry.turn);
+      });
+      if(partial)shelf.insertAdjacentHTML("beforeend",`<p role="status">${t("Some saved results could not be loaded. Reopen the project to refresh.","部分结果未能读取，请重新打开项目刷新。")}</p>`);
+      if(target==="charts"&&end<list.length){
+        shelf.insertAdjacentHTML("beforeend",`<button class="shelfMore border">${t("Load more reports","加载更多报告")} · ${end} / ${list.length}</button>`);
+        shelf.lastElementChild.onclick=more;
+      }
+    }
+    // Fetch a bounded number of previews while keeping the full list searchable.
+    if(target==="charts")await more();
+    else {await previews(list.slice(0,6));draw(list);}
+  }
+
+  function showAnswer(id,q,r,evidence){
+    if(!active()||id!==current||!versions.has(id)||!alive(versions.get(id)))return;
+    const items=answers.get(id)||[];
+    let item=items.find(e=>e.turn===r.turn);
+    if(!item){
+      item={id,q,turn:r.turn,source:source(id),until:r.until,number:items.length+1};
+      items.unshift(item);answers.set(id,items);
+      from="reports";panel=0;
+    }
+    item.reply=r;answer=item;
+    if(entries().length===1)memory.folded=false;
+    memory.turn=r.turn;
+    view="detail";
+    const path=node("#reportPath");
+    const exportable=exportRows(r).length>0;
+    path.innerHTML=`<div class="row"><button class="link" data-action="${from}">${g("left",15)}${from==="charts"?charts():reports()}</button>
+      <span>/</span><small>${t("Report","报告")} ${pad(item.number)}</small></div>
+      ${exportable?`<button class="link" id="saveCSV">${g("download",16)}${t("Export CSV","导出 CSV")}</button>`:""}`;
+    const csv=node("#saveCSV");
+    if(csv)csv.onclick=async()=>{
+      if(!active()||csv.disabled)return;
+      csv.disabled=true;
+      try{
+        // Check that the source and signed turn are still accessible in this session.
+        const {reply}=await request("/"+id+"/history?turn="+encodeURIComponent(r.turn));
+        if(!active()||answer!==item||!csv.isConnected||box.hidden)return;
+        if(reply?.turn!==r.turn||Date.now()>=reply.until*1000)throw Error("Expired");
+        download(exportRows(reply));
+      }catch{
+        if(active()&&answer===item)location.reload();
+      }finally{csv.disabled=false;}
+    };
+    const detail=node("#rawReport");
+    node("#workbenchHighlights")?.remove();
+    detail.insertAdjacentHTML("beforebegin",`<section id="workbenchHighlights"></section>`);
+    const host=node("#workbenchHighlights");
+    mountVisuals(host,r,panel);
+    panel=0;
+    host.insertAdjacentHTML("beforeend",`<div class="workTools">
+      <small>${g("layers",15)}${esc(versions.get(id)[2])} · ${esc(r.rows==null?node("#rawProgress").textContent:r.rows+t(" rows"," 行"))}</small>
+      <button class="link" id="reuseQuestion">${g("edit",16)}${t("Edit this question","编辑此问题")}</button></div>`);
+    node("#reuseQuestion").onclick=()=>{
+      if(waiting)return;
+      const field=node("#rawQuestion");
+      if(read(id).trim()&&read(id)!==q&&!confirm(t("Replace your current draft with this question?","用这个问题替换已有草稿？")))return;
+      // Local questions can include a cell value. Never preload those in paid mode.
+      const mode=node("#rawMode");
+      if(mode&&r.planning?.provider!=="deepseek"){mode.value="local";mode.onchange();}
+      node("#rawReset").click();
+      field.value=q;field.oninput();field.focus();
+    };
+    node("#sourceEvidence")?.remove();
+    node(".rawBox").insertAdjacentHTML("beforeend",`<div id="sourceEvidence">${evidence}</div>`);
+    paint();
+  }
+  function sourceBar(id,s){
+    const strip=node("#sourceStrip"),n=s.selected?.length;
+    const info=[n?t(n+(n===1?" sheet":" sheets"),n+" 张工作表"):"",s.rows+t(" rows"," 行")].filter(Boolean);
+    const issues=s.quality?.missingRows||s.quality?.duplicates||Object.values(s.issues||{}).some(Number);
+    strip.innerHTML=`<button id="fileSwitch" aria-controls="dataPanel" aria-expanded="false">
+      <span class="fileTile">${g("table",21)}</span><span><b>${esc(source(id))}</b><small>${info.join(" · ")}</small></span>${g("down",15)}</button>
+      <div class="row wrap">${s.quality?`<button id="checkSource" class="${issues?"review":"pass"}">
+      ${g(issues?"checks":"check",17)}${issues?t("Review checks","查看检查"):t("Checks passed","检查通过")}${g("right",15)}</button>`:""}
+      <button id="showSource" class="border">${g("eye",17)}${t("View source","查看来源")}</button></div>`;
+    const area=node(".rawSource");
+    area.id="dataPanel";
+    function toggle(k){
+      const open=box.dataset.source!==k;
+      box.dataset.source=open?k:"";
+      node("#fileSwitch").setAttribute("aria-expanded",String(open));
+      const checks=node(".qualitySummary");
+      if(checks)checks.open=open&&k!=="files";
+      if(open&&k==="source"&&node("#sourceEvidence"))node("#sourceEvidence").scrollIntoView({block:"nearest"});
+    }
+    node("#fileSwitch").onclick=()=>toggle("files");
+    if(node("#checkSource"))node("#checkSource").onclick=()=>toggle("checks");
+    node("#showSource").onclick=()=>toggle("source");
+  }
+
+  return {
+    bind(c){control=c;box.classList.add("workbench");},
+    go(key){
+      if(key==="foldStudio"){
+        const parent=nav.querySelector(".studioParent");
+        if(parent){
+          memory.folded=!memory.folded;
+          parent.setAttribute("aria-expanded",String(!memory.folded));
+          byId("studioViews").hidden=memory.folded;
+        }
+      }else if(key==="analyze")analyze();
+      else browse(key);
+    },
+    read,source,edit,compose,answer:showAnswer,parent:memory.parent,
+    save(id,draft,parent){
+      if(!active())return;
+      memory.save(id,draft,parent);
+      const mark=nav.querySelector(".draftDot");
+      if(mark)mark.hidden=!memory.drafts.size;
+      if(!create.hidden)create.innerHTML=memory.drafts.size?g("edit",16)+t("Resume draft","继续草稿"):g("plus",16)+t("New analysis","新分析");
+    },
+    busyNow:()=>waiting,
+    busy(flag){
+      waiting=flag;create.disabled=flag;
+      byId("project").disabled=flag;
+      if(node("#rawQuestion"))node("#rawQuestion").readOnly=flag;
+      for(const e of box.querySelectorAll("#rawJobs,#rawFile,#rawDelete,#rawReset,#reuseQuestion"))e.disabled=flag;
+    },
+    upload(id,name){
+      memory.files.set(id,name);
+      if(!current)memory.save("","");
+      current=id;
+    },
+    list({jobs,ids},id){
+      memory.prune(ids);
+      versions.clear();answers.clear();
+      for(const job of jobs)if(alive(job))versions.set(job[1],job);
+      current=id;
+      indexing=otherFiles(id);
+      armExpiry();paint();
+    },
+    reset(){
+      if(waiting)this.busy(false);
+      node("#sourceStrip").replaceChildren();
+      node("#reportPath").replaceChildren();
+      node("#sourceEvidence")?.remove();
+      box.dataset.source="";box.classList.remove("imported");
+      view="analyze";answer=null;
+      paint();
+    },
+    status(id,s){
+      current=id;
+      if(s.stage==="choose"||s.stage==="review"){
+        node(".rawTitle h1").textContent=s.stage==="choose"?t("Choose sheets to import","确认导入工作表"):t("Review your data","核对数据");
+        node(".rawTitle p").textContent=t("You can draft a question while preparing your data.","准备数据时，也可以先写下问题。");
+      }
+    },
+    ready(id,s,h){
+      current=id;memory.revision=id;
+      const job=versions.get(id);
+      if(job)answers.set(id,historyEntries(job,h,source(id)));
+      box.classList.add("imported");
+      sourceBar(id,s);
+      node(".rawTitle h1").textContent=t("What would you like to learn?","你想了解什么？");
+      node(".rawTitle p").textContent=t("Write your question and choose how to run the analysis.","输入问题并选择分析方式。");
+      paint();
+    },
+    blank(empty){
+      current="";memory.revision="";memory.turn="";
+      node(".rawTitle h1").textContent=empty?t("Add your data","添加数据"):t("Choose a file","选择文件");
+      node(".rawTitle p").textContent=t("Review data checks and ask your first question here after import.","导入后可在这里查看自动检查结果并提出第一个问题。");
+      paint();
+    },
+    failed(error){
+      memory.turn="";
+      if([403,404,409].includes(error.status)){
+        answers.delete(current);memory.save(current,"");paint();
+      }
+    },
+    expired(){answers.delete(current);memory.save(current,"");memory.files.delete(current);memory.turn="";memory.revision="";paint();},
+    dispose(){++loading;++reading;clearTimeout(expiry);}
+  };
+}

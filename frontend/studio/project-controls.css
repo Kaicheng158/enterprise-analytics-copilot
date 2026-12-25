@@ -1,0 +1,84 @@
+/* Project controls are siblings of the open button. Their hit areas never overlap. */
+.page.projects > .projectTools.between { margin:26px 0 21px; }
+.page.projects:has(#projectBin[aria-pressed="true"]) .create { display:none; }
+.projectTools label {
+  display:flex; align-items:center; gap:10px; width:min(310px,100%); height:40px;
+  border:1px solid var(--line); border-radius:10px; padding:0 12px; color:var(--b);
+}
+.projectTools label:focus-within { border-color:#749cc9; box-shadow:0 0 0 3px #e8f0f8; }
+.projectTools input { min-width:0; width:100%; border:0; color:var(--navy); background:transparent; outline:none; }
+.page .projectRows {
+  --row-gap:16px;
+  --row-grid:44px minmax(0,1.32fr) minmax(126px,.85fr) minmax(108px,.74fr);
+  border-top:0;
+}
+.projectRows .projectHead, .projectLine .projectRow {
+  display:grid; grid-template-columns:var(--row-grid); gap:var(--row-gap);
+  padding-inline:10px; align-items:center;
+}
+.projectRows .projectHead {
+  font-size:12px; color:var(--muted); background:#f6f9fd; border-radius:9px;
+  min-height:39px; padding-right:60px;
+}
+.projectHead span:first-child { grid-column:span 2; }
+.projectRows .projectLine, .trashItem {
+  display:grid; grid-template-columns:minmax(0,1fr) 50px; align-items:center;
+  border-bottom:1px solid var(--line);
+}
+.projectLine:has(.projectRow:hover, .projectMore[aria-expanded="true"]) { background:#f6f9fd; }
+.projectLine button.projectRow { min-width:0; border-bottom:0; }
+.projectLine .projectRow strong { font-size:15.5px; }
+.projectLine .projectRow svg { width:42px; height:auto; }
+.projectLine .projectRow .projectNext { color:var(--b); font-weight:510; }
+.projectLine .projectState::before {
+  content:""; display:inline-block; width:7px; height:7px; flex:none; border-radius:50%; margin:0 2px 0 4px;
+  background:#99aabe; box-shadow:0 0 0 4px #eff2f6;
+}
+.projectLine .projectState.selected::before { background:#6693cc; box-shadow:0 0 0 4px #ecf3fd; }
+.projectLine button.projectMore { width:38px; height:38px; justify-self:center; padding:0; color:var(--b); }
+.projectLine .projectMore[aria-expanded="true"] { color:#28557e; background:#e5eef9; }
+#projectTrash .trashItem { min-height:82px; grid-template-columns:45px minmax(0,1fr) auto; gap:14px; }
+.trashItem strong { overflow-wrap:anywhere; }
+#projectMessage { text-align:center; padding:36px 10px; }
+.projectRows .projectLine[hidden], #projectTrash .trashItem[hidden] { display:none; }
+body:has(.projectMenu[open],.projectDialog[open]) { overflow:hidden; }
+#app dialog.projectMenu {
+  position:fixed; inset:auto; margin:0; padding:6px; width:fit-content; min-width:185px;
+  max-width:95vw; border-radius:13px; background:white; box-shadow:0 12px 38px #18314a1c,0 2px 7px #1f3a4f0d;
+}
+#app dialog.projectMenu::backdrop { background:transparent; backdrop-filter:none; }
+#app .projectMenu button {
+  width:100%; justify-content:flex-start; gap:11px; padding:10px 13px; font-size:13.5px; text-align:left;
+}
+.projectMenu .trashAction { color:#9b4431; }
+.projectMenu .trashAction:hover { background:#fcf0e9; }
+#app dialog.projectDialog { max-width:min(445px,94vw); margin:auto; background:white; }
+.projectDialog .between { margin-bottom:18px; }
+.projectDialog .row strong { overflow-wrap:anywhere; min-width:0; }
+.projectDialog .row svg { flex:none; }
+.projectDialog .row:last-child { justify-content:flex-end; margin-top:22px; flex-wrap:wrap; }
+.projectDialog button.trashAction { background:#9b4431; }
+.projectDialog button.trashAction:hover { background:#84301e; }
+.projectDialog p { font-size:13px; }
+.projectDialog [role="alert"] { color:#9b4431; font-size:13px; }
+#resetProjectAlias { padding:2px 0; font-size:13px; }
+@media(max-width:920px) {
+  .page .projectRows { --row-gap:10px; }
+}
+@media(max-width:740px) {
+  .projectRows .projectHead { display:none; }
+  .projectLine button.projectRow {
+    grid-template-columns:42px minmax(0,1fr); gap:3px 12px; padding-inline:3px; min-height:75px;
+  }
+  .projectLine .projectState { font-size:12px; }
+  .projectLine .projectRow .projectNext { display:none; }
+  .projectLine button.projectMore { height:44px; width:44px; }
+  #projectTrash .trashItem { grid-template-columns:35px minmax(0,1fr) auto; gap:8px; }
+  .trashItem > svg { width:35px; }
+  .trashItem button { padding-inline:4px; }
+}
+@media(max-width:450px) {
+  .projectTools label { flex:1; min-width:120px; }
+  .projectTools #projectBin { padding-inline:5px; }
+  #app dialog.projectDialog { padding:18px; }
+}

@@ -12,7 +12,11 @@ import {monthly,goals,lab,previewTable} from "./panels.js";
 import {icon} from "./art.js";
 import {$,t,esc,button as btn,file,describe,board,conversation,report,evidence,norm,money,errorText} from "./views.js";
 
-let auth, sessions, studioUser, avatar;
+import {projectPreferences,bindProjectControls} from "./project-controls.js";
+import {projectMemory,workbench} from "./workbench.js";
+
+let auth, sessions, studioUser, avatar, projectPrefs, desk;
+const workspaces=new Map();
 const profileEditable=!!document.querySelector('meta[name="studio-profile-edit"]');
 const durableTables=document.querySelector('meta[name="local-tables"]')?.content==="persistent";
 const localTables=!!document.querySelector('meta[name="local-tables"]');
@@ -23,13 +27,15 @@ const modal=$("modal"), app=$("app");
 const root=()=>projects+"/"+state.pid;
 const base=()=>root()+"/studio";
 const prefs=ui.preferences();
-const empty=()=>({projects:[],pid:"",revisions:[],history:[],raw:localTables,rawId:"",rawTurn:"",page:prefs.start,tab:"insights",
+const empty=()=>({projects:[],pid:"",revisions:[],history:[],raw:localTables,page:prefs.start,tab:"insights",
   full:false,fold:false,goal:"",draft:"",query:"",filter:"",section:0});
 let state=empty(), generation=0, pending=false, choice=null, toast;
 const language=()=>document.documentElement.lang;
 const fresh=g=>{if(g!==generation) throw new DOMException("Changed","AbortError");};
 function clear(keepLink=false) {
   generation++;
+  desk?.dispose();desk=null;
+  workspaces.clear();
   document.body.classList.remove("menuOpen");
   state=empty();
   pending=false;
@@ -81,7 +87,7 @@ async function run(action,interrupt=false) {
   if(pending&&!interrupt) return;
   const g=++generation;
   if(localTables){
-    state.pendingInput=$("rawQuestion")?.value||"";
+    desk?.dispose();desk=null;
     $("localTables")?.remove();
   }
   pending=true;
@@ -140,11 +146,15 @@ async function list(g,limit=Infinity){
   }
 }
 async function workspace(g,pid,id,tab) {
-  const {projects:available}=await api(g,"/product-api/v2/workspace");
+  const {projects:all}=await api(g,"/product-api/v2/workspace");
+  const {projects:available,hiddenProjects}=await projectPrefs.split(all);
   fresh(g);
-  state={...empty(),projects:available,pid:available.find(p=>p.project_id===pid)?.project_id||available[0]?.project_id||""};
-  if(!state.pid){
-    state.page="landing";
+  for(const key of workspaces.keys())if(!available.some(p=>p.project_id===key))workspaces.delete(key);
+  const hidden=hiddenProjects.some(p=>p.project_id===pid);
+  state={...empty(),hiddenProjects,projects:available,pid:available.find(p=>p.project_id===pid)?.project_id||available[0]?.project_id||""};
+  if(localTables&&state.page==="home")state.page="studio";
+  if(hidden||!state.pid){
+    state.page=hidden?"projects":"landing";
     history.replaceState(null,"",location.pathname);
     return;
   }
@@ -309,27 +319,46 @@ function render(){
   else {
     const panel=page==="lab"?lab(state):localTables?'<section id="localTables"></section>':
       page==="history"?archive():page==="reports"?ui.reports(state):monthly(state,foundation);
-    body=ui.projectBar(state,note)+panel;
+    const raw=localTables&&page!=="lab";
+    body=raw?ui.projectBar(state,"",`<button type="button" class="primary" id="newAnalysis" hidden></button>`)+
+      panel+'<section id="projectShelf" hidden></section>':ui.projectBar(state,note)+panel;
   }
-  app.innerHTML=ui.navigation(page,user,avatar.color)+`<main class="page ${page}">${body}</main>`;
+  const rail=localTables?{view:["landing","projects"].includes(page)?"":"analyze"}:null;
+  app.innerHTML=ui.navigation(page,user,avatar.color,rail)+`<main class="page ${page}">${body}</main>`;
+  if(["landing","projects"].includes(page)){
+    bindProjectControls(app,state,async commit=>{
+      const g=generation;
+      const {projects}=await api(g,"/product-api/v2/workspace");
+      await sameUser(g);
+      fresh(g);
+      const message=commit(projects);
+      if(!message)return;
+      await run(async n=>{await workspace(n,pid);state.page=page;history.replaceState(null,"",location.pathname);});
+      notify(message);
+    });
+  }
   if(localTables&&$("localTables")){
-    const box=$("localTables"),g=generation,project=root(),input=state.pendingInput;
-    state.pendingInput="";
+    const box=$("localTables"),g=generation,project=root();
+    if(!workspaces.has(pid))workspaces.set(pid,projectMemory());
+    const memory=workspaces.get(pid);
+    const revision=memory.revision, input=memory.drafts.get(revision)||"";
     import("./tables.js").then(({bindTables})=>{
       if(g!==generation||!box.isConnected)return;
-      bindTables(box,async(path,init)=>{
+      const request=async(path,init)=>{
         const r=await api(g,project+"/tables"+path,init);
         await sameUser(g);
         return r;
-      },{
-        page,revision:state.rawId,turn:state.rawTurn,input,
+      };
+      desk=workbench(box,request,memory);
+      bindTables(box,request,{
+        page:"studio",revision,turn:input?memory.parent(revision):memory.turn,input,flow:desk,
         onRevision(id){
           if(g!==generation||!box.isConnected)return;
-          if(id!==state.rawId)state.rawTurn="";
-          state.rawId=id;
+          if(id!==memory.revision)memory.turn="";
+          memory.revision=id;
         },
         onTurn(turn){
-          if(g===generation&&box.isConnected)state.rawTurn=turn;
+          if(g===generation&&box.isConnected)memory.turn=turn;
         }
       });
     });
@@ -351,7 +380,7 @@ function menu(open){
   document.body.classList.toggle("menuOpen",open);
   const control=app.querySelector('.mobileBar [data-action="menu"]');
   control?.setAttribute("aria-expanded",String(open));
-  if(open)$("tasks")?.querySelector('[aria-current="page"]')?.focus();
+  if(open)($("tasks")?.querySelector('.studioParent[aria-expanded="false"]')||$("tasks")?.querySelector('[aria-current="page"]'))?.focus();
   else control?.focus();
 }
 function reflectProfile(){
@@ -395,7 +424,7 @@ function showProfile(g){
 function showPrefs(tab){
   if(tab==="model"&&!hybrid)return;
   modal.className=tab?"settingsPage":"accountPop";
-  modal.innerHTML=tab?ui.settingsPage(tab,prefs,auth.recovery,localTables,hybrid):ui.accountMenu();
+  modal.innerHTML=tab?ui.settingsPage(tab,prefs,auth.recovery,localTables,hybrid,localTables):ui.accountMenu();
   modal.showModal();
   if(tab==="model"){
     const g=generation,path="/product-api/v2/model-access";
@@ -475,11 +504,12 @@ async function action(g,k,i) {
   }
   if(["landing","projects","home","project","checks","analysis","studio","reports","history"].includes(k)){
     choice=null;
-    const next=k==="project"?i:pid, last=data?.doc.id||state.last, {rawId,rawTurn}=state;
+    const next=k==="project"?i:pid, last=data?.doc.id||state.last;
     app.replaceChildren();
     await workspace(g,next);
-    if(state.pid&&pid===state.pid)Object.assign(state,{last,rawId,rawTurn});
+    if(state.pid&&pid===state.pid)state.last=last;
     const target=["project","analysis"].includes(k)?"studio":k;
+    if(k==="project"&&state.pid!==next){state.page="projects";return;}
     state.page=target;
     if(!localTables&&state.pid&&["reports","history"].includes(target))await list(g);
     if(target!=="studio")history.replaceState(null,"",location.pathname);
@@ -562,7 +592,14 @@ document.addEventListener("click",async e=>{
   if(!b || b.disabled)return;
   const {action:k,i}=b.dataset;
   if(k==="menu")return menu(!document.body.classList.contains("menuOpen"));
+  if(k==="foldStudio")return desk?.go(k);
+  if(desk?.busyNow()&&["landing","projects","project","analysis","analyze","reports","charts","language"].includes(k)){
+    notify(t("An analysis is in progress. Wait for its result before switching.","正在分析，请等待本次结果再切换。"));
+    return;
+  }
   if(document.body.classList.contains("menuOpen"))menu(false);
+  if(localTables&&desk&&k==="analysis")return;
+  if(localTables&&desk&&["analyze","reports","charts"].includes(k))return desk.go(k);
   if(k==="close"){modal.close();modal.replaceChildren();return;}
   if(k==="reload"){location.reload();return;}
   if(pending&&!["home","logout"].includes(k))return;
@@ -628,7 +665,10 @@ document.addEventListener("click",async e=>{
 document.addEventListener("change",e=>{
   const el=e.target;
   if(el.id==="file")fileDialog(el.files[0]);
-  if(el.id==="project")run(g=>action(g,"project",el.value),true);
+  if(el.id==="project"){
+    if(desk?.busyNow())el.value=state.pid;
+    else run(g=>action(g,"project",el.value),true);
+  }
   if(el.id==="filter"){state.filter=el.value;state.preview=null;results();}
   if(el.id==="month"){
     const f=state.page==="history"?(state.preview||hits().find(d=>d.doc.id===state.selected).doc.logs[0].focus):
@@ -652,6 +692,11 @@ document.addEventListener("input",e=>{
 });
 document.addEventListener("keydown",e=>{
   if(e.key==="Escape"&&document.body.classList.contains("menuOpen"))menu(false);
+  if(e.target.matches?.('[data-action="foldStudio"]')&&["ArrowLeft","ArrowRight"].includes(e.key)){
+    e.preventDefault();
+    if((e.key==="ArrowRight")!==(e.target.getAttribute("aria-expanded")==="true"))desk?.go("foldStudio");
+    return;
+  }
   if(e.isComposing || e.shiftKey)return;
   if(e.key==="Enter"&&e.target.id==="entry"){e.preventDefault();run(g=>action(g,"send")).then(()=>$("entry")?.focus());}
   if(["Enter"," "].includes(e.key) && e.target.matches("g[data-action]")){
@@ -679,6 +724,7 @@ export function startStudio(client,channel,destination){
     const preference=await avatarPreference(auth.session.user.user_id);
     fresh(g);
     avatar=preference;
+    projectPrefs=projectPreferences(auth.session.user.user_id);
     await workspace(g,...(link?link.slice(1).map(x=>x.toLowerCase()):projectLink));
   });
   return watchAccess(auth.session,()=>{

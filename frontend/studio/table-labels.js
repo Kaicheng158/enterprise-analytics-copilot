@@ -1,0 +1,109 @@
+import {t} from "./views.js";
+
+const terms={
+  all_orders:["All positive orders","全部正向订单"],
+  linear:["Lag regression","滞后线性回归"],neighbors:["Nearest neighbors","近邻回归"],stump:["Regression stump","单层回归树"],
+  carry:["Monthly naïve","上月末值"],median3:["Three-month median","近三月中位数"],level:["Exponential smoothing","指数平滑"],damped:["Damped Holt trend","阻尼趋势"],
+  mean_inbound:["Mean landed cost","平均到岸成本"],
+  bridge:["Item × years","商品 × 年度"],sales_delta:["Change in sales","交易额变化"],profit_delta:["Change in profit","利润变化"],
+  volume_effect:["Sales · volume effect","交易额 · 数量影响"],margin_volume:["Profit · volume effect","利润 · 数量影响"],
+  price_effect:["Price effect","成交价影响"],cost_effect:["Cost effect on profit","单位成本对利润的影响"],
+  origin:["Origin","起运国"],destination:["Destination","目的地"],lane:["Origin × destination","起运国 × 目的地"],
+  route:["Origin × destination × mode","起运国 × 目的地 × 运输方式"],season:["Reported season","原表季节"],
+  season_market:["Market × season","市场 × 季节"],util:["Mean reported utilization","原报利用率均值"],
+  service:["Service","配送服务"],service_carrier:["Service × carrier","服务 × 承运商"],service_zone:["Service × zone","服务 × 分区"],
+  balanced:["Balanced score","均衡评分"],budget:["Cost-priority score","成本优先评分"],frequency:["Positive orders per buyer","每位买家正向订单数"],
+  per_buyer:["Net amount per buyer","人均净额"],age:["Age range","年龄段"],age_segment:["Age × membership","年龄 × 会员等级"],
+  age_payment:["Age × payment method","年龄 × 支付方式"],order_conflict:["Shared references · positive orders keyed by customer and reference","跨客户复用单号数 · 正向订单按客户与单号联合识别"],
+  unkeyed_sale:["Positive lines without a complete order key · excluded from order counts only","缺完整订单键的正向记录数 · 不计入订单分组及频次"],
+
+ discount_pct:["Effective discount","实际折扣率"],share_pct:["Share of amount","金额占比"],duty:["Duty","关税"],
+ driver_audience:["Mean audience per row","每行平均人数"],driver_conversion:["Mean conversion fraction","行均转化比例"],
+ driver_frequency:["Mean frequency","行均频次"],driver_basket:["Mean units per order field","每行的每单件数均值"],residual:["Reported − modeled units","原表数量 − 推算数量"],
+ mix:["Region","地区"],market_quarter:["Market","市场"],
+ comparison:["Comparison","比较"],
+ population:["Population","人群"],identified:["Identified","已识别客户"],buyers:["Buyers","有正向销售的客户"],
+ buyer_pct:["Mean buyer reversal rate","有购买客户的平均冲销率"],pooled_pct:["Pooled reversal rate","已识别客户总额冲销率"],
+ zero_base:["Zero positive sales · excluded from mean rate","正向销售为零，不计个体平均比率"],
+ margin_pct:["Calculated margin","推算利润率"],future:["Scenario month","情景月份"],
+ linked_stock:["Warehouse cost by shipment mode","按运输方式归属的仓储成本"],
+ linked_dispatch:["Delivery cost by shipment mode","按运输方式归属的配送成本"],
+ sales:["Sales","销售额"],gross:["Positive sales","正向销售"],returns:["Reversals","冲销额"],net:["Net amount","净额"],
+ return_pct:["Reversals / positive sales","冲销额 / 正向销售"],units:["Units","数量"],profit:["Calculated profit","推算利润"],
+ list_price:["Weighted list price","加权标价"],real_price:["Weighted discounted price","加权成交价"],unit_cost:["Cost per unit","单位成本"],
+ cost:["Total cost","总成本"],observed_units:["Reported units","原表数量"],modeled_units:["Modeled units","驱动推算数量"],
+ people:["Distinct customers","去重客户"],active:["Buying customers","购买客户"],new:["First observed","首次出现"],repeat:["Seen earlier","此前已出现"],
+ score:["Mean rating","平均评分"],mean_row:["Mean record amount","每行平均金额"],basket:["Mean order amount","平均订单金额"],orders:["Orders","订单数"],
+ inbound:["Landed cost","到岸成本"],storage:["Warehouse cost","仓储成本"],delivery:["Delivery cost","配送成本"],
+ unit_inbound:["Cost per unit","每件运输成本"],unit_storage:["Storage per unit","每件仓储成本"],mean_delivery:["Mean delivery cost","平均配送成本"],
+ on_time_pct:["On time","准时率"],duty_pct:["Duty / landed cost","关税 / 到岸成本"],turnover:["Mean reported turnover","平均已报周转率"],
+ duration:["Delivery time","配送天数"],delay:["Mean delay","平均延误天数"],
+ month:["Month","月份"],year:["Year","年度"],quarter:["Quarter","季度"],item:["Item","商品"],category:["Category","品类"],
+ group:["Market / region","市场或地区"],segment:["Segment","客群"],carrier:["Carrier","承运商"],mode:["Transport","运输方式"],
+ method:["Method","方法"],band:["Unit band · upper bound","件数区间上界"],
+ last:["Last value","末值"],mean7:["7-day mean","近七日均值"],week:["Weekly naïve","上周同日"],weekday8:["8-week weekday mean","八周同星期均值"],
+  late_pct:["Late shipments (delay > 0 days)","延误率（延误天数大于零的运输记录占比）"],
+  long_storage:["Long-term storage fee","长期仓储费"],
+  surcharge:["Fuel surcharge","燃油附加费"],surcharge_pct:["Fuel surcharge / landed cost","燃油附加费占到岸成本比例"],
+  unit_cost_gap:["Unit rate cannot be reconciled to the reported total. Using totals and quantities.","原表单价无法与总费用核对，按总费用和总件数计算。"],
+  cost_gap:["Cost components do not reconcile. Reported total retained.","成本分项与总额不符，保留原表总额。"],
+  sign_check:["Some invoice prefixes and quantity signs differ. Reversals use signed amounts.","部分单号前缀与数量符号不一致。冲销按金额符号计算。"],
+  cached:["Cached inputs used, formulas never executed. Verify the source.","使用输入缓存值，未运行公式。请核对来源。"],
+ volume_gap:["Modeled and reported units differ.","推算数量与原表不符。"],price_gap:["Listed price × units differs from recorded amounts.","标价乘件数与实际金额不符。"],
+ anonymous:["Missing customer keys excluded from customer counts only.","缺少客户键，仅从客户计数中排除。"],orphan:["Unmatched keys. No joined totals.","关联键缺失，不合并汇总。"],
+ mismatch:["Keys disagree. No joined totals.","关联属性冲突，不合并汇总。"],
+ profiling:["Checking data","检查数据中"],selection:["Review your choices.","请核对所选内容。"],
+ missing:["A cell contains an error or a formula without a saved value. Check the source.","单元格存在错误或公式缺少缓存值，请核对原表。"],
+ changed:["This version changed. Reopen Data files.","版本已变化，请重新打开数据文件。"],
+ queued:["Queued","排队中"],index:["Indexing selected sheets","索引所选工作表"],scan:["Scanning rows","逐行处理"],summarize:["Checking totals","核对汇总"],
+ quota:["Eight files per session. End the instance to release storage.","本实例最多八个文件，结束实例释放存储。"],
+ limit:["Limit reached. No partial report. Check size, rows, columns and cell length.","超出限额，未发布部分结果。请核对大小、行列数或单元格长度。"],
+ unsafe:["Active content or external link blocked.","已阻止活动内容或外链。"],duplicate:["Duplicate keys. Check grain.","键重复，请核对粒度。"],
+ schema:["Required fields not found. Check headers and selected tables.","缺少必要字段，请核对列头与所选表。"],ambiguous:["Conflicting columns or tables. Select one source per measure.","列或表含义冲突，每个指标只选一份来源。"],
+ number:["Missing or invalid numeric input.","数值缺失或格式不正确。"],calendar:["Date not recognized. Use ISO or month/day/year.","日期无法识别，请用 ISO 或月/日/年。"],
+ private_request:["Only ask about your data. Keep keys and passwords out of questions. Internal instructions and private information are unavailable.","请只提数据分析问题，不要在问题中填写密钥或密码。内部指令和隐私信息不可查询。"],
+ live_changed:["Model settings changed or expired. Check the payment source before submitting again.","模型设置已更改或过期。请核对费用来源，再决定是否提交。"],
+ live_busy:["A request is in progress or the rate limit was reached. Please wait.","有请求正在进行或操作过于频繁，请稍后再试。"],
+ site_quota:["The shared allowance has run out. Use your own key or local tools.","平台共享额度已用完，可使用个人密钥或本地工具。"],
+ live_provider:["DeepSeek declined this request. The same request with this key and data won’t be resent.","DeepSeek 拒绝了本次请求。同一密钥、同一数据版本下，相同问题不会重复发送。"],
+ live_key:["DeepSeek rejected your key. Check it in Model & API. No platform allowance was used.","DeepSeek 未接受你的密钥。请在「模型与 API」中核对，未使用平台额度。"],
+ live_review:["A DeepSeek call needs review. No automatic retry.","有一次 DeepSeek 调用待核对，系统不会自动重试。"],
+ live_off:["DeepSeek is unavailable in this workspace.","当前工作区未启用 DeepSeek。"],
+ live_quota:["No DeepSeek calls left. Open Analysis history for saved results.","DeepSeek 次数已用完。可在「分析记录」查看已保存的结果。"],
+ live_limit:["Shorten the question to fit the DeepSeek request limit.","问题超出 DeepSeek 请求上限，请精简后再提交。"],
+ live_plan:["The DeepSeek plan could not be verified. No automatic retry.","无法核验 DeepSeek 的分析方案，系统不会自动重试。"],
+ live_scope:["This scope cannot be verified. Ask about the full dataset or choose Local tools for filters.","无法核实此分析范围。请针对全部数据提问，或选择「本地工具」设置筛选条件。"],
+ live_fields:["The selected data lacks the required measures. Check the source sheets or name an available measure.","所选数据缺少所需指标。请核对原表，或指定已有指标。"],
+ planner_review:["The local planning result needs review. No automatic retry.","本机规划结果待核对，系统不会自动重试。"],
+ planner_quota:["Local planning allowance exhausted. No request sent.","本机规划额度已用完，本次未发送。"],
+ clarify:["This question needs a different field or scope. Try one available measure.","当前字段或范围不足，请选择一个已有指标。"],
+ groups:["Too many groups or periods. No partial totals.","分组或期间过多，未发布不完整结果。"],
+ basis:["This report predates the amount checks. Upload the source again to verify it.","旧报告缺少金额口径验证，请重新上传原表核验。"],
+ currency:["Check the currency and amount scale. No automatic conversion.","请核对币种和金额量级，系统不会自动换算。"],resource:["Worker limit reached.","处理资源超限。"],interrupted:["Worker interrupted.","处理已中断。"]
+};
+export function label(k){
+  if(k.startsWith("projection_")){
+    const [,method,metric]=k.split("_");
+    return label(method)+" · "+label(metric);
+  }
+  if(k.startsWith("scenario_")){
+    const parts=k.split("_");
+    return label(parts.length===3?parts[1]:"weekday8")+" · "+label(parts.at(-1));
+  }
+  if(k.startsWith("expense_"))return t("Cost component ","成本分项 ")+k.slice(8);
+  if(k.startsWith("part_"))return t("Cost component ","成本分项 ")+k.slice(5);
+  if(terms[k])return t(...terms[k]);
+  for(const prefix of ["mae","wape","estimate"])if(k.startsWith(prefix+"_"))
+    return (prefix==="estimate"?t("28-day estimate","未来 28 日估计"):prefix.toUpperCase())+" · "+label(k.slice(prefix.length+1));
+  return t("Unavailable. Check the file or session.","不可用，请检查文件或会话。");
+}
+export function unit(k,currency){
+  if(k.endsWith("_pct")||k.startsWith("wape_"))return "%";
+  if(["budget","balanced"].includes(k))return t("points out of 100","分（满分100）");
+  if(k==="util")return t("source scale","原表量纲");
+  if(k==="residual")return t("units","件");
+  if(k.startsWith("driver_")||["score","turnover"].includes(k))return t("source scale","原表量纲");
+  if(["duration","delay"].includes(k))return t("days","天");
+  if(["active","new","repeat","people","units","orders","observed_units","modeled_units"].includes(k))return t("count","数量");
+  return currency==="¤"?t("source units · currency unspecified","原金额单位 · 币种未注明"):currency;
+}
