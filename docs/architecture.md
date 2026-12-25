@@ -1,5 +1,7 @@
 # Architecture
 
+[ST-CLEAN](studio-clean.md) · 已就绪的导入版本通过 `local_tables/routes.py` 复核账号、项目、文件有效期和报告校验和。独立进程在 `clean_view.py` 中重用分析的 `quality.filtered`，按报告中的源表索引、表头行号和排除选项读取原文件。核对首尾行和记录总数后，返回预览或由 `clean_export.py` 写出纯数值与文本。响应前再次核验。预览和下载复用同一资源限制，无额外持久化、模型调用或数据库迁移。
+
 [ST-SYNC](studio-sync.md) · 原表实例使用 `backend/local_tables/projects.py` 读取同一服务中账号可见的项目。写入时在同一 PostgreSQL 事务中校验当前会话、所有者和项目版本，归档后原有访问检查会拒绝文件操作。预览由 `routes.py` 验权，`preview.py` 在受限子进程中读取源文件，返回前复核有效期和文件版本。旧月报入口不启用这两个新接口。
 
 [ST-NAV](studio-navigation.md) · 早期版本按浏览器保存项目显示偏好。新原表版本改由 ST-SYNC 管理。工作台的 `tables.js` 沿用文件版本、智能导入、权限与提交协议。`workbench.js` 只读取已授权的文件清单、状态与签名历史，把报告和图表绑定到文件版本及分析记录。切换报告不请求模型。`collections.js` 按服务端指标与原始精度展示图表，并保留完整数值、来源和核对路径。旧月报流程继续使用原导航。

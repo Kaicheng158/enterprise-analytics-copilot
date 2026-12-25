@@ -70,13 +70,13 @@ export function workbench(box,request,memory){
   const canPreview=!!document.querySelector('meta[name="studio-projects"]');
   let closePreview;
   const previewButton=()=>`<button id="previewData" type="button" aria-haspopup="dialog" class="border">${g("eye",17)}${t("Preview data","预览数据")}</button>`;
-  function preview(id){
+  function preview(id,ready=false,cleaned=false){
     const valid=()=>active()&&!box.hidden&&current===id&&versions.has(id)&&alive(versions.get(id));
     if(!valid())return;
     closePreview?.();
     const picker=node("#sheetPicker");
     const chosen=picker?[...picker.querySelectorAll("input:checked")].map(el=>Number(el.value)):null;
-    closePreview=openPreview({id,title:source(id),xlsx:versions.get(id)[3]==="xlsx",request,valid,chosen});
+    closePreview=openPreview({id,title:source(id),xlsx:versions.get(id)[3]==="xlsx",request,valid,chosen,ready,cleaned});
   }
   const draftID=()=>memory.drafts.has(current)?current:Array.from(memory.drafts.keys()).at(-1);
   const read=id=>memory.drafts.get(id)||"";
@@ -324,8 +324,16 @@ export function workbench(box,request,memory){
     area.id="dataPanel";
     node("#fileSwitch").onclick=()=>toggleSource("files");
     if(node("#checkSource"))node("#checkSource").onclick=()=>toggleSource("checks");
-    if(canPreview)node("#previewData").onclick=()=>preview(id);
-    else node("#showSource").onclick=()=>toggleSource("source");
+    if(canPreview){
+      const ready=s.stage==="ready"&&!!s.quality;
+      node("#previewData").onclick=()=>preview(id,ready);
+      const rows=node(".qualitySummary .usedRows");
+      if(ready&&rows){
+        rows.insertAdjacentHTML("beforeend",`<button id="viewCleaned" type="button" class="link" aria-haspopup="dialog">
+          ${g("table",15)}${t("View cleaned data","查看清洗后数据")}</button>`);
+        node("#viewCleaned").onclick=()=>preview(id,true,true);
+      }
+    }else node("#showSource").onclick=()=>toggleSource("source");
   }
   function toggleSource(k){
     const open=box.dataset.source!==k;

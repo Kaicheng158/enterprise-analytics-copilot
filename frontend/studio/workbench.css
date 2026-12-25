@@ -55,7 +55,6 @@ main.page:has(#projectShelf) .projectBar {min-height:65px;padding-bottom:21px;bo
 #localTables.workbench #rawQuestion {min-height:80px;font-size:15px;line-height:1.6;padding:16px 19px}
 #localTables.workbench:not(.imported) #rawQuestion {height:76px;min-height:64px}
 #localTables.workbench:not(.imported) .rawFormEnd {display:none}
-#localTables.workbench:not(.imported) .rawNotice {margin-top:21px}
 #localTables.workbench #rawJobs {max-width:min(100%,460px);margin:0 0 0 15px}
 #localTables.workbench #rawDelete {align-self:start;justify-self:start}
 #localTables.workbench #rawPreparation {margin-top:8px}
@@ -63,7 +62,6 @@ main.page:has(#projectShelf) .projectBar {min-height:65px;padding-bottom:21px;bo
 #localTables.workbench #rawForm:has(#rawMode) .rawQuestionBox {grid-template-columns:minmax(0,1fr) auto}
 #localTables.workbench .rawFormEnd {margin-top:16px}
 #localTables.workbench #rawHint {max-width:75ch}
-#localTables.workbench .rawNotice small {font-size:12px}
 #localTables.workbench:not(.hasFile) #rawSourceDetail {display:none}
 
 #localTables.workbench.imported {display:flex;flex-direction:column}
@@ -109,7 +107,6 @@ main.page:has(#projectShelf) .projectBar {min-height:65px;padding-bottom:21px;bo
 #localTables.workbench.hasAnswer #rawReport {order:0}
 #localTables.workbench.hasAnswer .rawActions {order:-1;margin:0 0 18px;padding:12px 0;border-block:1px solid var(--line)}
 #localTables.workbench.hasAnswer #rawForm {order:1;margin-top:23px}
-#localTables.workbench .rawNotice {order:6}
 #localTables.workbench.hasAnswer.rawEditing #rawForm {order:-5;margin:0 0 32px}
 #localTables.workbench.rawEditing #rawInfo {order:-3;font-size:20px}
 #localTables.workbench.hasAnswer.rawEditing .rawActions {order:-5;margin:0 0 17px;padding:0;border:0}
@@ -162,7 +159,35 @@ body:has(#sourcePreview[open]) {overflow:hidden}
 #previewClose {margin-left:auto;padding:9px;flex:none}
 #sourcePreview .previewToolbar {flex-wrap:wrap;gap:8px 16px}
 #previewSheet {padding:8px 11px;max-width:min(100%,340px);text-overflow:ellipsis;min-height:36px}
-#sourcePreview .previewToolbar small:last-child {margin-left:auto}
+#previewBefore {margin-left:auto}
+#previewModes,#previewExports {display:flex;align-items:center;gap:6px}
+#previewModes {background:#edf2f9;border-radius:10px;padding:3px;gap:2px}
+#sourcePreview :is(#previewModes,#previewExports) button {min-height:34px;padding:6px 11px;font-size:13px;gap:6px}
+#previewModes button {color:#526983}
+#previewModes button[aria-pressed=true] {
+  color:#214d7c;background:white;box-shadow:0 1px 3px #2449751a;font-weight:600;
+}
+#previewExports {margin-left:auto;flex-wrap:wrap}
+#previewStatus {padding:0 var(--gutter) 12px}
+#previewStatus:empty {display:none}
+#previewSize {white-space:nowrap}
+#previewGrid thead th {overflow-wrap:anywhere;max-width:max(290px,25vw);unicode-bidi:plaintext}
+#localTables .qualitySummary dl div:has(.usedRows) {align-items:center}
+#localTables .qualitySummary .usedRows {display:flex;gap:4px 13px;align-items:center;flex-wrap:wrap}
+#localTables #rawPreparation #viewCleaned {
+  font-size:12.5px;padding:5px 10px;margin:0;gap:6px;background:#eaf2fd;color:#2b5785;
+}
+#localTables #rawPreparation #viewCleaned:hover {background:#dfeafb}
+@media(min-width:741px){
+  #sourcePreview #previewSheet {flex:0 1 auto;max-width:min(31vw,300px)}
+  #sourcePreview:has(#previewCleaned[aria-pressed=true]) #previewSheet {max-width:min(24vw,245px)}
+}
+@media(max-width:740px){
+  #previewModes,#previewExports {width:100%;margin-left:0}
+  #sourcePreview :is(#previewModes,#previewExports) button {flex:1 0 auto;font-size:12px;padding:6px 8px;gap:4px}
+  #sourcePreview #previewSheet {flex:1;min-width:100px;width:auto}
+  #previewGrid thead th {max-width:64vw}
+}
 #sourcePreview [hidden]{display:none!important}
 #previewGrid {
   overflow:auto;overscroll-behavior:contain;min-height:96px;max-height:62dvh;

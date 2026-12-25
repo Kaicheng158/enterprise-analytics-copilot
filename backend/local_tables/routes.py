@@ -277,6 +277,65 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
 
     preview_slot = threading.BoundedSemaphore(1)
 
+    def source_output(project_id, uid, token, sheet, *, cleaned, export=None, **page):
+        folder = root / uid.hex
+
+        def snapshot():
+            meta = owned(folder, authorize(project_id, token))
+            if meta["format"] not in ("csv", "xlsx"):
+                raise HTTPException(409, "changed")
+            if not cleaned:
+                stage = status(folder)["stage"]
+                if stage not in ("choose", "review", "ready"):
+                    raise HTTPException(409, "changed")
+                selected = [] if stage == "choose" else load(folder / "selection")
+                return meta, stage, selected, None
+
+            # Bind the replay to the committed report, never to client-supplied
+            # filtering choices or the question currently open in the editor.
+            state, result = evidence(folder, meta)
+            prep = result.get("preparation")
+            if (not meta.get("prepare") or not prep or result["rows"] != state["rows"]
+                    or prep != dict(quality=state.get("quality"), excluded=state.get("excluded"))):
+                raise HTTPException(409, "changed")
+            selected = [source["index"] for source in result["sources"]]
+            if sheet is not None and sheet not in selected:
+                raise HTTPException(422, "selection")
+            plan = dict(sources=result["sources"], excluded=prep["excluded"])
+            return meta, state["checksum"], selected, plan
+
+        with guard:
+            before = snapshot()
+        meta, _, selected, plan = before
+        path = folder / ("input." + meta["format"])
+        # Share the resource limit across previews and exports. Leave the revision
+        # lock free for expiry, revocation and deletion during the worker scan.
+        if not preview_slot.acquire(blocking=False):
+            raise HTTPException(409, "preview_busy")
+        try:
+            payload = isolated_page(
+                path, digest=meta["digest"], until=meta["until"], selected=selected,
+                sheet=sheet, preparation=plan, export=export, **page,
+            )
+            with guard:
+                if snapshot() != before:
+                    raise HTTPException(409, "changed")
+        except Stop as exc:
+            errors = {"preview_format": 422, "changed": 409, "preview_size": 413, "export_size": 413}
+            if str(exc) in errors:
+                raise HTTPException(errors[str(exc)], str(exc)) from None
+            raise HTTPException(503, "resource") from None
+        finally:
+            preview_slot.release()
+        headers = {"Cache-Control": "no-store"}
+        media = "application/json"
+        if export:
+            headers["Content-Disposition"] = f'attachment; filename="Studio-cleaned.{export}"'
+            headers["X-Content-Type-Options"] = "nosniff"
+            media = ("text/csv" if export == "csv" else
+                     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+        return Response(payload, media_type=media, headers=headers)
+
     @app.get(base + "/{uid}/preview")
     def preview(
         project_id: UUID,
@@ -286,36 +345,21 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
         limit: Annotated[int, Query(ge=1, le=PAGE_ROWS)] = PAGE_ROWS,
         column: Annotated[int, Query(ge=0, lt=MAX_COLS)] = 0,
         token: str | None = session,
+        view: Literal["original", "cleaned"] = "original",
     ):
-        folder = root / uid.hex
-        with guard:
-            meta = owned(folder, authorize(project_id, token))
-            stage = status(folder)["stage"]
-            if stage not in ("choose", "review", "ready"):
-                raise HTTPException(409, "changed")
-            selected = [] if stage == "choose" else load(folder / "selection")
-            if meta["format"] not in ("csv", "xlsx"):
-                raise HTTPException(409, "changed")
-            path = folder / ("input." + meta["format"])
-        # Keep deletion, expiry and other work available while scanning a large file.
-        if not preview_slot.acquire(blocking=False):
-            raise HTTPException(409, "preview_busy")
-        try:
-            payload = isolated_page(
-                path, digest=meta["digest"], until=meta["until"], selected=selected,
-                sheet=sheet, offset=offset, limit=limit, column=column,
-            )
-        except Stop as exc:
-            errors = {"preview_format": 422, "changed": 409, "preview_size": 413}
-            if str(exc) in errors:
-                raise HTTPException(errors[str(exc)], str(exc)) from None
-            raise HTTPException(503, "resource") from None
-        finally:
-            preview_slot.release()
-        with guard:
-            if owned(folder, authorize(project_id, token)) != meta or status(folder)["stage"] != stage:
-                raise HTTPException(409, "changed")
-        return Response(payload, media_type="application/json", headers={"Cache-Control": "no-store"})
+        return source_output(project_id, uid, token, sheet, cleaned=view == "cleaned",
+                             offset=offset, limit=limit, column=column)
+
+    @app.get(base + "/{uid}/cleaned.csv")
+    def cleaned_csv(
+        project_id: UUID, uid: UUID, sheet: Annotated[int, Query(ge=0, lt=64)],
+        token: str | None = session,
+    ):
+        return source_output(project_id, uid, token, sheet, cleaned=True, export="csv")
+
+    @app.get(base + "/{uid}/cleaned.xlsx")
+    def cleaned_xlsx(project_id: UUID, uid: UUID, token: str | None = session):
+        return source_output(project_id, uid, token, None, cleaned=True, export="xlsx")
 
     @app.post(base + "/{uid}/select")
     def select(

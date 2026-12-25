@@ -1,8 +1,11 @@
-"""Account changes, retention and preview in a fresh loopback PostgreSQL instance."""
+"""Account changes, retention, previews and cleaned exports in a fresh loopback instance."""
 
+import csv
+import io
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from copy import copy
+from http.client import HTTPConnection
 from pathlib import Path
 from tempfile import gettempdir
 from threading import Thread
@@ -12,8 +15,10 @@ from uuid import UUID, uuid4
 
 import uvicorn
 
+from backend.local_tables.reader import catalog, tables
 from backend.local_tables.routes import load, write
 from scripts.local_tables import isolated, state
+from scripts.verify_table_brief import workbook
 from scripts.verify_tables import LocalSession, project
 from tests.test_studio_live import fixture
 
@@ -34,6 +39,17 @@ class Browser(LocalSession):
 
     def projects(self):
         return self.call(INDEX)["projects"]
+
+    def download(self, path, mime):
+        with closing(HTTPConnection("127.0.0.1", self.port, timeout=20)) as conn:
+            conn.request("GET", path, headers={"Origin": self.origin, "Cookie": self.cookie})
+            response = conn.getresponse()
+            assert response.status == 200, response.status
+            assert response.headers.get_content_type() == mime
+            assert response.headers.get_content_disposition() == "attachment"
+            assert response.headers["Cache-Control"] == "no-store"
+            assert response.headers["X-Content-Type-Options"] == "nosniff"
+            return response.read()
 
 
 @contextmanager
@@ -61,12 +77,88 @@ def web(profile):
 def ready(client, path, expected="ready"):
     deadline = monotonic() + 45
     while monotonic() < deadline:
-        stage = client.call(path)["stage"]
+        status = client.call(path)
+        stage = status["stage"]
         if stage == expected:
-            return
+            return status
         assert stage not in ("failed", "review"), stage
         sleep(.15)
     raise TimeoutError("Synthetic file")
+
+
+def denied(client, path, code, sheet=0, **opts):
+    for suffix in (f"/preview?view=cleaned&sheet={sheet}", f"/cleaned.csv?sheet={sheet}", "/cleaned.xlsx"):
+        error = client.call(path + suffix, expected=(code,), **opts)
+        if code == 409:
+            assert error["detail"] == "changed"
+
+
+def download_csv(client, path, sheet):
+    payload = client.download(f"{path}/cleaned.csv?sheet={sheet}", "text/csv")
+    return list(csv.reader(io.StringIO(payload.decode("utf-8-sig"), newline=""), strict=True))
+
+
+def read_book(path):
+    names = [name for name, _ in catalog(path)]
+    result = []
+    for i, _, records in tables(path, list(range(len(names))), lambda *_: None, preserve=True):
+        rows = []
+        for _, row, formulas in records:
+            assert not formulas
+            rows.append(row)
+        result.append((names[i], rows))
+    return result
+
+
+def download_book(client, path, root):
+    # Require the whole workbook to open again with the Studio import reader.
+    out = root / "exported.xlsx"
+    mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    out.write_bytes(client.download(path + "/cleaned.xlsx", mime))
+    return read_book(out)
+
+
+def decisions(a, b, base, root):
+    header = "Date,Quantity,UnitPrice,CustomerID,OrderID,Country,Item".split(",")
+    first = "2026-01-05,1,10,A,O1,East,  Tea  ".split(",")
+    missing = "2026-01-05,,99,C,O2,East,Water".split(",")
+    last = "2026-01-05,1,20,A,O1,East,Coffee".split(",")
+    source = [header, first, missing, ["   "], first, last]
+    book = root / "review.xlsx"
+    workbook(book, [[["Reference only"]], source])
+    for fmt, selection, choice, indexes in (
+        ("csv", 0, "remove", [2, 6]),
+        ("xlsx", 1, "keep", [2, 5, 6]),
+    ):
+        path = base + "/tables/" + str(uuid4())
+        data = book.read_bytes() if fmt == "xlsx" else "\n".join(",".join(row) for row in source).encode()
+        a.call(path + "/upload/" + fmt + "?prepare=true", data)
+        if fmt == "xlsx":
+            ready(b, path, "choose")
+            a.call(path + "/select", dict(indexes=[selection]))
+        review = ready(b, path, "review")
+        denied(b, path, 409, selection)
+        raw = path + f"/preview?sheet={selection}"
+        before = b.call(raw)["rows"]
+        assert before[1] == first and before[3][0] == "   " and before[4] == first
+        a.call(path + "/prepare", dict(ticket=review["ticket"], duplicates=choice, incomplete="exclude"))
+        state = ready(a, path)
+        expected = [[v.strip() for v in source[n - 1]] for n in indexes]
+        cleaned = b.call(path + "/preview?view=cleaned")
+        assert [s["index"] for s in cleaned["sheets"]] == [selection]
+        assert cleaned["sheet"] == selection and cleaned["headers"] == header
+        assert cleaned["total_rows"] == state["rows"] == len(expected)
+        assert cleaned["source_rows"] == indexes and cleaned["rows"] == expected
+        assert download_csv(b, path, selection) == [header, *expected]
+        exported, = download_book(b, path, root)
+        assert exported[1] == [header, *expected]
+        if fmt == "xlsx":
+            assert exported[0] == "Facts2"
+            assert b.call(path + "/preview?sheet=0")["rows"] == [["Reference only"]]
+            for suffix in ("/preview?view=cleaned&sheet=0", "/cleaned.csv?sheet=0"):
+                b.call(path + suffix, expected=(422,))
+        assert b.call(raw)["rows"] == before and b.call(path + "/history")["turns"] == []
+    print("Confirmed exclusions, retained duplicates, source rows and selected-sheet exports passed", flush=True)
 
 
 def exercise(profile):
@@ -114,6 +206,11 @@ def exercise(profile):
         ready(a, path)
         page = b.call(path + "/preview")
         assert page["rows"] == [["Date", "Region", "Revenue"], ["2023-01-01", "Delta", "9"]]
+        clean = b.call(path + "/preview?view=cleaned")
+        assert [clean["headers"], *clean["rows"]] == download_csv(b, path, 0) == page["rows"]
+        denied(other, path, 404)
+        denied(b, path, 401, headers={"Cookie": ""})
+        denied(b, path, 403, headers={"Origin": "https://another.example"})
         for query in ["?sheet=-1", "?offset=-1", "?column=64", "?limit=51"]:
             b.call(path + "/preview" + query, expected=(422,))
         report = a.call(path + "/ask", dict(text="Delta revenue"))
@@ -124,11 +221,20 @@ def exercise(profile):
         book = base + "/tables/" + str(uuid4())
         a.call(book + "/upload/xlsx?prepare=true", xlsx.read_bytes())
         ready(b, book, "choose")
+        denied(b, book, 409)
         original = b.call(book + "/preview?sheet=1&offset=50")
         assert original["rows"][0][:3] == ["2025-05-01", "B", "20"] and len(original["rows"]) == 23
         a.call(book + "/select", dict(indexes=[0, 1]))
         ready(b, book)
         assert b.call(book + "/preview?sheet=1&offset=50")["rows"] == original["rows"]
+        last = b.call(book + "/preview?view=cleaned&sheet=1&offset=50")
+        expected = read_book(xlsx)
+        assert last["source_rows"] == list(range(52, 74)) and last["total_rows"] == 72
+        assert last["rows"] == expected[1][1][51:]
+        assert download_csv(b, book, 1) == expected[1][1]
+        assert download_book(b, book, profile.root) == expected
+        decisions(a, b, base, profile.root)
+        print("Full workbook, later pages, download headers and read authorization passed", flush=True)
 
         archived = a.call(base + "/trash", dict(expected_version=changed["project_version"]))
         assert archived["trashed"] and b.projects() == [archived]
@@ -138,6 +244,7 @@ def exercise(profile):
         other.call(base + "/restore", restore, expected=(404,))
         for endpoint in [base, base + "/tables", path + "/preview", book + "/preview", path + "/history"]:
             b.call(endpoint, expected=(404,))
+        denied(b, book, 404)
         print("Original CSV, workbook pages, archived files and reports passed", flush=True)
 
     with web(profile):
@@ -148,17 +255,29 @@ def exercise(profile):
         c.call(base + "/trash", old, expected=(409,))
         assert c.call(path + "/preview") == page and c.call(path + "/history")["reply"] == report
         assert c.call(book + "/preview?sheet=1&offset=50")["rows"] == original["rows"]
+        assert c.call(path + "/preview?view=cleaned") == clean
+        assert download_csv(c, path, 0) == page["rows"]
+        assert download_book(c, book, profile.root) == expected
         c.call(book + "/delete", {})
         c.call(book + "/preview", expected=(404,))
+        denied(c, book, 404)
         meta = profile.root / "tables" / uid.hex / "meta"
         write(meta, dict(load(meta), until=0))
         b.call(path + "/preview", expected=(404,))
+        denied(b, path, 404)
         archived = b.call(base + "/trash", dict(expected_version=restored["project_version"]))
+        # Revoke a still-active project too, so Trash alone cannot account for the refusal.
+        active = project(a, "Revocation")
+        target = "/product-api/v2/projects/" + active + "/tables/" + str(uuid4())
+        a.call(target + "/upload/csv?prepare=true", b"Date,Region,Revenue\n2023-01-01,Delta,9\n")
+        ready(a, target)
+        assert download_csv(b, target, 0) == page["rows"]
         with profile.connections() as conn, conn.transaction():
             conn.execute("""UPDATE product_auth.project_owners SET state='revoked',
                          revoked_at=clock_timestamp(), authorization_version=authorization_version+1
-                         WHERE project_id=%s""", (UUID(pid),))
+                         WHERE project_id IN (%s, %s)""", (UUID(pid), UUID(active)))
         assert not a.projects()
+        denied(b, target, 404)
         a.call(base + "/restore", dict(expected_version=archived["project_version"]), expected=(404,))
         print("Restart, restore, original history, deletion, expiry and revoked owner passed", flush=True)
 

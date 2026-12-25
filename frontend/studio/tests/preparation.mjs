@@ -66,3 +66,12 @@ test("missing identifiers matter to customer and basket counts, not sales totals
   assert.equal(scopeWarning(profile,"按月统计销售额"),"");
   assert.equal(scopeWarning({},"AOV"),"");
 });
+
+test("Only finished imports have a cleaned-row summary for the preview action",()=>{
+  for(const lang of ["en","zh-CN"]){
+    document.documentElement.lang=lang;
+    const html=qualitySummary(profile,k=>k);
+    assert.match(html,/<dt class="usedRows">[^<]+<\/dt><dd>5<\/dd>/);
+    assert.doesNotMatch(qualitySummary({...profile,stage:"review"},k=>k),/usedRows/);
+  }
+});

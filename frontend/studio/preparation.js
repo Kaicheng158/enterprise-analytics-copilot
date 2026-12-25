@@ -103,12 +103,12 @@ export function qualitySummary(s,label,expanded=false){
     [t("Extra copies","完全重复的副本"),q.duplicates]
   ];
   if(s.stage==="ready")rows.push([t("Rows excluded by choice","经确认排除的行"),excluded.reduce((n,k)=>n+q[k],0)],
-    [t("Rows used","用于分析的行"),s.rows]);
+    [t("Rows used","用于分析的行"),s.rows,true]);
   const issues=Object.entries(s.issues||{}).filter(([,n])=>n>0);
   return `<details class="qualitySummary" ${expanded?"open":""}>
     <summary>${t("Data checks","数据检查")}<span>${q.missingRows||q.duplicates||issues.length?t("View findings","查看发现"):t("Checked","已检查")}</span></summary>
     <small>${s.selected.map(esc).join(" · ")}</small>
-    <dl>${rows.map(([key,n])=>`<div><dt>${esc(key)}</dt><dd>${count(n)}</dd></div>`).join("")}</dl>
+    <dl>${rows.map(([key,n,used])=>`<div><dt${used?' class="usedRows"':""}>${esc(key)}</dt><dd>${count(n)}</dd></div>`).join("")}</dl>
     ${issues.map(([k,n])=>`<p>${esc(label(k))} (${count(n)})</p>`).join("")}
     <small>${t("Missing values cover recognized fields. Duplicate checks compare complete rows within each sheet, excluding formulas.","缺失值按识别的字段统计。仅在同一张表中比对完整行，含公式的行不参与去重。")}</small></details>`;
 }

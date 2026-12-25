@@ -237,7 +237,6 @@ function report(r){
 }
 
 
-const fileLimit = () => "CSV / XLSX · 64 MiB · 750,000 " + t("rows", "行") + " · 64 " + t("columns", "列") + " · 8 " + t("sheets", "张表");
 const openStudio = () => '<button type="button" class="border" data-action="studio">'+t("Open studio ↗","打开分析工作台 ↗")+'</button>';
 
 // Only describe an empty project after the server has confirmed the revision list.
@@ -278,7 +277,7 @@ function emptyTask(page,ready=false) {
   </section>`;
 }
 
-function rawLayout(page,durable,flow) {
+function rawLayout(page,flow) {
   const studio = page==="studio";
   const labels=names();
   const [heading,description] = {
@@ -322,9 +321,6 @@ function rawLayout(page,durable,flow) {
       </div>
       <div id="rawContent"></div>
       <span id="rawInfo" role="status"></span>
-    </div>
-    <div class="rawNotice"><small>${fileLimit()}</small>
-      <small>${durable?t("Private workspace · sign back in within one hour of upload. After processing stops, expired files are removed when you next open the studio or upload a file.","私有工作区 · 上传后一小时内可重新登录查看。过期后拒读，处理结束后，下次打开工作台或上传时清理。"):t("Local session only · readable for one hour. End the instance to erase temporary data.","仅限本机当前会话，可读一小时。关闭实例清理临时数据。")}</small>
     </div>`;
 }
 
@@ -359,7 +355,6 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
   let id="",serial=0,previous=null,timer,draft=revision?"":input;
   // A draft restored after navigation may have been composed for local tools.
   let mode=input?"local":"deepseek",liveParent=false;
-  const durable=document.querySelector('meta[name="local-tables"]')?.content==="persistent";
   if(page==="home")page="library";
   if(page==="analysis")page="studio";
   const studio=page==="studio";
@@ -370,7 +365,7 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
   const warn=s=>{el("#rawWarning").textContent=s;};
   const show=s=>{warn("");el("#rawInfo").textContent=s;};
   box.dataset.page=page;
-  box.innerHTML=rawLayout(page,durable,flow);
+  box.innerHTML=rawLayout(page,flow);
   let restoring=false,opening=null;
   if(flow)flow.bind({open:(key,answer,resume)=>{
     restoring=resume&&!!answer;

@@ -1,5 +1,7 @@
 # ST-SYNC · Account projects and original table preview
 
+[ST-CLEAN](studio-clean.md) adds a prepared view and downloads to this dialog. The original view and its source coordinates remain available.
+
 ## Acceptance plan · 2026-12-25
 
 Baseline 598c8e1. Use a temporary Studio profile, isolated PostgreSQL and synthetic files. No model requests or edits to existing user records for acceptance. All applicable checks below must pass. Record failures and rerun affected paths. Keep the current release holds and separate manual review.

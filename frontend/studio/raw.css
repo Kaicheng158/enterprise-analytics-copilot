@@ -191,13 +191,6 @@
 #localTables .rawFormEnd .primary:disabled {opacity:.48; cursor:default}
 #localTables :is(.rawSheets,.rawSummary,.rawEmpty,.rawChecks) {padding:22px; align-self:stretch}
 #localTables .rawSheets label {display:block; margin:12px 0; cursor:pointer}
-#localTables .rawNotice {
-  display:grid;
-  gap:4px;
-  border-top:1px solid var(--raw-line);
-  margin-top:34px;
-  padding:18px 0;
-}
 #localTables :is(#rawInfo,#rawReport,.rawActions,#rawSaved) {grid-column:1 / -1}
 #localTables #rawInfo {order:-4; color:var(--raw-blue)}
 #localTables.hasAnswer #rawInfo {font:400 clamp(23px,2.5vw,34px)/1.24 Georgia,serif; color:var(--raw-ink); letter-spacing:-.025em}
@@ -288,11 +281,11 @@
 #localTables #rawMode {max-width:calc(100% - 16px);min-width:0}
 
 /* Keep a single useful action on each project page before the first analysis. */
-#localTables[data-empty="pending"] :is(.rawSource,.rawNotice,.rawTitle > button),
+#localTables[data-empty="pending"] :is(.rawSource,.rawTitle > button),
 #localTables:not([data-page="studio"]):not(:has(#rawForm)) .rawSource .rawLabel,
 #localTables[data-empty="true"] .rawTitle > button,
 #localTables:has(#rawEmpty) .rawTitle :is(button,p) {display:none}
-#localTables[data-empty="true"]:has(#rawEmpty) :is(.rawSource,.rawNotice) {display:none}
+#localTables[data-empty="true"]:has(#rawEmpty) .rawSource {display:none}
 #localTables[data-empty="true"]:not([data-page="studio"]) :is(#rawEmpty,.rawSource) {grid-column:1 / -1}
 #localTables[data-page="library"][data-empty="true"] .rawBox {min-height:clamp(245px,36vh,360px)}
 #localTables[data-page="library"][data-empty="true"] #rawDrop span {

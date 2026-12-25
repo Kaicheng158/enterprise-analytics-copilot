@@ -1,4 +1,4 @@
-"""Read one page of the unchanged upload, outside the web process and the planner."""
+"""Read original cells or replay a prepared dataset outside the web process and the planner."""
 
 import hashlib
 import json
@@ -17,7 +17,7 @@ from .reader import (
 PAGE_ROWS = 50
 MAX_PAGE_BYTES = 4 * 1024**2
 # Never expose a parser exception, sheet value or OS error on the error channel.
-_ERRORS = {2: "preview_format", 3: "changed", 4: "preview_size"}
+_ERRORS = {2: "preview_format", 3: "changed", 4: "preview_size", 6: "export_size"}
 
 
 def _window(rows, offset, limit, column):
@@ -62,7 +62,8 @@ def _grid(path, part, offset, limit, column):
     return dict(total_rows=height, total_columns=width, rows=grid, formulas=formulas)
 
 
-def build_page(path, digest, until, selected, sheet, offset, limit, column):
+def build_page(path, digest, until, selected, sheet, offset=0, limit=PAGE_ROWS, column=0,
+               preparation=None, export=None):
     check(0 <= offset < MAX_ROWS + 64 and 1 <= limit <= PAGE_ROWS
           and 0 <= column < MAX_COLS, "selection")
     check(not path.is_symlink() and path.is_file() and path.stat().st_size <= MAX_BYTES, "changed")
@@ -73,16 +74,32 @@ def build_page(path, digest, until, selected, sheet, offset, limit, column):
     if sheet is None:
         sheet = selected[0] if selected else 0
     check(0 <= sheet < len(sheets), "selection")
-    result = _grid(path, sheets[sheet][1], offset, limit, column)
+    if preparation is None:
+        check(export is None, "selection")
+        result = _grid(path, sheets[sheet][1], offset, limit, column)
+        visible = range(len(sheets))
+    else:
+        from .clean_view import cleaned_output
+
+        check(export in (None, "csv", "xlsx") and sheet in selected, "selection")
+        result = cleaned_output(path, sheets, selected, preparation, sheet, offset, limit, column, export)
+        visible = selected
     latest = path.stat()
     check(original.st_ino == latest.st_ino and original.st_ctime_ns == latest.st_ctime_ns, "changed")
+    if export:
+        return result
     return dict(result, sheet=sheet, column=column, offset=offset, limit=limit,
                 selected=selected, until=until,
-                sheets=[dict(index=i, name=name) for i, (name, _) in enumerate(sheets)])
+                sheets=[dict(index=i, name=sheets[i][0]) for i in visible])
 
 
 def isolated_page(path, **options):
-    """Return an already encoded, size-bounded page or a closed error. No cache files."""
+    """Only release a finished, size-bounded result. No cache files."""
+    bound, timeout = MAX_PAGE_BYTES, 60
+    if options.get("export"):
+        from .clean_view import MAX_EXPORT_BYTES
+
+        bound, timeout = MAX_EXPORT_BYTES, 240
     cmd = [sys.executable, "-B", "-m", "backend.local_tables.preview", str(path)]
     start = time.monotonic()
     try:
@@ -99,7 +116,7 @@ def isolated_page(path, **options):
                         break
                     except subprocess.TimeoutExpired:
                         request = None
-                        if time.monotonic() - start >= 60:
+                        if time.monotonic() - start >= timeout:
                             raise Stop("resource") from None
                         if sys.platform == "darwin" and child.poll() is None:
                             rss = subprocess.run(
@@ -117,25 +134,28 @@ def isolated_page(path, **options):
         raise Stop("resource") from None
     if child.returncode in _ERRORS:
         raise Stop(_ERRORS[child.returncode])
-    check(child.returncode == 0 and 0 < len(payload) <= MAX_PAGE_BYTES, "resource")
+    check(child.returncode == 0 and 0 < len(payload) <= bound, "resource")
     return payload
 
 
 if __name__ == "__main__":
-    resource.setrlimit(resource.RLIMIT_CPU, (55, 55))
+    options = json.load(sys.stdin)
+    cpu, wall = (200, 240) if options.get("export") else (55, 60)
+    resource.setrlimit(resource.RLIMIT_CPU, (cpu, cpu))
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     if sys.platform != "darwin":
         resource.setrlimit(resource.RLIMIT_AS, (512 * 1024**2, 512 * 1024**2))
-    signal.alarm(60)
+    signal.alarm(wall)
     try:
-        page = build_page(Path(sys.argv[1]), **json.load(sys.stdin))
-        data = json.dumps(page, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode()
-        if len(data) > MAX_PAGE_BYTES:
-            sys.exit(4)
-        sys.stdout.buffer.write(data)
+        result = build_page(Path(sys.argv[1]), **options)
+        if not options.get("export"):
+            result = json.dumps(result, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode()
+            if len(result) > MAX_PAGE_BYTES:
+                sys.exit(4)
+        sys.stdout.buffer.write(result)
     except MemoryError:
         sys.exit(5)
     except Stop as exc:
-        sys.exit(3 if str(exc) == "changed" else 2)
+        sys.exit({"changed": 3, "export_size": 6}.get(str(exc), 2))
     except Exception:
         sys.exit(2)

@@ -1,0 +1,174 @@
+"""Write prepared rows once, with no source workbook objects or executable cells."""
+
+import codecs
+import csv
+import re
+from xml.sax.saxutils import escape, quoteattr
+from zipfile import ZIP_DEFLATED, ZipFile
+
+from .engine import MONEY, schema
+from .reader import MAX_COLS, MAX_ROWS, MAX_SHEETS, Stop, check
+
+_NS = "http://schemas.openxmlformats.org/"
+_MAIN = _NS + "spreadsheetml/2006/main"
+_REL = _NS + "officeDocument/2006/relationships"
+_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml."
+_PREFIX = re.compile(r"^[\s\x00-\x1f\ufeff]*[=+\-@＝＋－＠]|^[\t\r\n]")
+_DECIMAL = re.compile(r"-?[0-9]+(?:\.[0-9]+)?")
+_MEASURE = re.compile(r"-?(?:0|[1-9][0-9]{0,14})(?:\.[0-9]{1,20})?|-?\.[0-9]{1,20}")
+_LITERAL_ESCAPE = re.compile(r"_(?=[xX][0-9a-fA-F]{4}_)")
+_INVALID_XML = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]")
+_LETTERS = tuple(
+    (chr(64 + i // 26) if i >= 26 else "") + chr(65 + i % 26) for i in range(MAX_COLS)
+)
+
+
+def _csv_cell(value):
+    # Same policy as Studio's report CSV, including formula-like column names.
+    if _PREFIX.match(value) and not _DECIMAL.fullmatch(value):
+        return "'" + value
+    return value
+
+
+def _text(value):
+    # SpreadsheetML escapes XML-forbidden control characters, so a literal
+    # sequence like "_x0001_" needs its leading underscore protected first.
+    value = _LITERAL_ESCAPE.sub("_x005F_", value)
+    value = _INVALID_XML.sub(lambda m: f"_x{ord(m[0]):04X}_", value)
+    return escape(value).replace("\r", "&#13;")
+
+
+def _name(raw, used):
+    # Excel limits sheet names to 31 UTF-16 units, including any conflict suffix.
+    base = re.sub(r"[\x00-\x1f\ufffe\uffff\\/*?:\[\]]", "_", raw).strip(" '") or "Sheet"
+    suffix = ""
+    for number in range(1, MAX_SHEETS + 2):
+        prefix = base.encode("utf-16-le")[:2 * (31 - len(suffix))].decode("utf-16-le", "ignore")
+        name = prefix.rstrip(" '") + suffix
+        if name.casefold() not in used:
+            used.add(name.casefold())
+            return _LITERAL_ESCAPE.sub("_x005F_", name)
+        suffix = f" ({number + 1})"
+    raise Stop("selection")
+
+
+def _rows(header, rows):
+    width = len(header)
+    check(1 <= width <= MAX_COLS, "limit")
+    yield header
+    for n, (_, values, _) in enumerate(rows, 1):
+        check(n <= MAX_ROWS, "limit")
+        check(len(values) == width, "changed")
+        yield values
+
+
+def _csv(stream, sheets):
+    writer = csv.writer(codecs.getwriter("utf-8-sig")(stream), quoting=csv.QUOTE_ALL, lineterminator="\r\n")
+    count = 0
+    for count, (_, header, rows) in enumerate(sheets, 1):
+        check(count == 1, "selection")
+        for row in _rows(header, rows):
+            writer.writerow(map(_csv_cell, row))
+    check(count == 1, "selection")
+
+
+def _numeric_columns(header):
+    fields, _ = schema(header)
+    measures = MONEY | {"units", "score", "audience", "conversion", "frequency", "basket",
+                        "turnover", "delay", "duration", "ontime", "util", "age", "prime"}
+    return {i for role, i in fields.items() if role in measures or role.startswith(("discount", "expense"))}
+
+
+def _sheet(target, header, rows):
+    numeric = _numeric_columns(header)
+    target.write((
+        f'<worksheet xmlns="{_MAIN}"><sheetViews><sheetView workbookViewId="0">'
+        '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>'
+        '</sheetView></sheetViews><sheetFormatPr defaultColWidth="18" defaultRowHeight="16"/>'
+        '<sheetData>'
+    ).encode())
+    for n, row in enumerate(_rows(header, rows), 1):
+        parts = [f'<row r="{n}">']
+        for i, value in enumerate(row):
+            ref = _LETTERS[i] + str(n)
+            if not value and n > 1:
+                # Preserve the source width, without writing every blank cell.
+                if i == len(row) - 1:
+                    parts.append(f'<c r="{ref}"/>')
+                continue
+            # A spreadsheet may round long numbers. Preserve identifiers,
+            # leading zeroes, unrecognized fields and high precision as text.
+            if (n > 1 and i in numeric and _MEASURE.fullmatch(value)
+                    and len(value.lstrip("-0").replace(".", "").lstrip("0")) <= 15):
+                parts.append(f'<c r="{ref}"><v>{value}</v></c>')
+            else:
+                style = ' s="1"' if n == 1 else ""
+                parts.append(f'<c r="{ref}" t="inlineStr"{style}><is>'
+                             f'<t xml:space="preserve">{_text(value)}</t></is></c>')
+        parts.append("</row>")
+        target.write("".join(parts).encode())
+    target.write(f'</sheetData><autoFilter ref="A1:{_LETTERS[len(header)-1]}{n}"/></worksheet>'.encode())
+
+
+_STYLES = f"""<styleSheet xmlns="{_MAIN}">
+<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font>
+<font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="Calibri"/></font></fonts>
+<fills count="3"><fill><patternFill patternType="none"/></fill>
+<fill><patternFill patternType="gray125"/></fill>
+<fill><patternFill patternType="solid"><fgColor rgb="FF203952"/><bgColor indexed="64"/></patternFill></fill></fills>
+<borders count="1"><border/></borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs>
+<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>"""
+
+
+def _relationships(parts):
+    links = "".join(
+        f'<Relationship Id="rId{i}" Type="{_REL}/{kind}" Target="{target}"/>'
+        for i, (kind, target) in enumerate(parts, 1)
+    )
+    return f'<Relationships xmlns="{_NS}package/2006/relationships">{links}</Relationships>'
+
+
+def _xlsx(stream, sheets):
+    with ZipFile(stream, "w", ZIP_DEFLATED, compresslevel=3) as archive:
+        entries, links, used = [], [], {"history"}
+        for i, (name, header, rows) in enumerate(sheets, 1):
+            check(i <= MAX_SHEETS, "selection")
+            path = f"worksheets/sheet{i}.xml"
+            title = quoteattr(_name(name, used))
+            entries.append(f'<sheet name={title} sheetId="{i}" r:id="rId{i}"/>')
+            links.append(("worksheet", path))
+            with archive.open("xl/" + path, "w") as target:
+                _sheet(target, header, rows)
+        check(entries, "selection")
+        links.append(("styles", "styles.xml"))
+        archive.writestr("xl/styles.xml", _STYLES)
+        archive.writestr("_rels/.rels", _relationships([("officeDocument", "xl/workbook.xml")]))
+        archive.writestr("xl/_rels/workbook.xml.rels", _relationships(links))
+        archive.writestr("xl/workbook.xml", (
+            f'<workbook xmlns="{_MAIN}" xmlns:r="{_REL}"><bookViews><workbookView/></bookViews>'
+            f'<sheets>{"".join(entries)}</sheets></workbook>'
+        ))
+        types = "".join(
+            f'<Override PartName="/xl/{path}" ContentType="{_MIME}{kind}+xml"/>'
+            for kind, path in links + [("sheet.main", "workbook.xml")]
+        )
+        archive.writestr("[Content_Types].xml", (
+            f'<Types xmlns="{_NS}package/2006/content-types">'
+            '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+            f'<Default Extension="xml" ContentType="application/xml"/>{types}</Types>'
+        ))
+
+
+def write_export(stream, fmt, sheets):
+    """Consume each selected sheet before advancing the isolated reader.
+
+    The caller owns the output stream and must discard partial bytes on failure.
+    """
+    check(fmt in ("csv", "xlsx"), "selection")
+    try:
+        (_csv if fmt == "csv" else _xlsx)(stream, sheets)
+    except (UnicodeError, csv.Error):
+        raise Stop("format") from None

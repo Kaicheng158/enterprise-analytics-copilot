@@ -13,6 +13,7 @@ import {icon} from "./art.js";
 import {$,t,esc,button as btn,file,describe,board,conversation,report,evidence,norm,money,errorText} from "./views.js";
 
 import {projectPreferences,bindProjectControls} from "./project-controls.js";
+import {cleanedExportType} from "./source-preview.js";
 import {projectMemory,workbench} from "./workbench.js";
 
 let auth, sessions, studioUser, avatar, projectPrefs, desk;
@@ -65,10 +66,19 @@ function dialog(name,body) {
   if(!modal.open) modal.showModal();
 }
 const post=body=>({method:"POST",headers:{"Content-Type":"application/json","Idempotency-Key":crypto.randomUUID()},body:JSON.stringify(body)});
-async function api(g,path,init,skipDenied=false) {
+async function api(g,path,init,skipDenied=false,media=null) {
   fresh(g);
   const res=init?await sessionWrite(auth.session,path,init,()=>g===generation,changed):
-    await fetch(path,{cache:"no-store",credentials:"same-origin"});
+    await fetch(path,{cache:"no-store",credentials:"same-origin",redirect:media?"error":"follow"});
+  if(media&&res.ok){
+    fresh(g);
+    if(res.status!==200||res.redirected||res.headers.get("Content-Type")?.split(";")[0]!==media)
+      throw Error("Unexpected export type");
+    const file=await res.blob();
+    fresh(g);
+    if(!file.size)throw Error("Empty export");
+    return file;
+  }
   const body=await res.json().catch(()=>null);
   fresh(g);
   if(res.status===401) {changed(true);fresh(g);}
@@ -352,7 +362,8 @@ function render(){
     import("./tables.js").then(({bindTables})=>{
       if(g!==generation||!box.isConnected)return;
       const request=async(path,init)=>{
-        const r=await api(g,project+"/tables"+path,init);
+        const media=init?.binary?cleanedExportType(path):null;
+        const r=await api(g,project+"/tables"+path,media?undefined:init,false,media);
         await sameUser(g);
         return r;
       };

@@ -180,3 +180,101 @@ class PreviewTests(TestCase):
         self.assertEqual(len(self.get(limit=1)["rows"][0][0]), 4096)
         with patch.object(preview.subprocess, "Popen", side_effect=OSError("private path")):
             self.denied(503)
+
+    def test_prepared_pages_keep_header_source_positions_and_full_sheet(self):
+        import csv
+        import io
+
+        self.csv.write_text(
+            "Title\n\n  Date ,Item,Revenue,Reference\n\n"
+            + "".join(f"2024-01-01,  A{i}  ,12,  00{i} \n" for i in range(53))
+            + "2024-01-02,B,15\n"
+        )
+        self.prepare(self.csv)
+        worker.run(self.folder)
+        page = self.get(view="cleaned", limit=3, offset=51, column=1)
+        self.assertEqual(page["headers"], ["Item", "Revenue", "Reference"])
+        self.assertEqual(page["source_rows"], [56, 57, 58])
+        self.assertEqual(page["rows"], [["A51", "12", "0051"], ["A52", "12", "0052"], ["B", "15", ""]])
+        self.assertEqual((page["total_rows"], page["total_columns"]), (54, 4))
+        self.denied(422, view="cleaned", offset=54)
+        self.denied(422, view="cleaned", sheet=1)
+        answer = self.api["cleaned_csv"](self.project, self.uid, 0)
+        records = list(csv.reader(io.StringIO(answer.body.decode("utf-8-sig"))))
+        self.assertEqual(len(records), 55)
+        self.assertEqual(records[0], ["Date", "Item", "Revenue", "Reference"])
+        self.assertEqual([row[1:] for row in records[-3:]], page["rows"])
+        self.assertEqual(self.get()["rows"][4][1], "  A0  ")
+
+    def test_cached_formula_output_after_cleaning(self):
+        import io
+
+        path = self.folder / "input.xlsx"
+        workbook(path, [[["Date", "Item", "Revenue"], ["2024-01-01", "A", "12"]]])
+        with ZipFile(path) as z:
+            parts = {k: z.read(k) for k in z.namelist()}
+        parts["xl/worksheets/t1.xml"] = (
+            '<worksheet><sheetData><row r="2"><c r="A2" t="str"><v>Date</v></c>'
+            '<c r="B2" t="str"><v>Item</v></c><c r="C2" t="str"><v>Revenue</v></c></row>'
+            '<row r="4"><c r="A4" t="str"><v>2024-01-01</v></c><c r="B4" t="str"><v>A</v></c>'
+            '<c r="C4"><f>3+5</f><v>12</v></c></row></sheetData></worksheet>'
+        )
+        with ZipFile(path, "w") as z:
+            for key, val in parts.items():
+                z.writestr(key, val)
+        self.prepare(path)
+        worker.run(self.folder)
+        clean = self.get(view="cleaned")
+        self.assertEqual(clean["formulas"], [[0, 2]])
+        self.assertEqual(clean["source_rows"], [4])
+        self.assertEqual(clean["rows"][0][2], "12")
+        self.assertEqual(self.get()["formulas"], [[3, 2]])
+        with ZipFile(io.BytesIO(self.api["cleaned_xlsx"](self.project, self.uid).body)) as z:
+            sheet = z.read("xl/worksheets/sheet1.xml")
+            self.assertIn(b"<v>12</v>", sheet)
+            self.assertNotIn(b"<f>", sheet)
+
+    def test_replay_rechecks_evidence_after_worker_and_rejects_inconsistent_input(self):
+        self.csv.write_text("Date,Item,Revenue\n2024-01-01,A,5\n")
+        self.prepare(self.csv)
+        worker.run(self.folder)
+        snapshot = {f.name: f.read_bytes() for f in self.folder.iterdir()}
+        self.get(view="cleaned")
+        self.api["cleaned_xlsx"](self.project, self.uid)
+        self.assertEqual(snapshot, {f.name: f.read_bytes() for f in self.folder.iterdir()})
+        progress = routes.load(self.folder / "progress")
+        routes.write(self.folder / "progress", dict(progress, excluded=["duplicates"]))
+        self.denied(409, view="cleaned")
+        routes.write(self.folder / "progress", progress)
+
+        def change(*_, **kwargs):
+            routes.write(self.folder / "selection", [1])
+            return b"never returned"
+
+        with patch.object(routes, "isolated_page", side_effect=change):
+            with self.assertRaises(HTTPException) as caught:
+                self.api["cleaned_csv"](self.project, self.uid, 0)
+            self.assertEqual(caught.exception.status_code, 409)
+        routes.write(self.folder / "selection", [0])
+        self.csv.write_text("Date,Item,Revenue\n2024-01-01,A,6\n")
+        self.denied(409, view="cleaned")
+        self.csv.write_bytes(snapshot["input.csv"])
+        (self.folder / "report").write_bytes(b"{}")
+        self.denied(409, view="cleaned")
+        self.assertEqual(self.get()["rows"][1][-1], "5")
+
+    def test_export_limit_returns_no_partial_file(self):
+        from backend.local_tables import clean_view
+
+        with patch.object(clean_view, "MAX_EXPORT_BYTES", 4):
+            with clean_view._Output() as stream:
+                stream.write(b"1234")
+                with self.assertRaisesRegex(preview.Stop, "export_size"):
+                    stream.write(b"5")
+        self.csv.write_text("Date,Item,Revenue\n2024-01-01,A,5\n")
+        self.prepare(self.csv)
+        worker.run(self.folder)
+        with patch.object(routes, "isolated_page", side_effect=preview.Stop("export_size")):
+            with self.assertRaises(HTTPException) as caught:
+                self.api["cleaned_xlsx"](self.project, self.uid)
+            self.assertEqual((caught.exception.status_code, caught.exception.detail), (413, "export_size"))
