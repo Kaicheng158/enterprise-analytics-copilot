@@ -1,5 +1,9 @@
 # Architecture
 
+[Studio P1](studio-p1.md) · `chart-policy.js` 在浏览器里根据当前问题和单份已授权结果推荐图形。金额与排名保留原始精度，绘制坐标时才转换为比例。`collections.js` 用原始行号连接图和明细表。`workbench.js` 重新读取对应的历史报告后，`report-reading.js` 只导出当前问题的摘要。此路径不提交分析。
+
+并发提交时，`routes.py` 复用本次同步请求的数据库连接，每次重新核对授权。读取额度后再次核对会话、项目和文件版本。`hybrid_budget.py` 对同进程的短事务限时排队，仍由 SQLite 事务负责跨进程互斥及额度预留。外部模型调用期间不持有记账锁。保留未知结果处理和个人密钥隔离。
+
 [ST-DECIDE](studio-decisions.md) · 混合工作台把本轮问题和标准化指标清单交给 DeepSeek。服务端按账号、项目、文件版本及签名确认上轮报告，模型看不到上轮内容。`decision.py` 核对分析目标和候选维度，`decision_scope.py` 解释可验证的范围变更。变更范围时，`preview.py` 在受限子进程里按原表选择和清洗选项重新计算。`live_evidence.py` 比较完整分组并给出有条件的建议。报告回看和导出只读取已保存的结果。
 
 [ST-READ](studio-reading.md) · 导出范围由后端核对。清洗后数据由同一隔离进程按已确认的表顺序生成，支持 XLSX、JSON 和分隔文本。多表 CSV、TSV 使用带总大小上限的 ZIP。前端 `source-preview.js` 与 `app.js` 校验下载路径、附件响应和类型。`report-reading.js` 只负责展示已有的结论和证据。`workbench.js` 请求历史结果并核验有效期后生成结果表，演示文稿沿用原接口。

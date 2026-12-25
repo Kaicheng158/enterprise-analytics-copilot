@@ -1,4 +1,5 @@
 // Presentation of already authorized history. No provider calls, browser storage or data joins.
+import {recommend,geometry} from "./chart-policy.js";
 import {esc,t} from "./views.js";
 import {focusRange,readable} from "./report-reading.js";
 import {glyph} from "./orbit.js";
@@ -80,24 +81,6 @@ function quickValue(p,x){
   const short=readable(x);
   return /^≈/.test(short)?short:display(p,x);
 }
-const additive=new Set(["sales","units","observed_units","profit","gross","net","returns","cost","delivery","storage","inbound","duty","surcharge"]);
-function values({p}){
-  const digits=x=>String(x).split(".")[1]?.length||0;
-  const scale=Math.max(digits(p.value),...p.rows.map(row=>digits(row[1])));
-  const exact=x=>{
-    if(x==null)return null;
-    const [integer,part=""]=String(x).split(".");
-    return BigInt(integer+part.padEnd(scale,"0"));
-  };
-  const points=p.rows.map(([key,raw,n,v,d],i)=>({name:group(p,key),raw,n,v,d,x:exact(raw),i}));
-  const observed=points.filter(a=>a.x!==null);
-  const max=observed.reduce((m,a)=>m>magnitude(a.x)?m:magnitude(a.x),0n);
-  const total=exact(p.value);
-  const share=additive.has(p.metric)&&!p.change&&!p.rate&&points.length===p.groups&&points.length>1&&total>0n&&
-    points.every(a=>a.x!==null&&a.x>=0n&&a.d==null&&a.name!=="∅")&&observed.reduce((s,a)=>s+a.x,0n)===total;
-  return {p,points,max,total,share,observed,signed:observed.some(a=>a.x<0n)};
-}
-
 function headline(chart,order){
   const {p,observed,points,total,share}=chart;
   const recent=["month","quarter","year","future"].includes(p.by);
@@ -123,23 +106,23 @@ function headline(chart,order){
 
 function bars(chart,interactive=false){
   const {points,max,signed,p}=chart;
-  const shown=interactive?8:6;
+  const shown=interactive?points.length:6;
   const tag=interactive?"button":"span";
-  const rows=points.slice(0,shown).map(({name,x,raw,i})=>{
+  const rows=points.slice(0,shown).map(({name,x,raw,i},rank)=>{
     const size=x===null?0:percent(magnitude(x),max)/(signed?2:1);
     const left=signed?50-(x<0?size:0):0;
     const inspect=interactive?`type="button" data-cv-row="${i}"`:"";
     return `<${tag} class="cvBar" ${inspect} title="${esc(name)}">
       <span class="cvClip">${esc(name)}</span>
-      <span class="cvTrack" aria-hidden="true"><span style="left:${left}%;width:${size}%;background-color:${color(x,i)}"></span></span>
+      <span class="cvTrack" aria-hidden="true"><span style="left:${left}%;width:${size}%;background-color:${color(x,rank)}"></span></span>
       <b title="${esc(display(p,raw))}">${esc(quickValue(p,raw))}</b></${tag}>`;
   }).join("");
   const note=points.length>shown?shown+"/"+points.length+t(" shown"," 已展示"):"";
   const caption=[note,signed?t("Zero at center","中线为零"):"",interactive?t("Select a bar to see its values in the table.","点击柱形条查看对应的表格数据。"):""].filter(Boolean).join(" · ");
-  return `<span class="cvBars${signed?" cvSigned":""}">${rows}${caption?`<small>${caption}</small>`:""}</span>`;
+  return `<span class="cvBars${signed?" cvSigned":""}${interactive&&points.length>8?" cvLong":""}">${rows}${caption?`<small>${caption}</small>`:""}</span>`;
 }
 
-function donut({points,p,total}){
+function donut({points,p,total},interactive=false){
   let offset=0;
   const slices=points.map(({x,i})=>{
     const size=percent(x,total),start=offset;
@@ -147,11 +130,12 @@ function donut({points,p,total}){
     return `<circle cx="76" cy="76" r="60" stroke="${color(x,i)}" stroke-width="22" fill="none" pathLength="100"
       stroke-dasharray="${size} 100" stroke-dashoffset="-${start}" transform="rotate(-90 76 76)"/>`;
   }).join("");
-  const keys=points.map(({name,x,i})=>`<span title="${esc(name)}"><i style="background:${color(x,i)}"></i>
-    <span class="cvClip">${esc(name)}</span><b>${fraction(x,total)}</b></span>`).join("");
+  const tag=interactive?"button":"span";
+  const keys=points.map(({name,x,i})=>`<${tag} ${interactive?'type="button" data-cv-row="'+i+'"':""} title="${esc(name)}"><i style="background:${color(x,i)}"></i>
+    <span class="cvClip">${esc(name)}</span><b>${fraction(x,total)}</b></${tag}>`).join("");
   return `<span class="cvShare"><span class="cvDisc">
     <svg viewBox="0 0 152 152" aria-hidden="true">${slices}</svg>
-    <span title="${esc(display(p,p.value))}"><b>${esc(display(p,p.value).replace(/\.0+$/,""))}</b><small>${t("Total","合计")}</small></span></span>
+    <span title="${esc(display(p,p.value))}"><b>${esc(quickValue(p,p.value).replace(/\.0+$/,""))}</b><small>${t("Total","合计")}</small></span></span>
     <span class="cvKeys">${keys}</span></span>`;
 }
 
@@ -188,33 +172,137 @@ function caption(item){
   return [u===t("count","数量")||item.p.rate?"":u,scope(item)||count].filter(Boolean).join(" · ");
 }
 
-export function mountVisuals(host,reply,panelIndex=0) {
+function trend(chart,interactive){
+  const {p,points,gaps}=chart;
+  const {coordinates,lo,hi,zero}=geometry(chart);
+  const path=coordinates.map(({move,left,top})=>(move?"M":"L")+left+" "+top).join(" ");
+  const tags=coordinates.map(({point:a,left,top},i)=>{
+    const text=a.name+" · "+display(p,a.raw);
+    const attrs='style="left:'+left+'%;top:'+top+'%"';
+    return interactive?
+      '<button type="button" class="cvDot" '+attrs+' data-cv-row="'+a.i+'" title="'+esc(text)+
+        '" aria-label="'+esc(text)+'" tabindex="'+(i===0?0:-1)+'"></button>':
+      '<i class="cvDot" '+attrs+'></i>';
+  }).join("");
+  const level=lo.x===hi.x;
+  const key=x=>'<b title="'+esc(display(p,x.raw))+'">'+esc(quickValue(p,x.raw))+'</b>';
+  return '<span class="cvTrend'+(coordinates.length>32?' cvDense':'')+'">'+
+    '<span class="cvGraph"><span class="cvY'+(level?' cvFlat':'')+'">'+key(hi)+(level?"":key(lo))+'</span>'+
+    '<span class="cvPlane"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">'+
+    [0,50,100].map(y=>'<line x1="0" y1="'+y+'" x2="100" y2="'+y+'" stroke="#dce7f2" vector-effect="non-scaling-stroke"/>').join("")+
+    (zero===null?"":'<line x1="0" y1="'+zero+'" x2="100" y2="'+zero+'" stroke="#8097b2" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/>')+
+    '<path d="'+path+'" fill="none" stroke="#477bb4" stroke-width="2.4" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>'+tags+
+    '<span class="cvAxis"><span>'+esc(points[0].name)+'</span><span>'+esc(points.at(-1).name)+'</span></span></span></span>'+
+    (interactive?'<small class="cvRead" aria-live="polite">'+t("Select a point to see its exact value.","选择数据点可查看准确数值。")+'</small>':
+      gaps?'<small>'+esc(chart.reason)+'</small>':"")+'</span>';
+}
+
+function render(chart,mode,interactive=false){
+  if(mode==="table")return table(chart);
+  if(mode==="line")return trend(chart,interactive);
+  if(mode==="share")return donut(chart,interactive);
+  if(mode==="value"){
+    const a=chart.observed[0];
+    return '<span class="cvSingle"><span>'+esc(a.name)+'</span><strong>'+esc(quickValue(chart.p,a.raw))+'</strong></span>';
+  }
+  return bars(chart,interactive);
+}
+
+function typePicker(chart){
+  const names={bars:chart.signed?t("Diverging bars","正负条形图"):t("Bars","条形图"),
+    line:t("Line","折线图"),value:t("Value","数值"),share:t("Donut","环形图")};
+  const options=chart.choices.map(k=>'<option value="'+k+'"'+(k===chart.kind?" selected":"")+'>'+names[k]+
+    (k===chart.kind?t(" · Recommended"," · 推荐"):"")+'</option>').join("");
+  return '<label class="cvTypePicker"><select aria-label="'+t("Chart type","图表类型")+'"'+
+    (chart.choices.length<2?' disabled':'')+'>'+options+'</select></label>';
+}
+
+function direction(item){
+  const r=item.report;
+  return r.panels[0]===item.p&&(r.focus?.order==="low"||r.insights?.[0]?.[0]?.startsWith("Lowest "))?"low":"";
+}
+function visualFor(item,question){
+  return recommend(item.p,question,direction(item),group);
+}
+
+// Small shortcuts cover the main decision and its comparable cross-checks.
+// Their indices are local to this report, never identifiers for a new request.
+function shortcuts(items){
+  if(items.length<2||items[0].report.topic!=="comparison")return "";
+  const main=items[0],picks=[0],seen=new Set([main.p.metric]);
+  for(const key of ["profit","units","observed_units","sales","margin_pct","unit_inbound","on_time_pct"]){
+    if(seen.has(key)||(["units","observed_units"].includes(key)&&(seen.has("units")||seen.has("observed_units"))))continue;
+    const i=items.findIndex(a=>a.report===main.report&&a.p.by===main.p.by&&a.p.metric===key&&!a.p.series);
+    if(i<0)continue;
+    picks.push(i);seen.add(key);
+    if(picks.length===3)break;
+  }
+  if(picks.length===1)return "";
+  return '<div class="cvPicks" role="group" aria-label="'+t("Compare measures","切换对比指标")+'">'+
+    picks.map(i=>'<button data-cv-pick="'+i+'" type="button">'+esc(measure(items[i].p))+'</button>').join("")+'</div>';
+}
+
+export function mountVisuals(host,reply,panelIndex=0,question=""){
   const items=panels(reply).filter(chartable);
   if(!items.length){host.replaceChildren();return;}
   const first=items[panelIndex]?panelIndex:0;
-  const selector=items.length>1?`<select class="cvPanelSelect" aria-label="${t("Choose a chart","选择图表")}">
-    ${items.map((item,i)=>`<option value="${i}" ${i===first?"selected":""}>${i+1}. ${esc(title(item))}</option>`).join("")}</select>`:"";
-  host.innerHTML=`<section class="cvVisual">${selector}<div class="cvBody"></div></section>`;
-  const body=host.querySelector(".cvBody");
+  const quick=shortcuts(items);
+  const selector=items.length>1?'<select class="cvPanelSelect" aria-label="'+t("Choose a chart","选择图表")+'">'+
+    items.map((item,i)=>'<option value="'+i+'" '+(i===first?"selected":"")+'>'+(i+1)+'. '+esc(title(item))+'</option>').join("")+'</select>':"";
+  host.innerHTML='<section class="cvVisual">'+(selector?'<div class="cvPanelBar">'+quick+selector+'</div>':"")+
+    '<div class="cvBody"></div></section>';
+  const body=host.querySelector(".cvBody"),select=host.querySelector(".cvPanelSelect");
+  const picks=host.querySelectorAll?.("[data-cv-pick]")||[];
   function draw(index){
-    const item=items[index],chart=values(item);
-    // The primary requested ranking may target a minimum. Never change a secondary chart.
-    const low=index===0&&(reply.focus?.order==="low"||reply.insights?.[0]?.[0]?.startsWith("Lowest "));
-    body.innerHTML=`${headline(chart,low?"low":"")}<section class="cvPlot">
-      <div class="cvLine"><div><h3>${esc(title(item))}</h3><small>${esc(caption(item))}</small></div>
-        ${toggle(["chart","table"],"chart")}</div>
-      <div class="cvPlotArea">${bars(chart,true)}</div></section>`;
+    const item=items[index],chart=visualFor(item,question);
+    if(select)select.value=String(index);
+    for(const b of picks)b.setAttribute("aria-pressed",String(Number(b.dataset.cvPick)===index));
+    const more=index>0&&item.report.topic==="comparison"&&items[0].report===item.report?
+      '<span class="cvSecondary">'+t("Supporting measure","辅助指标")+' · '+t("Finding based on ","结论依据为")+esc(measure(items[0].p))+'</span>':"";
+    body.innerHTML=headline(chart,chart.low?"low":"")+'<section class="cvPlot" data-chart-kind="'+chart.kind+'">'+
+      '<div class="cvLine"><div>'+more+'<h3>'+esc(title(item))+'</h3><small>'+esc(caption(item))+'</small></div>'+
+      toggle(["chart","table"],"chart")+'</div><div class="cvPlotArea">'+render(chart,chart.kind,true)+'</div>'+
+      '<div class="cvTypeRow">'+typePicker(chart)+'<small>'+esc(chart.reason)+'</small></div></section>';
     const plot=body.querySelector(".cvPlot");
+    function update(mode){
+      const kind=plot.dataset.chartKind;
+      plot.querySelector(".cvPlotArea").innerHTML=render(chart,mode==="table"?"table":kind,true);
+      plot.querySelector(".cvTypeRow").hidden=mode==="table";
+    }
+    plot.addEventListener("change",e=>{
+      if(!e.target.matches(".cvTypePicker select")||!chart.choices.includes(e.target.value))return;
+      const kind=e.target.value;
+      plot.dataset.chartKind=kind;
+      update("chart");
+      plot.querySelector(".cvTypeRow small").textContent=kind===chart.kind?chart.reason:
+        kind==="line"&&chart.gaps?chart.reason:t("Manual choice for this measure.","已为此指标手动选图。");
+    });
     plot.addEventListener("click",e=>{
       const button=e.target.closest("button");
       if(!button)return;
       const row=button.dataset.cvRow;
       const mode=setMode(row==null?button:plot.querySelector('[data-cv-mode="table"]'));
-      plot.querySelector(".cvPlotArea").innerHTML=mode==="chart"?bars(chart,true):table(chart);
-      if(row!=null)plot.querySelector(`[data-cv-index="${row}"]`)?.focus();
+      update(mode);
+      if(row!=null)plot.querySelector('[data-cv-index="'+row+'"]')?.focus();
     });
+    plot.addEventListener("keydown",e=>{
+      const keys=["ArrowRight","ArrowLeft","Home","End"];
+      if(!e.target.matches(".cvDot")||!keys.includes(e.key))return;
+      e.preventDefault();
+      const siblings=Array.from(plot.querySelectorAll(".cvDot"));
+      const n=e.key==="Home"?0:e.key==="End"?siblings.length-1:siblings.indexOf(e.target)+(e.key==="ArrowRight"?1:-1);
+      const next=siblings[n];
+      if(next){e.target.tabIndex=-1;next.tabIndex=0;next.focus();}
+    });
+    function inspect(e){
+      if(!e.target.matches(".cvDot"))return;
+      plot.querySelector(".cvRead").textContent=e.target.title;
+    }
+    plot.addEventListener("pointerover",inspect);
+    plot.addEventListener("focusin",inspect);
   }
-  host.querySelector(".cvPanelSelect")?.addEventListener("change",e=>draw(e.target.selectedIndex));
+  select?.addEventListener("change",e=>draw(e.target.selectedIndex));
+  for(const b of picks)b.addEventListener("click",()=>draw(Number(b.dataset.cvPick)));
   draw(first);
 }
 
@@ -225,7 +313,7 @@ function reportRow(entry,index){
     entry.reply?t("No charts in this report","该报告暂无可用图表"):t("Open saved report","打开已保存的报告");
   let sparks="";
   if(first){
-    const {points,max,signed}=values(first);
+    const {points,max,signed}=visualFor(first,entry.q);
     if(!signed)sparks=points.slice(0,6).map(({x,i})=>`<i style="height:${x==null?0:percent(x,max)}%;background:${color(x,i)}"></i>`).join("");
   }
   const count=entry.reply?.rows;
@@ -235,18 +323,17 @@ function reportRow(entry,index){
     <b>${esc(entry.q)}</b><small>${esc([hint,focusRange(entry.reply)].filter(Boolean).join(" · "))}</small></span>
     <span class="cvSparks" aria-hidden="true">${sparks}</span>${glyph("right",17)}</button>`;
 }
-function card({entry,item,index,panel},num){
-  const chart=item&&values(item);
-  const canShare=chart?.share&&chart.points.length<=paint.length;
-  const share=canShare&&num%2===1&&display(chart.p,chart.p.value).length<=9;
+function card({entry,item,index,panel}){
+  const chart=item&&visualFor(item,entry.q);
+  const canShare=chart?.choices.includes("share");
   const reportNo=String(entry.number??index+1).padStart(2,"0");
-  const control=canShare?toggle(["bars","share"],share?"share":"bars"):"";
+  const control=canShare?toggle(["bars","share"],chart.kind):"";
   return `<article class="cvCard">
     <div class="cvLine"><span class="cvKicker">${t("Report ","报告 ")+esc(reportNo)}</span>${control}</div>
     <button type="button" class="cvOpen" title="${t("Open report","打开报告")}" data-cv-entry="${index}" data-cv-panel="${panel}">
       <b>${item?esc(title(item)):unavailable()}</b>
       <small>${esc([entry.source,item&&caption(item)].filter(Boolean).join(" · "))}</small>
-      <span class="cvPreview">${chart?(share?donut(chart):bars(chart)):""}</span>
+      <span class="cvPreview">${chart?render(chart,chart.kind):""}</span>
       <span class="cvFooter"><span class="cvClip">${esc(entry.q)}</span>${glyph("arrow",17)}</span>
     </button></article>`;
 }
@@ -292,7 +379,7 @@ export function mountCollection(host,view,entries,open){
   function load(){
     const start=next;
     next=Math.min(cards.length,start+18);
-    list.insertAdjacentHTML("beforeend",cards.slice(start,next).map((desc,i)=>card(desc,start+i)).join(""));
+    list.insertAdjacentHTML("beforeend",cards.slice(start,next).map(card).join(""));
     if(start)list.children[start].querySelector(".cvOpen").focus();
     more.hidden=next>=cards.length;
     more.textContent=t("More charts","更多图表")+" · "+next+"/"+cards.length;
@@ -305,7 +392,8 @@ export function mountCollection(host,view,entries,open){
     if(!button)return;
     const mode=setMode(button),node=button.closest(".cvCard");
     if(!node){list.classList.toggle("cvStack",mode==="stack");return;}
-    const chart=values(cards[Array.from(list.children).indexOf(node)].item);
-    node.querySelector(".cvPreview").innerHTML=mode==="share"?donut(chart):bars(chart);
+    const {entry,item}=cards[Array.from(list.children).indexOf(node)];
+    const chart=visualFor(item,entry.q);
+    node.querySelector(".cvPreview").innerHTML=render(chart,mode);
   });
 }

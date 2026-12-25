@@ -8,6 +8,7 @@ from datetime import datetime
 import json
 import os
 from pathlib import Path
+from threading import Lock
 import sqlite3
 import stat
 import time
@@ -23,6 +24,21 @@ _ZONE = ZoneInfo("Australia/Melbourne")
 _LIMITS = {(0, 0), (20, 50)}
 _REJECTIONS = {"live_key", "live_provider"}
 _POLICY = "studio-hybrid-v1"
+# A Studio process serves one private ledger. Queue its short transactions
+# locally so a burst does not exhaust SQLite's external-writer busy timeout.
+# SQLite is still authoritative across processes. Never hold this gate over
+# a provider call, an upload or a workbook scan.
+_WRITER = Lock()
+
+
+@contextmanager
+def _writer_slot():
+    if not _WRITER.acquire(timeout=8):
+        raise Stop("live_busy")
+    try:
+        yield
+    finally:
+        _WRITER.release()
 
 
 @contextmanager
@@ -40,7 +56,7 @@ def _transaction(path, profile, *, provision=False):
         _require(stat.S_ISREG(info.st_mode) and stat.S_IMODE(info.st_mode) == 0o600
                  and info.st_uid == os.getuid() and info.st_nlink == 1, "live_off")
         uri = path.resolve(strict=True).as_uri() + "?mode=rw"
-        with closing(sqlite3.connect(uri, uri=True, timeout=3, isolation_level=None)) as db:
+        with _writer_slot(), closing(sqlite3.connect(uri, uri=True, timeout=3, isolation_level=None)) as db:
             db.execute("PRAGMA trusted_schema=OFF")
             db.execute("PRAGMA fullfsync=ON")
             db.execute("PRAGMA synchronous=EXTRA")

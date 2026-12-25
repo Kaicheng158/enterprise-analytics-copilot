@@ -63,6 +63,38 @@ export function followupIdeas(r){
   return ideas;
 }
 
+const isAdvice=([en])=>/^(For |Shortlist |This ranking alone |No positive |There is no unique leader)/.test(en);
+export function hasBrief(r){
+  return r?.topic==="comparison"&&r.planning?.provider==="deepseek"&&r.insights?.length>0&&!!r.panels?.length;
+}
+
+// Accept only the requested, freshly reauthorized turn. Do not serialize
+// internal metadata, source names or any other question from history.
+export function briefText(snapshot,turn,now=Date.now()){
+  const r=snapshot?.reply;
+  const matches=snapshot?.turns?.filter(([key])=>key===turn);
+  if(!turn||!hasBrief(r)||r.turn!==turn||!(r.until*1000>now)||matches?.length!==1)throw Error("Unavailable");
+  const [main,...notes]=r.insights;
+  const advice=notes.find(isAdvice);
+  const limits=notes.filter(n=>n!==advice&&!n[0].startsWith("Comparing "));
+  const comparisons=notes.filter(n=>n[0].startsWith("Comparing "));
+  const checks=Object.entries(r.issues||{}).filter(([,v])=>v>0).map(([key,n])=>label(key)+" ("+n+")");
+  if(r.sources?.some(s=>"list" in s.fields))checks.push(t(
+    "Confirm that discounts are proportional reductions and all cost columns are per unit.",
+    "请确认折扣为扣减比例，各项成本按件计算。"));
+  const basis=[focusDescription(r),r.rows+t(" rows"," 行"),r.currency==="¤"?t("Currency unspecified","币种未注明"):r.currency]
+    .filter(Boolean).join(" · ");
+  const section=(name,lines)=>lines.length?[name,...lines].join("\n"):"";
+  return [
+    t("Analysis summary","分析摘要"),matches[0][1],basis,
+    section(t("Key finding","核心结论"),[t(...main)]),
+    section(t("Next step","行动建议"),advice?[t(...advice)]:[]),
+    section(t("Key comparisons","关键对比"),comparisons.map(n=>t(...n))),
+    section(t("Checks and limitations","检查与限制"),[...limits.map(n=>t(...n)),...checks]),
+    t("Planned by DeepSeek · Calculated locally","DeepSeek 规划 · 本机计算")
+  ].filter(Boolean).join("\n\n")+"\n";
+}
+
 export function reading(r){
   const live=r.planning?.provider==="deepseek";
   const pairs=live&&r.topic==="comparison"?r.insights||[]:[];
@@ -70,7 +102,7 @@ export function reading(r){
   if(!main)return {summary:"",detail:""};
   // Stable prefixes from live_evidence.execute identify the decision and comparisons.
   // They only affect placement. No free-form claim is synthesized or dropped.
-  const decision=notes.find(([en])=>/^(For |Shortlist |This ranking alone |No positive |There is no unique leader)/.test(en));
+  const decision=notes.find(isAdvice);
   const context=notes.filter(pair=>pair!==decision);
   const contrast=context.filter(([en])=>en.startsWith("Comparing "));
   const limits=context.filter(pair=>!contrast.includes(pair));
@@ -116,11 +148,12 @@ export function review(r){
   return names.length?`<span class="reportReview">${glyph("checks",15)}${esc(names.join(" · "))}</span>`:"";
 }
 
-export function reportMenu(hasRows){
+export function reportMenu(hasRows,withBrief=false){
   const result=(id,fmt)=>`<button type="button" id="${id}" data-format="${fmt.toLowerCase()}">${glyph("table",15)}${fmt}</button>`;
   return `<details id="reportDownloads"><summary>${glyph("download",15)}${t("Export report","导出报告")}${glyph("down",14)}</summary>
     <div class="reportChoices">
       ${hasRows?`<strong>${t("This report","当前报告")}</strong>
+        ${withBrief?`<div><button type="button" id="saveBrief" data-format="txt">${glyph("reports",15)}${t("Report summary · TXT","报告摘要 · TXT")}</button></div>`:""}
         <div>${result("saveCSV","CSV")}${result("saveTSV","TSV")}${result("saveJSON","JSON")}</div>`:""}
       <strong>${t("All saved reports for this file","当前文件的全部已保存报告")}</strong>
       <div data-slides></div>

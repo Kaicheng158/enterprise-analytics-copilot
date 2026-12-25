@@ -1,7 +1,7 @@
 """Local-only, session or dedicated workspace staging. No raw or derived rows go into the project DB."""
 
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import suppress
+from contextlib import nullcontext, suppress
 import fcntl
 import base64
 import hashlib
@@ -266,7 +266,6 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
         with guard:
             meta = owned(folder, authorize(project_id, token))
             data = status(folder)
-            owned(folder, authorize(project_id, token))
         # Never take the budget lock while holding the revision lock.
         if hybrid is not None and data["stage"] == "ready":
             data = dict(data, live=hybrid.status(reader(token)))
@@ -274,6 +273,10 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
             with boundary():
                 if live.allows(profile, reader(token).user_id):
                     data = dict(data, live=live.status())
+        # Session, project, or revision may have changed while waiting for the ledger.
+        with guard:
+            if owned(folder, authorize(project_id, token)) != meta:
+                raise HTTPException(409, "changed")
         return dict(data, until=meta["until"], briefs=True)
 
     preview_slot = threading.BoundedSemaphore(1)
@@ -544,6 +547,14 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
         token: str | None = session,
         header: str | None = csrf,
     ):
+        # Reuse one request-local socket for repeated authorization checks.
+        # Each checkout still verifies the binding and each transaction is fresh.
+        # No connection is shared between concurrent requests or accounts.
+        read = getattr(profile, "report_read", nullcontext) if hybrid is not None else nullcontext
+        with read():
+            return analyze_turn(project_id, uid, body, token, header)
+
+    def analyze_turn(project_id, uid, body, token, header):
         folder = root / uid.hex
         with guard:
             meta = owned(folder, authorize(project_id, token, header, True, paid=body.live))
@@ -662,7 +673,6 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
                 if len(json.dumps(turns, ensure_ascii=False).encode()) > 8 * 1024**2:
                     raise HTTPException(413, "quota")
                 write(history, turns)
-        owned(folder, authorize(project_id, token, header, True, paid=body.live))
         reply = dict(report, turn=key, revision=meta["digest"][:12], until=meta["until"])
         if hybrid is not None:
             reply = public_report(reply)
@@ -670,4 +680,7 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
                 reply["live"] = hybrid.status(reader(token))
         elif body.live:
             reply["live"] = live.status()
+        with guard:
+            if owned(folder, authorize(project_id, token, header, True, paid=body.live)) != meta:
+                raise HTTPException(409, "changed")
         return reply

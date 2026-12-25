@@ -324,7 +324,17 @@ body:has(#sourcePreview[open]) {overflow:hidden}
 #sourceEvidence .reportContext:empty {display:none}
 #localTables #sourceEvidence h3 {font-size:14px;margin:12px 0 6px}
 #localTables #sourceEvidence p {line-height:1.55;margin:5px 0;color:#415770}
-#localTables #sourceEvidence .reportNotes {border-left:2px solid #eeb692;padding-left:13px}
+#localTables .workTools .reviewJump {display:flex;align-items:center;gap:5px;min-width:0;max-width:100%;
+  color:#8e562d;text-align:left;overflow-wrap:anywhere;border-radius:6px}
+#localTables .workTools .reviewJump:hover .reportReview {text-decoration:underline;text-underline-offset:3px}
+#localTables .workTools .reviewJump > svg {flex:none}
+#localTables #sourceEvidence details.reportNotes {border:none;border-left:3px solid #eeb692;
+  border-radius:6px;background:#fff6ee;padding:10px 13px;color:#804724;scroll-margin-block:76px}
+#localTables #sourceEvidence .reportNotes summary {cursor:pointer}
+#localTables #sourceEvidence .reportNotes[open] summary {margin-bottom:6px}
+#localTables #sourceEvidence .reportContext p:not(.reportLimit) {font-variant-numeric:tabular-nums}
+#localTables #sourceEvidence .reportContext .reportLimit {font-size:12px;color:#5d6e85}
+#localTables #saveBrief {justify-content:flex-start;width:100%}
 #localTables #sourceEvidence .reportNotes p {color:#845027}
 #localTables #sourceEvidence details {border-top:1px solid #dde5f0;margin:12px 0 0;padding:10px 0 0}
 #localTables #sourceEvidence summary {font-weight:550}

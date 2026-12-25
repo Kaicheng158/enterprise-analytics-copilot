@@ -684,3 +684,11 @@ Scope and format are independent. Check the second page of one worksheet, then r
 A short follow-up has two independent dependencies. The user chooses which result to continue. The data must still support the comparison. An authenticated parent identifies the branch, while the selected worksheets, filtering policy and file revision determine the arithmetic. The model proposes a change. Only a verified local recomputation can apply the change. Returning to an older report should reproduce its analysis without consuming a fresh allowance.
 
 Review question. If the volume leader loses money and the profit leader has fewer recorded periods, what would justify a pilot? Check the units of costs, the same selling periods and comparable exposure. State unresolved differences before recommending a commitment.
+
+## 2026-12-25 · ST-CHART, ST-BRIEF and ST-LOAD
+
+An observation and its screen position are different things. A trend needs a calendar order and an explicit break at missing periods. Clicking the sorted point must still lead to the original value. A secondary comparison can test a decision without changing its primary objective. Keep that distinction when exporting a summary.
+
+When one approval check ran slowly, another account could hit a database timeout with quota remaining. We reproduced it with a delayed synthetic check. A bounded queue for the brief transactions and reuse of an authorized socket within one request fixed the tested contention. Waiting also creates time for a logout or expiry, so the final access check belongs after the wait. See [the evidence and limits](studio-p1.md).
+
+If seven users race for one remaining slot and the winner loses the response, which records establish whether it is safe to try again? How would the answer change with several server processes?

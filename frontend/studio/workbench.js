@@ -1,7 +1,7 @@
 // The workbench groups existing, authenticated table revisions. No model calls here.
 import {esc,t} from "./views.js";
 import {glyph as g} from "./orbit.js";
-import {reportMenu,review} from "./report-reading.js";
+import {reportMenu,review,hasBrief,briefText} from "./report-reading.js";
 import {openPreview} from "./source-preview.js";
 import {studioLinks} from "./shell.js";
 import {mountCollection,chartCount,mountVisuals,exportRows} from "./collections.js";
@@ -38,10 +38,10 @@ export function resultsFile(rows,fmt){
   const type=fmt==="tsv"?"text/tab-separated-values":"text/csv";
   return new Blob([csvText(rows,fmt==="tsv"?"\t":",")],{type:type+";charset=utf-8"});
 }
-function download(rows,fmt){
-  const url=URL.createObjectURL(resultsFile(rows,fmt));
+function download(blob,fmt){
+  const url=URL.createObjectURL(blob);
   const link=document.createElement("a");
-  link.href=url;link.download="Studio-results."+fmt;link.click();
+  link.href=url;link.download=fmt==="txt"?"Studio-summary.txt":"Studio-results."+fmt;link.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 
@@ -281,7 +281,7 @@ export function workbench(box,request,memory){
     const path=node("#reportPath"),deck=node("#rawDeck");
     path.innerHTML=`<div class="row"><button class="link" data-action="${from}">${g("left",15)}${from==="charts"?charts():reports()}</button>
       <span>/</span><small>${t("Report","报告")} ${pad(item.number)}</small></div>
-      ${reportMenu(exportRows(r).length>0)}`;
+      ${reportMenu(exportRows(r).length>0,hasBrief(r))}`;
     const menu=node("#reportDownloads"),trigger=menu.querySelector("summary");
     deck.textContent=t("PowerPoint · PPTX","演示文稿 · PPTX");
     menu.querySelector("[data-slides]").append(deck);
@@ -304,23 +304,37 @@ export function workbench(box,request,memory){
       button.disabled=true;
       try{
         // Reauthorize this exact signed answer, including after navigation.
-        const {reply}=await request("/"+id+"/history?turn="+encodeURIComponent(r.turn));
+        const snapshot=await request("/"+id+"/history?turn="+encodeURIComponent(r.turn));
+        const {reply}=snapshot;
         if(!active()||answer!==item||!button.isConnected||box.hidden)return;
         if(reply?.turn!==r.turn||Date.now()>=reply.until*1000)throw Error("Expired");
-        download(exportRows(reply),fmt);
+        const file=fmt==="txt"?new Blob([briefText(snapshot,r.turn)],{type:"text/plain;charset=utf-8"}):
+          resultsFile(exportRows(reply),fmt);
+        download(file,fmt);
       }catch{
         if(active()&&answer===item&&button.isConnected)location.reload();
       }finally{button.disabled=false;}
     };
     const host=node("#workbenchHighlights");
-    mountVisuals(host,r,panel);
+    mountVisuals(host,r,panel,q);
     panel=0;
     const basis=esc(r.rows==null?node("#rawProgress").textContent:r.rows+t(" rows"," 行"));
+    const evidence=node("#sourceEvidence"),notes=evidence.querySelector(".reportNotes");
+    const warning=review(r);
+    const checkLink=notes&&warning?`<button type="button" class="link reviewJump" aria-controls="sourceEvidence">
+      ${warning}${g("right",14)}</button>`:warning;
     host.insertAdjacentHTML("beforeend",`<div class="workTools">
       <button class="link" type="button" id="showSource" aria-controls="sourceEvidence" aria-expanded="false">
         ${g("layers",15)}${t("View evidence","查看依据")} · ${basis}${g("down",14)}</button>
-      ${review(r)}</div>`);
-    const evidence=node("#sourceEvidence"),button=host.querySelector("#showSource");
+      ${checkLink}</div>`);
+    const button=host.querySelector("#showSource"),jump=host.querySelector(".reviewJump");
+    if(jump)jump.onclick=()=>{
+      evidence.hidden=false;
+      button.setAttribute("aria-expanded","true");
+      notes.open=true;
+      notes.querySelector("summary").focus({preventScroll:true});
+      notes.scrollIntoView({block:"nearest"});
+    };
     button.onclick=()=>{
       evidence.hidden=!evidence.hidden;
       button.setAttribute("aria-expanded",String(!evidence.hidden));

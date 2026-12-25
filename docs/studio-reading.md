@@ -1,5 +1,7 @@
 # ST-READ · Report structure and export scope
 
+[Studio P1](studio-p1.md) adds local chart selection, direct check links and a TXT summary for one DeepSeek comparison. Data exports and the all-reports presentation keep their original scope. The record below describes the earlier release.
+
 ## Acceptance plan · 2026-12-25
 
 Base f55fcc0. Use synthetic workbooks, an isolated database and provider replay only. Each condition below must pass. Log failures and repeat affected paths after correction. Keep all release holds and separate manual review.

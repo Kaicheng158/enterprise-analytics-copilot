@@ -252,10 +252,10 @@ export function report(r,compact=false){
       <section id="sourceEvidence" hidden>
         <div class="reportMeta">${header}<small>${esc(r.rows)} ${t("rows","行")} · ${esc(r.links)} ${t("key checks","次关联检查")} · ${esc(r.revision)}</small></div>
         ${read.summary?read.detail:summaryAbove?"":summary}
-        ${flags.length||assumption&&!summaryAbove&&read.summary?`<div class="reportNotes">
-          <h3>${t("Checks and assumptions","检查与假设")}</h3>
+        ${flags.length||assumption&&!summaryAbove&&read.summary?`<details class="reportNotes">
+          <summary>${t("Checks and assumptions","检查与假设")} · ${flags.length+Number(!!(assumption&&read.summary))}</summary>
           ${flags.map(([k,n])=>`<p>${esc(label(k))} (${esc(n)})</p>`).join("")}
-          ${assumption&&read.summary?`<p>${assumption}</p>`:""}</div>`:""}
+          ${assumption&&read.summary?`<p>${assumption}</p>`:""}</details>`:""}
         <details class="reportSources"><summary>${t("Sources and field positions","来源和字段位置")} · ${r.sources.length}</summary>
           <small>${t("Column numbers start at 1.","字段位置从第 1 列开始计数。")}</small>
           ${r.sources.map(s=>`<p>#${s.index+1} · ${s.start}–${s.end} · ${s.rows} ${t("rows","行")} · ${esc(s.encoding)}<br>
