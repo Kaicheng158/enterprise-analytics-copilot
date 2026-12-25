@@ -411,3 +411,30 @@ body:has(#modal.accountPop[open], #modal.settingsPage[open]) #tasks .accountSlot
   .page .archiveItem.sourceRow > :last-child { max-width: 87px; }
   .page .sourceRow span:last-child svg { flex: none; }
 }
+
+.settingsPage #modelAccess .prefRow { min-height: 90px; }
+.settingsPage #modelAccess .prefRow > div { max-width: 66ch; }
+.settingsPage .modelName { flex: none; color: var(--navy); font-weight: 550; font-size: 14px; }
+.settingsPage .modelActive {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #226455;
+  background: #eaf6f3;
+}
+.settingsPage .modelOwn { padding: 24px 2px; }
+.settingsPage .modelOwn strong { font-size: 15px; font-weight: 550; }
+.settingsPage .modelOwn p, .settingsPage .modelOwn small { display: block; font-size: 13px; line-height: 1.6; }
+.settingsPage .modelOwn p { margin: 9px 0 16px; }
+.settingsPage .modelOwn small { margin-top: 10px; }
+.settingsPage .modelOwn #modelKey { flex: 1 1 250px; min-width: 0; }
+.settingsPage .modelOwn button { min-height: 42px; }
+.settingsPage #modelNotice { color: var(--b); }
+@media(max-width: 740px){
+  .settingsPage #modelAccess .prefRow > div { width: 100%; }
+  .settingsPage .modelOwn #modelKey { flex-basis: 100%; font-size: 16px; }
+}

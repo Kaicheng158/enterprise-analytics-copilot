@@ -6,6 +6,7 @@ import {sampleCSV} from "./samples.js";
 import {saveLocale} from "/i18n.js";
 import {sessionLock,sessionWrite} from "/session-write.js";
 import * as ui from "./shell.js";
+import {bindModelAccess} from "./model-access.js";
 import {monthly,goals,lab,previewTable} from "./panels.js";
 import {icon} from "./art.js";
 import {$,t,esc,button as btn,file,describe,board,conversation,report,evidence,norm,money,errorText} from "./views.js";
@@ -13,6 +14,7 @@ import {$,t,esc,button as btn,file,describe,board,conversation,report,evidence,n
 let auth, sessions;
 const durableTables=document.querySelector('meta[name="local-tables"]')?.content==="persistent";
 const localTables=!!document.querySelector('meta[name="local-tables"]');
+const hybrid=localTables&&!!document.querySelector('meta[name="studio-hybrid"]');
 const foundation=!!document.querySelector('meta[name="studio-foundation"]');
 const projects="/product-api/v2/projects";
 const modal=$("modal"), app=$("app");
@@ -350,10 +352,36 @@ function menu(open){
   else control?.focus();
 }
 function showPrefs(tab){
+  if(tab==="model"&&!hybrid)return;
   modal.className=tab?"settingsPage":"accountPop";
-  modal.innerHTML=tab?ui.settingsPage(tab,prefs,auth.recovery,localTables):ui.accountMenu();
+  modal.innerHTML=tab?ui.settingsPage(tab,prefs,auth.recovery,localTables,hybrid):ui.accountMenu();
   modal.showModal();
+  if(tab==="model"){
+    const g=generation,path="/product-api/v2/model-access";
+    const request=async init=>{
+      const reply=await api(g,path,init);
+      await sameUser(g);
+      return reply;
+    };
+    bindModelAccess($("modelAccess"),{
+      read:()=>request(),
+      write:body=>request({...post(body),redirect:"error"}),
+      updated:detail=>{
+        if(g===generation)$("localTables")?.dispatchEvent(new CustomEvent("studio-model-updated",{detail}));
+      }
+    });
+  }
 }
+modal.addEventListener("close",()=>{
+  if(!modal.open&&$("modelKey"))modal.replaceChildren();
+});
+if(hybrid)document.addEventListener("studio-model-settings",async()=>{
+  if(pending||!auth?.session||modal.open)return;
+  const g=generation;
+  try { await sameUser(g); }
+  catch { if(g===generation)changed(); return; }
+  if(g===generation&&!modal.open)showPrefs("model");
+});
 modal.addEventListener("click",e=>{
   if(e.target!==modal||!modal.matches(".accountPop,.settingsPage"))return;
   const b=modal.getBoundingClientRect();

@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 from typing import Literal
+from urllib.error import HTTPError
 from urllib.request import ProxyHandler, build_opener
 
 from dotenv import dotenv_values
@@ -119,11 +120,11 @@ def settings():
 
 
 class StudioLive:
-    def __init__(self, budget, credentials):
+    def __init__(self, budget, credentials, *, account=None):
         self.budget = budget
         self.credentials = credentials
         try:
-            self.owner = budget.owner()
+            self.owner = account if account is not None else budget.owner()
         except Stop:
             self.owner = None
 
@@ -149,8 +150,20 @@ class StudioLive:
         key = sha256(json.dumps(identity).encode()).hexdigest()
 
         def send():
+            transport = build_opener(ProxyHandler({}), NoRedirect()).open
+
+            def checked(request, timeout):
+                check(request.full_url == ENDPOINT and request.get_method() == "POST", "live_off")
+                try:
+                    return transport(request, timeout=timeout)
+                except HTTPError as exc:
+                    exc.close()
+                    if 400 <= exc.code < 500 and exc.code != 408:
+                        raise Stop("live_key" if exc.code in (401, 403) else "live_provider") from None
+                    raise
+
             client = DeepSeekDatasetPlannerTransport(
-                self.credentials, opener=build_opener(ProxyHandler({}), NoRedirect()).open,
+                self.credentials, opener=checked,
                 cost_guard=PlannerCostGuard(budget_usd=Decimal(".01"),
                                              per_call_reserve_usd=Decimal(".01"), max_calls=1))
             response = client.generate(request)

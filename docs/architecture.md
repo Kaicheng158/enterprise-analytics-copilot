@@ -1,5 +1,7 @@
 # Architecture
 
+[ST-HYBRID](studio-hybrid.md) · 本机原表模式由 `model_access.py` 在已鉴权的会话中选择凭据。`hybrid_budget.py` 以独立 SQLite 事务在调用前预留次数，按账号、墨尔本日期和站点累计执行上限。用户、项目和访问权限仍由 PostgreSQL 管理。`routes.py` 校验项目与数据版本，并从回答和历史中去除内部计划和回执。界面只读取密钥状态、到期时间、版本和可用额度。
+
 [EAC-STUDIO-DS-01](studio-deepseek-v1.md) · 已授权的本机工作台由 local_product_facade_app 挂载 StudioLive。tables.js 提交当前问题，routes.py 在鉴权、版本和签名检查后分流。live_studio.py 向 DeepSeek 提交标准化能力，live_budget.py 在服务端独占写入预留与完成记录，live_evidence.py 用已核对的分组计算。数据不经模型计算。关闭开关的旧实例继续使用原有 SP2 路径。
 
 [ST-IMPORT](studio-import.md) · 工作台通过 `?prepare=true` 启用本机原表检查。`routes.py` 保存版本选项，`worker.py` 在现有受限进程内调用 `discovery.py` 预览可见表，`quality.py` 扫描选中范围。清洗确认绑定文件版本、原始摘要、选表和检查结果。原始文件只读，按决定重放数据流后沿用 `engine.analyze`，汇总计数与处理选择进入证据校验。旧版导入与月报不启用新阶段。前端仅向用户提示问题可能涉及的标识缺失，不改变指标算法。
@@ -98,7 +100,7 @@ Phase 1 chat flow: POST /chat -> validated ChatRequest -> LLMProvider protocol -
 
 Provider selection is wired by get_provider; routes do not construct provider-specific HTTP requests. Only DeepSeek is supported today. The API key is injected at runtime; health endpoints do not require a configured LLM key.
 
-Future direction (not implemented): provider/model switching and quality/latency/cost comparisons; platform-managed keys or BYOK; usage persistence, user quotas and billing. A future key resolver belongs at provider construction, rather than the business route. Current usage counters are provider-reported counts; versioned price configuration provides estimates, not billed charges.
+The opt-in local Studio supports one DeepSeek provider, platform quotas and session-only personal keys. Cross-provider selection, centralized secrets management and commercial billing remain out of scope. The configured price and token ceilings bound the local reservation estimate. Only the provider can confirm actual charges.
 
 RAG is implemented behind its separate local release boundary. Internal Tool Calling now includes a server-owned registry, validated executor, fixed read-only PostgreSQL tool, bounded orchestration, source-exposure policy and a disabled-by-default DeepSeek Tool Calls adapter. It is not connected to a public Tool API. Agent autonomy and LangGraph are not implemented.
 

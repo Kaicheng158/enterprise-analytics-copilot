@@ -214,11 +214,15 @@ def create_local_product_facade_app(
         mount_workspace=False,
     )
     app.title = "Enterprise Analytics Copilot Local Product Facade"
+    hybrid = None
     expected = urlsplit(facade_settings.allowed_origin)
     expected_origin = f"{expected.scheme}://{expected.netloc}"
 
     @app.exception_handler(RequestValidationError)
     async def safe_validation_error(request: Request, error: RequestValidationError):
+        if hybrid is not None and (request.url.path.rstrip("/").endswith("/ask")
+                                   or request.url.path.rstrip("/") == "/product-api/v2/model-access"):
+            return _error("product_request_invalid", "Invalid request", 422)
         if request.url.path.startswith("/auth-api/recovery/"):
             return _error("auth_request_invalid", "Invalid recovery request", 422)
         if not request.url.path.startswith("/product-api/"):
@@ -251,6 +255,13 @@ def create_local_product_facade_app(
 
     @app.middleware("http")
     async def product_same_origin_boundary(request: Request, call_next):
+        if hybrid is not None:
+            path = request.url.path.rstrip("/")
+            if (path in ("/docs", "/redoc", "/openapi.json", "/docs/oauth2-redirect")
+                    or "tests" in path.split("/") or path.endswith(".map")):
+                return _error("unavailable", "Not available", 404)
+            if request.url.query and (path.endswith("/ask") or path == "/product-api/v2/model-access"):
+                return _error("product_request_invalid", "Invalid request", 400)
         if request.url.path.startswith("/product-api/"):
             origin = request.headers.get("origin")
             fetch_site = request.headers.get("sec-fetch-site", "").lower()
@@ -261,6 +272,9 @@ def create_local_product_facade_app(
             if request.method not in SAFE_METHODS and origin is None:
                 return _error("product_origin_required", "Product writes require a same-origin Origin", 403)
         response = await call_next(request)
+        if hybrid is not None:
+            response.headers["X-Frame-Options"] = "DENY"
+            response.headers["Content-Security-Policy"] = "frame-ancestors 'none'"
         response.headers["Cache-Control"] = "no-store"
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "no-referrer"
@@ -615,10 +629,20 @@ def create_local_product_facade_app(
             from backend.product_facade.studio_profile import profile_port
             if studio_profile is None or profile_port(studio_profile.root) not in (8836, 8846):
                 raise ValueError("Dedicated local profiles required")
-            live = configured(studio_profile.root) if profile_port(studio_profile.root) == 8846 else None
+            from backend.local_tables.model_access import configured_access, mount_model_access
+            hybrid = configured_access(studio_profile)
+            live = None
+            if hybrid is not None:
+                mount_model_access(app, hybrid, local_auth_settings.cookie_name,
+                                   read_principal, write_principal)
+                app.state.forget_model_session = hybrid.forget
+                studio_shell = studio_shell.replace("</head>", '<meta name="studio-hybrid"></head>')
+            elif profile_port(studio_profile.root) == 8846:
+                live = configured(studio_profile.root)
             mount(app, local_dataset_service, local_auth_settings.cookie_name,
                   read_principal, write_principal, studio_profile,
-                  planner=None if live else offline_planner(studio_profile), live=live)
+                  planner=None if live or hybrid else offline_planner(studio_profile),
+                  live=live, hybrid=hybrid)
             mode = "persistent" if profile_port(studio_profile.root) == 8846 else "temporary"
             studio_shell = studio_shell.replace("</head>", f'<meta name="local-tables" content="{mode}"></head>')
 

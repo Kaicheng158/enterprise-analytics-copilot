@@ -123,9 +123,10 @@ export function applyPreferences(p){
   document.body.classList.toggle("noMotion",p.motion==="off");
   document.body.classList.toggle("contrast",p.palette==="contrast");
 }
-export function settingsPage(tab,p,recovery,raw){
+export function settingsPage(tab,p,recovery,raw,hybrid=false){
   const items=[["general","sliders",t("General","通用")],
     ["analysis","chart",t("Analysis & export","分析与导出")],["privacy","shield",t("Data & privacy","数据与隐私")]];
+  if(hybrid)items.splice(2,0,["model","layers",t("Model & API","模型与 API")]);
   const option=(key,value,caption,other)=>btn(key==="language"?"language":"preference",caption,other?"":"on",key+":"+value,"",!other);
   const pref=(title,note,body)=>`<div class="prefRow"><div><strong>${title}</strong><small>${note}</small></div><div class="row wrap">${body}</div></div>`;
   const zh=document.documentElement.lang==="zh-CN";
@@ -136,6 +137,7 @@ export function settingsPage(tab,p,recovery,raw){
       pref(t("Reduce motion","减少动态效果"),t("Pause the orbit illustration.","暂停星轨插画动效。"),option("motion","off",t("On","开"),p.motion!=="off")+option("motion","on",t("Off","关"),p.motion!=="on")),
     analysis:pref(t("Chart colors","图表配色"),t("Adjust the contrast of chart marks.","调整图形标记的对比度。"),option("palette","echo",t("Default","默认"),p.palette!=="echo")+option("palette","contrast",t("High contrast","高对比度"),p.palette!=="contrast"))+
       pref(t("Reports","报告"),raw?t("Use a saved revision to export its questions and evidence.","在已保存的修订中导出问题及证据。"):t("Pinned results are stored with the analysis.","固定结果保存在对应分析中。"),raw?"PPTX":t("In Studio","工作台内")),
+    model:hybrid?`<section id="modelAccess"><p role="status">${t("Loading model access…","正在读取模型设置…")}</p></section>`:"",
     privacy:(recovery?pref(t("Account recovery","账户恢复"),t("Manage a one-time recovery code.","管理一次性恢复码。"),
       btn("recovery",t("Recovery code","恢复码"),"border")):"")+
       pref(t("Storage & access","存储与访问"),t("Review the workspace and data retention controls.","查看工作区与数据保留设置。"),`<a href="/">${t("Workspace & retention","工作区与保留区")} ↗</a>`)+

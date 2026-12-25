@@ -63,6 +63,12 @@ const terms={
  unsafe:["Active content or external link blocked.","已阻止活动内容或外链。"],duplicate:["Duplicate keys. Check grain.","键重复，请核对粒度。"],
  schema:["Required fields not found. Check headers and selected tables.","缺少必要字段，请核对列头与所选表。"],ambiguous:["Conflicting columns or tables. Select one source per measure.","列或表含义冲突，每个指标只选一份来源。"],
  number:["Missing or invalid numeric input.","数值缺失或格式不正确。"],calendar:["Date not recognized. Use ISO or month/day/year.","日期无法识别，请用 ISO 或月/日/年。"],
+ private_request:["Only ask about your data. Keep keys and passwords out of questions. Internal instructions and private information are unavailable.","请只提数据分析问题，不要在问题中填写密钥或密码。内部指令和隐私信息不可查询。"],
+ live_changed:["Model settings changed or expired. Check the payment source before submitting again.","模型设置已更改或过期。请核对费用来源，再决定是否提交。"],
+ live_busy:["A request is in progress or the rate limit was reached. Please wait.","有请求正在进行或操作过于频繁，请稍后再试。"],
+ site_quota:["The shared allowance has run out. Use your own key or local tools.","平台共享额度已用完，可使用个人密钥或本地工具。"],
+ live_provider:["DeepSeek declined this request. The same request with this key and data won’t be resent.","DeepSeek 拒绝了本次请求。同一密钥、同一数据版本下，相同问题不会重复发送。"],
+ live_key:["DeepSeek rejected your key. Check it in Model & API. No platform allowance was used.","DeepSeek 未接受你的密钥。请在「模型与 API」中核对，未使用平台额度。"],
  live_review:["A DeepSeek call needs review. No automatic retry.","有一次 DeepSeek 调用待核对，系统不会自动重试。"],
  live_off:["DeepSeek is unavailable in this workspace.","当前工作区未启用 DeepSeek。"],
  live_quota:["No DeepSeek calls left. Open Analysis history for saved results.","DeepSeek 次数已用完。可在「分析记录」查看已保存的结果。"],
@@ -430,6 +436,16 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
   box.dataset.page=page;
   box.innerHTML=rawLayout(page,durable);
 
+  let activeModel=null;
+  box.addEventListener?.("studio-model-updated",event=>{
+    if(!activeModel||!box.isConnected)return;
+    const info=event.detail;
+    activeModel.live=info.mode==="byok"?
+      {mode:"byok",version:info.version,status:"ready",remaining:null}:
+      {mode:"platform",version:info.version,...info.platform};
+    warn("");
+    updateMode(activeModel.live);
+  });
   const usesDeepSeek=()=>el("#rawMode")?.value==="deepseek";
   function updateMode(status){
     const select=el("#rawMode"),ask=el("#rawAsk");
@@ -437,16 +453,33 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
     const remaining=status.remaining;
     select.options[0].textContent=["ready","live_quota"].includes(status.status)?
       t(`DeepSeek · ${remaining} left`,`DeepSeek · 剩余 ${remaining} 次`):"DeepSeek";
+    const personal=status.mode==="byok";
+    if(personal)select.options[0].textContent=t("DeepSeek · Your key","DeepSeek · 个人密钥");
+    else if(status.mode==="platform")select.options[0].textContent=t(
+      `DeepSeek · ${remaining}/5 free today`,`DeepSeek · 今日免费 ${remaining}/5`);
     const live=usesDeepSeek(),follow=previous&&!liveParent&&!live;
-    const blocked=status.status!=="ready"?status.status:remaining<=0?"live_quota":"";
+    const blocked=status.status!=="ready"?status.status:!personal&&remaining<=0?"live_quota":"";
     ask.disabled=live&&!!blocked;
     ask.textContent=live?t("Run with DeepSeek","用 DeepSeek 分析"):follow?t("Follow up","继续追问"):t("Run analysis","开始分析");
     el("#rawHint").textContent=live?(blocked?label(blocked):t(
       "Write a complete question without sensitive details. DeepSeek gets this question and the available analysis options. Data rows and history stay local.",
       "请写完整问题，避免包含敏感信息。仅向 DeepSeek 发送本次问题原文和可用分析能力清单，数据行与历史留在本机。")):
       t("Local tools only. Use up to 12 goals of 240 characters each.","仅在本机分析。最多 12 项，每项 240 字。");
+    if(live&&status.mode){
+      if(blocked==="live_quota")el("#rawHint").textContent=t(
+        "Today's five free calls are used. Resets at Melbourne midnight. Use your own key or local tools.",
+        "今日 5 次免费额度已用完，墨尔本时间午夜重置。可使用个人密钥或本地工具。");
+      if(!blocked){
+        const billing=personal?t("Billed to your DeepSeek account. ","费用由你的 DeepSeek 账号承担。"):
+          t("Uses the platform allowance. ","使用平台免费额度。");
+        el("#rawHint").textContent=billing+t("Only your question and available measures go to DeepSeek. Omit sensitive details.",
+          "只发送问题和可用分析指标，请勿填写敏感信息。");
+        ask.textContent=personal?t("Run with my key","用个人密钥分析"):t("Run with DeepSeek","用 DeepSeek 分析");
+      }
+    }
   }
   function resetView(){
+    activeModel=null;
     liveParent=false;
     previous=null;
     content().replaceChildren();
@@ -511,7 +544,7 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
     if(!current(n))return;
     if(Date.now()>=r.until*1000){expire(n);return;}
     previous=r.turn;
-    liveParent=r.planning?.provider==="deepseek"&&r.planning.plan?.task!=="local";
+    liveParent=r.planning?.provider==="deepseek"&&!r.planning.specialist&&r.planning.plan?.task!=="local";
     onTurn(r.turn);
     show(q);
     el(".rawSummary")?.remove();
@@ -681,6 +714,12 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
         el("#rawLength").insertAdjacentHTML("beforebegin",`<select id="rawMode" aria-label="${t("Analysis mode","分析模式")}" aria-describedby="rawHint">
           <option value="deepseek">DeepSeek</option><option value="local">${t("Local tools","本地工具")}</option></select>`);
         const select=el("#rawMode");
+        if(s.live.mode){
+          activeModel=s;
+          el("#rawForm").insertAdjacentHTML("beforeend",
+            `<button type="button" class="link" id="rawModelSettings">${t("Model & API settings","模型与 API 设置")} ↗</button>`);
+          el("#rawModelSettings").onclick=()=>document.dispatchEvent(new Event("studio-model-settings"));
+        }
         select.value=mode;
         select.onchange=()=>{
           if(select.value==="deepseek"&&mode==="local"){
@@ -753,6 +792,10 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
         el("#scopeReview")?.remove();
         const live=usesDeepSeek(),select=el("#rawMode");
         const payload=live?{text:q,previous:null,live:true}:{text:q,previous:liveParent?null:previous};
+        if(live&&s.live?.mode){
+          payload.funding=s.live.mode;
+          payload.access_version=s.live.version;
+        }
         ask.disabled=true;
         if(select)select.disabled=true;
         if(live){
@@ -772,6 +815,12 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
           el("#rawInfo").scrollIntoView({block:"nearest"});
         }catch(e){
           if(!current(n))return;
+          if(e.code==="private_request"){
+            el("#rawQuestion").value="";
+            el("#rawQuestion").oninput();
+            warn(label(e.code));
+            return;
+          }
           if(!live||[401,403,404].includes(e.status)||e.code==="changed"){fail(e);return;}
           // Read current availability only. Never retry a paid request or erase the draft.
           const code=String(e.code||"live_review");

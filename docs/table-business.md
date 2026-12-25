@@ -712,3 +712,7 @@ with isolated(persistent=True) as profile:
 ## EAC-STUDIO-DS-01 · 2026-12-24
 
 [单独授权的本机规划试用](studio-deepseek-v1.md)覆盖中英文两道合成产品决策问题。单独记录用量和未决请求，没有重开、回收或替换旧实验额度。其余模式、历史评估的 FAIL 与 HOLD 维持原状。
+
+## ST-HYBRID · 费用来源与原表
+
+复用 [DS-01](studio-deepseek-v1.md) 的规划和本地证据计算。新增 [平台与个人密钥](studio-hybrid.md) 两种费用来源，均使用同一标准化能力清单。两表 144 行合成输入用于核对上传、报告回放和权限。未用真实业务文件，开放任务的独立验收结论不变。

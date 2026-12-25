@@ -47,6 +47,8 @@ class Snapshot(BaseModel):
 
 class Question(BaseModel):
     live: bool = False
+    funding: Literal["platform", "byok"] | None = None
+    access_version: str | None = Field(default=None, pattern="^[a-f0-9]{64}$")
     model_config = ConfigDict(extra="forbid", strict=True)
     text: str = Field(min_length=1, max_length=MAX_TEXT)
     previous: str | None = Field(default=None, pattern="^[0-9a-f]{64}$")
@@ -97,9 +99,13 @@ def process(folder):
                     write(folder / "progress", dict(stage="failed", reason="resource"))
 
 
-def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=None):
+def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=None, hybrid=None):
     from backend.product_facade.studio_profile import profile_port
 
+    if hybrid is not None:
+        from .model_access import guard_question, public_report
+        if live is not None or planner is not None:
+            raise ValueError("Only one Studio planning mode can be active")
     durable = profile_port(profile.root) == 8846
     root = profile.root / "tables"
     root.mkdir(mode=0o700, exist_ok=True)
@@ -116,7 +122,7 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
         with boundary():
             user = writer(token, header) if write_access else reader(token)
             access = ds.get_project(user, project)
-            if paid and (live is None or not live.allows(profile, user.user_id)):
+            if paid and hybrid is None and (live is None or not live.allows(profile, user.user_id)):
                 raise HTTPException(503, "live_off")
             binding = "workspace" if durable else user.session_id
             return hashlib.sha256(
@@ -260,7 +266,9 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
             data = status(folder)
             owned(folder, authorize(project_id, token))
         # Never take the budget lock while holding the revision lock.
-        if live is not None and data["stage"] == "ready":
+        if hybrid is not None and data["stage"] == "ready":
+            data = dict(data, live=hybrid.status(reader(token)))
+        elif live is not None and data["stage"] == "ready":
             with boundary():
                 if live.allows(profile, reader(token).user_id):
                     data = dict(data, live=live.status())
@@ -383,6 +391,8 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
                 )
             )
             owned(folder, authorize(project_id, token))
+            if hybrid is not None:
+                reply = public_report(reply)
             return dict(turns=[[k, v["text"]] for k, v in turns.items()], reply=reply)
 
     @app.post(base + "/{uid}/presentation")
@@ -424,6 +434,10 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
         folder = root / uid.hex
         with guard:
             meta = owned(folder, authorize(project_id, token, header, True, paid=body.live))
+            if hybrid is not None:
+                guard_question(body.text)
+            if (not body.live or hybrid is None) and (body.funding or body.access_version):
+                raise HTTPException(409, "live_changed")
             state, result = evidence(folder, meta)
             history = folder / "turns"
             turns = load(history) if history.is_file() else {}
@@ -466,7 +480,11 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
         binding = signature(uid, meta, state, dict(scope="table-scope-v1", parent=body.previous,
                                                     source=meta["digest"], until=meta["until"]))
         try:
-            if body.live:
+            if body.live and hybrid is not None:
+                principal = writer(token, header)
+                report = hybrid.ask(principal, body.access_version, body.funding,
+                                    result, body.text, binding, confirm_revision)
+            elif body.live:
                 report = live.ask(result, body.text, binding, confirm_revision)
             else:
                 report = investigate_brief(result, body.text, previous,
@@ -474,6 +492,11 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
                                        prior_report=parent["report"] if body.previous else None,
                                        root_report=root_report)
         except Stop as exc:
+            if body.live and str(exc) in ("site_quota", "live_busy"):
+                raise HTTPException(429, str(exc)) from None
+            if body.live and str(exc) in ("live_key", "live_provider"):
+                code = "live_key" if body.funding == "byok" and str(exc) == "live_key" else "live_provider"
+                raise HTTPException(422, code) from None
             if body.live and str(exc) in ("live_plan", "live_fields", "live_scope", "live_limit"):
                 raise HTTPException(422, str(exc)) from None
             if str(exc) in ("planner_review", "planner_quota", "live_off", "live_review", "live_quota"):
@@ -499,6 +522,10 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
                 write(history, turns)
         owned(folder, authorize(project_id, token, header, True, paid=body.live))
         reply = dict(report, turn=key, revision=meta["digest"][:12], until=meta["until"])
-        if body.live:
+        if hybrid is not None:
+            reply = public_report(reply)
+            if body.live:
+                reply["live"] = hybrid.status(reader(token))
+        elif body.live:
             reply["live"] = live.status()
         return reply

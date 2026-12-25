@@ -279,3 +279,5 @@
 #localTables .rawInsights {max-width:82ch}
 #localTables .rawInsights p {margin:8px 0}
 #localTables .rawInsights p:first-child {font-size:17px;font-weight:550}
+#localTables #rawModelSettings {padding:0;margin:10px 0 0;color:var(--raw-blue);font-size:13px}
+#localTables #rawMode {max-width:calc(100% - 16px);min-width:0}

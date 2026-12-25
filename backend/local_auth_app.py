@@ -212,7 +212,12 @@ def create_local_auth_app(
         csrf_token: str | None = Header(default=None, alias="X-CSRF-Token"),
     ):
         try:
+            forget = getattr(app.state, "forget_model_session", None)
+            if forget:
+                principal = auth_service.require_write_principal(session_token, csrf_token)
             auth_service.logout(session_token, csrf_token)
+            if forget:
+                forget(principal)
         except AuthServiceError as error:
             raise _safe_service_error(error) from None
         response.delete_cookie(
