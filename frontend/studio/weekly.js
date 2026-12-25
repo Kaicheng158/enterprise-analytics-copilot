@@ -2,6 +2,7 @@
 // report or source row to project memory, drafts, URLs or model requests.
 import {esc,t} from "./views.js";
 import {glyph} from "./orbit.js";
+import {advice,brief,reviewPanel,bindReview,requestNext} from "./weekly-review.js";
 
 const columns=["RecordID","Date","Product","Quantity","SalesAmount","RefundAmount","NetVariableCost","Currency","Deadline"];
 const zones=["Australia/Melbourne","Asia/Shanghai","UTC"];
@@ -13,6 +14,12 @@ export function weeklyTemplate(){
 }
 
 const errors={
+  coverage:["Use complete weeks with the same products, one row per day.","请核对三周商品范围，每个商品每天须有一行，缺日不能补零。"],
+  period:["Use the next seven days. Review after the week closes.","请使用紧接着的七天，复盘时点须在第三周结束后。"],
+  decision:["Enter an owner alias, decision and reason. Use at most two decimal places for the target.","请填写负责人代号、选择和理由。调整时需填写新计划，目标最多两位小数。"],
+  execution:["Enter the action, its date in the review week and evidence reference.","请填写实际行动、决策后当周的行动日期和凭据编号。"],
+  factors:["Record other influences or mark them unknown.","请记录其他影响因素，不确定时可填未知。"],
+  unsaved:["Save or clear unfinished decision and action fields before reviewing.","还有未登记的决策或行动，请先登记或清空后再复盘。"],
   format:["Use a UTF-8 CSV or one visible XLSX sheet. Replace formulas with verified values.","请使用 UTF-8 CSV 或仅一张可见表的 XLSX，将公式替换为核实过的数值。"],
   limit:["Keep up to 100 products, 2,000 rows including blanks and 64 characters per cell. Use a file up to 2 MiB (16 MiB expanded).","请限制在 100 个商品、含空白行 2,000 行以内，每格最多 64 个字符。文件限 2 MiB，解压后限 16 MiB。"],
   schema:["Use one sheet and the nine template headers in order, including Deadline. Supply rows of values without formulas.","请只保留一张表，严格按模板顺序填写九个表头，含 Deadline。数据行请填核实过的数值，不含公式。"],
@@ -117,9 +124,7 @@ function evidenceLink(i,product){
 function finding(s,f){
   const risk=f.kind==="risk",index=s.items.findIndex(item=>item.product===f.product);
   const {weeks:[,week],rank,delta}=s.items[index];
-  const next=f.urgency==="overdue"?t("Confirm the next ordering window before acting.","请先核实下一次补货窗口。"):
-    risk?t("Reconcile costs and refunds before reordering.","补货前先核对成本与退款。"):
-      t("Verify demand and stock before considering a small trial.","先核对需求和库存，再考虑小范围试验。");
+  const next=advice(f);
   return `<article class="wkFinding ${risk?"wkRisk":"wkOpportunity"}">
     <div class="between wrap">
       <h3>${t(risk?"Risk":"Opportunity",risk?"风险":"机会")} · ${esc(f.product)}</h3>
@@ -148,8 +153,10 @@ export function weeklyReport(s){
   });
   return `<section id="weeklyReport" tabindex="-1">
     <div class="between wrap"><h2>${headline}</h2>
-      <button id="weeklyExport" type="button" class="border" aria-describedby="weeklyDownloadNote">${glyph("download",16)}${t("All evidence · JSON","导出全部依据 · JSON")}</button></div>
+      <button id="weeklyExport" type="button" class="border" aria-describedby="weeklyDownloadNote">${glyph("download",16)}${t("Two-week evidence · JSON","导出两周依据 · JSON")}</button></div>
     <p>${weeks(s)}</p><p>${source(s)} · ${t("As of","决策时点")} ${esc(s.asOf)} ${esc(s.zone)}</p>
+    <h3>${t("Weekly report","经营周报")}</h3>
+    ${brief(s.items,s.currency)}
     ${s.status==="clear"?`<p>${t("Keep these figures as a baseline. Check again after the next settlement.",
       "可保留本次结果作为基准，下一次结算后再核对。")}</p>`:""}
     ${s.gaps.length?`<div class="wkCaution">${t("Verify missing inputs. A missing day is not zero. Rankings and amounts are checked separately.",
@@ -161,6 +168,7 @@ export function weeklyReport(s){
       ${s.gaps.length>3?t("See all gaps in the product table.","其余缺口见商品明细。"):""}</div>`:""}
     ${s.findings.map(f=>finding(s,f)).join("")}
     ${s.totalFindings>3?`<p>${t("Only the first three are shown. Review all products below.","仅列优先级最高的三项，可在下表核对全部商品。")}</p>`:""}
+    ${reviewPanel(s)}
     <h3>${t("All products","全部商品")} · ${esc(s.currency)}</h3>
     <small>${t("— means unavailable. Select source rows to verify a product.","— 表示无法核定。点击原始记录可复核对应商品。")}</small>
     <div class="wkGrid" role="region" aria-label="${t("Product comparison","商品对比")}" tabindex="0">
@@ -170,8 +178,8 @@ export function weeklyReport(s){
     <p><b>${formula(s.basis)}</b> · ${sale(s.basis)} · ${esc(s.rule)}</p>
     <p>${definitions()} ${t("Blank rows excluded","排除空白行")} · ${esc(s.excluded.join(", ")||"0")}</p>
     ${rules()}
-    <small id="weeklyDownloadNote">${t("Downloads include the source records for all products. Local copies remain after expiry.",
-      "下载包含全部商品的原始记录，本地副本不会随检查过期而删除。")}</small>
+    <small id="weeklyDownloadNote">${t("This file covers the original two weeks only. Decision notes and follow-up are excluded. Local copies remain after expiry.",
+      "下载仅含原两周全部商品的依据，不含决策和第三周复盘。本地副本不会随检查过期而删除。")}</small>
   </section>`;
 }
 
@@ -265,16 +273,23 @@ export function mountWeekly(box,request,active){
   function valid(){
     return active()&&area.isConnected&&area.open;
   }
+  function showError(error){
+    alert.textContent=weeklyError(error);
+    alert.scrollIntoView({block:"nearest"});
+  }
   async function run(file,op,opts,done){
     if(!valid()||pending)return;
     const controller=pending=new AbortController();
-    const controls=area.querySelectorAll("button:not(:disabled),input:not(:disabled),select:not(:disabled)");
+    const controls=area.querySelectorAll("button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled)");
     for(const control of controls)control.disabled=true;
     alert.textContent="";
-    status.textContent=op==="inspect"?t("Reading file…","正在核对文件…"):op==="check"?
+    status.textContent=op==="followup"?t("Checking the third week…","正在核对第三周…"):
+      op==="inspect"?t("Reading file…","正在核对文件…"):op==="check"?
       t("Checking both weeks…","正在检查两周经营…"):t("Verifying source…","正在核对原始记录…");
     try{
-      const result=await weeklyRequest(request,file,op,opts,controller.signal);
+      const result=op==="followup"?
+        await requestNext(request,file,opts.next,opts.source,opts.asOf,controller.signal):
+        await weeklyRequest(request,file,op,opts,controller.signal);
       if(!valid()||pending!==controller)return;
       status.textContent="";
       done(result);
@@ -285,6 +300,8 @@ export function mountWeekly(box,request,active){
       else{
         status.textContent="";alert.textContent=message;
         if(get("Confirm"))get("Confirm").checked=false;
+        const consent=area.querySelector("#nextConfirm");
+        if(consent)consent.checked=false;
         alert.scrollIntoView({block:"nearest"});
       }
     }finally{
@@ -320,6 +337,8 @@ export function mountWeekly(box,request,active){
             use(data);
           });
         }
+        bindReview(report,result,evidence,(next,asOf,done)=>
+          run(file,"followup",{source:result,next,asOf},done),showError);
         for(const button of report.querySelectorAll("[data-weekly-evidence]")){
           button.onclick=()=>evidence(data=>{
             const item=result.items[Number(button.dataset.weeklyEvidence)];

@@ -131,8 +131,10 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
             ).hexdigest()
 
     from .weekly_routes import mount_weekly
+    from .weekly_followup import mount_followup
 
     preview_slot = threading.BoundedSemaphore(1)
+    mount_followup(app, base, profile, authorize, session, csrf, preview_slot)
     mount_weekly(app, base, profile, authorize, session, csrf, preview_slot)
 
     def owned(folder, owner):

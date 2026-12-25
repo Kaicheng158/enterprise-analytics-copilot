@@ -22,7 +22,7 @@ LIMIT = 2 * 1024**2
 MAX_RESPONSE = 4 * 1024**2
 ZONES = ("Australia/Melbourne", "Asia/Shanghai", "UTC")
 ERRORS = {"format", "limit", "schema", "duplicate", "grain", "date", "money", "currency",
-          "deadline", "confirm", "resource", "boolean"}
+          "deadline", "confirm", "resource", "boolean", "coverage", "period"}
 
 
 def cents(value, *, signed=False):
@@ -146,6 +146,12 @@ def summarize(group, index, gross, gaps):
                 cost=total([r.cost for r in group]), contribution=total([r.amount(gross) for r in group]))
 
 
+def display_week(week):
+    for key in ("sales", "refund", "cost", "contribution"):
+        week[key] = display(week[key])
+    return week
+
+
 def candidate(rank, previous, current):
     amount, before = current["contribution"], previous["contribution"]
     if amount is not None:
@@ -210,10 +216,8 @@ def diagnose(path, op, *, basis=None, zone=None, asOf=None):
                                  urgency=urgency, deadline=due))
         before, after = [w["contribution"] for w in weeks]
         delta = None if None in (before, after) else display(after - before)
-        for w in weeks:
-            for key in ("sales", "refund", "cost", "contribution"):
-                w[key] = display(w[key])
-        items.append(dict(product=product, rank=rank, weeks=weeks, delta=delta, deadline=due))
+        items.append(dict(product=product, rank=rank, weeks=[display_week(w) for w in weeks],
+                          delta=delta, deadline=due))
     findings.sort(key=lambda f: (f["urgency"] != "soon", -Decimal(f["impact"]),
                                  f["deadline"] or "~", f["product"]))
     status = "findings" if findings else "insufficient" if gaps else "clear"
@@ -227,6 +231,38 @@ def diagnose(path, op, *, basis=None, zone=None, asOf=None):
     return result
 
 
+def followup(path, *, basis, zone, asOf, nextAsOf, end, currency, products, ids):
+    """Only the isolated reader receives the confirmed scope and checks the W2 file."""
+    check(basis in ("gross", "net") and zone in ZONES, "confirm")
+    start = date.fromisoformat(end) + timedelta(days=1)
+    last = start + timedelta(days=6)
+    tz = ZoneInfo(zone)
+    before = calendar(asOf, False, minute=True)
+    after = calendar(nextAsOf, False, minute=True)
+    check(start <= before.date() <= last < after.date(), "period")
+    check(instant(before, tz) < instant(after, tz), "period")
+    entries, _, deadlines, scope = read(path)
+    check(scope["currency"] == currency, "currency")
+    check(set(deadlines) == set(products), "coverage")
+    gross = basis == "gross"
+    prior = set(ids)
+    groups = defaultdict(list)
+    for entry in entries:
+        check(start <= entry.day <= last, "period")
+        check(entry.raw[0].strip() not in prior, "duplicate")
+        check(not gross or entry.sales >= 0, "money")
+        groups[entry.product].append(entry)
+    weeks = {}
+    for product, due in deadlines.items():
+        if due is not None:
+            instant(due, tz)
+        # read() already enforces one record per (product, day).
+        check(len(groups[product]) == 7, "coverage")
+        weeks[product] = display_week(summarize(groups[product], 2, gross, []))
+    return dict(nextStart=start.isoformat(), nextEnd=last.isoformat(), nextAsOf=nextAsOf,
+                nextRows=len(entries), currency=currency, weeks=weeks)
+
+
 if __name__ == "__main__":
     resource.setrlimit(resource.RLIMIT_CPU, (20, 20))
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
@@ -234,7 +270,10 @@ if __name__ == "__main__":
         resource.setrlimit(resource.RLIMIT_AS, (512 * 1024**2, 512 * 1024**2))
     signal.alarm(25)
     try:
-        report = diagnose(Path(sys.argv[1]), **json.load(sys.stdin))
+        options = json.load(sys.stdin)
+        op = options.pop("op")
+        path = Path(sys.argv[1])
+        report = followup(path, **options) if op == "followup" else diagnose(path, op, **options)
         payload = json.dumps(report, ensure_ascii=False, separators=(",", ":")).encode()
         check(len(payload) <= MAX_RESPONSE, "limit")
         sys.stdout.buffer.write(payload)

@@ -1,0 +1,261 @@
+// Ephemeral rehearsal. No free text, owner labels or actions leave this view.
+import {t,esc} from "./views.js";
+
+export function shift(day,offset){
+  return new Date(Date.parse(day+"T00:00:00Z")+offset*86400000).toISOString().slice(0,10);
+}
+const invalid=code=>{throw Object.assign(Error("Review unavailable"),{code:"weekly_"+code});};
+function cents(value){
+  const [whole,part=""]=value.split(".");
+  return BigInt(whole+part.padEnd(2,"0"));
+}
+function decimal(v){
+  const sign=v<0n?"-":"",n=v<0n?-v:v;
+  return sign+n/100n+"."+String(n%100n).padStart(2,"0");
+}
+function compare(a,b,render){
+  if(a===null||b===null)return {delta:null,percent:null};
+  const change=b-a,abs=change<0n?-change:change;
+  // A zero or negative base has no ordinary growth rate.
+  const percent=a>0n?(change<0n?"−":"")+decimal((abs*10000n+a/2n)/a)+"%":null;
+  return {delta:render(change),percent};
+}
+
+export function totals(items,metric){
+  const units=metric==="units",show=units?String:decimal;
+  function sum(index){
+    let value=0n;
+    for(const item of items){
+      const week=item.weeks[index];
+      if(week.days!==7||week[metric]==null)return null;
+      value+=units?BigInt(week.units):cents(week[metric]);
+    }
+    return items.length?value:null;
+  }
+  const a=sum(0),b=sum(1);
+  return {prior:a===null?null:show(a),current:b===null?null:show(b),...compare(a,b,show)};
+}
+
+export function brief(items,currency){
+  const line=(key,label)=>{
+    const v=totals(items,key);
+    return `<div><small>${label}</small><strong>${esc(v.current??"—")}</strong>
+      <span>${t("Previous","上期")} ${esc(v.prior??"—")} · ${t("Change","变化")} ${esc(v.delta??"—")}
+      · ${esc(v.percent??"—")}</span></div>`;
+  };
+  return `<div class="wkNumbers">
+      ${line("units",t("Units shipped","发货件数"))}
+      ${line("contribution",t("Contribution","贡献额")+" · "+esc(currency))}
+    </div>
+    <small>${t("All listed products. Incomplete totals are withheld. Growth requires a positive baseline.",
+      "汇总全部列示商品。数据不全时不报该项合计，基准为零或负数时不报增长率。")}</small>`;
+}
+
+export function advice(f){
+  return f.urgency==="overdue"?t("Confirm the next ordering window before acting.","请先核实下一次补货窗口。"):
+    f.kind==="risk"?t("Reconcile costs and refunds before reordering.","补货前先核对成本与退款。"):
+      t("Verify demand and stock before considering a small trial.","先核对需求和库存，再考虑小范围试验。");
+}
+
+const choices={
+  accept:["Accept","采纳"],modify:["Modify","调整后采纳"],defer:["Defer","暂缓"],reject:["Reject","拒绝"]
+};
+const acts=c=>["accept","modify"].includes(c);
+const option=([key,label])=>`<option value="${key}">${t(...label)}</option>`;
+const period=s=>shift(s.end,1)+" – "+shift(s.end,7);
+
+export function decision(s,f,values){
+  const item=s.items.find(i=>i.product===f.product);
+  if(!s.findings.includes(f)||!item||!Object.hasOwn(choices,values.choice)||!values.reason?.trim()||
+    !values.owner?.trim()||(values.choice==="modify"&&!values.plan?.trim())||
+    (values.target&&!/^-?\d{1,16}(?:\.\d{1,2})?$/.test(values.target)))invalid("decision");
+  return {product:f.product,kind:f.kind,advice:advice(f),receipt:s.receipt,version:s.revision,rule:s.rule,
+    owner:values.owner.trim(),choice:values.choice,reason:values.reason.trim(),
+    plan:values.choice==="modify"?values.plan.trim():null,target:values.target?decimal(cents(values.target)):null,
+    baseline:item.weeks[1].contribution,currency:s.currency,period:period(s),executed:false};
+}
+
+export function recordAction(s,d,values){
+  if(d.receipt!==s.receipt||!acts(d.choice)||d.executed||!values.proof?.trim()||!values.action?.trim()||
+    !/^\d{4}-\d{2}-\d{2}$/.test(values.date)||values.date<s.asOf.slice(0,10)||values.date>shift(s.end,7)||
+    !Number.isFinite(Date.parse(values.date))||shift(values.date,0)!==values.date)invalid("execution");
+  return {...d,executed:true,date:values.date,action:values.action.trim(),proof:values.proof.trim()};
+}
+
+function entryForm(s,f,index){
+  const id="entry"+index;
+  return `<details class="wkEntry" id="${id}"><summary>${t("Record a decision","记录决策")} · ${esc(f.product)}</summary>
+    <form autocomplete="off">
+      <p>${esc(advice(f))} · ${t("Review week","复盘周")} ${period(s)}</p>
+      <div class="wkFields">
+        <label>${t("Decision","选择")}<select name="choice" required>
+          <option value="">${t("Choose","请选择")}</option>${Object.entries(choices).map(option).join("")}</select></label>
+        <label>${t("Owner alias","负责人代号")}<input name="owner" maxlength="32" required></label>
+        <label>${t("Target contribution, optional","目标贡献额，可选")} · ${esc(s.currency)}
+          <input name="target" inputmode="decimal" maxlength="20" placeholder="0.00"></label>
+      </div>
+      <label class="wkLine" hidden>${t("Revised plan","调整后的计划")}<input name="plan" maxlength="160"></label>
+      <label class="wkLine">${t("Reason","选择理由")}<input name="reason" maxlength="160" required></label>
+      <button type="submit" class="border">${t("Record choice","记录选择")}</button>
+    </form></details>`;
+}
+
+function actionForm(s){
+  return `<form autocomplete="off"><div class="wkFields">
+    <label>${t("Action taken","实际行动")}<input name="action" required maxlength="160"></label>
+    <label>${t("Action date","行动日期")}<input type="date" name="date" min="${esc(s.asOf.slice(0,10))}" max="${shift(s.end,7)}" required></label>
+    <label>${t("Evidence reference","凭据编号")}<input name="proof" required maxlength="64"></label>
+    </div><button type="submit" class="border">${t("Record execution","登记已执行")}</button></form>`;
+}
+
+function logText(d){
+  return `<p><b>${esc(d.product)} · ${t(...choices[d.choice])}</b> · ${esc(d.owner)} · ${esc(d.reason)}</p>
+    <p>${esc(d.advice)} ${esc(d.plan||"")}</p>
+    <p>${t("Baseline","基准贡献额")} ${esc(d.baseline??"—")} ${esc(d.currency)} · ${t("Target","目标")} ${esc(d.target??"—")}
+       · ${d.period} · ${esc(d.version)}</p>
+    <p>${d.executed?t("Execution recorded","已登记执行")+" · "+esc(d.date)+" · "+esc(d.action)+" · "+esc(d.proof):
+        t("No execution recorded","尚未登记执行")}</p>`;
+}
+
+export function reviewPanel(s){
+  const complete=s.items.every(item=>item.weeks.every(w=>w.days===7));
+  if(!complete||s.asOf.slice(0,10)>shift(s.end,7))return `<p>${t(
+    "To review another week, supply complete days and a decision time in the next week.",
+    "要复盘下一周，请补齐两周的经营日，并将决策时点设在紧接着的一周内。")}</p>`;
+  return `<section id="wkReview">
+    <h3>${t("Decisions & review","决策与复盘")}</h3>
+    <small>${t("Rehearsal only. Use aliases and references. Notes stay in this panel and clear when closed, replaced or expired.",
+      "仅供演练。请使用代号和凭据编号。记录只在本面板内，收起周检查、换文件或过期即清除。")}</small>
+    ${s.findings.map((f,i)=>entryForm(s,f,i)).join("")}
+    <details id="wkNext"><summary>${t("Review the following week","导入第三周并复盘")} · ${period(s)}</summary>
+    <p>${t("Record decisions and actions first. The review locks these entries. Use one new week, with the same nine columns and new record IDs.",
+      "请先记录决策和已执行的行动，复盘完成后锁定记录。第三周使用相同九列和全新记录号，每个商品完整七天。")}</p>
+    <form id="nextForm" autocomplete="off">
+      <div class="wkFields">
+        <label>${t("Next week · CSV / XLSX","第三周 · CSV / XLSX")}<input type="file" id="nextFile" accept=".csv,.xlsx" required></label>
+        <label>${t("Review time","复盘时点")} · ${esc(s.zone)}<input id="nextAsOf" type="datetime-local" min="${shift(s.end,8)}T00:00" required></label>
+      </div>
+      <label class="wkLine">${t("Other influences · promotion, stock, traffic or unknown","其他影响因素，如促销、库存、客流或未知")}
+        <input name="factors" maxlength="180" required></label>
+      <label class="wkConsent"><input type="checkbox" id="nextConfirm" required>
+        ${t("I verified the same products, units, sales and refund basis, costs, currency and time zone.",
+          "我已确认商品范围、单位、销售与退款口径、成本、币种和时区一致。")}</label>
+      <button class="primary" type="submit">${t("Compare weeks","生成复盘")}</button>
+    </form></details><div id="wkOutcome" tabindex="-1"></div>
+  </section>`;
+}
+
+export async function requestNext(request,file,next,s,asOf,signal){
+  const extension=f=>f?.name.split(".").pop().toLowerCase();
+  const fmt=extension(file),nextFormat=extension(next);
+  for(const source of [file,next]){
+    if(!["csv","xlsx"].includes(extension(source))||!source.size)invalid("format");
+    if(source.size>2*1024**2)invalid("limit");
+  }
+  if(!(s.until*1000>Date.now()))invalid("expired");
+  const {ticket,until,basis,zone,receipt}=s;
+  const options={ticket,until,basis,zone,asOf:s.asOf,confirmed:true,receipt,
+    nextConfirmed:true,nextFormat,split:file.size,nextAsOf:asOf};
+  const out=await request("/weekly/"+fmt+"/followup",{method:"POST",redirect:"error",signal,
+    headers:{"Content-Type":"application/octet-stream","X-Weekly":JSON.stringify(options)},body:new Blob([file,next])});
+  signal.throwIfAborted();
+  if(!(s.until*1000>Date.now()))invalid("expired");
+  const fields=["ticket","until","basis","zone","asOf","receipt","revision","rule","currency"];
+  if(!out||fields.some(k=>out[k]!==s[k])||!out.followupReceipt||!out.nextRevision||
+    out.nextStart!==shift(s.end,1)||out.nextEnd!==shift(s.end,7)||out.nextAsOf!==asOf||
+    out.nextRows!==s.items.length*7||out.items?.length!==s.items.length||
+    s.items.some(({product,weeks},i)=>{
+      const item=out.items[i];
+      return item?.product!==product||item.current?.days!==7||
+        Object.keys(weeks[1]).some(k=>weeks[1][k]!==item.baseline?.[k]);
+    }))invalid("changed");
+  return out;
+}
+
+export function outcome(result,entries,factors){
+  const items=result.items.map(i=>({product:i.product,weeks:[i.baseline,i.current]}));
+  const rows=items.map(item=>{
+    const v=totals([item],"contribution"),d=entries.get(item.product);
+    const actual=v.current!==null&&v.prior!==null;
+    const execution=d?.executed?t("Execution recorded","已登记执行"):
+      d?t("No execution recorded","尚未登记执行"):t("No decision","未记录决策");
+    const note=!actual?t("Missing evidence","证据不足"):d?.executed&&d.target!=null?
+      (cents(v.current)>=cents(d.target)?t("Target reached","达到目标"):t("Below target","未达目标")):"—";
+    return `<tr><th scope="row">${esc(item.product)}</th>${[execution,v.prior,d?.target,v.current,v.delta,v.percent,note]
+      .map(value=>`<td>${esc(value??"—")}</td>`).join("")}</tr>`;
+  });
+  const headers=t(["Product","Action","Baseline","Target","Actual","Change","Change %","Review"],
+    ["商品","行动","基准贡献额","目标","实际贡献额","变化","变化率","复盘"]);
+  return `<h3>${t("Follow-up","第三周复盘")} · ${esc(result.currency)}</h3>
+    <p>${esc(result.nextStart)} – ${esc(result.nextEnd)} · ${esc(result.nextRows)} ${t("rows","行")} ·
+      ${esc(result.revision)} → ${esc(result.nextRevision)} · ${esc(result.nextAsOf)} ${esc(result.zone)}</p>
+    ${brief(items,result.currency)}
+    <p>${t("Other influences","其他影响因素")} · ${esc(factors)}</p>
+    <p class="wkCaution">${t("These are full-week observations, including days before any action. They cannot establish cause or return on investment.",
+      "按整周对比，可能含行动前的日期。前后变化不能证明行动造成了结果，也不能据此推算投资回报。")}</p>
+    <div class="wkGrid" role="region" aria-label="${t("Follow-up by product","商品复盘")}" tabindex="0"><table>
+      <thead><tr>${headers.map(v=>`<th scope="col">${v}</th>`).join("")}</tr></thead>
+      <tbody>${rows.join("")}</tbody></table></div>`;
+}
+
+export function bindReview(report,s,evidence,followup,showError){
+  const el=id=>report.querySelector("#"+id);
+  const next=el("nextForm");
+  if(!next)return;
+  const entries=new Map();
+  let locked=false;
+  function bind(form,build,done){
+    form.onsubmit=e=>{
+      e.preventDefault();
+      if(locked||!form.reportValidity())return;
+      try{
+        const values=Object.fromEntries(new FormData(form));
+        const record=build(values);
+        evidence(()=>done(record));
+      }catch(err){showError(err);}
+    };
+  }
+  s.findings.forEach((f,i)=>{
+    const entry=el("entry"+i);
+    const form=entry.querySelector("form"),{choice,plan}=form.elements;
+    choice.onchange=()=>{
+      plan.closest("label").hidden=choice.value!=="modify";
+      plan.required=choice.value==="modify";
+      if(!plan.required)plan.value="";
+    };
+    function display(d){
+      entries.set(d.product,d);
+      entry.innerHTML=`<summary>${esc(d.product)} · ${t(...choices[d.choice])} ·
+        ${d.executed?t("Execution recorded","已登记执行"):t("Choice recorded","选择已记录")}</summary>
+        ${logText(d)} ${acts(d.choice)&&!d.executed?actionForm(s):""}`;
+      const action=entry.querySelector("form");
+      if(action)bind(action,values=>recordAction(s,d,values),display);
+      entry.querySelector("summary").focus();
+    }
+    bind(form,values=>decision(s,f,values),display);
+  });
+  const consent=el("nextConfirm");
+  next.oninput=e=>{if(e.target!==consent)consent.checked=false;};
+  next.onsubmit=e=>{
+    e.preventDefault();
+    if(locked||!consent.checked||!next.reportValidity())return;
+    const factors=next.elements.factors.value.trim();
+    if(!factors)return showError({code:"weekly_factors"});
+    const pending=[...el("wkReview").querySelectorAll(".wkEntry form")].some(form=>
+      [...new FormData(form).values()].some(v=>v.trim()));
+    if(pending)return showError({code:"weekly_unsaved"});
+    followup(el("nextFile").files[0],el("nextAsOf").value,result=>{
+      const output=el("wkOutcome");
+      output.innerHTML=outcome(result,entries,factors);
+      locked=true;
+      s.findings.forEach((f,i)=>{
+        const entry=el("entry"+i);
+        if(entries.has(f.product))entry.querySelector("form")?.remove();
+        else entry.remove();
+      });
+      el("wkNext").remove();
+      output.focus();
+      output.scrollIntoView({block:"start"});
+    });
+  };
+}

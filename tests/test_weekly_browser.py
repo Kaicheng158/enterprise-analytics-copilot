@@ -73,3 +73,33 @@ class WeeklyBrowserTests(TestCase):
             scope = post(name, "inspect")
             fresh = dict(JANUARY, confirmed=True, ticket=scope["ticket"], until=scope["until"])
             self.assertEqual(post(name, "check", fresh)["status"], status)
+
+    def test_practice_to_third_week_is_limited_to_generated_files(self):
+        prior, follow = self.samples["practice.csv"], self.samples["next.csv"]
+        for name in ("practice.csv", "next.csv"):
+            self.assertEqual(self.call("/"+name), (200, self.samples[name]))
+        for name in ("practice.css", "practice.js", "weekly-review.js"):
+            self.assertEqual(self.call("/"+name)[0], 200)
+
+        status, raw = self.call("/weekly/csv/inspect", prior)
+        self.assertEqual(status, 200)
+        scope = json.loads(raw)
+        choices = dict(ticket=scope["ticket"], until=scope["until"], confirmed=True,
+                       basis="gross", zone="Asia/Shanghai", asOf="2026-03-09T10:00")
+        status, raw = self.call("/weekly/csv/check", prior, choices)
+        self.assertEqual(status, 200)
+        result = json.loads(raw)
+        self.assertEqual([(f["kind"], f["impact"]) for f in result["findings"]],
+                         [("opportunity", "140.00"), ("risk", "350.50")])
+        opts = dict(choices, receipt=result["receipt"], nextFormat="csv", split=len(prior),
+                    nextConfirmed=True, nextAsOf="2026-03-16T10:00")
+        path = "/weekly/csv/followup"
+        for body in (prior + follow[:-1], prior[1:] + follow, prior + b"unrecognised", follow + prior):
+            self.assertEqual(self.call(path, body, opts)[0], 403)
+        status, raw = self.call(path, prior + follow, opts)
+        self.assertEqual(status, 200)
+        replay = json.loads(raw)
+        self.assertEqual(replay["nextRows"], 42)
+        item = next(item for item in replay["items"] if item["product"] == "dev-005")
+        self.assertEqual((item["baseline"]["contribution"], item["current"]["contribution"]),
+                         ("-350.50", "280.00"))

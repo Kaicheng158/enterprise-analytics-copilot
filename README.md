@@ -4,9 +4,11 @@
 
 [五项产品战略](docs/product-vision-v2.md) · [路线图](docs/product-roadmap-v2.md) · [任务与估点](docs/product-backlog.md) · [产品管理](docs/product-management.md) · [首轮对照](docs/uat-operations.md) · [企业规模与权限验收](docs/uat-enterprise.md)
 
-**阶段 0 开发检查点 · 尚未部署。** 在已登录项目的 Analysis studio → 新分析 → 检查本周经营，下载合成模板，选择同口径两周表，确认金额、时区与决策时点。无需输入问题，最多展示三项。点击原始记录复算，按需下载整份 JSON。独立于通用 Agent、模型额度与历史。详见[规则、证据与 R01–R15](docs/stage-zero.md)。通用价表需按 `amount-v5` 重新导入，未分摊订单费时仅查非成本指标。净额问题须先核实退款口径。周检查 `weekly-v3` 拒收 Excel 布尔值，原确认需重做。
+**阶段 0 开发检查点 · 尚未部署。** 在已登录项目的 Analysis studio → 新分析 → 检查本周经营，下载合成模板，选择同口径两周表，确认金额、时区与决策时点。无需输入问题，最多展示三项。点击原始记录复算，按需下载两周证据 JSON。独立于通用 Agent、模型额度与历史。详见[规则、证据与 R01–R15](docs/stage-zero.md)。通用价表需按 `amount-v5` 重新导入，未分摊订单费时仅查非成本指标。净额问题须先核实退款口径。周检查 `weekly-v3` 拒收 Excel 布尔值，原确认需重做。
 
 [阶段 0 的浏览器与数据库检查](docs/stage-zero.md#隔离浏览器与数据库复验)可单独打开合成周检查页，或显式选择含 Docker 预检的隔离回归。正式登录和 PostgreSQL 17 联验仍待完成。
+
+**体验三周经营演练。** 在仓库根目录运行 `analytics-agent-env/bin/python -B -m scripts.weekly_browser`，打开输出的本机地址。载入两周数据、确认口径，查看周报，分别记录选择和实际行动，再载入第三周复盘。只接受开发样例。收起周检查、刷新或到期后清除记录。[操作步骤与核对数字](docs/stage-zero.md#三周经营演练) · [独立验证与计时](docs/uat-operations.md#6-val-01-与-val-02-开发交接)。
 
 **2026-12-26 产品方向。** 首批面向中小企业验证「畅销商品是否在亏损」。对照 ChatGPT 普通提问与熟练工作流，尚未实测。保留现有 Excel/CSV 分析。数据库、数据仓库、跨部门权限、预警、长期复盘及更大规模均为规划目标。下列条目按各自版本记录已有能力和限制。
 

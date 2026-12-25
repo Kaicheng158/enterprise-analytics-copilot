@@ -1,0 +1,15 @@
+body{background:#f7f9fd;color:#1d3752}
+body main.page{max-width:1120px;width:94%;margin:0 auto;padding:24px 0 64px}
+main>header{padding:0 5px 18px;font-size:16px}
+main>header nav{font-size:13px}
+main>header a{color:#3f648d;text-decoration:none}
+#practice{display:flex;gap:18px;align-items:center;justify-content:space-between;flex-wrap:wrap;
+  border:1px solid #dfe7f2;border-radius:14px;margin-bottom:20px;padding:clamp(18px,3vw,36px);
+  background:linear-gradient(108deg,#fff,#eef4ff 72%,#fff3e8)}
+#practice small{font-size:12px;font-weight:600;color:#557292;letter-spacing:1.6px}
+#practice h1{font-size:clamp(23px,3vw,32px);margin:9px 0 12px}
+#practice p{margin:3px 0;color:#536983;font-size:14px}
+#practice .primary{padding:12px 20px}
+#weekly summary{cursor:pointer}
+#localTables.workbench{background:transparent;display:block}
+#localTables .rawTitle:empty{display:none}
