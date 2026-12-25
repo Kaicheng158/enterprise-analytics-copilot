@@ -86,7 +86,7 @@ class RankingIntegrity(TestCase):
         args = fixture.project, fixture.uid
         self.assertEqual(fixture.api["get"](*args)["stage"], "ready")
         path = fixture.folder / "progress"
-        for basis in ("amount-v2", "amount-v3"):
+        for basis in ("amount-v2", "amount-v3", "amount-v4"):
             with self.subTest(basis=basis):
                 worker.write(path, dict(json.loads(path.read_text()), basis=basis))
                 snapshot = {f.name: f.read_bytes() for f in fixture.folder.iterdir()}
@@ -240,6 +240,57 @@ class RankingIntegrity(TestCase):
                     self.assertIn("10.00", slide(report))
                 finally:
                     fixture.doCleanups()
+
+    def test_net_and_deducted_return_variants_stop_before_request(self):
+        from backend.local_tables.plan import answer
+        from tests.test_studio_live import StudioLiveTests
+
+        for ext in ("csv", "xlsx"):
+            fixture = StudioLiveTests()
+            fixture.setUp()
+            try:
+                fixture.result = self.build([A + [150], B + [0]], header=HEADER + ["RefundAmount"], ext=ext)
+                before = fixture.service.status()
+                for q in (
+                    "哪个商品的净 GMV 最高？", "哪个商品的销货净额最高？", "哪个商品的营业净额最高？",
+                    "哪个商品退单后的利润最高？", "扣除冲销金额后的销售额排名", "哪个商品的净成交额最高？",
+                    "Which item leads net GMV?", "Which item leads net turnover?",
+                    "Which item leads sales net of product returns?",
+                    "Compare sales after deducting returns", "Compare sales excluding returns",
+                    "Which item leads after accounting for sales returns?",
+                    "Rank products by returns-adjusted revenue", "Rank sales less returned items",
+                    "按net revenue排名", "Compare net_margin by product",
+                ):
+                    with self.subTest(ext=ext, question=q):
+                        metric = "profit" if "利润" in q else "sales"
+                        fixture.proposal = dict(PLAN, metric=metric, drivers=False, decision=False, checks=[])
+                        with self.assertRaisesRegex(Stop, "^refund_basis$"):
+                            fixture.ask(q)
+                        with self.assertRaisesRegex(Stop, "^refund_basis$"):
+                            answer(fixture.result, q)
+                        with self.assertRaisesRegex(Stop, "^refund_basis$"):
+                            execute(fixture.result, q, fixture.proposal)
+                self.assertEqual(fixture.calls, [])
+                self.assertEqual(fixture.service.status(), before)
+            finally:
+                fixture.doCleanups()
+
+    def test_volume_product_names_and_plain_return_verb_do_not_imply_net_amounts(self):
+        from backend.local_tables.ranking import check_basis
+
+        for ext in ("csv", "xlsx"):
+            data = self.build([[A[0], "Return Kit", *A[2:], 150], [B[0], "Net Runner", *B[2:], 0]],
+                              header=HEADER + ["RefundAmount"], ext=ext)
+            # A named comparison still needs its own scope checks, not a refund clarification.
+            named = "Compare sales volume for Return Kit and Net Runner"
+            check_basis(data, named)
+            with self.assertRaisesRegex(Stop, "^live_scope$"):
+                execute(data, named, PLAN)
+            for q in ("哪个商品销量最高？", "Compare sales volume by product",
+                      "Return the product with the most units sold", "Which product leads by units?"):
+                with self.subTest(ext=ext, question=q):
+                    report = execute(data, q, dict(PLAN, drivers=False, decision=False, checks=[]))
+                    self.assertEqual(report["panels"][0]["rows"][0][:2], ["Return Kit", "10.00"])
 
     def test_transaction_reversals_stay_available_outside_pricing_estimates(self):
         from backend.local_tables.plan import answer

@@ -86,6 +86,34 @@ class PreviewTests(TestCase):
         self.assertEqual(self.get(offset=2, limit=2, column=1)["rows"], [["  A  ", "12"], ["B", ""]])
         self.assertEqual(snapshot, {f.name: f.read_bytes() for f in self.folder.iterdir()})
 
+    def test_annotated_rich_text_is_identical_in_discovery_preview_and_export(self):
+        from backend.local_tables.discovery import discover
+        from backend.local_tables.reader import catalog
+
+        path = self.folder / "input.xlsx"
+        workbook(path, [[["Date", "Item", "Revenue"], ["2026-01-05", "商品", "10"]]])
+        with ZipFile(path) as z:
+            parts = {name: z.read(name) for name in z.namelist()}
+        sheet = "xl/worksheets/t1.xml"
+        xml = parts[sheet].decode()
+        xml = xml.replace('<c r="C1" t="inlineStr"><is><t>Revenue</t></is></c>', '<c r="C1" t="s"><v>0</v></c>')
+        xml = xml.replace("<t>商品</t>", '<t>商品</t><rPh sb="0" eb="2"><t>shangpin</t></rPh>')
+        xml = xml.replace("<t>10</t>", '<r><t>1</t></r><r><t>0</t></r><rPh sb="0" eb="2"><t>0</t></rPh>')
+        parts[sheet] = xml
+        parts["xl/sharedStrings.xml"] = '<sst><si><t>Revenue</t><rPh sb="0" eb="7"><t>read</t></rPh></si></sst>'
+        with ZipFile(path, "w") as z:
+            for name, data in parts.items():
+                z.writestr(name, data)
+        self.assertEqual(discover(path, catalog(path))[0]["kind"], "recommended")
+        self.prepare(path)
+        worker.run(self.folder)
+        data = [["Date", "Item", "Revenue"], ["2026-01-05", "商品", "10"]]
+        self.assertEqual(self.get()["rows"], data)
+        self.assertEqual(self.get(view="cleaned")["rows"], data[1:])
+        csv = self.api["cleaned_csv"](self.project, self.uid, 0).body.decode("utf-8-sig")
+        self.assertIn('"商品","10"', csv)
+        self.assertNotIn("read", csv)
+
     def test_sparse_xlsx_shared_strings_cached_formula_and_empty_sheet(self):
         path = self.folder / "input.xlsx"
         workbook(path, [[], [["discard"]]])

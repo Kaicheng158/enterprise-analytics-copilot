@@ -1,4 +1,4 @@
-"""Public weekly-v2 trial. Independent of estimated profit, planner and saved reports."""
+"""Public weekly-v3 trial. Independent of estimated profit, planner and saved reports."""
 
 from collections import defaultdict
 from dataclasses import dataclass
@@ -15,7 +15,7 @@ from zoneinfo import ZoneInfo
 
 from .reader import Stop, catalog, check, tables
 
-RULE = "weekly-v2"
+RULE = "weekly-v3"
 HEADERS = ["RecordID", "Date", "Product", "Quantity", "SalesAmount", "RefundAmount",
            "NetVariableCost", "Currency", "Deadline"]
 LIMIT = 2 * 1024**2

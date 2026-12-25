@@ -95,6 +95,8 @@ export function briefText(snapshot,turn,now=Date.now()){
 }
 
 export function costAssumptions(r){
+  if(r?.issues?.charge_basis)
+    return t("Verify additional charges before comparing costs and profit.","核实附加费用后再比较成本和利润。");
   if(r?.issues?.order_grain||r?.issues?.order_fee_basis)
     return t("Discounts reduce the list price. Costs and profit are withheld until order fees are verified.",
       "折扣按标价扣减。订单费用待核，暂不计算成本和利润。");

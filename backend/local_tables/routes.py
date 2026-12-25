@@ -647,7 +647,7 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
                                        prior_report=parent["report"] if body.previous else None,
                                        root_report=root_report)
         except Stop as exc:
-            if str(exc) in ("incomplete_cost", "refund_basis", "order_grain", "order_fee_basis"):
+            if str(exc) in ("incomplete_cost", "refund_basis", "order_grain", "order_fee_basis", "charge_basis"):
                 raise HTTPException(422, str(exc)) from None
             if body.live and str(exc) in ("site_quota", "live_busy"):
                 raise HTTPException(429, str(exc)) from None

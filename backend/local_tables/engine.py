@@ -121,13 +121,32 @@ _PRICE_COSTS = {
 _LINE_AMOUNTS = {"expense_line", "expense_order"}
 
 
-_REFUND_AMOUNTS = {"refundamount", "settledrefundamount", "refund", "退款金额", "退款", "returnamount"}
+_REFUND_AMOUNTS = {
+    "refundamount", "settledrefundamount", "refund", "退款金额", "退款", "returnamount",
+    "退货金额", "退单金额", "退货款", "销退金额", "returns", "salesreturns", "salesreturnamount",
+}
+_ORDER_KEYS = {
+    "order", "orderno", "ordercode", "orderref", "orderreference", "orderkey", "ordernum",
+    "订单编号", "订单编码", "订单id", "订单单号", "订单号码", "订单流水号", "订单序号", "订单代码",
+}
+# Only suspect monetary fields block the pricing estimate. Shipping mode,
+# feedback and other descriptive fields are not costs.
+_PENDING_CHARGE = re.compile(
+    r"(?:.*(?:charges?|commissions?)|shipping|freight|postage|orderfees?(?:incl|excl|with|without)tax"
+    r"|.*(?:订单费|运费|物流费|运输费|平台费|配送费|服务费|佣金|抽成))(?:amount|total|rate|金额|合计|率)?$"
+)
+
+
+def fee_order_key(raw):
+    """A potential collision holds fees for review. Never consolidate the rows."""
+    return unicodedata.normalize("NFKC", raw).strip().casefold()
 
 
 def measure_key(name, normalized, *, pricing=False):
     bare = CURRENCY_AFFIX.sub("", normalized)
     monetary = (bare in MONEY_NAMES or bare.endswith(("cost", "fee"))
-                or (pricing and (bare in _PRICE_COSTS or bare in _REFUND_AMOUNTS)))
+                or (pricing and (bare in _PRICE_COSTS or bare in _REFUND_AMOUNTS
+                                  or _PENDING_CHARGE.fullmatch(bare))))
     # Retain the currency evidence even when case folding obscures word boundaries.
     affixes = CURRENCY_AFFIX.findall(normalized) if monetary else []
     codes = ["usd" if a in ("usdollar", "usdollars") else a for a in affixes]
@@ -155,7 +174,9 @@ def _pricing_role(k, role, index):
             or re.search("fees?(per|amount|total|rate)", k)):
         # A charge per case or an unidentified fee cannot be treated as per unit.
         raise Stop("cost_basis")
-    if k in {"orderno", "订单编号", "订单编码", "订单id", "订单单号", "订单号码"}:
+    if _PENDING_CHARGE.fullmatch(k):
+        return "expense_pending_" + str(index)
+    if k in _ORDER_KEYS:
         return "order"
     if k in {"recordid", "记录号", "记录编号"}:
         return "record_id"
@@ -185,7 +206,8 @@ def schema(names):
                 role = "expense"
         if pricing:
             role = _pricing_role(k, role, i)
-        if role in MONEY or (pricing and (k in _PRICE_COSTS or k in _REFUND_AMOUNTS)):
+        if role in MONEY or (pricing and (k in _PRICE_COSTS or k in _REFUND_AMOUNTS
+                                          or _PENDING_CHARGE.fullmatch(k))):
             check(not hint.issue and (not hint.symbol or hint.unit), "currency")
             if hint.unit:
                 currencies.add(hint.unit)
@@ -515,8 +537,9 @@ class Analysis:
                 self.record_ids.add(r["record_id"])
             if "expense_order" in r and "order" in r:
                 # No allocation rule exists for a charge spanning several rows.
-                check(r["order"] and r["order"] not in self.fee_orders, "order_grain")
-                self.fee_orders.add(r["order"])
+                order = fee_order_key(r["order"])
+                check(order and order not in self.fee_orders, "order_grain")
+                self.fee_orders.add(order)
             if any(k.startswith("refund_") for k in r):
                 self.issues["refund_basis"] += 1
             self.track("sale", (d, item), q)
@@ -527,7 +550,11 @@ class Analysis:
                 issue = "order_fee_basis" if "expense_order_pending" in r else "order_grain"
                 self.issues[issue] += 1
                 fields = []
-            elif any(not r[k] for k in fields):
+            elif any(k.startswith("expense_pending_") for k in fields):
+                self.issues["charge_basis"] += 1
+                fields = []
+            elif fields == ["expense_order"] or any(not r[k] for k in fields):
+                # An order fee alone cannot establish the cost of the goods.
                 if not self.incomplete_costs:
                     # A cross-filter must never see partial profit as a full
                     # month/region total, irrespective of input order.

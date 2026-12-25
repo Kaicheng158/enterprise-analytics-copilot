@@ -28,16 +28,33 @@ def events(z, name):
     queue = []
     depth = 0
 
+    # Excel stores pronunciation guides in rPh/t next to the real runs.
+    # Ignore only their text so discovery, preview, analysis and exports
+    # agree for both inline and shared strings. Keep all structural checks.
+    phonetic = False
+
     def start(tag, attrs):
-        nonlocal depth
+        nonlocal depth, phonetic
         depth += 1
         check(depth <= 64 and len(attrs) <= 64, "limit")
-        queue.append((1, tag.rsplit("|", 1)[-1], {k.rsplit("|", 1)[-1]: v for k, v in attrs.items()}))
+        tag = tag.rsplit("|", 1)[-1]
+        if phonetic:
+            check(tag == "t")
+        if tag == "rPh":
+            phonetic = True
+        queue.append((1, tag, {k.rsplit("|", 1)[-1]: v for k, v in attrs.items()}))
 
     def end(tag):
-        nonlocal depth
+        nonlocal depth, phonetic
         depth -= 1
-        queue.append((0, tag.rsplit("|", 1)[-1], None))
+        tag = tag.rsplit("|", 1)[-1]
+        if tag == "rPh":
+            phonetic = False
+        queue.append((0, tag, None))
+
+    def characters(text):
+        if not phonetic:
+            queue.append((2, "", text))
 
     def prohibited(*_):
         raise Stop("unsafe")
@@ -46,7 +63,7 @@ def events(z, name):
     parser.EntityDeclHandler = prohibited
     parser.StartElementHandler = start
     parser.EndElementHandler = end
-    parser.CharacterDataHandler = lambda s: queue.append((2, "", s))
+    parser.CharacterDataHandler = characters
     with z.open(name) as stream:
         while True:
             data = stream.read(65536)

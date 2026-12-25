@@ -138,3 +138,60 @@ class PricingContractTests(TestCase):
         result = self.load(["TotalCost"], [["2025-01-01", "A", 0, 20, 0, 10]])
         self.assertEqual(panel(result, "profit")["value"], "-10.00")
         self.assertIsNone(panel(result, "unit_cost")["value"])
+
+    def test_unmapped_charges_do_not_disappear_or_become_unit_costs(self):
+        from tests.test_ranking_integrity import compare, slide, words
+
+        for fmt in ("csv", "xlsx"):
+            for name in ("OrderCharge", "OrderCharges", "OrderFeeInclTax", "订单费", "平台佣金",
+                         "交易佣金", "物流费", "Shipping", "Freight", "Commission (USD)"):
+                with self.subTest(fmt=fmt, field=name):
+                    r = self.load(["MaterialCost", name], [A + [12, 100], B + [10, 0]], fmt)
+                    self.assertEqual(r["issues"]["charge_basis"], 2)
+                    self.assertFalse(any(p["metric"] in {"cost", "profit", "margin_pct", "unit_cost"}
+                                         for p in r["panels"] + r["series"]))
+                    self.assertEqual(panel(r, "units")["value"], "15.00")
+                    with self.assertRaisesRegex(Stop, "^charge_basis$"):
+                        compare(r, metric="profit")
+                    report = compare(r)
+                    self.assertNotIn("试点", words(report, 1))
+                    self.assertIn("费用", words(report, 1))
+                    self.assertIn("withheld", slide(report))
+            with self.assertRaisesRegex(Stop, "^currency$"):
+                self.load(["MaterialCost (USD)", "Commission (EUR)"], [A + [12, 100]], fmt)
+            with self.assertRaisesRegex(Stop, "^cost_basis$"):
+                self.load(["TotalCost", "平台佣金"], [A + [120, 100]], fmt)
+            clean = self.load(["MaterialCost", "Shipping Method", "Feedback"],
+                              [A + [12, "truck", "great"]], fmt)
+            self.assertEqual(panel(clean, "profit")["value"], "80.00")
+
+    def test_order_number_aliases_and_confusable_keys(self):
+        from tests.test_ranking_integrity import RankingIntegrity, HEADER
+
+        case = RankingIntegrity()
+        self.addCleanup(case.doCleanups)
+        for fmt in ("csv", "xlsx"):
+            for field in ("Order #", "OrderCode", "OrderRef", "订单代码", "订单流水号", "订单序号"):
+                for second in ("X", "Ｘ"):
+                    with self.subTest(fmt=fmt, field=field, second=second):
+                        rows = [A + [12, 10, "X"], B + [10, 10, second]]
+                        with self.assertRaisesRegex(Stop, "^order_grain$"):
+                            self.load(["MaterialCost", "OrderFee", field], rows, fmt)
+                        data = case.prepared(rows, header=HEADER + ["OrderFee", field], ext=fmt)
+                        case.assert_fee_hold(data, "order_grain")
+
+    def test_order_fee_is_not_the_entire_cost_and_returns_are_not_ignored(self):
+        from tests.test_ranking_integrity import compare, words
+
+        for fmt in ("csv", "xlsx"):
+            fees = self.load(["OrderFee"], [A + [10], B + [10]], fmt)
+            self.assertEqual(fees["issues"]["incomplete_cost"], 2)
+            self.assertEqual(panel(fees, "units")["value"], "15.00")
+            self.assertFalse(any(p["metric"] == "profit" for p in fees["panels"]))
+            self.assertNotIn("试点", words(compare(fees), 1))
+            for field in ("退货金额", "退单金额", "Returns", "SalesReturns", "Sales Return Amount"):
+                with self.subTest(fmt=fmt, field=field):
+                    r = self.load(["MaterialCost", field], [A + [12, 150], B + [10, 0]], fmt)
+                    self.assertEqual(r["issues"]["refund_basis"], 2)
+                    self.assertEqual(panel(r, "profit")["value"], "130.00")
+                    self.assertNotIn("试点", words(compare(r), 1))

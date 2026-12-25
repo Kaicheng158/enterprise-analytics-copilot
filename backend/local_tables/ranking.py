@@ -10,13 +10,21 @@ MAX_ITEM_GROUPS = 200
 COST_METRICS = {"cost", "unit_cost", "profit", "margin_pct"}
 
 
+# Match metric phrases, not a bare "return" verb or a product called "Net Runner".
+# ASCII lookarounds also catch mixed-language questions such as 按net revenue排名.
 _CONTRIBUTION = re.compile(
-    r"退款|退货|销退|扣退|冲销后|"
-    r"净(?:销售|销量|销额|收入|营收|营业额|利润|贡献)|"
-    r"(?:销售(?:额|收入|金额)?|收入|营收|利润)净额|贡献额|贡献毛利|边际贡献|"
-    r"\b(?:refund(?:ed|s|ing)?|net[\s-]+(?:profits?|sales|revenue|contributions?)|"
-    r"contribution[\s-]+(?:margins?|amounts?|profits?)|"
-    r"(?:after|post|less|minus|net of)[\s-]+(?:all |any )?(?:returns?|reversals?))\b",
+    r"退款|退货|退单|销退|扣退|冲销|冲减|"
+    r"净(?:销售|销量|销额|销货|收入|营收|营业额|成交|利润|毛利|贡献|\s*gmv)|"
+    r"(?:销售|销货|营业|成交|收入|营收|利润|毛利|gmv\s*)(?:额|收入|金额)?净额|"
+    r"贡献额|贡献毛利|边际贡献|"
+    r"(?<![a-z0-9])(?:refund(?:ed|s|ing)?|"
+    r"net[\s_-]+(?:profits?|sales|revenue|contributions?|gmv|turnover|margins?|income|units?)|"
+    r"contribution[\s_-]+(?:margins?|amounts?|profits?)|"
+    r"(?:after|post|less|minus|net of|adjusted for)[\s_-]+"
+    r"(?:(?:deducting|subtracting|removing|accounting for)\s+)?(?:all |any )?"
+    r"(?:(?:product|customer|sales)\s+)?(?:returns?|reversals?|returned (?:goods|units|items))|"
+    r"(?:excluding|without)\s+(?:returns|reversals)|"
+    r"(?:returns?|reversals?)[\s_-]+(?:adjusted|deducted|removed))(?![a-z0-9])",
     re.I,
 )
 
@@ -37,7 +45,7 @@ def check_basis(result, text):
     # Surface the mapping action even on the local path. A volume-only
     # question remains valid, including one explicitly setting costs aside.
     issue = cost_blocker(result)
-    if issue in ("order_fee_basis", "order_grain"):
+    if issue in ("order_fee_basis", "order_grain", "charge_basis"):
         charge = re.search(r"利润|毛利|盈利|成本|手续费|\b(?:profits?|margin|costs?|fees?)\b", normalized, re.I)
         demand = re.search(r"销量|件数|销售量|数量|\b(?:units?|quantity|volume)\b", normalized, re.I)
         check(not charge or demand, issue)
@@ -57,7 +65,7 @@ def candidate_panels(result):
 
 def cost_blocker(result):
     issues = result.get("issues", {})
-    return next((key for key in ("order_fee_basis", "order_grain", "incomplete_cost") if issues.get(key)), None)
+    return next((key for key in ("order_fee_basis", "order_grain", "charge_basis", "incomplete_cost") if issues.get(key)), None)
 
 
 def complete_metrics(result):
@@ -96,6 +104,9 @@ def limits_for(result, by, scope=None):
         notes.append([f"Filtered comparison only ({scope[0]}, {result['rows']} rows).",
                       f"仅比较筛选范围（{scope[1]}，{result['rows']} 行）。"])
     issues = result["issues"]
+    if issues.get("charge_basis"):
+        notes.append(["Profit withheld. Check extra charges and allocate them once before comparing costs.",
+                      "附加费用口径待核，暂不计算利润。核对运费、佣金等费用，分摊后仅计入一次。"])
     if issues.get("order_fee_basis"):
         notes.append(["Profit withheld. Confirm a single fee per order before using OrderFee.",
                       "订单手续费口径待核，暂不计算利润。确认每单仅一行且费用只计一次后，改用 OrderFee。"])

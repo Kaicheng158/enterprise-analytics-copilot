@@ -4,7 +4,7 @@ from collections import Counter
 from hashlib import sha256
 import json
 
-from .engine import schema
+from .engine import fee_order_key, schema
 from .reader import MAX_COLS, MAX_ROWS, check, tables
 
 
@@ -103,7 +103,7 @@ def _walk(rows, options, stats, progress=None, *, profiling=False):
         # Validate order scope before any row exclusion. Neither cleaning nor
         # narrowing to one SKU can allocate a fee that spans multiple lines.
         if profiling and "expense_order" in columns and "order" in columns and not stats.get("orderFeeConflict"):
-            order = row[columns["order"]]
+            order = fee_order_key(row[columns["order"]])
             token = sha256(order.encode()).digest()
             if not order or token in fee_orders:
                 stats["orderFeeConflict"] = True

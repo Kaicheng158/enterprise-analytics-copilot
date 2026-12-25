@@ -15,9 +15,9 @@ RecordID,Date,Product,Quantity,SalesAmount,RefundAmount,NetVariableCost,Currency
 3. 选择折后整行销售额是否已扣退款、业务时区及第二周结束之后的决策时点，人工确认后直接检查。业务时区限墨尔本、上海、UTC。拒绝夏令时跳过或重复的本地时刻。退款填非负已结算额，净变动成本为整行含履约且已扣回收，可出现负成本回收。净销售额可负，未扣退款额不能为负。金额用十进制、至多两位小数，按分求和。未扣退款时销售 200 − 退款 100 − 成本 120 = **−20**。已扣退款时净销售 100 − 120 = **−20**。
 4. 先看 0–3 项优先发现，再看全部商品、缺口与截止。可直接打开对应原行，表内汇总按原始商品与周次逐分对回。所有证据 JSON 包括原文件摘要、口径、阈值、范围、币种、行号、原值、排除、缺口和报告回执，省略会话票据。下载副本不随一小时期限消失。收起、切项目或到期清空界面。重选文件需重新确认，不从通用追问继承周诊断结论。
 
-### weekly-v2 公开判据
+### weekly-v3 公开判据
 
-沿用 v1 的业务规则。模板任一列若为 Excel 布尔值，先核对原表，填入已确认的值再导入。未知成本或退款保留空白，不能将 FALSE 当作零。
+沿用 v1 的业务规则。v3 读取正文时排除注音。模板任一列若为 Excel 布尔值，先核对原表，填入已确认的值再导入。未知成本或退款保留空白，不能将 FALSE 当作零。
 
 | 条件 | 行为 |
 | --- | --- |
@@ -75,6 +75,18 @@ RecordID,Date,Product,Quantity,SalesAmount,RefundAmount,NetVariableCost,Currency
 - `PYTHONPATH=.:tests python -B -m unittest tests.test_studio_live tests.test_studio_live_budget tests.test_studio_decisions tests.test_studio_focus tests.test_studio_mapping tests.test_local_tables tests.test_import_quality tests.test_table_amounts tests.test_table_brief tests.test_table_handoff tests.test_table_business tests.test_table_documents tests.test_table_objectives tests.test_table_investigation` 通过 111/111。
 - `python -B -m scripts.verify_stage_zero_join` 通过。双表 1,400 个匹配，四个并发结果一致，错日拒绝。未据此扩大容量声明。
 - 回归入口见 [费用和净额](../tests/test_ranking_integrity.py)、[真实单元格类型](../tests/test_weekly.py)、[预览及清洗导出](../tests/test_table_preview.py)、[前端提示和导出](../frontend/studio/tests/weekly.mjs)。独立评测、浏览器真人走查和企业交付仍待验收。
+
+## 第二批修复独立复验与补修
+
+基线 `d5553e2`。复验者从公开规则另制文件，使用本地固定模拟规划和临时目录。原脚本在利润被正确隐藏时因对缺席面板调用 next 而中断。留存原输出，副本显式断言不得出现利润面板，并重跑所有其余判据。原 14 组双格式仍只算观察，独立开发复验不计入 VAL-02 或盲测。
+
+- 原问题复核通过。核对 2 至 200 个商品的 9 档、两指标、升降序和双格式，72 次完整排行与独立求和相同。16 个跨时区切换周的检查覆盖结算口径、缺值、缺日及一分边界。四个数值列、四种布尔字面量、三个读取入口共 48 次拒绝。另核对 16 份双格式周证据的前端 JSON。
+- R01/R03 追加费用列。OrderCharge(s)、佣金、运费等在旧版可使 A 仍为 +80 并建议试点。新版识别待核费用，停算成本和利润，保留销量。只有 OrderFee 也不再把 190 当作利润。Order #、OrderCode、OrderRef、订单流水号等和可疑的全半角同号都先核对。仅将归一化键用于发现冲突，不合并、不自动分摊。未知业务表头仍需审核，未实现任意字段映射。
+- R02 追加净 GMV、销货净额、退单及英文扣减问法。旧版模拟调用一次，部分错误输出 A 200 或 80 并进入 PPT。修后双格式各 13 问在规划前拒绝，各 0 次。普通销量仍为 A 10、B 5。固定模拟若强制索取缺席的利润作为辅助项，校验仍会拒绝无效计划，不把它算作成功。独立冲销交易表仍可计算净额。
+- R04/R07 的 Excel 注音曾把正文 10 拼成 100。读取层统一忽略注音文字，正常富文本保留。行内及共享字符串、预览、原行和导出复核一致。100 件、销售为零、成本 10 的贡献由 −100 更正为 −10，不触发百元亏损提示。
+- 当前版本 `amount-v5` 和 `weekly-v3`。重新导入通用表，重新确认周检查。拒读通用 v2–v4、周检查 v1/v2 和混用新票据与旧回执。原记录、预算及 14 个迁移不改。回滚不得恢复错误结果。
+
+按本页原命令运行 `scripts.verify_stage_zero`，专项 91/91、前端 327/327，扩展后端 111/111。首轮新增费用用例曾有 36 个失败分例，注音与版本测试有 7 个失败分例，保留修复后的回归断言。模型、真人、独立未见集及企业交付仍未验收。
 
 ## R01–R15 的责任和退出条件
 

@@ -13,7 +13,7 @@ from .reader import Stop, catalog, check
 
 
 # Never reuse rankings or costs generated before grain and cost-basis validation.
-BASIS = "amount-v4"
+BASIS = "amount-v5"
 
 
 def write(path, data):

@@ -124,17 +124,51 @@ class WeeklyTests(TestCase):
                     self.assertEqual([f["impact"] for f in full["findings"]],
                                      ["100.00"] if status == "findings" else [])
 
-    def test_reject_weekly_v1_confirmation_and_receipt(self):
+    def test_reject_old_weekly_confirmation_and_receipt(self):
         post, _ = self.api()
         body = self.source().read_bytes()
-        with patch.object(weekly_routes, "RULE", "weekly-v1"):
-            scope = post("inspect", {}, body).json()
-            opts = dict(OPTIONS, ticket=scope["ticket"], until=scope["until"], confirmed=True)
-            receipt = post("check", opts, body).json()["receipt"]
-        for op, payload in (("check", opts), ("evidence", opts | {"receipt": receipt})):
-            response = post(op, payload, body)
-            self.assertEqual(response.status_code, 409)
-            self.assertEqual(response.json(), {"detail": "weekly_changed"})
+        for rule in ("weekly-v1", "weekly-v2"):
+            with patch.object(weekly_routes, "RULE", rule):
+                scope = post("inspect", {}, body).json()
+                opts = dict(OPTIONS, ticket=scope["ticket"], until=scope["until"], confirmed=True)
+                receipt = post("check", opts, body).json()["receipt"]
+            current = post("inspect", {}, body).json()
+            fresh = dict(opts, ticket=current["ticket"], until=current["until"])
+            for op, payload in (("check", opts), ("evidence", opts | {"receipt": receipt}),
+                                ("evidence", fresh | {"receipt": receipt})):
+                with self.subTest(rule=rule, op=op):
+                    response = post(op, payload, body)
+                    self.assertEqual(response.status_code, 409)
+                    self.assertEqual(response.json(), {"detail": "weekly_changed"})
+
+    def test_phonetic_annotations_cannot_invent_a_weekly_loss(self):
+        # A reading aid trailing the displayed 10 is not another zero.
+        content = '<r><t>1</t></r><r><t>0</t></r><rPh sb="0" eb="2"><t>0</t></rPh>'
+        for column in ("D", "G"):
+            path = self.typed_week(value="100" if column == "D" else "10")
+            with ZipFile(path) as z:
+                parts = {name: z.read(name) for name in z.namelist()}
+            sheet = "xl/worksheets/t1.xml"
+            xml = parts[sheet].decode()
+            expected = self.data[8].copy()
+            pos = ord(column) - ord("A")
+            old = f'<c r="{column}9" t="n"><v>{expected[pos]}</v></c>'
+            self.assertIn(old, xml)
+            expected[pos] = "10"
+            for kind, cell in (("inlineStr", f"<is>{content}</is>"), ("s", "<v>0</v>")):
+                with self.subTest(column=column, kind=kind):
+                    new = f'<c r="{column}9" t="{kind}">{cell}</c>'
+                    parts[sheet] = xml.replace(old, new)
+                    with ZipFile(path, "w", ZIP_DEFLATED) as z:
+                        for name, data in parts.items():
+                            z.writestr(name, data)
+                        if kind == "s":
+                            z.writestr("xl/sharedStrings.xml", f"<sst><si>{content}</si></sst>")
+                    report = weekly.diagnose(path, "evidence", **JANUARY)
+                    self.assertEqual(report["records"][7]["values"], expected)
+                    self.assertEqual(report["items"][0]["weeks"][1]["units"], int(expected[3]))
+                    self.assertEqual(report["records"][7]["contribution"], "-" + expected[6] + ".00")
+                    self.assertEqual((report["status"], report["findings"]), ("clear", []))
 
     def test_clear_and_84_raw_records_across_year(self):
         for fmt in ("csv", "xlsx"):

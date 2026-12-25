@@ -62,6 +62,7 @@ const terms={
  duplicate:["Repeated keys. Check the date and product. Aggregate valid transactions at the required grain before importing again.","记录键重复。请核对日期和商品，按要求汇总合法交易后再导入。"],
  record_grain:["RecordID must be unique and present. Verify the source and aggregate transactions by product and day.","请补全并核对唯一记录号 RecordID，逐笔交易须先按商品和日期汇总。"],
  cost_basis:["Check cost units. Use a line total (TotalCost) or per-unit costs (UnitCost or MaterialCost). Remove any overlapping totals and components.","请核对成本单位。整行用 TotalCost，每件用 UnitCost 或 MaterialCost，合计与明细不能重复计入。"],
+ charge_basis:["Profit is on hold. Verify shipping, commission and other charges. Allocate them once and import complete line costs as TotalCost without overlapping components.","发现待核费用，暂不计算利润。核对运费、佣金等费用，分摊后计入整行总成本 TotalCost，移除重复明细再导入。"],
  order_fee_basis:["Profit is on hold. Use OrderFee only for one row and one charge per order. Otherwise allocate fees and include them once in TotalCost. Reimport without overlapping costs.","订单手续费口径待核，暂不计算利润。每单仅一行且费用只计一次时，将列名改为 OrderFee。否则先分摊，计入整行总成本 TotalCost，移除重复明细后重新导入。"],
  order_grain:["Profit is on hold. Check missing or repeated order IDs. Allocate fees across lines, then import TotalCost without overlapping costs.","订单编号缺失或重复，暂不计算利润。核对编号，先分摊订单费用并核对合计，再按整行总成本 TotalCost 导入，移除重复明细。"],
  refund_basis:["The pricing table does not deduct refunds from sales or estimated profit. To check contribution, use the Weekly business check template for two weeks. Assign refunds by settlement date and confirm the sales basis.","价表销售额和推算利润均未扣退款。要核对贡献额，请按「检查本周经营」模板整理两周数据，退款归入结算日，并确认销售额是否已扣退款。"],
@@ -103,6 +104,7 @@ const priceFields={
   record_id:["Record ID","记录号"]
 };
 export function pricingField(key){
+  if(/^expense_pending_\d+$/.test(key))return t("Extra charge · confirm basis","附加费用 · 待核口径");
   if(/^refund_\d+$/.test(key))return t("Refund field · excluded from estimated profit","退款信息 · 未计入推算利润");
   return Object.hasOwn(priceFields,key)?t(...priceFields[key]):"";
 }

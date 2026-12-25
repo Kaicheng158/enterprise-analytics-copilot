@@ -17,7 +17,7 @@ const options=({ticket,until})=>({ticket,until,confirmed:true,basis:"gross",zone
 function result(){
   const s=scope(),before={days:7,units:100,sales:"1200.00",refund:"0.00",cost:"840.00",contribution:"360.00"};
   const current={days:7,units:140,sales:"1400.00",refund:"700.00",cost:"840.00",contribution:"-140.00"};
-  return {...s,...options(s),receipt:"report-receipt",rule:"weekly-v2",status:"findings",
+  return {...s,...options(s),receipt:"report-receipt",rule:"weekly-v3",status:"findings",
     findings:[{product:"<A>",kind:"risk",impact:"140.00",urgency:"soon",deadline:"2026-01-21T09:00"}],totalFindings:1,
     items:[{product:"<A>",rank:2,weeks:[before,current],delta:"-500.00",deadline:"2026-01-21T09:00"},
       {product:"C",rank:1,weeks:[before,{...current,units:150,cost:null,contribution:null}],delta:null,deadline:null}],
@@ -98,6 +98,8 @@ for(const lang of ["zh-CN","en"]){
     assert.match(label("refund_basis"),cn?/检查本周经营.*结算日/:/Weekly business check.*settlement date/);
     for(const code of ["basis","changed"])assert.match(label(code),/重新上传|[Uu]pload the source again/);
     assert.match(weeklyError({code:"weekly_boolean"}),cn?/TRUE\/FALSE.*留空.*0/:/TRUE\/FALSE.*blank.*zero/);
+    assert.match(label("charge_basis"),/TotalCost/);
+    assert.match(pricingField("expense_pending_8"),cn?/附加费用/:/Extra charge/);
     assert.match(label("order_fee_basis"),/OrderFee.*TotalCost/);
     assert.match(label("order_grain"),/TotalCost/);
     assert.match(pricingField("expense_order_pending"),cn?/确认/:/confirm/);
