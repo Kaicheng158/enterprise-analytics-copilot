@@ -21,6 +21,8 @@ const profileEditable=!!document.querySelector('meta[name="studio-profile-edit"]
 const durableTables=document.querySelector('meta[name="local-tables"]')?.content==="persistent";
 const localTables=!!document.querySelector('meta[name="local-tables"]');
 const hybrid=localTables&&!!document.querySelector('meta[name="studio-hybrid"]');
+const syncedProjects=localTables&&!!document.querySelector('meta[name="studio-projects"]');
+const catalogPath=syncedProjects?"/product-api/v2/studio/projects":"/product-api/v2/workspace";
 const foundation=!!document.querySelector('meta[name="studio-foundation"]');
 const projects="/product-api/v2/projects";
 const modal=$("modal"), app=$("app");
@@ -145,8 +147,12 @@ async function list(g,limit=Infinity){
     if(state.history.length>=limit) break;
   }
 }
+function catalog(body){
+  if(syncedProjects&&body.user_id!==auth.session?.user.user_id)throw Error("Changed account");
+  return body.projects;
+}
 async function workspace(g,pid,id,tab) {
-  const {projects:all}=await api(g,"/product-api/v2/workspace");
+  const all=catalog(await api(g,catalogPath));
   const {projects:available,hiddenProjects}=await projectPrefs.split(all);
   fresh(g);
   for(const key of workspaces.keys())if(!available.some(p=>p.project_id===key))workspaces.delete(key);
@@ -326,12 +332,13 @@ function render(){
   const rail=localTables?{view:["landing","projects"].includes(page)?"":"analyze"}:null;
   app.innerHTML=ui.navigation(page,user,avatar.color,rail)+`<main class="page ${page}">${body}</main>`;
   if(["landing","projects"].includes(page)){
+    const g=generation;
     bindProjectControls(app,state,async commit=>{
-      const g=generation;
-      const {projects}=await api(g,"/product-api/v2/workspace");
+      const projects=catalog(await api(g,catalogPath));
       await sameUser(g);
       fresh(g);
-      const message=commit(projects);
+      const message=await commit(projects,(path,body)=>api(g,path,post(body)));
+      fresh(g);
       if(!message)return;
       await run(async n=>{await workspace(n,pid);state.page=page;history.replaceState(null,"",location.pathname);});
       notify(message);
@@ -710,6 +717,55 @@ document.addEventListener("visibilitychange",()=>{
   if(!document.querySelector('meta[name="access-watch"]') && !document.hidden&&auth.session&&!pending)run(check);
 });
 
+// Share the access watch's focus/visibility and six-second checks. A late
+// response cannot repopulate the previous user's workspace or overwrite edits.
+const projectSync={
+  async prepare(body){
+    const all=catalog(body);
+    const known=new Map([...state.projects,...(state.hiddenProjects||[])].map(p=>[p.project_id,p]));
+    if(all.length===known.size&&all.every(p=>known.get(p.project_id)?.project_version===p.project_version))return;
+    return projectPrefs.split(all);
+  },
+  apply(result){
+    if(!result)return;
+    const {change,archived}=result;
+    const listing=["landing","projects"].includes(state.page);
+    if(archived&&!listing){
+      // Clear a previously visible report or preview synchronously, before
+      // the access watch unmasks this tab. Never auto-open another project.
+      if(!change)throw Error("Archived project");
+      ++generation;
+      desk?.dispose();desk=null;
+      modal.close();modal.replaceChildren();
+      history.replaceState(null,"",location.pathname);
+      state={...empty(),page:"projects"};
+      notify(t("This project moved to Trash.","该项目已移入回收站。"));
+    }else if(!change||pending||document.querySelector(".projectDialog[open],.projectMenu[open],[data-restore]:disabled"))return;
+    const {projects,hiddenProjects}=change;
+    for(const id of workspaces.keys())if(!projects.some(p=>p.project_id===id))workspaces.delete(id);
+    const selected=projects.find(p=>p.project_id===state.pid);
+    const pid=selected?.project_id||projects[0]?.project_id||"";
+    Object.assign(state,{projects,hiddenProjects,pid});
+    if(!listing&&!archived&&selected&&$("project")){
+      // Rename or add options in place so an unsent question stays intact.
+      $("project").replaceChildren(...projects.map(p=>new Option(p.name,p.project_id,false,p.project_id===pid)));
+      return;
+    }
+    const trash=$("projectBin")?.getAttribute("aria-pressed")==="true";
+    const query=$("projectSearch")?.value;
+    const searching=document.activeElement?.id==="projectSearch";
+    const review=app.querySelector(".projectReview")?.open;
+    render();
+    if(trash)$("projectBin")?.click();
+    if(review&&app.querySelector(".projectReview"))app.querySelector(".projectReview").open=true;
+    if($("projectSearch")){
+      $("projectSearch").value=query||"";
+      $("projectSearch").dispatchEvent(new Event("input"));
+      if(searching)$("projectSearch").focus({preventScroll:true});
+    }
+  }
+};
+
 export function startStudio(client,channel,destination){
   auth=client;
   ui.applyPreferences(prefs);
@@ -724,7 +780,7 @@ export function startStudio(client,channel,destination){
     const preference=await avatarPreference(auth.session.user.user_id);
     fresh(g);
     avatar=preference;
-    projectPrefs=projectPreferences(auth.session.user.user_id);
+    projectPrefs=projectPreferences(auth.session.user.user_id,syncedProjects);
     await workspace(g,...(link?link.slice(1).map(x=>x.toLowerCase()):projectLink));
   });
   return watchAccess(auth.session,()=>{
@@ -735,7 +791,10 @@ export function startStudio(client,channel,destination){
     const ids=visible.flatMap(row=>row.doc.refs.map(ref=>ref.id));
     if(page==="goal"&&revision)ids.push(revision.dataset_revision_id);
     if(["home","checks","studio","goal"].includes(page))ids.push(...state.revisions.map(r=>r.dataset_revision_id));
-    return {project:pid,active:current?.doc.id,sources,
+    const syncProjects=syncedProjects&&!pending&&!!projectPrefs;
+    const listing=syncProjects&&["landing","projects"].includes(page);
+    const preview=syncProjects&&$("sourcePreview")?.open?$("rawJobs")?.value:"";
+    return {project:listing?"":pid,active:current?.doc.id,sources,syncProjects,generation,preview,rawOnly:page==="studio"&&syncedProjects,
       revisions:[...new Set([...ids,...sources])],sessions:visible.map(row=>row.doc.id)};
-  },()=>{clearTimeout(timer);clear(true);});
+  },()=>{clearTimeout(timer);clear(true);},syncedProjects?projectSync:undefined);
 }

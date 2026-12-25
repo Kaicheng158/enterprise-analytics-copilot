@@ -138,3 +138,78 @@ main.page:has(#projectShelf) .projectBar {min-height:65px;padding-bottom:21px;bo
   #localTables.workbench #rawDrop {flex-wrap:wrap}
   #rawDrop small {font-size:12px}
 }
+
+/* A read-only sheet, independent of the report and its aggregate tables. */
+#localTables.workbench #rawSourceDetail #previewData {margin:6px 0 0 12px;min-height:38px;font-size:13px}
+#localTables.workbench #showSource {text-align:left;overflow-wrap:anywhere}
+body:has(#sourcePreview[open]) {overflow:hidden}
+#sourcePreview {
+  --gutter:clamp(15px,2vw,26px);
+  max-width:min(1150px,94vw);max-height:90dvh;padding:0;
+  border:1px solid #e1e8f1;border-radius:18px;overflow:auto;
+  font-size:13px;font-variant-numeric:tabular-nums;
+}
+#sourcePreview[open] {display:flex;flex-direction:column}
+#sourcePreview :is(.previewHeader,.previewToolbar,.previewFooter) {
+  display:flex;align-items:center;gap:12px;flex:none;padding:14px var(--gutter);min-width:0;
+}
+#sourcePreview .previewHeader {background:linear-gradient(110deg,#f1f6fe,#fdfdff 67%,#fff5ed);padding-block:18px}
+#sourcePreview .previewIcon {
+  display:grid;place-items:center;flex:none;background:#e0ecfd;color:#3b6494;width:44px;height:44px;border-radius:11px;
+}
+#sourcePreview .previewHeader div {min-width:0}
+#previewFile {display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#previewClose {margin-left:auto;padding:9px;flex:none}
+#sourcePreview .previewToolbar {flex-wrap:wrap;gap:8px 16px}
+#previewSheet {padding:8px 11px;max-width:min(100%,340px);text-overflow:ellipsis;min-height:36px}
+#sourcePreview .previewToolbar small:last-child {margin-left:auto}
+#sourcePreview [hidden]{display:none!important}
+#previewGrid {
+  overflow:auto;overscroll-behavior:contain;min-height:96px;max-height:62dvh;
+  border-block:1px solid var(--line);background:#fff;scrollbar-color:#bfccdb #f7f9fc;
+}
+#previewGrid:focus-visible {outline:2px solid #648fbf;outline-offset:-2px}
+#previewGrid>p {padding:18px var(--gutter);text-align:center}
+#previewGrid>button {display:flex;margin:0 auto 18px}
+#previewGrid table {border-collapse:separate;border-spacing:0;width:100%;font-size:13px;line-height:1.5}
+#previewGrid :is(th,td) {padding:7px 14px;border:0;border-right:1px solid #e5ebf3;border-bottom:1px solid #e5ebf3}
+#previewGrid tr>:last-child {border-right:0}
+#previewGrid tbody tr:last-child>* {border-bottom:0}
+#previewGrid th {background:#f3f7fc;color:#506882;font-size:12px;font-weight:550;text-align:center;position:sticky}
+#previewGrid thead th {top:0;z-index:2}
+#previewGrid tr>th:first-child {left:0;width:1%;min-width:48px;z-index:1}
+#previewGrid thead tr>th:first-child {z-index:3;background:#e9f0fa}
+#previewGrid tbody tr:hover {background:#f3f8ff}
+#previewGrid tbody tr:hover th {color:#274b77;background:#e6effd}
+#previewGrid td {text-align:left;min-width:96px;max-width:max(290px,25vw);vertical-align:top}
+#previewGrid td.numeric {text-align:right}
+#previewGrid td span {
+  display:block;max-height:9em;white-space:pre-wrap;overflow:auto;overflow-wrap:anywhere;unicode-bidi:plaintext;
+}
+#previewGrid td i {float:left;font:italic 12px/20px Georgia,serif;color:#975029;padding-right:8px}
+#sourcePreview .previewFooter {flex-wrap:wrap;gap:10px 18px}
+#previewNote {margin-right:auto;flex:1 1 240px}
+#sourcePreview .previewFooter div {display:flex;align-items:center;gap:10px;white-space:nowrap}
+#sourcePreview .previewFooter button {padding:7px;color:var(--b)}
+@media(max-width:740px){
+  #sourcePreview {max-width:97vw;max-height:96dvh;border-radius:14px}
+  #sourcePreview :is(.previewHeader,.previewToolbar,.previewFooter) {padding-block:11px}
+  #sourcePreview .previewToolbar {gap:7px}
+  #previewSheet {width:100%;max-width:100%}
+  #sourcePreview .previewToolbar small {font-size:12px}
+  #sourcePreview .previewFooter {gap:7px;justify-content:center}
+  #previewNote {flex-basis:100%;font-size:11.5px}
+  #previewGrid td {min-width:104px;max-width:64vw;padding:7px 10px}
+  #previewGrid tr>th:first-child {min-width:38px;padding:7px}
+  #localTables.workbench #rawSourceDetail #previewData {margin-left:0}
+}
+#previewJump {
+  width:76px;min-height:32px;padding:4px 6px;text-align:center;
+  border:1px solid var(--line);border-radius:7px;appearance:textfield;font-size:13px;
+}
+#previewJump::-webkit-inner-spin-button {appearance:none}
+#sourcePreview .previewFooter #previewRows {gap:7px}
+@media(max-width:420px) {
+  #sourcePreview .previewFooter #previewRows {gap:5px;font-size:12px}
+  #previewJump {width:61px;padding-inline:3px;font-size:12px}
+}

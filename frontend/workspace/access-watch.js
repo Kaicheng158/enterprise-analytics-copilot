@@ -2,12 +2,36 @@
 export const PERIOD=6000, LIMIT=4000;
 
 export async function verifyAccess(session,scope,read){
-  const identity=(await read("/auth-api/my-workspace")).principal;
+  const [{principal:identity},catalog]=await Promise.all([
+    read("/auth-api/my-workspace"),
+    scope.syncProjects?read("/product-api/v2/studio/projects"):null
+  ]);
   if(!identity || identity.session_id!==session.session_id || identity.user_id!==session.user.user_id)
     throw Error("Changed identity");
-  if(!scope.project)return;
+  if(scope.syncProjects){
+    if(catalog.user_id!==identity.user_id||!Array.isArray(catalog.projects))throw Error("Changed account");
+    if(scope.project){
+      const entry=catalog.projects.find(p=>p.project_id===scope.project);
+      if(!entry||typeof entry.trashed!=="boolean")throw Error("Changed ownership");
+      // Only the account index is visible for an archived project. A caller
+      // handling this signal must clear the original view before unmasking.
+      if(entry.trashed)return {archived:true,catalog};
+    }
+  }
+  if(!scope.project)return catalog?{catalog}:undefined;
   const root="/product-api/v2/projects/"+scope.project;
-  const list=await read(root+"/datasets");
+  // A fresh raw-only view has no monthly revisions to validate. The signed-in
+  // catalog already checked active ownership. Validate an open raw file on its
+  // own endpoint and keep the original checks for every monthly reference.
+  if(scope.rawOnly&&scope.syncProjects&&!scope.revisions.length&&!scope.sessions?.length&&
+     !scope.parent&&!scope.active&&!scope.sources?.length){
+    if(scope.preview&&!(await read(root+"/tables")).ids.includes(scope.preview))throw Error("Changed upload");
+    return {catalog};
+  }
+  const [list,uploads]=await Promise.all([
+    read(root+"/datasets"),scope.preview?read(root+"/tables"):null
+  ]);
+  if(scope.preview&&!uploads.ids.includes(scope.preview))throw Error("Changed upload");
   if(list.project_id!==scope.project || !scope.revisions.every(id=>list.revisions.some(r=>
     r.project_id===scope.project && r.dataset_revision_id===id && r.state==="ready")))
     throw Error("Changed source");
@@ -28,10 +52,11 @@ export async function verifyAccess(session,scope,read){
        result.report.revision_id!==scope.revisions[0] ||
        (scope.child && result.report.parent_id!==scope.parent))throw Error("Changed evidence");
   }
+  if(catalog)return {catalog};
 }
 
 // An older success cannot unmask a replacement scope, resume or failed request.
-export function guard({scope,verify,mask,deny,clock=Date.now,timers=globalThis}){
+export function guard({scope,verify,mask,deny,apply,clock=Date.now,timers=globalThis}){
   let last=clock(), next=last+PERIOD, active=null, stopped=false, covered=false;
   let previousKey=scope().selected;
   function cancel(){
@@ -64,13 +89,19 @@ export function guard({scope,verify,mask,deny,clock=Date.now,timers=globalThis})
     next=start+PERIOD;
     ticket.timeout=timers.setTimeout(()=>{if(ticket===active)block();},LIMIT);
     const snapshot=scope();
+    ticket.preview=snapshot.preview;
     try{
-      await verify(snapshot,ticket.signal);
+      const verified=await verify(snapshot,ticket.signal);
       if(ticket!==active)return;
       const duration=clock()-start;
       if(duration<0 || duration>=LIMIT)return block();
+      if(JSON.stringify(snapshot)!==JSON.stringify(scope())){
+        cancel();
+        return probe();
+      }
+      if(verified?.archived&&!apply)return block();
+      apply?.(verified);
       cancel();
-      if(JSON.stringify(snapshot)!==JSON.stringify(scope()))return probe();
       if(covered)mask(false);
       covered=false;
     }catch{
@@ -92,7 +123,11 @@ export function guard({scope,verify,mask,deny,clock=Date.now,timers=globalThis})
     last=now;
     if(gap<0 || gap>2000)return wake();
     // A newly authorized selection starts its own interval.
-    const key=scope().selected;
+    const current=scope();
+    // A closed preview must not make a new selection wait behind a file scan.
+    // Cover the new view until a fresh check succeeds, with the same time limit.
+    if(active?.preview&&current.preview!==active.preview)return wake();
+    const key=current.selected;
     if(key!==previousKey){
       previousKey=key;
       if(key&&!covered)next=now+PERIOD;
@@ -102,7 +137,7 @@ export function guard({scope,verify,mask,deny,clock=Date.now,timers=globalThis})
   return {tick,wake,cover,block,stop};
 }
 
-export function watchAccess(session,scope,dispose){
+export function watchAccess(session,scope,dispose,sync){
   if(!document.querySelector('meta[name="access-watch"]'))return dispose;
   const listeners=new AbortController(), html=document.documentElement;
   const mask=value=>{
@@ -111,12 +146,15 @@ export function watchAccess(session,scope,dispose){
     html.style.opacity=value?"0":"";
   };
   const control=guard({
-    scope,mask,
-    verify:(current,signal)=>verifyAccess(session,current,async path=>{
-      const response=await fetch(path,{credentials:"same-origin",cache:"no-store",redirect:"error",signal});
-      if(!response.ok)throw Error("Unavailable");
-      return response.json();
-    }),
+    scope,mask,apply:sync?.apply,
+    async verify(current,signal){
+      const result=await verifyAccess(session,current,async path=>{
+        const response=await fetch(path,{credentials:"same-origin",cache:"no-store",redirect:"error",signal});
+        if(!response.ok)throw Error("Unavailable");
+        return response.json();
+      });
+      if(result?.catalog)return {...result,change:await sync.prepare(result.catalog)};
+    },
     deny(){
       try{close();}catch{ /* A failed teardown must not retain the old view. */ }
       const zh=html.lang==="zh-CN";

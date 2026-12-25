@@ -14,16 +14,17 @@ import subprocess
 import sys
 import threading
 import time
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import Cookie, Header, HTTPException, Request
+from fastapi import Cookie, Header, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from backend.product_facade.brief_routes import boundary
 from backend.planning.table_scope import OFFLINE
 from .brief import MAX_TEXT, investigate_brief
-from .reader import MAX_BYTES, MAX_SHEETS, Stop
+from .preview import PAGE_ROWS, isolated_page
+from .reader import MAX_BYTES, MAX_COLS, MAX_ROWS, MAX_SHEETS, Stop
 from .worker import BASIS, write
 from .requirements import history_view, needs_review
 
@@ -273,6 +274,48 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
                 if live.allows(profile, reader(token).user_id):
                     data = dict(data, live=live.status())
         return dict(data, until=meta["until"], briefs=True)
+
+    preview_slot = threading.BoundedSemaphore(1)
+
+    @app.get(base + "/{uid}/preview")
+    def preview(
+        project_id: UUID,
+        uid: UUID,
+        sheet: Annotated[int | None, Query(ge=0, lt=64)] = None,
+        offset: Annotated[int, Query(ge=0, lt=MAX_ROWS + 64)] = 0,
+        limit: Annotated[int, Query(ge=1, le=PAGE_ROWS)] = PAGE_ROWS,
+        column: Annotated[int, Query(ge=0, lt=MAX_COLS)] = 0,
+        token: str | None = session,
+    ):
+        folder = root / uid.hex
+        with guard:
+            meta = owned(folder, authorize(project_id, token))
+            stage = status(folder)["stage"]
+            if stage not in ("choose", "review", "ready"):
+                raise HTTPException(409, "changed")
+            selected = [] if stage == "choose" else load(folder / "selection")
+            if meta["format"] not in ("csv", "xlsx"):
+                raise HTTPException(409, "changed")
+            path = folder / ("input." + meta["format"])
+        # Keep deletion, expiry and other work available while scanning a large file.
+        if not preview_slot.acquire(blocking=False):
+            raise HTTPException(409, "preview_busy")
+        try:
+            payload = isolated_page(
+                path, digest=meta["digest"], until=meta["until"], selected=selected,
+                sheet=sheet, offset=offset, limit=limit, column=column,
+            )
+        except Stop as exc:
+            errors = {"preview_format": 422, "changed": 409, "preview_size": 413}
+            if str(exc) in errors:
+                raise HTTPException(errors[str(exc)], str(exc)) from None
+            raise HTTPException(503, "resource") from None
+        finally:
+            preview_slot.release()
+        with guard:
+            if owned(folder, authorize(project_id, token)) != meta or status(folder)["stage"] != stage:
+                raise HTTPException(409, "changed")
+        return Response(payload, media_type="application/json", headers={"Cache-Control": "no-store"})
 
     @app.post(base + "/{uid}/select")
     def select(

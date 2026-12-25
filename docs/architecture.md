@@ -1,6 +1,8 @@
 # Architecture
 
-[ST-NAV](studio-navigation.md) · 在启用 local-tables 的实例中，`app.js` 把服务端当前可访问的项目交给 `project-controls.js` 叠加账号和浏览器范围的显示偏好。工作台的 `tables.js` 沿用文件版本、智能导入、权限与提交协议。`workbench.js` 只读取已授权的文件清单、状态与签名历史，把报告和图表绑定到文件版本及分析记录。切换报告不请求模型。`collections.js` 按服务端指标与原始精度展示图表，并保留完整数值、来源和核对路径。旧月报流程继续使用原导航。
+[ST-SYNC](studio-sync.md) · 原表实例使用 `backend/local_tables/projects.py` 读取同一服务中账号可见的项目。写入时在同一 PostgreSQL 事务中校验当前会话、所有者和项目版本，归档后原有访问检查会拒绝文件操作。预览由 `routes.py` 验权，`preview.py` 在受限子进程中读取源文件，返回前复核有效期和文件版本。旧月报入口不启用这两个新接口。
+
+[ST-NAV](studio-navigation.md) · 早期版本按浏览器保存项目显示偏好。新原表版本改由 ST-SYNC 管理。工作台的 `tables.js` 沿用文件版本、智能导入、权限与提交协议。`workbench.js` 只读取已授权的文件清单、状态与签名历史，把报告和图表绑定到文件版本及分析记录。切换报告不请求模型。`collections.js` 按服务端指标与原始精度展示图表，并保留完整数值、来源和核对路径。旧月报流程继续使用原导航。
 
 [ST-UX](studio-interactions.md) · `frontend/studio/tables.js` 根据当前任务、文件版本列表和分析记录区分加载中、项目无文件、版本无结果等状态。`profile-editor.js` 提供预览，`app.js` 保存后局部更新问候语和侧栏，保留工作区草稿。`POST /product-api/v2/profile` 只接收新旧显示名。`backend/product_facade/studio_account.py` 校验请求，`backend/auth/store.py` 在 PostgreSQL 事务内锁定当前账号、复核会话与原名。原名不符返回 409。头像颜色保存在浏览器，按账号区分。
 

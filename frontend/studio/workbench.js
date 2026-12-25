@@ -1,6 +1,7 @@
 // The workbench groups existing, authenticated table revisions. No model calls here.
 import {esc,t} from "./views.js";
 import {glyph as g} from "./orbit.js";
+import {openPreview} from "./source-preview.js";
 import {studioLinks} from "./shell.js";
 import {mountCollection,chartCount,mountVisuals,exportRows} from "./collections.js";
 
@@ -66,6 +67,17 @@ export function workbench(box,request,memory){
     const same=[...versions.keys()].filter(key=>title(key)===title(id));
     return title(id)+(same.length>1?" · "+id.slice(0,8):"");
   };
+  const canPreview=!!document.querySelector('meta[name="studio-projects"]');
+  let closePreview;
+  const previewButton=()=>`<button id="previewData" type="button" aria-haspopup="dialog" class="border">${g("eye",17)}${t("Preview data","预览数据")}</button>`;
+  function preview(id){
+    const valid=()=>active()&&!box.hidden&&current===id&&versions.has(id)&&alive(versions.get(id));
+    if(!valid())return;
+    closePreview?.();
+    const picker=node("#sheetPicker");
+    const chosen=picker?[...picker.querySelectorAll("input:checked")].map(el=>Number(el.value)):null;
+    closePreview=openPreview({id,title:source(id),xlsx:versions.get(id)[3]==="xlsx",request,valid,chosen});
+  }
   const draftID=()=>memory.drafts.has(current)?current:Array.from(memory.drafts.keys()).at(-1);
   const read=id=>memory.drafts.get(id)||"";
   const select=(id,turn,resume=false)=>{
@@ -278,9 +290,13 @@ export function workbench(box,request,memory){
     const host=node("#workbenchHighlights");
     mountVisuals(host,r,panel);
     panel=0;
+    const basis=esc(versions.get(id)[2])+" · "+esc(r.rows==null?node("#rawProgress").textContent:r.rows+t(" rows"," 行"));
     host.insertAdjacentHTML("beforeend",`<div class="workTools">
-      <small>${g("layers",15)}${esc(versions.get(id)[2])} · ${esc(r.rows==null?node("#rawProgress").textContent:r.rows+t(" rows"," 行"))}</small>
+      ${canPreview?`<button class="link" type="button" id="showSource" aria-controls="sourceEvidence" aria-expanded="${box.dataset.source==="source"}">
+        ${g("layers",15)}${t("View evidence","查看依据")} · ${basis}</button>`:
+      `<small>${g("layers",15)}${basis}</small>`}
       <button class="link" id="reuseQuestion">${g("edit",16)}${t("Edit this question","编辑此问题")}</button></div>`);
+    if(canPreview)node("#showSource").onclick=()=>toggleSource("source");
     node("#reuseQuestion").onclick=()=>{
       if(waiting)return;
       const field=node("#rawQuestion");
@@ -303,20 +319,22 @@ export function workbench(box,request,memory){
       <span class="fileTile">${g("table",21)}</span><span><b>${esc(source(id))}</b><small>${info.join(" · ")}</small></span>${g("down",15)}</button>
       <div class="row wrap">${s.quality?`<button id="checkSource" class="${issues?"review":"pass"}">
       ${g(issues?"checks":"check",17)}${issues?t("Review checks","查看检查"):t("Checks passed","检查通过")}${g("right",15)}</button>`:""}
-      <button id="showSource" class="border">${g("eye",17)}${t("View source","查看来源")}</button></div>`;
+      ${canPreview?previewButton():`<button id="showSource" class="border">${g("eye",17)}${t("View source","查看来源")}</button>`}</div>`;
     const area=node(".rawSource");
     area.id="dataPanel";
-    function toggle(k){
-      const open=box.dataset.source!==k;
-      box.dataset.source=open?k:"";
-      node("#fileSwitch").setAttribute("aria-expanded",String(open));
-      const checks=node(".qualitySummary");
-      if(checks)checks.open=open&&k!=="files";
-      if(open&&k==="source"&&node("#sourceEvidence"))node("#sourceEvidence").scrollIntoView({block:"nearest"});
-    }
-    node("#fileSwitch").onclick=()=>toggle("files");
-    if(node("#checkSource"))node("#checkSource").onclick=()=>toggle("checks");
-    node("#showSource").onclick=()=>toggle("source");
+    node("#fileSwitch").onclick=()=>toggleSource("files");
+    if(node("#checkSource"))node("#checkSource").onclick=()=>toggleSource("checks");
+    if(canPreview)node("#previewData").onclick=()=>preview(id);
+    else node("#showSource").onclick=()=>toggleSource("source");
+  }
+  function toggleSource(k){
+    const open=box.dataset.source!==k;
+    box.dataset.source=open?k:"";
+    node("#fileSwitch").setAttribute("aria-expanded",String(open));
+    node("#showSource")?.setAttribute("aria-expanded",String(open&&k==="source"));
+    const checks=node(".qualitySummary");
+    if(checks)checks.open=open&&k!=="files";
+    if(open&&k==="source")node("#sourceEvidence")?.scrollIntoView({block:"nearest"});
   }
 
   return {
@@ -361,6 +379,8 @@ export function workbench(box,request,memory){
       armExpiry();paint();
     },
     reset(){
+      closePreview?.();closePreview=null;
+      node("#previewData")?.remove();
       if(waiting)this.busy(false);
       node("#sourceStrip").replaceChildren();
       node("#reportPath").replaceChildren();
@@ -372,6 +392,10 @@ export function workbench(box,request,memory){
     status(id,s){
       current=id;
       if(s.stage==="choose"||s.stage==="review"){
+        if(canPreview){
+          node("#rawJobs").insertAdjacentHTML("afterend",previewButton());
+          node("#previewData").onclick=()=>preview(id);
+        }
         node(".rawTitle h1").textContent=s.stage==="choose"?t("Choose sheets to import","确认导入工作表"):t("Review your data","核对数据");
         node(".rawTitle p").textContent=t("You can draft a question while preparing your data.","准备数据时，也可以先写下问题。");
       }
@@ -399,6 +423,6 @@ export function workbench(box,request,memory){
       }
     },
     expired(){answers.delete(current);memory.save(current,"");memory.files.delete(current);memory.turn="";memory.revision="";paint();},
-    dispose(){++loading;++reading;clearTimeout(expiry);}
+    dispose(){closePreview?.();closePreview=null;++loading;++reading;clearTimeout(expiry);}
   };
 }

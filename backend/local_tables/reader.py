@@ -171,6 +171,10 @@ def dictionary(z, selected):
                 if v and v[0] == "s":
                     needed.add(int(v[1]))
                     check(len(needed) <= 750_000, "limit")
+    return shared_strings(z, needed)
+
+
+def shared_strings(z, needed):
     out = {}
     index, take = -1, False
     for op, tag, a in events(z, "xl/sharedStrings.xml"):

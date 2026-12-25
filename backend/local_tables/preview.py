@@ -1,0 +1,141 @@
+"""Read one page of the unchanged upload, outside the web process and the planner."""
+
+import hashlib
+import json
+from pathlib import Path
+import resource
+import signal
+import subprocess
+import sys
+import time
+from zipfile import ZipFile
+
+from .reader import (
+    MAX_BYTES, MAX_COLS, MAX_ROWS, Stop, catalog, cells, check, shared_strings, tables,
+)
+
+PAGE_ROWS = 50
+MAX_PAGE_BYTES = 4 * 1024**2
+# Never expose a parser exception, sheet value or OS error on the error channel.
+_ERRORS = {2: "preview_format", 3: "changed", 4: "preview_size"}
+
+
+def _window(rows, offset, limit, column):
+    """Keep worksheet coordinates even when XLSX omits an entire blank row."""
+    height = width = 0
+    page = {}
+    for number, row in rows:
+        check(number <= MAX_ROWS + 64 and len(row) <= MAX_COLS, "limit")
+        height, width = number, max(width, len(row))
+        if offset < number <= offset + limit:
+            page[number - 1] = row[column:]
+    check((offset == 0 or offset < height) and (column == 0 or column < width), "selection")
+    return height, width, page
+
+
+def _grid(path, part, offset, limit, column):
+    formulas = []
+    if part is None:
+        for _, _, records in tables(path, [0], lambda *_: None, preserve=True):
+            height, width, page = _window(
+                ((n, row) for n, row, _ in records), offset, limit, column
+            )
+    else:
+        with ZipFile(path) as archive:
+            height, width, page = _window(cells(archive, part), offset, limit, column)
+            needed = {int(c[1]) for row in page.values() for c in row if c and c[0] == "s"}
+            strings = shared_strings(archive, needed) if needed else {}
+        for i, row in page.items():
+            for j, cell in enumerate(row):
+                if cell is None:
+                    row[j] = ""
+                    continue
+                kind, value, formula = cell
+                # Use stored values, including error literals. Never evaluate formulas.
+                row[j] = strings[int(value)] if kind == "s" else value
+                if formula:
+                    formulas.append([i, column + j])
+    grid = []
+    for i in range(offset, min(offset + limit, height)):
+        row = page.get(i, [])
+        grid.append(row + [""] * (width - column - len(row)))
+    return dict(total_rows=height, total_columns=width, rows=grid, formulas=formulas)
+
+
+def build_page(path, digest, until, selected, sheet, offset, limit, column):
+    check(0 <= offset < MAX_ROWS + 64 and 1 <= limit <= PAGE_ROWS
+          and 0 <= column < MAX_COLS, "selection")
+    check(not path.is_symlink() and path.is_file() and path.stat().st_size <= MAX_BYTES, "changed")
+    original = path.stat()
+    with path.open("rb") as source:
+        check(hashlib.file_digest(source, "sha256").hexdigest() == digest, "changed")
+    sheets = catalog(path)
+    if sheet is None:
+        sheet = selected[0] if selected else 0
+    check(0 <= sheet < len(sheets), "selection")
+    result = _grid(path, sheets[sheet][1], offset, limit, column)
+    latest = path.stat()
+    check(original.st_ino == latest.st_ino and original.st_ctime_ns == latest.st_ctime_ns, "changed")
+    return dict(result, sheet=sheet, column=column, offset=offset, limit=limit,
+                selected=selected, until=until,
+                sheets=[dict(index=i, name=name) for i, (name, _) in enumerate(sheets)])
+
+
+def isolated_page(path, **options):
+    """Return an already encoded, size-bounded page or a closed error. No cache files."""
+    cmd = [sys.executable, "-B", "-m", "backend.local_tables.preview", str(path)]
+    start = time.monotonic()
+    try:
+        with subprocess.Popen(
+            cmd, cwd=Path(__file__).resolve().parents[2],
+            env={"PATH": "/usr/bin:/bin", "PYTHONNOUSERSITE": "1", "PYTHONIOENCODING": "utf-8"},
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+        ) as child:
+            try:
+                request = json.dumps(options).encode()
+                while True:
+                    try:
+                        payload, _ = child.communicate(input=request, timeout=0.25)
+                        break
+                    except subprocess.TimeoutExpired:
+                        request = None
+                        if time.monotonic() - start >= 60:
+                            raise Stop("resource") from None
+                        if sys.platform == "darwin" and child.poll() is None:
+                            rss = subprocess.run(
+                                ["/bin/ps", "-o", "rss=", "-p", str(child.pid)],
+                                timeout=2, capture_output=True,
+                            )
+                            if child.poll() is None and (
+                                rss.returncode or int(rss.stdout) > 512 * 1024
+                            ):
+                                raise Stop("resource") from None
+            finally:
+                if child.poll() is None:
+                    child.kill()
+    except (OSError, ValueError, subprocess.SubprocessError):
+        raise Stop("resource") from None
+    if child.returncode in _ERRORS:
+        raise Stop(_ERRORS[child.returncode])
+    check(child.returncode == 0 and 0 < len(payload) <= MAX_PAGE_BYTES, "resource")
+    return payload
+
+
+if __name__ == "__main__":
+    resource.setrlimit(resource.RLIMIT_CPU, (55, 55))
+    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+    if sys.platform != "darwin":
+        resource.setrlimit(resource.RLIMIT_AS, (512 * 1024**2, 512 * 1024**2))
+    signal.alarm(60)
+    try:
+        page = build_page(Path(sys.argv[1]), **json.load(sys.stdin))
+        data = json.dumps(page, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode()
+        if len(data) > MAX_PAGE_BYTES:
+            sys.exit(4)
+        sys.stdout.buffer.write(data)
+    except MemoryError:
+        sys.exit(5)
+    except Stop as exc:
+        sys.exit(3 if str(exc) == "changed" else 2)
+    except Exception:
+        sys.exit(2)

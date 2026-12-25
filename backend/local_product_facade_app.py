@@ -626,6 +626,7 @@ def create_local_product_facade_app(
         studio_shell = studio_shell.replace("</head>", marker + '<meta name="studio-foundation"><meta name="studio-profile-edit"></head>')
 
         if local_tables:
+            from backend.local_tables.projects import mount_projects
             from backend.local_tables.routes import mount
             from backend.local_tables.scope_journal import offline_planner
             from backend.local_tables.live_studio import configured
@@ -646,6 +647,9 @@ def create_local_product_facade_app(
                   read_principal, write_principal, studio_profile,
                   planner=None if live or hybrid else offline_planner(studio_profile),
                   live=live, hybrid=hybrid)
+            mount_projects(app, local_dataset_service, local_auth_settings.cookie_name,
+                           read_principal, write_principal)
+            studio_shell = studio_shell.replace("</head>", '<meta name="studio-projects"></head>')
             mode = "persistent" if profile_port(studio_profile.root) == 8846 else "temporary"
             studio_shell = studio_shell.replace("</head>", f'<meta name="local-tables" content="{mode}"></head>')
 

@@ -89,3 +89,75 @@ test("An old denial must recheck the new selection instead of erasing it",async(
   await waiting;
   assert.deepEqual(changes,[true,false]);
 });
+
+test("Studio verifies catalog identity and active project access before syncing",async()=>{
+  const session={session_id:"s",user:{user_id:"owner"}};
+  const identity={principal:{session_id:"s",user_id:"owner"}};
+  const scope={project:"p",revisions:[],syncProjects:true};
+  const catalog={user_id:"owner",projects:[{project_id:"p",trashed:false}]};
+  const run=(...rows)=>verifyAccess(session,scope,async()=>rows.shift());
+  assert.deepEqual(await run(identity,catalog,{project_id:"p",revisions:[]}),{catalog});
+  await assert.rejects(run(identity,{...catalog,user_id:"other"}));
+  await assert.rejects(run(identity,{...catalog,projects:[]}));
+  await assert.rejects(run(identity,catalog,{project_id:"other",revisions:[]}));
+  catalog.projects[0].trashed=true;
+  assert.deepEqual(await run(identity,catalog),{catalog,archived:true});
+});
+
+test("An archive must clear the previous view before it is visible again",async()=>{
+  for(const handle of [true,false]){
+    const actions=[];
+    const g=guard({scope:()=>({project:"p"}),mask:on=>actions.push(on?"cover":"reveal"),
+      verify:async()=>({archived:true}),deny:()=>actions.push("stop"),
+      apply:handle?result=>{assert.ok(result.archived);actions.push("clear");}:undefined});
+    await g.wake();
+    assert.deepEqual(actions,handle?["cover","clear","reveal"]:["cover","stop"]);
+  }
+});
+
+test("A deleted raw upload cannot stay open after a browser wakes",async()=>{
+  const session={session_id:"s",user:{user_id:"owner"}},scope={project:"p",revisions:[],syncProjects:true,preview:"file"};
+  const run=ids=>verifyAccess(session,scope,async path=>({
+    "/auth-api/my-workspace":{principal:{session_id:"s",user_id:"owner"}},
+    "/product-api/v2/studio/projects":{user_id:"owner",projects:[{project_id:"p",trashed:false}]},
+    "/product-api/v2/projects/p/datasets":{project_id:"p",revisions:[]},
+    "/product-api/v2/projects/p/tables":{ids}
+  })[path]);
+  await run(["file"]);
+  await assert.rejects(run(["other"]));
+});
+
+test("An upload check cannot hold a closed preview open or unmask a different project",async()=>{
+  let current={project:"p",preview:"upload"};
+  const calls=[],actions=[];
+  const g=guard({scope:()=>current,mask:on=>actions.push(on),deny:()=>actions.push("denied"),
+    verify:(snapshot,signal)=>new Promise(done=>calls.push({snapshot,signal,done}))});
+  const old=g.wake();
+  current={project:"q",preview:""};
+  const now=g.tick();
+  assert.equal(calls[0].signal.aborted,true);
+  calls[0].done();
+  await old;
+  assert.deepEqual(actions,[true,true]);
+  calls[1].done();
+  await now;
+  assert.deepEqual(actions,[true,true,false]);
+});
+
+test("Raw-only ownership comes from the active account catalog and any open upload is checked",async()=>{
+  const session={session_id:"s",user:{user_id:"owner"}};
+  const scope={project:"p",rawOnly:true,syncProjects:true,revisions:[],sessions:[],preview:"upload"};
+  const rows={"/auth-api/my-workspace":{principal:{session_id:"s",user_id:"owner"}},
+    "/product-api/v2/studio/projects":{user_id:"owner",projects:[{project_id:"p",trashed:false}]},
+    "/product-api/v2/projects/p/tables":{ids:["upload"]}};
+  const run=()=>verifyAccess(session,scope,async path=>{assert.ok(Object.hasOwn(rows,path));return rows[path];});
+  await run();
+  scope.revisions=["monthly"];
+  await assert.rejects(run);
+  scope.revisions=[];
+  rows["/product-api/v2/projects/p/tables"].ids=[];
+  await assert.rejects(run);
+  scope.preview="";
+  rows["/product-api/v2/studio/projects"].projects=[];
+  await assert.rejects(run);
+});

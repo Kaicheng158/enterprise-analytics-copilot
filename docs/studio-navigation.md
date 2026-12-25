@@ -1,5 +1,7 @@
 # ST-NAV · Project navigation in the local table workspace
 
+**Update** · [ST-SYNC](studio-sync.md) supersedes this baseline’s browser-only project controls and metadata-only source view for local table profiles. The original checks below describe the previous build.
+
 ## Acceptance plan · 2026-12-25
 
 Baseline e95b13c. Use the existing repository, authenticated local-table service, disposable PostgreSQL, synthetic accounts and files, and a simulated provider. No paid requests, user data, application migrations, model changes or changes to the ledger. Existing monthly workflows and verification assets remain in place. Require every applicable check below to pass. Keep failures and repeat affected checks after corrections. Human acceptance and production release remain open.

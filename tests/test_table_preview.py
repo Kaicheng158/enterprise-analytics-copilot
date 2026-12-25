@@ -1,0 +1,182 @@
+"""Synthetic raw preview. Exercise the real isolated parser without any provider or profile."""
+
+import hashlib
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import time
+from types import SimpleNamespace
+from unittest import TestCase
+from unittest.mock import patch
+from uuid import uuid4
+from zipfile import ZipFile
+
+from fastapi import FastAPI, HTTPException
+
+from backend.local_tables import preview, routes, worker
+from scripts.verify_table_brief import workbook
+
+
+class PreviewTests(TestCase):
+    def setUp(self):
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.project, self.uid = uuid4(), uuid4()
+        self.user = SimpleNamespace(user_id=uuid4(), session_id=uuid4())
+        self.grant = SimpleNamespace(authorization_version=1)
+        self.app = FastAPI()
+        ds = SimpleNamespace(get_project=lambda *_: self.grant)
+        with patch("backend.product_facade.studio_profile.profile_port", return_value=8846):
+            routes.mount(self.app, ds, "test", lambda *_: self.user, lambda *_: self.user,
+                         SimpleNamespace(root=self.root))
+        self.addCleanup(self.app.router.on_shutdown[-1])
+        self.api = {r.name: r.endpoint for r in self.app.routes}
+        self.folder = self.root / "tables" / self.uid.hex
+        self.folder.mkdir()
+        self.csv = self.folder / "input.csv"
+
+    def prepare(self, source, selected=(0,)):
+        owner = hashlib.sha256(
+            f"1/{self.project}/{self.user.user_id}/workspace".encode()
+        ).hexdigest()
+        routes.write(self.folder / "meta", dict(
+            format=source.suffix[1:], owner=owner, until=time.time() + 3600,
+            digest=hashlib.sha256(source.read_bytes()).hexdigest(), prepare=True,
+        ))
+        if selected:
+            routes.write(self.folder / "selection", list(selected))
+        routes.write(self.folder / "progress", dict(
+            stage="ready" if selected else "choose", basis=worker.BASIS,
+        ))
+
+    def get(self, **options):
+        answer = self.api["preview"](self.project, self.uid, **options)
+        self.assertEqual(answer.headers["cache-control"], "no-store")
+        self.assertEqual(answer.media_type, "application/json")
+        return json.loads(answer.body)
+
+    def denied(self, status, **options):
+        with self.assertRaises(HTTPException) as caught:
+            self.get(**options)
+        self.assertEqual(caught.exception.status_code, status)
+
+    def test_original_rows_visible_before_and_after_cleaning(self):
+        self.csv.write_bytes(
+            b"Date,Item,Revenue\r\n2024-01-01,  A  ,12\r\n2024-01-01,  A  ,12\r\n"
+            b"2024-01-02,B,\r\n\r\n"
+        )
+        self.prepare(self.csv)
+        worker.run(self.folder)
+        state = self.api["get"](self.project, self.uid)
+        self.assertEqual(state["stage"], "review")
+        before = self.get()
+        self.assertEqual(before["rows"], [
+            ["Date", "Item", "Revenue"], ["2024-01-01", "  A  ", "12"],
+            ["2024-01-01", "  A  ", "12"], ["2024-01-02", "B", ""], ["", "", ""],
+        ])
+        routes.write(self.folder / "decision", dict(
+            ticket=state["ticket"], duplicates="remove", incomplete="exclude"
+        ))
+        worker.run(self.folder)
+        state = self.api["get"](self.project, self.uid)
+        self.assertEqual((state["stage"], state["rows"]), ("ready", 1))
+        snapshot = {f.name: f.read_bytes() for f in self.folder.iterdir()}
+        self.assertEqual(self.get(), before)
+        self.assertEqual(self.get(offset=2, limit=2, column=1)["rows"], [["  A  ", "12"], ["B", ""]])
+        self.assertEqual(snapshot, {f.name: f.read_bytes() for f in self.folder.iterdir()})
+
+    def test_sparse_xlsx_shared_strings_cached_formula_and_empty_sheet(self):
+        path = self.folder / "input.xlsx"
+        workbook(path, [[], [["discard"]]])
+        with ZipFile(path) as z:
+            data = {k: z.read(k) for k in z.namelist()}
+        data["xl/worksheets/t2.xml"] = (
+            '<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>1</v></c></row>'
+            '<row r="3"><c r="B3"><f>2+5</f><v>11</v></c><c r="C3"><f>NOW()</f></c>'
+            '<c r="D3" t="e"><v>#N/A</v></c></row></sheetData></worksheet>'
+        )
+        data["xl/sharedStrings.xml"] = (
+            '<sst><si><t>unused</t></si><si><r><t>中文</t></r><r><t> 世界</t></r></si></sst>'
+        )
+        with ZipFile(path, "w") as z:
+            for key, val in data.items():
+                z.writestr(key, val)
+        self.prepare(path, ())
+        empty = self.get()
+        self.assertEqual((empty["sheet"], empty["rows"], empty["selected"]), (0, [], []))
+        self.prepare(path, [1])
+        page = self.get()
+        self.assertEqual(page["sheet"], 1)
+        self.assertEqual(page["selected"], [1])
+        self.assertEqual(page["sheets"], [dict(index=0, name="Facts1"), dict(index=1, name="Facts2")])
+        self.assertEqual(page["rows"], [
+            ["中文 世界", "", "", ""], ["", "", "", ""], ["", "11", "", "#N/A"],
+        ])
+        last = self.get(sheet=1, offset=2, column=1)
+        self.assertEqual(last["formulas"], [[2, 1], [2, 2]])
+        self.assertEqual(last["rows"], [["11", "", "#N/A"]])
+        self.assertEqual((last["total_rows"], last["total_columns"]), (3, 4))
+        self.denied(422, sheet=2)
+
+    def test_missing_changed_revoked_foreign_or_expired_cannot_read(self):
+        self.csv.write_text("col\nprivate-value\n")
+        self.prepare(self.csv)
+        self.user.session_id = uuid4()
+        self.assertEqual(self.get()["rows"][-1], ["private-value"])
+        owner, project = self.user.user_id, self.project
+        with patch.object(routes, "isolated_page", side_effect=AssertionError):
+            self.user.user_id = uuid4()
+            self.denied(404)
+            self.user.user_id = owner
+            self.project = uuid4()
+            self.denied(404)
+            self.project = project
+            self.grant.authorization_version += 1
+            self.denied(404)
+            self.grant.authorization_version -= 1
+        self.csv.write_text("changed\n")
+        self.denied(409)
+        self.csv.unlink()
+        self.denied(409)
+        meta = routes.load(self.folder / "meta")
+        routes.write(self.folder / "meta", dict(meta, until=0))
+        self.denied(404)
+
+    def test_recheck_revoked_or_deleted_during_preview_and_release_slot(self):
+        self.csv.write_text("x\ny\n")
+        self.prepare(self.csv)
+
+        def revoke(*_, **kwargs):
+            self.denied(409)
+            self.grant.authorization_version += 1
+            return b'{"rows":[["private"]]}'
+
+        with patch.object(routes, "isolated_page", side_effect=revoke):
+            self.denied(404)
+        self.grant.authorization_version -= 1
+        self.assertEqual(self.get()["rows"], [["x"], ["y"]])
+
+        def remove(*_, **kwargs):
+            self.api["remove"](self.project, self.uid)
+            return b'{"rows":[["private"]]}'
+
+        with patch.object(routes, "isolated_page", side_effect=remove):
+            self.denied(404)
+
+    def test_page_bounds_encoding_and_closed_errors(self):
+        self.csv.write_bytes(b'Col1,Col2\n"\xe9,\n!",=1+1\n')
+        self.prepare(self.csv)
+        self.assertEqual(self.get()["rows"][1], ["é,\n!", "=1+1"])
+        for params in (dict(offset=2), dict(column=2), dict(limit=51), dict(limit=0), dict(sheet=-1)):
+            with self.subTest(params=params):
+                self.denied(422, **params)
+        self.csv.write_text('col\n"unfinished\n')
+        self.prepare(self.csv)
+        self.denied(422)
+        self.csv.write_text(((",".join(["x" * 4096] * 64)) + "\n") * 17)
+        self.prepare(self.csv)
+        self.denied(413)
+        self.assertEqual(len(self.get(limit=1)["rows"][0][0]), 4096)
+        with patch.object(preview.subprocess, "Popen", side_effect=OSError("private path")):
+            self.denied(503)
