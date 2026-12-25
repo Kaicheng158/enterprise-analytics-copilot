@@ -43,6 +43,19 @@ def specimen(size, mode):
     return rows
 
 
+def third_week():
+    data = [FIELDS]
+    for p in range(6):
+        for i in range(7):
+            day = date(2026, 3, 9) + timedelta(days=i)
+            high = p == 5
+            data.append([f"next-{p}-{i}", day.isoformat(), f"dev-{p:03d}",
+                         "190" if high else "8" if p == 0 else "4",
+                         "2000" if high else "70" if p == 0 else "40", "0",
+                         "1960" if high else "20", "CNY", "2026-03-20T00:00"])
+    return data
+
+
 def verify(data, report, expected, status):
     """Audit each exported record against its original position, independently group in decimal units."""
     assert report["headers"] == FIELDS and report["currency"] == "CNY"

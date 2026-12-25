@@ -4,14 +4,13 @@ For a browser already available to the developer. No Docker, model, live account
 or installed browser driver required. This is not the authenticated Studio gate.
 """
 from contextlib import contextmanager
-from datetime import date, timedelta
 from hashlib import sha256
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
 import re
 
-from scripts.verify_weekly import FIELDS, specimen
+from scripts.verify_weekly import FIELDS, specimen, third_week
 from tests.test_weekly import WeeklyTests
 
 
@@ -61,15 +60,7 @@ def fixtures(case):
         paths.append(case.typed_week(kind=kind, value=value).rename(case.root / (name + ".xlsx")))
     case.data = [FIELDS, *specimen(6, "action")]
     paths.append(case.source().rename(case.root / "practice.csv"))
-    case.data = [FIELDS]
-    for p in range(6):
-        for i in range(7):
-            day = date(2026, 3, 9) + timedelta(days=i)
-            high = p == 5
-            case.data.append([f"next-{p}-{i}", day.isoformat(), f"dev-{p:03d}",
-                              "190" if high else "8" if p == 0 else "4",
-                              "2000" if high else "70" if p == 0 else "40", "0",
-                              "1960" if high else "20", "CNY", "2026-03-20T00:00"])
+    case.data = third_week()
     paths.append(case.source().rename(case.root / "next.csv"))
     return paths
 

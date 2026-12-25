@@ -49,7 +49,8 @@ def main():
     if args.runtime:
         checks.extend([
             ("Synthetic browser fixture and Docker preflight tests",
-             [*python, "unittest", "tests.test_weekly_browser", "tests.test_studio_docker_check"]),
+             [*python, "unittest", "tests.test_weekly_browser", "tests.test_studio_docker_check",
+              "tests.test_studio_preview"]),
             ("Read-only Docker preflight", [*python, "scripts.check_studio_docker"]),
         ])
     failed = []

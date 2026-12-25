@@ -319,7 +319,8 @@ def exercise(profile):
         print("Restart, restore, original history, deletion, expiry and revoked owner passed", flush=True)
 
 
-def main():
+@contextmanager
+def disposable():
     if not __debug__:
         raise RuntimeError("Assertions required")
     # A new isolated profile exercises persistent semantics without binding an existing port.
@@ -335,6 +336,11 @@ def main():
             patch.dict("os.environ", EAC_STUDIO_HYBRID="0", EAC_STUDIO_LIVE="0"), \
             isolated(persistent=True) as profile:
         assert profile.origin == ORIGIN
+        yield profile
+
+
+def main():
+    with disposable() as profile:
         exercise(profile)
 
 
