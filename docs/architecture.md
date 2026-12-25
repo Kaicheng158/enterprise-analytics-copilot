@@ -1,5 +1,7 @@
 # Architecture
 
+[企业平台规划 · 2026-12-26](project-data-architecture-v2.md) · 保留 Excel/CSV，逐阶段评估本机列式计算、PostgreSQL 和仓库内受控查询。AI 提议，服务端验证后在获准的数据范围执行。企业、部门、角色、行列、审计、删除及成本约束覆盖每个出口。当前容量与[目标验收](uat-enterprise.md)分开记录，未授权接入或部署。
+
 [Studio P1](studio-p1.md) · `chart-policy.js` 在浏览器里根据当前问题和单份已授权结果推荐图形。金额与排名保留原始精度，绘制坐标时才转换为比例。`collections.js` 用原始行号连接图和明细表。`workbench.js` 重新读取对应的历史报告后，`report-reading.js` 只导出当前问题的摘要。此路径不提交分析。
 
 并发提交时，`routes.py` 复用本次同步请求的数据库连接，每次重新核对授权。读取额度后再次核对会话、项目和文件版本。`hybrid_budget.py` 对同进程的短事务限时排队，仍由 SQLite 事务负责跨进程互斥及额度预留。外部模型调用期间不持有记账锁。保留未知结果处理和个人密钥隔离。

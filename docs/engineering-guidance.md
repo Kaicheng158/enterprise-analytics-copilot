@@ -1,5 +1,13 @@
 # 工程研究与质量决策
 
+## 2026-12-26 · 经营工作流与企业基础的评估依据
+
+- 参考 OpenAI 的[数据分析](https://help.openai.com/en/articles/8437071-data-analysis-with-chatgpt)和[项目](https://help.openai.com/en/articles/10169521-projects-in-chatgpt)说明。对照允许表格核验与熟练模板，冻结可见设置。首轮不覆盖跨周项目记忆，不能从一次性任务推出整体产品优劣。
+- 参考 [NIST 分组设计](https://www.itl.nist.gov/div898/handbook/pri/section3/pri3321.htm) 与 [GOV.UK 可用性基准](https://www.gov.uk/service-manual/measuring-success/usability-benchmarking-a-website-or-whole-service)。[首轮](uat-operations.md) 平衡顺序和文件暴露，分别报告任务完成与用时。小样本存在学习效应，不能消除人员和场景的交互影响。
+- [Parquet 格式](https://parquet.apache.org/docs/file-format/)和 [DuckDB 的 Parquet 读取](https://duckdb.org/docs/stable/data/parquet/overview)支持评估列式存储与过滤裁列。Parquet 是候选文件格式，DuckDB 是候选查询引擎。[PostgreSQL 扩展](https://duckdb.org/docs/stable/extensions/postgres)仅作备选对照。读取外部表不证明串联的过滤、关联、权限和聚合均在源端完成。
+- 对齐 [Compose](../compose.yaml) 的 PostgreSQL 17，参考[行安全](https://www.postgresql.org/docs/17/ddl-rowsecurity.html)、[权限](https://www.postgresql.org/docs/17/ddl-priv.html)、[执行计划](https://www.postgresql.org/docs/17/using-explain.html)与[超时设置](https://www.postgresql.org/docs/17/runtime-config-client.html)。候选查询身份不得使用超级用户、绕过行安全的角色或默认豁免的所有者。组合行策略、列授权和只读视图，检查继承权限和连接池重用。执行计划验证放在合成环境，超时不能取代扫描与费用控制。
+- 以上用于约束取舍。引擎、身份源、数据仓库、服务目标和部署方式仍待评估。实施前锁定实际版本、配置与适用条款。[企业验证](uat-enterprise.md) 按档记录，参考资料不构成本项目性能、安全或合规证明。
+
 2026-12-15 核对。AGENTS.md 定义授权与底线，本页提供决策方法。选用与问题直接相关的资料。版本变化、安全边界变化或评估失效时重查原文，记录日期、适用条件、替代方案和改变决定的证据。参考框架不构成认证。
 
 ## 本机原表扩容的复核边界
