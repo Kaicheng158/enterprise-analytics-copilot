@@ -62,8 +62,9 @@ const terms={
  duplicate:["Repeated keys. Check the date and product. Aggregate valid transactions at the required grain before importing again.","记录键重复。请核对日期和商品，按要求汇总合法交易后再导入。"],
  record_grain:["RecordID must be unique and present. Verify the source and aggregate transactions by product and day.","请补全并核对唯一记录号 RecordID，逐笔交易须先按商品和日期汇总。"],
  cost_basis:["Check cost units. Use a line total (TotalCost) or per-unit costs (UnitCost or MaterialCost). Remove any overlapping totals and components.","请核对成本单位。整行用 TotalCost，每件用 UnitCost 或 MaterialCost，合计与明细不能重复计入。"],
- order_grain:["Check order keys and fees. Allocate each order fee once, verify totals and import the line costs.","请核对订单号和整单费用。先分摊每笔订单费并核对合计，再按整行成本导入。"],
- refund_basis:["Estimated profit excludes refunds. To check contribution, use the Weekly business check template for two weeks. Assign refunds by settlement date and confirm the sales basis.","推算利润未扣退款。要核对贡献额，请按「检查本周经营」模板整理两周数据，退款归入结算日，并确认销售额是否已扣退款。"],
+ order_fee_basis:["Profit is on hold. Use OrderFee only for one row and one charge per order. Otherwise allocate fees and include them once in TotalCost. Reimport without overlapping costs.","订单手续费口径待核，暂不计算利润。每单仅一行且费用只计一次时，将列名改为 OrderFee。否则先分摊，计入整行总成本 TotalCost，移除重复明细后重新导入。"],
+ order_grain:["Profit is on hold. Check missing or repeated order IDs. Allocate fees across lines, then import TotalCost without overlapping costs.","订单编号缺失或重复，暂不计算利润。核对编号，先分摊订单费用并核对合计，再按整行总成本 TotalCost 导入，移除重复明细。"],
+ refund_basis:["The pricing table does not deduct refunds from sales or estimated profit. To check contribution, use the Weekly business check template for two weeks. Assign refunds by settlement date and confirm the sales basis.","价表销售额和推算利润均未扣退款。要核对贡献额，请按「检查本周经营」模板整理两周数据，退款归入结算日，并确认销售额是否已扣退款。"],
  incomplete_cost:["Some costs are missing. Sales volume remains available. Supply the missing costs to assess affected profits and totals.","部分成本缺失。销量仍可比较，请补齐成本后再判断相关商品的利润及合计。"],
  schema:["Required fields not found. Check headers and selected tables.","缺少必要字段，请核对列头与所选表。"],ambiguous:["Conflicting columns or tables. Select one source per measure.","列或表含义冲突，每个指标只选一份来源。"],
  number:["Missing or invalid numeric input.","数值缺失或格式不正确。"],calendar:["Date not recognized. Use ISO or month/day/year.","日期无法识别，请用 ISO 或月/日/年。"],
@@ -97,6 +98,8 @@ const priceFields={
   expense_unit:["Total cost per unit","单件总成本"],
   expense_line:["Line total cost","整行总成本"],
   expense_order:["Fee per order","整单费用"],
+  expense_order_pending:["Order fee · confirm basis","订单手续费 · 待确认口径"],
+  expense_unallocated:["Order fee · allocation required","订单费用 · 待分摊"],
   record_id:["Record ID","记录号"]
 };
 export function pricingField(key){

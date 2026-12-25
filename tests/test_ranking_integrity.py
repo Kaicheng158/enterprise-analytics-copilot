@@ -1,4 +1,4 @@
-"""Synthetic assertions for R04–06. Exercise local aggregation, plans and PPTX only."""
+"""Synthetic assertions for R01–06. Exercise local aggregation, plans and PPTX only."""
 
 import csv
 from decimal import Decimal
@@ -57,8 +57,8 @@ class RankingIntegrity(TestCase):
     def build(self, rows, **opts):
         return engine.analyze(self.input(rows, **opts), [0], lambda *_: None)
 
-    def prepared(self, rows, *, ext="csv", review=False):
-        path = self.input(rows, ext=ext)
+    def prepared(self, rows, *, ext="csv", review=False, header=HEADER):
+        path = self.input(rows, ext=ext, header=header)
         folder = path.parent
         worker.write(folder / "meta", dict(format=ext, prepare=True, digest=sha256(path.read_bytes()).hexdigest()))
         worker.write(folder / "selection", [0])
@@ -74,6 +74,7 @@ class RankingIntegrity(TestCase):
 
     def test_old_basis_is_opaque_and_never_migrated_in_place(self):
         from fastapi import HTTPException
+        from backend.local_tables.routes import Snapshot
         from tests.test_table_preview import PreviewTests
 
         fixture = PreviewTests()
@@ -85,18 +86,21 @@ class RankingIntegrity(TestCase):
         args = fixture.project, fixture.uid
         self.assertEqual(fixture.api["get"](*args)["stage"], "ready")
         path = fixture.folder / "progress"
-        worker.write(path, dict(json.loads(path.read_text()), basis="amount-v2"))
-        snapshot = {f.name: f.read_bytes() for f in fixture.folder.iterdir()}
-        state = fixture.api["get"](*args)
-        self.assertEqual((state["stage"], state["reason"]), ("failed", "basis"))
-        fixture.denied(409, view="cleaned")
-        fixture.denied(409)
-        for method, rest in (("history", ()), ("cleaned_xlsx", ()), ("cleaned_archive", ("csv",))):
-            with self.subTest(method=method):
-                with self.assertRaises(HTTPException) as caught:
-                    fixture.api[method](*args, *rest)
-                self.assertEqual(caught.exception.status_code, 409)
-        self.assertEqual(snapshot, {f.name: f.read_bytes() for f in fixture.folder.iterdir()})
+        for basis in ("amount-v2", "amount-v3"):
+            with self.subTest(basis=basis):
+                worker.write(path, dict(json.loads(path.read_text()), basis=basis))
+                snapshot = {f.name: f.read_bytes() for f in fixture.folder.iterdir()}
+                state = fixture.api["get"](*args)
+                self.assertEqual((state["stage"], state.get("reason")), ("failed", "basis"))
+                fixture.denied(409, view="cleaned")
+                fixture.denied(409)
+                for method, rest in (("history", ()), ("cleaned_xlsx", ()), ("cleaned_archive", ("csv",)),
+                                     ("presentation", (Snapshot(keys=["synthetic"]),))):
+                    with self.subTest(method=method):
+                        with self.assertRaises(HTTPException) as caught:
+                            fixture.api[method](*args, *rest)
+                        self.assertEqual(caught.exception.status_code, 409)
+                self.assertEqual(snapshot, {f.name: f.read_bytes() for f in fixture.folder.iterdir()})
 
     def test_missing_cost_retains_demand_but_never_ranks_partial_profit(self):
         for ext in ("csv", "xlsx"):
@@ -187,8 +191,9 @@ class RankingIntegrity(TestCase):
             data = self.build([A + [100], B + [0]], header=HEADER + ["RefundAmount"]) if refund else self.build([A, B])
             fixture.result = data
             for q in ("退款后哪个商品利润最高？", "净贡献额排名", "哪个商品的贡献额最高？",
-                      "Which product leads net contribution?", "Compare contribution margin",
-                      "Which product has the highest profit after refunds?"):
+                      "销售净额最高的商品", "退货冲减后的毛利", "净 营收最高的商品",
+                      "Which product leads net sales?", "Which product leads net contribution?",
+                      "Compare contribution margin", "Which product has the highest profit after refunds?"):
                 with self.subTest(refund=refund, q=q):
                     with self.assertRaisesRegex(Stop, "^refund_basis$"):
                         execute(data, q, dict(PLAN, metric="profit"))
@@ -202,6 +207,48 @@ class RankingIntegrity(TestCase):
             self.assertTrue(execute(data, "Product contributions to growth", PLAN)["panels"])
         self.assertEqual(fixture.calls, [])
         self.assertEqual(fixture.service.status(), before)
+
+    def test_net_sales_and_return_adjustments_stop_before_planning_and_export(self):
+        from backend.local_tables.plan import answer
+        from tests.test_studio_live import StudioLiveTests
+
+        for ext in ("csv", "xlsx"):
+            with self.subTest(ext=ext):
+                fixture = StudioLiveTests()
+                fixture.setUp()
+                try:
+                    data = self.build([A + [150], B + [0]], header=HEADER + ["RefundAmount"], ext=ext)
+                    fixture.result = data
+                    before = fixture.service.status()
+                    # The gross A/B ranking (200/100) reverses after settled refunds (50/100).
+                    for q, metric in (("哪个商品净销售额最高？", "sales"),
+                                      ("退货扣减后的利润最高的商品是什么？", "profit")):
+                        with self.subTest(q=q):
+                            fixture.proposal = dict(PLAN, metric=metric, drivers=False, decision=False, checks=[])
+                            with self.assertRaisesRegex(Stop, "^refund_basis$"):
+                                fixture.ask(q)
+                            with self.assertRaisesRegex(Stop, "^refund_basis$"):
+                                answer(data, q)
+                            with self.assertRaisesRegex(Stop, "^refund_basis$"):
+                                execute(data, q, fixture.proposal)
+                    self.assertEqual(fixture.calls, [])
+                    self.assertEqual(fixture.service.status(), before)
+                    fixture.proposal = dict(PLAN, drivers=False, decision=False, checks=[])
+                    report = fixture.ask("哪个商品销量最高？")
+                    self.assertEqual(len(fixture.calls), 1)
+                    self.assertIn("A (10.00)", words(report))
+                    self.assertIn("10.00", slide(report))
+                finally:
+                    fixture.doCleanups()
+
+    def test_transaction_reversals_stay_available_outside_pricing_estimates(self):
+        from backend.local_tables.plan import answer
+
+        data = self.build([["2025-01-01", "A", "01", 1, 10], ["2025-01-01", "A", "02", -1, 2]],
+                          header=["Date", "Item", "Invoice", "Qty", "Price"])
+        for question, metric, amount in (("退货", "returns", "2.00"), ("净销售额", "net", "8.00")):
+            panel = answer(data, question)["panels"][0]
+            self.assertEqual((panel["metric"], panel["rows"][0][1]), (metric, amount))
 
     def test_unmatched_dates_no_advice_even_at_equal_counts(self):
         for date in ("2025-01-08", "2025-02-01"):
@@ -301,7 +348,88 @@ class RankingIntegrity(TestCase):
             csv.writer(stream).writerows([HEADER + ["RefundAmount"], A + [100], B + [0]])
         fixture.prepare(fixture.csv)
         worker.run(fixture.folder)
-        with self.assertRaises(HTTPException) as error:
-            fixture.api["ask"](fixture.project, fixture.uid, Question(text="退款后哪个商品利润最高？"))
-        self.assertEqual((error.exception.status_code, error.exception.detail), (422, "refund_basis"))
-        self.assertFalse((fixture.folder / "turns").exists())
+        for q in ("退款后哪个商品利润最高？", "哪个商品净销售额最高？", "退货扣减后的利润最高的商品是什么？"):
+            with self.subTest(q=q):
+                with self.assertRaises(HTTPException) as error:
+                    fixture.api["ask"](fixture.project, fixture.uid, Question(text=q))
+                self.assertEqual((error.exception.status_code, error.exception.detail), (422, "refund_basis"))
+                self.assertFalse((fixture.folder / "turns").exists())
+
+    def test_pricing_fee_aliases_require_confirmation_and_keep_volume(self):
+        for ext in ("csv", "xlsx"):
+            for field in ("OrderFees", "订单手续费", "Order fees (USD)"):
+                with self.subTest(ext=ext, fee=field):
+                    data = self.build([A + [100], B + [0]], header=HEADER + [field], ext=ext)
+                    self.assert_fee_hold(data, "order_fee_basis")
+            for amount, expected in [(100, "-20.00"), (10, "70.00")]:
+                with self.subTest(ext=ext, amount=amount):
+                    data = self.build([A + [amount, "X"], B + [0, "Y"]],
+                                      header=HEADER + ["OrderFee", "OrderNo"], ext=ext)
+                    report = compare(data, metric="profit")
+                    self.assertEqual({r[0]: r[1] for r in report["panels"][0]["rows"]},
+                                     {"A": expected, "B": "50.00"})
+                    self.assertIn(expected, slide(report))
+                    self.assertEqual(compare(data)["panels"][0]["value"], "15.00")
+
+    def assert_fee_hold(self, data, reason):
+        from backend.local_tables.plan import answer
+
+        self.assertIn(reason, data["issues"])
+        self.assertFalse(any(p["metric"] in {"profit", "cost", "unit_cost", "margin_pct"}
+                             or p["metric"].startswith("expense_")
+                             for p in data["panels"] + data.get("series", [])))
+        self.assertFalse(any("profit" in r[2] for r in data.get("cells", [])))
+        for action in (lambda: answer(data, "哪个商品利润最高？"),
+                       lambda: compare(data, metric="profit"),
+                       lambda: decision.prepare(data, "哪个商品利润最高？", None, None)):
+            with self.assertRaisesRegex(Stop, "^" + reason + "$"):
+                action()
+        report = compare(data)
+        self.assertEqual([r[:2] for r in report["panels"][0]["rows"]], [["A", "10.00"], ["B", "5.00"]])
+        self.assertNotRegex(words(report) + words(report, 1) + slide(report), r"pilot|试点|80\.00|110\.00")
+        self.assertIn("订单", words(report, 1))
+        self.assertIn("order", slide(report).lower())
+
+    def test_unallocated_fees_stay_blocked_in_studio_even_after_filtering(self):
+        for ext in ("csv", "xlsx"):
+            for key in ("OrderNo", "订单编号", "OrderID", "Order No.", "订单编码"):
+                with self.subTest(ext=ext, key=key):
+                    path = self.input([A + [10, "X"], B + [10, "X"]],
+                                      header=HEADER + ["OrderFee", key], ext=ext)
+                    with self.assertRaisesRegex(Stop, "^order_grain$"):
+                        engine.analyze(path, [0], lambda *_: None)
+                    folder = path.parent
+                    worker.write(folder / "meta", dict(format=ext, prepare=True,
+                                                       digest=sha256(path.read_bytes()).hexdigest()))
+                    worker.write(folder / "selection", [0])
+                    worker.run(folder)
+                    data = json.loads((folder / "report").read_text())
+                    self.assert_fee_hold(data, "order_grain")
+                    partial = decision_scope.recalculate(
+                        path, [0], dict(sources=data["sources"], excluded=[]), {"item": ["include", "A"]})
+                    self.assertIn("order_grain", partial["issues"])
+                    self.assertFalse(any(p["metric"] == "profit" for p in partial["panels"]))
+                    self.assertEqual(compare(partial)["panels"][0]["value"], "10.00")
+
+    def test_mixed_fee_and_id_aliases_do_not_collide_silently(self):
+        for cols, error in ((["OrderFees", "OrderFee"], "cost_basis"),
+                            (["OrderFee", "OrderNo", "OrderID"], "ambiguous"),
+                            (["订单手续费", "TotalCost"], "cost_basis"),
+                            (["OrderFees (%)"], "cost_basis"),
+                            (["HandlingFees"], "cost_basis"),
+                            (["ListPrice", "Order fees (AUD)"], "currency"),
+                            (["ListPrice (EUR)", "OrderFees (USD)"], "currency")):
+            with self.subTest(cols=cols), self.assertRaisesRegex(Stop, "^" + error + "$"):
+                engine.schema(["ListPrice", *cols] if error != "currency" else cols)
+
+    def test_cleaning_cannot_turn_one_piece_of_an_order_into_the_whole_order(self):
+        for ext in ("csv", "xlsx"):
+            with self.subTest(ext=ext):
+                other = B.copy()
+                other[2] = ""
+                data = self.prepared([A + [10, "X"], other + [10, "X"]], review=True,
+                                     header=HEADER + ["OrderFee", "OrderNo"], ext=ext)
+                self.assertIn("order_grain", data["issues"])
+                self.assertEqual(compare(data)["panels"][0]["value"], "10.00")
+                with self.assertRaisesRegex(Stop, "^order_grain$"):
+                    compare(data, metric="profit")

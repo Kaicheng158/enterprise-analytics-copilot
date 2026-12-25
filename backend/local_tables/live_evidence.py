@@ -5,7 +5,7 @@ import re
 
 from .reader import check
 from .region_scope import SIGNAL
-from .ranking import COST_METRICS, MAX_ITEM_GROUPS, candidate_panels, check_basis, limits_for
+from .ranking import COST_METRICS, MAX_ITEM_GROUPS, candidate_panels, check_basis, cost_blocker, limits_for
 
 # Never derive the outbound vocabulary from uploaded names, labels or cell values.
 METRICS = {
@@ -283,10 +283,10 @@ def execute(result, text, plan, *, scope_checked=False, scope=None):
         check_scope(result, text)
     metric, by = plan["metric"], plan["by"]
     panels = {p["metric"]: p for p in candidate_panels(result) if p["by"] == by and p["metric"] in METRICS}
-    if result["issues"].get("incomplete_cost"):
+    if issue := cost_blocker(result):
         for key in COST_METRICS:
             panels.pop(key, None)
-        check(metric not in COST_METRICS, "incomplete_cost")
+        check(metric not in COST_METRICS, issue)
     panel = panels.get(metric)
     if panel and by == "item":
         check(panel["groups"] <= MAX_ITEM_GROUPS, "live_groups")

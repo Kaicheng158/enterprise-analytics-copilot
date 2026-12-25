@@ -312,3 +312,41 @@ class PreviewTests(TestCase):
                 read(fmt + ".zip", 1)
         with self.assertRaisesRegex(preview.Stop, "selection"):
             read("json", 2)
+
+    def test_excel_boolean_is_never_a_numeric_measure_or_exported_as_one(self):
+        import io
+        from backend.local_tables.reader import Stop
+
+        path = self.folder / "input.xlsx"
+        workbook(path, [[["Date", "Item", "Revenue", "Flag"], ["2026-01-05", "A", "0", "1"]]])
+        with ZipFile(path) as z:
+            parts = {k: z.read(k) for k in z.namelist()}
+        sheet = "xl/worksheets/t1.xml"
+        xml = parts[sheet].decode()
+        for column, value in (("C", "0"), ("D", "1")):
+            cell = f'<c r="{column}2" t="inlineStr"><is><t>{value}</t></is></c>'
+            self.assertIn(cell, xml)
+            xml = xml.replace(cell, f'<c r="{column}2" t="b"><v>{value}</v></c>')
+
+        def prepare(content):
+            with ZipFile(path, "w") as z:
+                for name, part in parts.items():
+                    z.writestr(name, content if name == sheet else part)
+            self.prepare(path)
+
+        prepare(xml)
+        self.assertEqual(self.get()["rows"][1][-2:], ["FALSE", "TRUE"])
+        with self.assertRaisesRegex(Stop, "^number$"):
+            worker.run(self.folder)
+        self.assertFalse((self.folder / "report").exists())
+        prepare(xml.replace("Revenue", "FlagA").replace("Flag</t>", "FlagB</t>")
+                .replace("Item", "Revenue").replace(">A</t>", ">25</t>"))
+        worker.run(self.folder)
+        self.assertEqual(self.get(view="cleaned")["rows"][0][-2:], ["FALSE", "TRUE"])
+        args = self.project, self.uid
+        csv = self.api["cleaned_csv"](*args, 0).body
+        self.assertIn(b'"FALSE","TRUE"', csv)
+        with ZipFile(io.BytesIO(self.api["cleaned_xlsx"](*args).body)) as z:
+            exported = z.read("xl/worksheets/sheet1.xml")
+            for label in (b"FALSE", b"TRUE"):
+                self.assertIn(label, exported)

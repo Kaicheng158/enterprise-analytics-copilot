@@ -115,6 +115,8 @@ _PRICE_COSTS = {
     "单件材料成本": "expense_material",
     "totalcost": "expense_line", "linecost": "expense_line", "整行成本": "expense_line",
     "orderfee": "expense_order", "整单费用": "expense_order",
+    # The name alone does not confirm allocation or occurrence frequency.
+    "orderfees": "expense_order_pending", "订单手续费": "expense_order_pending",
 }
 _LINE_AMOUNTS = {"expense_line", "expense_order"}
 
@@ -149,9 +151,12 @@ def _pricing_role(k, role, index):
         return _PRICE_COSTS[k]
     if (role in {"expense", "inbound", "delivery", "storage", "surcharge", "duty"}
             or "cost" in k or "成本" in k or "费用" in k
-            or re.search("fee(per|amount|total|rate)", k)):
+            or k.endswith("fees") or "手续费" in k
+            or re.search("fees?(per|amount|total|rate)", k)):
         # A charge per case or an unidentified fee cannot be treated as per unit.
         raise Stop("cost_basis")
+    if k in {"orderno", "订单编号", "订单编码", "订单id", "订单单号", "订单号码"}:
+        return "order"
     if k in {"recordid", "记录号", "记录编号"}:
         return "record_id"
     if "refund" in k or "退款" in k or k in _REFUND_AMOUNTS:
@@ -199,6 +204,7 @@ def schema(names):
     if "list" in fields:
         costs = {role for role in fields if role.startswith("expense")}
         check("expense_line" not in costs or len(costs) == 1, "cost_basis")
+        check(not {"expense_order_pending", "expense_order"} <= costs, "cost_basis")
         check(not {"expense_material", "expense_unit"} <= costs, "cost_basis")
     if "storage" in fields:
         for field, pos in list(fields.items()):
@@ -517,7 +523,11 @@ class Analysis:
             revenue = price * q
             self.series.add("item", item, month, "sales", revenue)
             fields = [k for k in r if k.startswith("expense")]
-            if any(not r[k] for k in fields):
+            if "expense_order_pending" in r or "expense_unallocated" in r:
+                issue = "order_fee_basis" if "expense_order_pending" in r else "order_grain"
+                self.issues[issue] += 1
+                fields = []
+            elif any(not r[k] for k in fields):
                 if not self.incomplete_costs:
                     # A cross-filter must never see partial profit as a full
                     # month/region total, irrespective of input order.
@@ -728,7 +738,7 @@ def table_family(columns):
     return next((key for key in keys if key in columns), "lines")
 
 
-def analyze(path, indexes, progress, *, row_filter=None):
+def analyze(path, indexes, progress, *, row_filter=None, withhold_order_fees=False):
     analysis = Analysis()
     seen, units = set(), set()
     for index, encoding, rows in tables(path, indexes, progress, preserve=row_filter is not None):
@@ -745,6 +755,10 @@ def analyze(path, indexes, progress, *, row_filter=None):
                 if sum(bool(v) for v in row) < 2:
                     continue
                 columns, unit = schema(row)
+                if withhold_order_fees and "expense_order" in columns:
+                    # Carry this restriction in the source mapping. A follow-up
+                    # filter could otherwise hide the other rows of the order.
+                    columns["expense_unallocated"] = columns.pop("expense_order")
                 check(len(columns) >= 2 and not formulas, "schema")
                 if unit != "¤":
                     units.add(unit)

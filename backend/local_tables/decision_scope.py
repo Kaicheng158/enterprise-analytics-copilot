@@ -197,6 +197,7 @@ def recalculate(path, indexes, preparation, filters):
         check(seen == source["rows"], "changed")
         check(kept > 0, "selection")
 
-    scoped = analyze(path, indexes, lambda *_: None, row_filter=select)
+    blocked = any("expense_unallocated" in s["fields"] for s in sources.values())
+    scoped = analyze(path, indexes, lambda *_: None, row_filter=select, withhold_order_fees=blocked)
     keep = ("rows", "links", "currency", "issues", "sources", "panels", "item_tail", "item_dates_aligned")
     return {key: scoped[key] for key in keep if key in scoped}

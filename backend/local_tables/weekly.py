@@ -1,4 +1,4 @@
-"""Public weekly-v1 trial. Independent of estimated profit, planner and saved reports."""
+"""Public weekly-v2 trial. Independent of estimated profit, planner and saved reports."""
 
 from collections import defaultdict
 from dataclasses import dataclass
@@ -15,14 +15,14 @@ from zoneinfo import ZoneInfo
 
 from .reader import Stop, catalog, check, tables
 
-RULE = "weekly-v1"
+RULE = "weekly-v2"
 HEADERS = ["RecordID", "Date", "Product", "Quantity", "SalesAmount", "RefundAmount",
            "NetVariableCost", "Currency", "Deadline"]
 LIMIT = 2 * 1024**2
 MAX_RESPONSE = 4 * 1024**2
 ZONES = ("Australia/Melbourne", "Asia/Shanghai", "UTC")
 ERRORS = {"format", "limit", "schema", "duplicate", "grain", "date", "money", "currency",
-          "deadline", "confirm", "resource"}
+          "deadline", "confirm", "resource", "boolean"}
 
 
 def cents(value, *, signed=False):
@@ -91,7 +91,8 @@ def read(path):
     check(len(sheets) == 1, "schema")
     entries, excluded, deadlines = [], [], {}
     ids, keys, currencies = set(), set(), set()
-    for _, encoding, rows in tables(path, [0], lambda *_: None, preserve=True):
+    for _, encoding, rows in tables(path, [0], lambda *_: None, preserve=True,
+                                    reject_booleans=True):
         check(encoding in ("utf-8-sig", "xlsx"))
         check(next(rows, None) == (1, HEADERS, set()), "schema")
         for number, raw, formulas in rows:

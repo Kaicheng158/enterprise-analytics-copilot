@@ -3,7 +3,7 @@ import re
 
 from .decision_scope import bind, describe, UNBOUND
 from .live_evidence import DEMAND, catalog, check_scope, execute
-from .ranking import COST_METRICS, check_basis, oversized_items
+from .ranking import COST_METRICS, check_basis, cost_blocker, oversized_items
 from .reader import Stop, check
 
 TIME = {"month", "quarter", "year"}
@@ -95,9 +95,9 @@ def prepare(result, text, prior, rescope):
             # File preparation precedes any follow-up filter. Retain the original
             # denominator even when the narrowed rows happen to be complete.
             scoped = dict(scoped, preparation=result["preparation"])
-    if scoped["issues"].get("incomplete_cost"):
+    if issue := cost_blocker(scoped):
         known = criteria(remaining)
-        check(not known or known[0] not in COST_METRICS, "incomplete_cost")
+        check(not known or known[0] not in COST_METRICS, issue)
     if oversized_items(scoped) and not DIRECTION.search(remaining):
         dims = [k for k, pattern in DIMS.items() if re.search(pattern, remaining, re.I)]
         previous_item = prior and prior_plan(prior)["by"] == "item"

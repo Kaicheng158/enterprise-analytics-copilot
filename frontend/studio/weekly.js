@@ -19,6 +19,7 @@ const errors={
   duplicate:["Verify unique RecordID values and one row per product per day. Reconcile valid transactions before aggregating.","请核实记录号唯一、同商品同日仅一行，先核对合法交易再汇总。"],
   grain:["Check product codes, record IDs and shipped units. Aggregate to one row per product and day.","请检查商品编码、记录号和发货件数，按商品和经营日汇总，每日一行。"],
   date:["Check dates (YYYY-MM-DD) and keep two consecutive Monday–Sunday weeks.","请核对日期（YYYY-MM-DD），仅保留连续两个周一至周日。"],
+  boolean:["Excel TRUE/FALSE is not a number or text entry. Check the source and enter verified values. Leave unknown costs or refunds blank. Do not substitute zero.","Excel 布尔值 TRUE/FALSE 不能当成数字或文本。请对照原表填写已核实的值。成本或退款未知时请留空，不要用 0 代替。"],
   money:["Use whole-line amounts to two decimal places. Enter SalesAmount on every row. Before-refund sales and settled refunds cannot be negative.","整行金额最多两位小数，销售额必填。退款前销售额及已结算退款均不能为负，请核实销售额口径。"],
   currency:["Use the same three-letter currency code for every row. Check the source before converting.","请统一填写同一三字母币种代码，换算前先核实原表。"],
   deadline:["Use one local deadline per product (YYYY-MM-DDTHH:MM) or leave it blank. Check clock changes.","每种商品请填同一当地截止时间（YYYY-MM-DDTHH:MM）或留空，并核实夏令时。"],

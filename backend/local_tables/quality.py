@@ -73,6 +73,7 @@ def _walk(rows, options, stats, progress=None, *, profiling=False):
     # Per-sheet, short-lived fingerprints only. Never compare just an order ID,
     # or collapse formula cells whose cached results happen to match.
     seen = set()
+    fee_orders = set()
     start = stats["total"]
     for n, original, formulas in rows:
         check(len(original) <= MAX_COLS, "limit")
@@ -99,6 +100,16 @@ def _walk(rows, options, stats, progress=None, *, profiling=False):
             progress("scan", stats["total"])
         check(not any(row[width:]), "schema")
         row.extend([""] * max(0, width - len(row)))
+        # Validate order scope before any row exclusion. Neither cleaning nor
+        # narrowing to one SKU can allocate a fee that spans multiple lines.
+        if profiling and "expense_order" in columns and "order" in columns and not stats.get("orderFeeConflict"):
+            order = row[columns["order"]]
+            token = sha256(order.encode()).digest()
+            if not order or token in fee_orders:
+                stats["orderFeeConflict"] = True
+                fee_orders.clear()
+            else:
+                fee_orders.add(token)
         missing = {k for k, i in columns.items() if not row[i]}
         if missing:
             stats["missing"] += len(missing)

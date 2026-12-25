@@ -17,7 +17,7 @@ const options=({ticket,until})=>({ticket,until,confirmed:true,basis:"gross",zone
 function result(){
   const s=scope(),before={days:7,units:100,sales:"1200.00",refund:"0.00",cost:"840.00",contribution:"360.00"};
   const current={days:7,units:140,sales:"1400.00",refund:"700.00",cost:"840.00",contribution:"-140.00"};
-  return {...s,...options(s),receipt:"report-receipt",rule:"weekly-v1",status:"findings",
+  return {...s,...options(s),receipt:"report-receipt",rule:"weekly-v2",status:"findings",
     findings:[{product:"<A>",kind:"risk",impact:"140.00",urgency:"soon",deadline:"2026-01-21T09:00"}],totalFindings:1,
     items:[{product:"<A>",rank:2,weeks:[before,current],delta:"-500.00",deadline:"2026-01-21T09:00"},
       {product:"C",rank:1,weeks:[before,{...current,units:150,cost:null,contribution:null}],delta:null,deadline:null}],
@@ -90,17 +90,38 @@ for(const lang of ["zh-CN","en"]){
 
   test("Errors explain recovery without disclosing server details · "+lang,()=>{
     document.documentElement.lang=lang;
-    const messages=["format","limit","schema","duplicate","grain","date","money","currency","deadline","confirm","expired","changed","busy","resource"]
+    const messages=["format","limit","schema","duplicate","grain","date","money","boolean","currency","deadline","confirm","expired","changed","busy","resource"]
       .map(code=>weeklyError({code:"weekly_"+code}));
-    assert.equal(new Set(messages).size,14);
+    assert.equal(new Set(messages).size,15);
     assert.ok(messages.every(m=>m.length>12&&cn===/\p{Script=Han}/u.test(m)));
     assert.doesNotMatch(weeklyError({code:"sensitive-error"}),/sensitive/);
     assert.match(label("refund_basis"),cn?/检查本周经营.*结算日/:/Weekly business check.*settlement date/);
     for(const code of ["basis","changed"])assert.match(label(code),/重新上传|[Uu]pload the source again/);
-    for(const code of ["cost_basis","order_grain","record_grain","basis","incomplete_cost","refund_basis","live_groups","duplicate"]){
+    assert.match(weeklyError({code:"weekly_boolean"}),cn?/TRUE\/FALSE.*留空.*0/:/TRUE\/FALSE.*blank.*zero/);
+    assert.match(label("order_fee_basis"),/OrderFee.*TotalCost/);
+    assert.match(label("order_grain"),/TotalCost/);
+    assert.match(pricingField("expense_order_pending"),cn?/确认/:/confirm/);
+    assert.match(pricingField("expense_unallocated"),cn?/分摊/:/allocation/);
+    for(const code of ["cost_basis","order_fee_basis","order_grain","record_grain","basis","incomplete_cost","refund_basis","live_groups","duplicate"]){
       const message=label(code);
       assert.notEqual(message,label("unlisted"));
       assert.equal(/\p{Script=Han}/u.test(message),cn);
+    }
+  });
+
+  test("Unconfirmed fees never appear as counted charges in reports · "+lang,()=>{
+    document.documentElement.lang=lang;
+    for(const issue of ["order_fee_basis","order_grain"]){
+      const r={topic:"business",revision:"rev1",issues:{[issue]:2},currency:"¤",rows:2,links:0,
+        sources:[{index:0,start:2,end:3,rows:2,encoding:"xlsx",fields:{list:3}}],
+        ranking_limits:[["Verify order fees.","请核对订单费用。"]],
+        panels:[{by:"item",metric:"units",groups:2,value:"15",rows:[["A","10",1,null,null],["B","5",1,null,null]]}]};
+      for(const compact of [true,false]){
+        const html=report(r,compact);
+        assert.match(html,cn?/暂不计算成本和利润/:/profit are withheld/);
+        assert.doesNotMatch(html,/各计一次|counted once|small price test|小范围对照试价/);
+      }
+      assert.equal(exportRows(r)[1][4],r.ranking_limits[0][+cn]);
     }
   });
 

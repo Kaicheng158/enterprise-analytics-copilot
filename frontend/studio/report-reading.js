@@ -80,7 +80,7 @@ export function briefText(snapshot,turn,now=Date.now()){
   const limits=notes.filter(n=>n!==advice&&!n[0].startsWith("Comparing "));
   const comparisons=notes.filter(n=>n[0].startsWith("Comparing "));
   const checks=Object.entries(r.issues||{}).filter(([,v])=>v>0).map(([key,n])=>label(key)+" ("+n+")");
-  if(r.sources?.some(s=>"list" in s.fields))checks.push(costAssumptions());
+  if(r.sources?.some(s=>"list" in s.fields))checks.push(costAssumptions(r));
   const basis=[focusDescription(r),r.rows+t(" rows"," 行"),r.currency==="¤"?t("Currency unspecified","币种未注明"):r.currency]
     .filter(Boolean).join(" · ");
   const section=(name,lines)=>lines.length?[name,...lines].join("\n"):"";
@@ -94,7 +94,10 @@ export function briefText(snapshot,turn,now=Date.now()){
   ].filter(Boolean).join("\n\n")+"\n";
 }
 
-export function costAssumptions(){
+export function costAssumptions(r){
+  if(r?.issues?.order_grain||r?.issues?.order_fee_basis)
+    return t("Discounts reduce the list price. Costs and profit are withheld until order fees are verified.",
+      "折扣按标价扣减。订单费用待核，暂不计算成本和利润。");
   return t("Discounts are fractional reductions. Costs per unit are multiplied by units sold. Each line total or order fee is counted once. Validate before relying on profit.",
     "折扣为扣减比例，单位成本按件计算，整行成本和整单费用各计一次。使用推算利润前请确认。");
 }

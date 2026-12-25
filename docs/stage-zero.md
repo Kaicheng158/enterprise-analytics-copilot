@@ -15,7 +15,9 @@ RecordID,Date,Product,Quantity,SalesAmount,RefundAmount,NetVariableCost,Currency
 3. 选择折后整行销售额是否已扣退款、业务时区及第二周结束之后的决策时点，人工确认后直接检查。业务时区限墨尔本、上海、UTC。拒绝夏令时跳过或重复的本地时刻。退款填非负已结算额，净变动成本为整行含履约且已扣回收，可出现负成本回收。净销售额可负，未扣退款额不能为负。金额用十进制、至多两位小数，按分求和。未扣退款时销售 200 − 退款 100 − 成本 120 = **−20**。已扣退款时净销售 100 − 120 = **−20**。
 4. 先看 0–3 项优先发现，再看全部商品、缺口与截止。可直接打开对应原行，表内汇总按原始商品与周次逐分对回。所有证据 JSON 包括原文件摘要、口径、阈值、范围、币种、行号、原值、排除、缺口和报告回执，省略会话票据。下载副本不随一小时期限消失。收起、切项目或到期清空界面。重选文件需重新确认，不从通用追问继承周诊断结论。
 
-### weekly-v1 公开判据
+### weekly-v2 公开判据
+
+沿用 v1 的业务规则。模板任一列若为 Excel 布尔值，先核对原表，填入已确认的值再导入。未知成本或退款保留空白，不能将 FALSE 当作零。
 
 | 条件 | 行为 |
 | --- | --- |
@@ -27,7 +29,7 @@ RecordID,Date,Product,Quantity,SalesAmount,RefundAmount,NetVariableCost,Currency
 
 ### 实现与安全边界
 
-- [定价引擎](../backend/local_tables/engine.py) 与 [质量检查](../backend/local_tables/quality.py) 识别单件、整行、整单及冲突。旧价表中 MaterialCost、UnitCost 按件，TotalCost 整行一次，OrderFee 在该行代表一笔完整费用，带 OrderID 时不得跨行重复。无订单号时无法独立证明跨行分摊，须由提供方确认一行一次的约定。总分项共存、未知成本单位或重复费用停止，含义不清的 Procurement cost 等旧表头须先核定再映射。仅支持能准确表达的合同。旧利润按原折扣公式推算，退款只提示未纳入，不用于推断已结算贡献。
+- [定价引擎](../backend/local_tables/engine.py) 与 [质量检查](../backend/local_tables/quality.py) 识别单件、整行、整单及冲突。旧价表中 MaterialCost、UnitCost 按件，TotalCost 整行一次，OrderFee 在该行代表一笔完整费用，带 OrderID、OrderNo 或订单编号时不得跨行重复。OrderFees、订单手续费只作为待确认字段，不能推断计费次数。无订单号时无法独立证明跨行分摊，须由提供方确认一行一次的约定。总分项共存、未知成本单位或重复费用停止，含义不清的 Procurement cost 等旧表头须先核定再映射。仅支持能准确表达的合同。旧利润按原折扣公式推算，退款只提示未纳入，不用于推断已结算贡献。
 - [候选范围](../backend/local_tables/ranking.py) 供通用与 Studio 共用。旧价表按日核对商品，按月累加。销量不因成本缺失掉组，相关利润与全店比较停用。不同日期覆盖、显式排除、存在未纳入退款时提示限制并暂缓投入。普通展示可取前十及并列，商品比较先恢复完整集合，最多 200 组。超过上限不静默截断，不能承载的并列或每指标时间序列超过 9,600 格时导入可拒绝。通用 Agent、签名追问、导出均保留，明确询问退款后贡献时拒用旧口径。
 - [周检查接口](../backend/local_tables/weekly_routes.py) 的 inspect、check、evidence 每次都读同一份文件，使用既有写会话、CSRF 和项目授权。票据绑定账号、项目、授权版本、当前会话、文件完整摘要、格式、规则及截止时间。确认后对口径、时间、汇总签发回执，取证重算并比对，返回前复核权限与期限。服务端无报告历史、无模型调用；凭据不传子进程。未实现跨期账户级存储或从周检查直接发起签名自然语言追问。
 - [计算](../backend/local_tables/weekly.py) 和预览共享每进程一个并发槽，隔离进程限 CPU、时间、内存及返回大小。临时目录按请求清理，崩溃残留清扫仍待发布演练。[内存检查](../backend/worker_memory.py) 保留现有监控，在 macOS 无权启动 ps 时仅测当前服务启动的子进程。按 SDK 的 RUSAGE_INFO_V0 取驻留与物理内存占用较大值，向上取 KiB。仍在运行但采样失败、非正或超限则停止。预览及解析 512 MiB，导入 768 MiB。未关闭原有保护。
@@ -52,6 +54,27 @@ RecordID,Date,Product,Quantity,SalesAmount,RefundAmount,NetVariableCost,Currency
 | ties | 41 并列触发 groups | 41 项保留，提示并列，不任选一名 |
 
 原始观察只在本地留存。前后文件的 SHA-256 依次为 `a90f0cde2dfe8a1d8cd6fe549bc336c3c590de1ac2af812cb512af402701c08d` 和 `0229fffa7aa626d57202ba35dd12c166b48285198156cdda5ebf298dfe6ebce8`。修前定价回归有 15 个失败、11 个异常，排名回归有 6 个失败、11 个异常，含子用例，不能用作通过率分母。扩展断言见[定价](../tests/test_pricing_contract.py)、[排名及范围](../tests/test_ranking_integrity.py)、[周检查](../tests/test_weekly.py)、[内存限制](../tests/test_worker_memory.py)、[前端](../frontend/studio/tests/weekly.mjs)。
+
+## P1 独立复核后的开发复测
+
+2026-12-26，复现基线 `e8a5430e6a78b7dc124457de2519a1be1ed8e3d2`。下表是可以公开的合成回归。只使用项目 Python、隔离文件目录和固定模拟规划。三个 P1 均须在独立环境复核，无付费或真人结果。测试保留此前用例及失败记录。
+
+| 验收项 | 基线现象 | 修复后硬判 |
+| --- | --- | --- |
+| R01/R03 费用含义 | 同日零折扣，A、B 各售 10、5 件，标价均 20，单件材料 12、10。OrderFees 或订单手续费为 100、0，A 仍 +80 并获试点建议 | CSV/XLSX 均报 `order_fee_basis`。保留销量 10、5，停用利润、成本、利润率、相关趋势与试点建议。确认一行一单且每单仅收一次后用 OrderFee 重新导入，100 得 A −20、B +50，10 得 A +70、B +50 |
+| R01/R03 费用归属 | OrderFee 各 10，OrderNo 或订单编号同为 X，总利润错误报 110 | OrderNo、订单编号与 OrderID 采用相同唯一性检查。严格引擎报 `order_grain`。Studio 先检查原始订单，再允许排除缺值，保留非成本指标。即使删去缺数量的 B 行或追问仅看 A 也不能计算利润。多行同单需先人工分摊，将分摊后各行完整成本作为 TotalCost，移除已包含的费用和单件明细 |
+| R02 净额与退款 | RefundAmount 为 150、0，中文问净销售额或退货扣减后利润，分别固定 compare/item/high 的 sales 和 profit，各触发一次模拟调用。页面与 PPT 错报 A 200、80 | 两格式 × 两问均在规划前返回 `refund_basis`，各 0 次调用，模拟余额不变，无新历史或错误幻灯片。已结算、无回收且原销售额未扣退款时，人工复算净销售 A 50、B 100。旧价表不自行确认这些条件，原销量仍可查。独立的带冲销交易表继续支持净额 |
+| R04/R07 数值类型 | 2026-01-05 起 14 天，AUD、UTC、决策 19 日零时、截止 20 日零时，销售额未扣退款。D9 为 100 件，G9 为 FALSE，原结果 clear，证据把成本写作 0 | 在数量、销售、退款、净变动成本逐列放入两种布尔值，8 例均在检查、计算和取证时拒绝。G9 的 HTTP 入口返回 422 `weekly_boolean`，不签发新票据。两格式真零为 clear、空白为 insufficient、成本 100 为 findings 且贡献 −100.00。六份实际前端 JSON 导出均逐行匹配，省略会话票据 |
+| 相关回归 | 直接检查同单通过后，发现清洗先排除缺数量行会隐藏重复订单。通用原表预览也显示 0、1 | 首次追加的两项测试有三个失败分例。修后同单限制贯穿清洗和追问，通用预览及清洗导出保留 TRUE、FALSE 字面值，数值解析拒绝布尔值。通用价表沿用既有币种限制，含 AUD 的价表列仍拒绝，周检查支持 AUD |
+
+**版本与恢复。** 通用报告改用 `amount-v4`。v2/v3 原始文件不改写，历史、PPT、预览及清洗导出拒绝旧版，重新上传并核对。周检查改用 `weekly-v2`，原 v1 确认和取证返回 409，需重新选择并确认。已下载的副本无法自动作废。旧版不用于接管新证据，回退必须停用受影响入口，不能重置预算。未改数据库、迁移、模型配置或运行中的工作台。
+
+**本次开发回归。** 在仓库根目录使用项目解释器，不启用全量历史评估或独立答案。按入口分别计数。
+
+- `python -B -m scripts.verify_stage_zero` 通过。周检查双格式 10 次合成核对，Python 专项 84/84，前端 327/327。此前同入口 73/73、325/325。
+- `PYTHONPATH=.:tests python -B -m unittest tests.test_studio_live tests.test_studio_live_budget tests.test_studio_decisions tests.test_studio_focus tests.test_studio_mapping tests.test_local_tables tests.test_import_quality tests.test_table_amounts tests.test_table_brief tests.test_table_handoff tests.test_table_business tests.test_table_documents tests.test_table_objectives tests.test_table_investigation` 通过 111/111。
+- `python -B -m scripts.verify_stage_zero_join` 通过。双表 1,400 个匹配，四个并发结果一致，错日拒绝。未据此扩大容量声明。
+- 回归入口见 [费用和净额](../tests/test_ranking_integrity.py)、[真实单元格类型](../tests/test_weekly.py)、[预览及清洗导出](../tests/test_table_preview.py)、[前端提示和导出](../frontend/studio/tests/weekly.mjs)。独立评测、浏览器真人走查和企业交付仍待验收。
 
 ## R01–R15 的责任和退出条件
 
@@ -100,7 +123,7 @@ analytics-agent-env/bin/python -B -m scripts.verify_stage_zero --full
 
 回退目标为同一套前后端基线 `92497bc`。异常时由发布负责人暂停新任务与受影响输出，保留历史签名、过期、删除和撤权标记，费用负责人停用受影响入口并协调未知结果。隔离验证备份完整性及只读恢复后，核对代码、静态资源、迁移和只含非敏感标识的配置清单。账本不回拨，已撤权或过期对象不得复活。切回旧版也须停用存在已知错算的定价入口，不把新版结果交给旧引擎。旧版本存量文件不改写，需按新规则重新导入。未在运行中的工作台实施任何切换。
 
-### 2026-12-26 本机证据
+### 2026-12-26 初版 e8a5430 本机证据
 
 | 检查 | 结果及限制 |
 | --- | --- |

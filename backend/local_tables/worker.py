@@ -13,7 +13,7 @@ from .reader import Stop, catalog, check
 
 
 # Never reuse rankings or costs generated before grain and cost-basis validation.
-BASIS = "amount-v3"
+BASIS = "amount-v4"
 
 
 def write(path, data):
@@ -48,6 +48,7 @@ def run(folder):
     indexes = json.loads(selected.read_text())
     summary = {}
     row_filter = None
+    blocked = False
     if prepare:
         from .quality import filtered, scan
 
@@ -74,11 +75,12 @@ def run(folder):
                 if answer["duplicates"] == "remove":
                     options.add("duplicates")
         summary["excluded"] = sorted(options)
+        blocked = quality.get("orderFeeConflict", False)
 
         def row_filter(rows, index):
             return filtered(rows, index, options)
 
-    result = analyze(path, indexes, update, row_filter=row_filter)
+    result = analyze(path, indexes, update, row_filter=row_filter, withhold_order_fees=blocked)
     if prepare:
         check(result["rows"] == quality["total"] - sum(quality[k] for k in options), "changed")
         # Keep the source selection and counts in the checksummed evidence.

@@ -248,7 +248,7 @@ export function report(r,compact=false){
   const s=r.scope;
   const scoped=s?`<p data-scope>${s.op==="exclude"?t("Excluded","排除"):t("Included only","仅统计")} · ${esc(s.group)} · ${s.rows} ${t("rows","行")}${s.orders?" · "+s.orders+" "+t(s.orders===1?"order":"orders","单"):""}</p>`:"";
   const derived=r.sources.some(s=>"list" in s.fields);
-  const assumption=derived?" "+costAssumptions():"";
+  const assumption=derived?" "+costAssumptions(r):"";
   const summary=insights?insights+(assumption?`<p>${assumption}</p>`:""):`<p>${esc(highlights(r)+explain(r))}${assumption}</p>`;
   if(compact){
     const read=reading(r);

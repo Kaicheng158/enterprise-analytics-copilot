@@ -153,6 +153,12 @@ def cells(z, name):
             part = False
         elif tag == "c":
             check(cell and kind in ("n", "str", "inlineStr", "s", "b", "d", "e"))
+            if kind == "b":
+                # Keep flags distinct from real numbers in raw and cleaned
+                # previews, exports and any downstream numeric validation.
+                check(value in ("0", "1", "true", "false", ""))
+                if value:
+                    value = "TRUE" if value in ("1", "true") else "FALSE"
             row.append((kind, value, formula))
             cell = False
         elif tag == "row":
@@ -192,7 +198,7 @@ def shared_strings(z, needed):
     return out
 
 
-def records(z, sheet, strings, *, preserve=False):
+def records(z, sheet, strings, *, preserve=False, reject_booleans=False):
     for number, row in cells(z, sheet):
         data, cached = [], set()
         for i, item in enumerate(row):
@@ -201,6 +207,9 @@ def records(z, sheet, strings, *, preserve=False):
                 continue
             kind, v, formula = item
             check(kind != "e", "missing")
+            # OOXML booleans store FALSE/TRUE as 0/1. Reject before discarding the type.
+            if reject_booleans:
+                check(kind != "b", "boolean")
             # Compare literals before trimming in the opt-in quality pass.
             data.append(strings[int(v)] if kind == "s" else (v if preserve else v.strip()))
             if formula:
@@ -208,7 +217,7 @@ def records(z, sheet, strings, *, preserve=False):
         yield number, data, cached
 
 
-def tables(path: Path, indexes, progress, *, preserve=False):
+def tables(path: Path, indexes, progress, *, preserve=False, reject_booleans=False):
     sheets = catalog(path)
     check(
         0 < len(indexes) <= MAX_SHEETS
@@ -234,4 +243,5 @@ def tables(path: Path, indexes, progress, *, preserve=False):
         progress("index", 0)
         strings = dictionary(z, [sheets[i][1] for i in indexes])
         for i in indexes:
-            yield i, "xlsx", records(z, sheets[i][1], strings, preserve=preserve)
+            yield i, "xlsx", records(z, sheets[i][1], strings, preserve=preserve,
+                                     reject_booleans=reject_booleans)

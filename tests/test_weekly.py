@@ -10,6 +10,7 @@ from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import patch
 from uuid import uuid4
+from zipfile import ZIP_DEFLATED, ZipFile
 
 from fastapi import FastAPI, HTTPException
 
@@ -20,6 +21,7 @@ from scripts.verify_table_brief import workbook
 
 
 OPTIONS = dict(basis="gross", zone="Australia/Melbourne", asOf="2026-01-12T09:00")
+JANUARY = dict(basis="gross", zone="UTC", asOf="2026-01-19T00:00")
 
 
 def practice(n=6):
@@ -50,6 +52,89 @@ class WeeklyTests(TestCase):
 
     def report(self, fmt="csv", **opts):
         return weekly.diagnose(self.source(fmt), "evidence", **(OPTIONS | opts))
+
+    def typed_week(self, column="G", kind="n", value="0", *, formula=""):
+        # The common workbook helper writes only inline strings. Exercise real OOXML types.
+        self.data = [weekly.HEADERS.copy()]
+        for i in range(14):
+            day = date(2026, 1, 5) + timedelta(days=i)
+            self.data.append([f"row{i}", day.isoformat(), "A", "100" if i == 7 else "0",
+                              "0", "0", "0", "AUD", "2026-01-20T00:00"])
+        path = self.source("xlsx")
+        with ZipFile(path) as z:
+            parts = {name: z.read(name) for name in z.namelist()}
+        sheet = "xl/worksheets/t1.xml"
+        xml = parts[sheet].decode()
+        for key in sorted(set("DEFG") | {column}):
+            index = ord(key) - ord("A")
+            raw = self.data[8][index]
+            old = f'<c r="{key}9" t="inlineStr"><is><t>{raw}</t></is></c>'
+            self.assertIn(old, xml)
+            cell_type, text, fx = (kind, value, formula) if key == column else ("n", raw, "")
+            self.data[8][index] = text
+            new = f'<c r="{key}9" t="{cell_type}">{fx}<v>{text}</v></c>' if text else ""
+            xml = xml.replace(old, new)
+        parts[sheet] = xml.encode()
+        with ZipFile(path, "w", ZIP_DEFLATED) as z:
+            for name, content in parts.items():
+                z.writestr(name, content)
+        return path
+
+    def test_xlsx_booleans_cannot_become_numeric_evidence(self):
+        for column in "DEFG":
+            for value in ("0", "1"):
+                path = self.typed_week(column, "b", value)
+                for op in ("inspect", "check", "evidence"):
+                    with self.subTest(column=column, value=value, op=op):
+                        with self.assertRaisesRegex(Stop, "^boolean$"):
+                            weekly.diagnose(path, op, **JANUARY)
+        # A boolean ID or product would also be flattened to an invented string.
+        for column in "ABCHI":
+            with self.subTest(column=column), self.assertRaisesRegex(Stop, "^boolean$"):
+                weekly.diagnose(self.typed_week(column, "b"), "inspect")
+        with self.assertRaisesRegex(Stop, "^format$"):
+            weekly.diagnose(self.typed_week(formula="<f>1-1</f>"), "inspect")
+
+    def test_weekly_rejects_boolean_before_ticket_or_evidence(self):
+        post, _ = self.api()
+        body = self.typed_week("G", "b").read_bytes()
+        reply = post("inspect", {}, body, fmt="xlsx")
+        self.assertEqual(reply.status_code, 422)
+        self.assertEqual(reply.json(), {"detail": "weekly_boolean"})
+
+    def test_numeric_zero_missing_and_loss_keep_matching_evidence(self):
+        post, _ = self.api()
+        for value, status, amount in (("0", "clear", "0.00"), ("", "insufficient", None),
+                                      ("100", "findings", "-100.00")):
+            xlsx = self.typed_week(value=value)
+            for fmt, path in (("xlsx", xlsx), ("csv", self.source())):
+                with self.subTest(value=value, fmt=fmt):
+                    body = path.read_bytes()
+                    scope = post("inspect", {}, body, fmt=fmt).json()
+                    opts = dict(JANUARY, ticket=scope["ticket"], until=scope["until"], confirmed=True)
+                    summary = post("check", opts, body, fmt=fmt).json()
+                    self.assertEqual(summary["status"], status)
+                    proof = opts | {"receipt": summary["receipt"]}
+                    full = post("evidence", proof, body, fmt=fmt).json()
+                    self.assertEqual({k: full[k] for k in summary}, summary)
+                    self.assertEqual([r["values"] for r in full["records"]], self.data[1:])
+                    row = full["records"][7]
+                    self.assertEqual((row["row"], row["contribution"]), (9, amount))
+                    self.assertEqual(full["items"][0]["weeks"][1]["contribution"], amount)
+                    self.assertEqual([f["impact"] for f in full["findings"]],
+                                     ["100.00"] if status == "findings" else [])
+
+    def test_reject_weekly_v1_confirmation_and_receipt(self):
+        post, _ = self.api()
+        body = self.source().read_bytes()
+        with patch.object(weekly_routes, "RULE", "weekly-v1"):
+            scope = post("inspect", {}, body).json()
+            opts = dict(OPTIONS, ticket=scope["ticket"], until=scope["until"], confirmed=True)
+            receipt = post("check", opts, body).json()["receipt"]
+        for op, payload in (("check", opts), ("evidence", opts | {"receipt": receipt})):
+            response = post(op, payload, body)
+            self.assertEqual(response.status_code, 409)
+            self.assertEqual(response.json(), {"detail": "weekly_changed"})
 
     def test_clear_and_84_raw_records_across_year(self):
         for fmt in ("csv", "xlsx"):

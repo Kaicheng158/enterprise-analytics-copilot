@@ -23,7 +23,7 @@ from backend.planning.structured_provider import PlannerGenerationConfig, Planne
 from .brief import investigate_brief
 from .live_budget import StudioBudget
 from .live_evidence import catalog
-from .ranking import check_basis, oversized_items
+from .ranking import check_basis, cost_blocker, oversized_items
 from .decision import prepare, reconcile, standalone
 from .reader import Stop, check
 
@@ -163,7 +163,7 @@ class StudioLive:
             standalone(text)
         # Validate explicit oversized or incomplete comparisons before a charge.
         prepared = None
-        if prior_report or oversized_items(result) or result["issues"].get("incomplete_cost"):
+        if prior_report or oversized_items(result) or cost_blocker(result):
             prepared = prepare(result, text, prior_report, rescope)
         capabilities = catalog(result)
         request = request_for(text, capabilities)

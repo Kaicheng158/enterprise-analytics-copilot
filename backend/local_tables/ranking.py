@@ -11,7 +11,9 @@ COST_METRICS = {"cost", "unit_cost", "profit", "margin_pct"}
 
 
 _CONTRIBUTION = re.compile(
-    r"退款|退货后|扣除退货|扣退|冲销后|净利润|净贡献|贡献额|贡献毛利|边际贡献|"
+    r"退款|退货|销退|扣退|冲销后|"
+    r"净(?:销售|销量|销额|收入|营收|营业额|利润|贡献)|"
+    r"(?:销售(?:额|收入|金额)?|收入|营收|利润)净额|贡献额|贡献毛利|边际贡献|"
     r"\b(?:refund(?:ed|s|ing)?|net[\s-]+(?:profits?|sales|revenue|contributions?)|"
     r"contribution[\s-]+(?:margins?|amounts?|profits?)|"
     r"(?:after|post|less|minus|net of)[\s-]+(?:all |any )?(?:returns?|reversals?))\b",
@@ -20,16 +22,25 @@ _CONTRIBUTION = re.compile(
 
 
 def check_basis(result, text):
-    """Pricing estimates cannot answer a settled-refund or contribution request.
+    """Withhold unsupported net measures and unallocated order cost estimates.
 
     Leave ordinary contribution-to-growth questions and the distinct reversal
     metrics in transaction data available to their own tools.
     """
-    if _CONTRIBUTION.search(unicodedata.normalize("NFKC", text)):
+    # Ignore spaces within Chinese metric names without joining English words.
+    normalized = re.sub(r"(?<=[\u4e00-\u9fff])\s+(?=[\u4e00-\u9fff])", "", unicodedata.normalize("NFKC", text))
+    if _CONTRIBUTION.search(normalized):
         pricing = (result.get("issues", {}).get("refund_basis")
                    or any("list" in source.get("fields", {}) for source in result.get("sources", ()))
                    or any(p.get("metric") == "profit" and p["by"] == "item" for p in result["panels"]))
         check(not pricing, "refund_basis")
+    # Surface the mapping action even on the local path. A volume-only
+    # question remains valid, including one explicitly setting costs aside.
+    issue = cost_blocker(result)
+    if issue in ("order_fee_basis", "order_grain"):
+        charge = re.search(r"利润|毛利|盈利|成本|手续费|\b(?:profits?|margin|costs?|fees?)\b", normalized, re.I)
+        demand = re.search(r"销量|件数|销售量|数量|\b(?:units?|quantity|volume)\b", normalized, re.I)
+        check(not charge or demand, issue)
 
 
 def oversized_items(result):
@@ -44,13 +55,18 @@ def candidate_panels(result):
         yield dict(panel, rows=panel["rows"] + tail) if tail else panel
 
 
+def cost_blocker(result):
+    issues = result.get("issues", {})
+    return next((key for key in ("order_fee_basis", "order_grain", "incomplete_cost") if issues.get(key)), None)
+
+
 def complete_metrics(result):
     """Do not let specialist tools rank a cost-complete subset as the entire store.
 
     The engine keeps valid per-item amounts for audit, but no cost-dependent
     panel, timeline or year-on-year bridge is fit for a global comparison.
     """
-    if not result.get("issues", {}).get("incomplete_cost"):
+    if not cost_blocker(result):
         return result
 
     def available(panel):
@@ -80,12 +96,18 @@ def limits_for(result, by, scope=None):
         notes.append([f"Filtered comparison only ({scope[0]}, {result['rows']} rows).",
                       f"仅比较筛选范围（{scope[1]}，{result['rows']} 行）。"])
     issues = result["issues"]
+    if issues.get("order_fee_basis"):
+        notes.append(["Profit withheld. Confirm a single fee per order before using OrderFee.",
+                      "订单手续费口径待核，暂不计算利润。确认每单仅一行且费用只计一次后，改用 OrderFee。"])
+    if issues.get("order_grain"):
+        notes.append(["Profit withheld. Verify order IDs and allocate fees before comparing costs.",
+                      "订单编号缺失或重复，暂不计算利润。请核对编号并先分摊每笔订单费用。"])
     if issues.get("incomplete_cost"):
         notes.append(["Missing costs. Verify affected items before comparing profit.",
                       "部分商品缺成本，相关利润待核。请补齐成本后再比较利润。"])
     if issues.get("refund_basis"):
-        notes.append(["Estimates exclude refunds. Confirm settlement and recoveries before investing.",
-                      "推算利润未扣退款。请核对结算与成本回收，再评估投入。"])
+        notes.append(["Sales and estimated profit exclude refund adjustments. Verify settlement and recoveries.",
+                      "销售额和推算利润未扣退款。请核对结算与成本回收，再评估投入。"])
     if by == "item" and result.get("item_dates_aligned") is False:
         notes.append(["Selling dates differ or are unknown. Match coverage first. A missing day is not zero.",
                       "商品记录日期不同或未知。请先核对在售日期与覆盖范围，缺日不能视作零销量。"])
