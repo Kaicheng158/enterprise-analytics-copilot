@@ -119,13 +119,20 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
     session = Cookie(default=None, alias=cookie)
     csrf = Header(default=None, alias="X-CSRF-Token")
 
-    def authorize(project, token, header=None, write_access=False, *, paid=False):
+    def authorize(project, token, header=None, write_access=False, *, paid=False, weekly=False):
         with boundary():
             user = writer(token, header) if write_access else reader(token)
-            access = ds.get_project(user, project)
+            if weekly:
+                access, version = ds.get_versioned_project(user, project)
+            else:
+                access = ds.get_project(user, project)
             if paid and hybrid is None and (live is None or not live.allows(profile, user.user_id)):
                 raise HTTPException(503, "live_off")
             binding = "workspace" if durable else user.session_id
+            # Only ephemeral confirmations expire on rename, trash or restore.
+            # Persistent uploads and history must remain recoverable.
+            if weekly:
+                binding = f"{binding}/weekly/{version}"
             return hashlib.sha256(
                 f"{access.authorization_version}/{project}/{user.user_id}/{binding}".encode()
             ).hexdigest()
@@ -134,8 +141,12 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
     from .weekly_followup import mount_followup
 
     preview_slot = threading.BoundedSemaphore(1)
-    mount_followup(app, base, profile, authorize, session, csrf, preview_slot)
-    mount_weekly(app, base, profile, authorize, session, csrf, preview_slot)
+
+    def authorize_weekly(project, token, header, write_access):
+        return authorize(project, token, header, write_access, weekly=True)
+
+    mount_followup(app, base, profile, authorize_weekly, session, csrf, preview_slot)
+    mount_weekly(app, base, profile, authorize_weekly, session, csrf, preview_slot)
 
     def owned(folder, owner):
         if folder.is_symlink() or not (folder / "meta").is_file():

@@ -656,7 +656,13 @@ def create_local_product_facade_app(
         @app.get("/studio/", include_in_schema=False)
         @app.get("/studio/index.html", include_in_schema=False)
         def studio_document():
-            return HTMLResponse(studio_shell, headers={"Cache-Control": "no-store"})
+            html = studio_shell
+            # The disposable preview alone supplies two public CSVs, never uploads.
+            examples = getattr(app.state, "weekly_examples", None)
+            if local_tables and examples:
+                encoded = ".".join(base64.b64encode(data).decode("ascii") for data in examples)
+                html = html.replace("</head>", f'<meta name="weekly-examples" content="{encoded}"></head>')
+            return HTMLResponse(html, headers={"Cache-Control": "no-store"})
 
         app.mount("/studio", StaticFiles(directory=PRODUCT_UPLOAD_DIR.parent / "studio",
                                           html=True), name="studio")

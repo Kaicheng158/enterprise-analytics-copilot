@@ -251,13 +251,20 @@ class AuthorizedDatasetProductService:
         )
 
     def get_project(self, principal: AuthPrincipal, project_id: UUID) -> ProductProjectViewV2:
+        return self.get_versioned_project(principal, project_id)[0]
+
+    def get_versioned_project(
+        self, principal: AuthPrincipal, project_id: UUID
+    ) -> tuple[ProductProjectViewV2, int]:
+        """Read access and the Studio edit version together, without changing the public view."""
         self._enabled()
         access = self._authorization.require_project(principal, project_id, action="project_read")
         with self._connection() as connection:
             row = connection.execute(
                 """SELECT profile.project_id,profile.display_name,owner.authorization_version,
                           project.quota_bytes,project.used_bytes,project.reserved_bytes,
-                          project.lifecycle_policy_version
+                          project.lifecycle_policy_version,
+                          (extract(epoch FROM profile.updated_at) * 1000000)::bigint
                    FROM product_facade.project_profiles profile
                    JOIN product_auth.project_owners owner ON owner.project_id=profile.project_id
                    JOIN dataset_store.projects project ON project.project_id=profile.project_id
@@ -268,7 +275,7 @@ class AuthorizedDatasetProductService:
             ).fetchone()
         if row is None:
             raise ProductFacadeFailure("product_resource_unavailable")
-        return self._project_from_row(row)
+        return self._project_from_row(row), row[7]
 
     def upload(
         self,

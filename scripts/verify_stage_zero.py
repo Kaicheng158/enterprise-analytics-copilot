@@ -21,7 +21,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--full", action="store_true", help="Include the complete offline Python suite")
     parser.add_argument("--runtime", action="store_true",
-                        help="Include the loopback browser fixture, Docker preflight and disposable Studio sync")
+                        help="Check the browser fixture, Docker, isolated PG17 migrations and Studio login")
     args = parser.parse_args()
     if not __debug__:
         raise SystemExit("Assertions required")
@@ -50,7 +50,7 @@ def main():
         checks.extend([
             ("Synthetic browser fixture and Docker preflight tests",
              [*python, "unittest", "tests.test_weekly_browser", "tests.test_studio_docker_check",
-              "tests.test_studio_preview"]),
+              "tests.test_studio_preview", "tests.test_studio_migrations"]),
             ("Read-only Docker preflight", [*python, "scripts.check_studio_docker"]),
         ])
     failed = []
@@ -60,9 +60,11 @@ def main():
             failed.append(name)
     if args.runtime:
         if failed:
-            print("BLOCKED disposable Studio sync, prerequisites failed", flush=True)
-        elif subprocess.run([*python, "scripts.verify_studio_sync"], cwd=ROOT).returncode:
-            failed.append("Disposable Studio sync")
+            print("BLOCKED disposable PG17 checks, prerequisites failed", flush=True)
+        elif subprocess.run([*python, "scripts.verify_studio_migrations"], cwd=ROOT).returncode:
+            failed.append("Disposable PG17 migrations")
+        elif subprocess.run([*python, "scripts.studio_preview"], cwd=ROOT).returncode:
+            failed.append("Disposable Studio sync, login and restart")
         print("Interactive browser verification is separate. See docs/stage-zero.md.", flush=True)
     if failed:
         print("Failed or unavailable:", ", ".join(failed), file=sys.stderr)

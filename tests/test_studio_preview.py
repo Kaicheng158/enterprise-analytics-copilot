@@ -227,22 +227,30 @@ class PreviewSampleTests(TestCase):
 
     def test_weekly_transfer_rechecks_peer_and_splits_exact_bytes(self):
         source, nxt = preview.sample_files()
-        result = {"receipt": "base"}
+        result = {"receipt": "base", "items": []}
         owner, peer = Mock(), Mock()
+        denied = {"detail": "weekly_changed"}
+        closed = {"detail": {"code": "brief_unavailable", "message": "closed"}}
+        peer.projects.return_value = [{"project_id": "pid", "project_version": 1}]
+        peer.call.side_effect = [denied, denied, dict(trashed=True, project_version=2),
+                                 dict(trashed=False, project_version=3)]
         owner.call.side_effect = [
-            {"ticket": "scope", "until": 456}, result, dict(result, sourceSHA256=preview.sha256(source).hexdigest()),
+            {"ticket": "scope", "until": 456}, result, dict(result, sourceSHA256=preview.sha256(source).hexdigest(), records=[]),
             dict(result, nextRows=42, nextRevision=preview.sha256(nxt).hexdigest()[:12], followupReceipt="review",
                  items=[dict(product=f"dev-{i:03d}", baseline=dict(contribution="-350.50"),
                              current=dict(contribution=["350.00", *(["140.00"]*4), "280.00"][i]))
                         for i in range(6)]),
+            denied, denied, denied, denied, closed, closed, denied, denied,
+            {"ticket": "renewed", "until": 457}, dict(result, receipt="new"), {"records": []},
         ]
-        with patch.object(preview, "verify") as audit:
+        with patch.object(preview, "verify") as audit, patch.object(preview.sync, "project", return_value="other"), \
+                redirect_stdout(StringIO()):
             preview.weekly(owner, "pid", peer)
         audit.assert_called_once()
         phases = [("inspect", "check", "evidence", "followup"), ("evidence", "followup")]
         for client, expected, steps in [(owner, 200, phases[0]), (peer, 409, phases[1])]:
-            self.assertEqual(client.call.call_count, len(steps))
-            for request, op in zip(client.call.call_args_list, steps, strict=True):
+            self.assertEqual(client.call.call_count, 15 if client is owner else 4)
+            for request, op in zip(client.call.call_args_list[:len(steps)], steps, strict=True):
                 data = source+nxt if op == "followup" else source
                 self.assertEqual(request.args, ("/product-api/v2/projects/pid/tables/weekly/csv/"+op, data))
                 self.assertEqual(request.kwargs["expected"], (expected,))
@@ -253,6 +261,21 @@ class PreviewSampleTests(TestCase):
                     self.assertEqual(opts["split"], len(source))
                     self.assertIs(opts["nextConfirmed"], True)
                     self.assertEqual(opts["receipt"], "base")
+
+        for i, code in enumerate([409, 409, 404, 409]):
+            for j, op in enumerate(["evidence", "followup"]):
+                request = owner.call.call_args_list[4 + 2*i + j]
+                pid = "other" if i == 0 else "pid"
+                expected_source = source.replace(b"dev-005", b"dev-006", 1) if i == 1 else source
+                self.assertEqual(request.args, (f"/product-api/v2/projects/{pid}/tables/weekly/csv/{op}",
+                                                expected_source + (nxt if j else b"")))
+                self.assertEqual(request.kwargs["expected"], (code,))
+                self.assertEqual(json.loads(request.kwargs["headers"]["X-Weekly"])["receipt"], "base")
+        for request, operation, version in zip(peer.call.call_args_list[2:], ["trash", "restore"], [1, 2], strict=True):
+            self.assertEqual(request.args, ("/product-api/v2/projects/pid/" + operation, dict(expected_version=version)))
+        for request in owner.call.call_args_list[-2:]:
+            self.assertEqual(json.loads(request.kwargs["headers"]["X-Weekly"])["ticket"], "renewed")
+        self.assertEqual(json.loads(owner.call.call_args.kwargs["headers"]["X-Weekly"])["receipt"], "new")
 
     def test_login_shell_and_assets_must_match_source_before_access(self):
         stale = set()

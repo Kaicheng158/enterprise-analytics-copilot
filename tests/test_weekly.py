@@ -289,14 +289,14 @@ class WeeklyTests(TestCase):
         app = FastAPI()
         profile = SimpleNamespace(root=self.root, signing=uuid4().hex)
         user = SimpleNamespace(user_id=uuid4(), session_id=uuid4())
-        access = SimpleNamespace(authorization_version=1)
+        access = SimpleNamespace(authorization_version=1, project_version=1)
 
         def writer(token, csrf):
             if token != "session" or csrf != "confirmed":
                 raise HTTPException(403)
             return user
 
-        ds = SimpleNamespace(get_project=lambda *_: access)
+        ds = SimpleNamespace(get_versioned_project=lambda *_: (access, access.project_version))
         routes.mount(app, ds, "auth", self.fail, writer, profile)
         self.addCleanup(app.router.on_shutdown[-1])
 
@@ -351,6 +351,23 @@ class WeeklyTests(TestCase):
             self.assertEqual(post("evidence", proof | {"basis": "net"}, body, fmt=fmt).status_code, 409)
             access.authorization_version += 1
             self.assertEqual(post("evidence", proof, body, fmt=fmt).status_code, 409)
+
+    def test_project_edit_invalidates_confirmation_and_evidence_without_changing_owner(self):
+        post, access = self.api()
+        data = self.source().read_bytes()
+        scope = post("inspect", {}, data).json()
+        opts = dict(OPTIONS, ticket=scope["ticket"], until=scope["until"], confirmed=True)
+        receipt = post("check", opts, data).json()["receipt"]
+        access.project_version += 1
+        with patch.object(weekly_routes, "analyze") as worker:
+            for op, body in [("check", opts), ("evidence", dict(opts, receipt=receipt))]:
+                reply = post(op, body, data)
+                self.assertEqual((reply.status_code, reply.json()), (409, {"detail": "weekly_changed"}))
+            worker.assert_not_called()
+        fresh = post("inspect", {}, data).json()
+        self.assertNotEqual(fresh["ticket"], scope["ticket"])
+        new_opts = dict(opts, ticket=fresh["ticket"], until=fresh["until"])
+        self.assertEqual(post("check", new_opts, data).status_code, 200)
 
     def test_consent_and_revocation(self):
         post, access = self.api()

@@ -6,7 +6,7 @@
 
 **阶段 0 开发检查点 · 尚未部署。** 在已登录项目的 Analysis studio → 新分析 → 检查本周经营，下载合成模板，选择同口径两周表，确认金额、时区与决策时点。无需输入问题，最多展示三项。点击原始记录复算，按需下载两周证据 JSON。独立于通用 Agent、模型额度与历史。详见[规则、证据与 R01–R15](docs/stage-zero.md)。通用价表需按 `amount-v5` 重新导入，未分摊订单费时仅查非成本指标。净额问题须先核实退款口径。周检查 `weekly-v3` 拒收 Excel 布尔值，原确认需重做。
 
-[阶段 0 的浏览器与数据库检查](docs/stage-zero.md#隔离浏览器与数据库复验)可单独打开合成周检查页，或显式选择含 Docker 预检的隔离回归。[登录与 PostgreSQL 17 联验](docs/stage-zero.md#postgresql-17-与登录联验)使用 `analytics-agent-env/bin/python -B -m scripts.studio_preview --serve`。通过后仅在本机 18847 提供隔离体验。当前 Docker 权限仍待核验。
+[阶段 0 的浏览器与数据库检查](docs/stage-zero.md#隔离浏览器与数据库复验)可单独打开合成周检查页，或显式选择含 Docker 预检的隔离回归。[登录与 PostgreSQL 17 联验](docs/stage-zero.md#postgresql-17-与登录联验)使用 `analytics-agent-env/bin/python -B -m scripts.studio_preview --serve`。通过后仅在本机 18847 提供隔离体验。已用本机 Docker 验证 14 份迁移、登录和重启恢复。在隔离体验版的周检查中可直接载入两周和第三周合成数据，仍需逐次确认口径。
 
 **体验三周经营演练。** 在仓库根目录运行 `analytics-agent-env/bin/python -B -m scripts.weekly_browser`，打开输出的本机地址。载入两周数据、确认口径，查看周报，分别记录选择和实际行动，再载入第三周复盘。只接受开发样例。收起周检查、刷新或到期后清除记录。[操作步骤与核对数字](docs/stage-zero.md#三周经营演练) · [独立验证与计时](docs/uat-operations.md#6-val-01-与-val-02-开发交接)。
 

@@ -95,8 +95,9 @@ class RuntimeGateTests(TestCase):
             self.assertEqual(steps, ["scripts.verify_weekly", "scripts.check_studio_docker"])
 
     def test_runtime_requires_disposable_sync_after_readiness(self):
-        for fail in (None, "scripts.verify_studio_sync"):
+        before = ["scripts.verify_weekly", "scripts.check_studio_docker", "scripts.verify_studio_migrations"]
+        self.assertEqual(self.run_gate("--runtime", fail=before[-1]), (1, before))
+        for fail in (None, "scripts.studio_preview"):
             status, steps = self.run_gate("--runtime", fail=fail)
-            self.assertEqual(steps, ["scripts.verify_weekly", "scripts.check_studio_docker",
-                                     "scripts.verify_studio_sync"])
+            self.assertEqual(steps, before + ["scripts.studio_preview"])
             self.assertEqual(status, int(bool(fail)))

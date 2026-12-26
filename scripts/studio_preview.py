@@ -1,6 +1,7 @@
 """Verify one disposable PostgreSQL 17 Studio. Optionally keep its login page available."""
 
 import argparse
+import base64
 from contextlib import closing
 import csv
 from decimal import Decimal
@@ -29,13 +30,19 @@ def sample_files():
 
 
 def weekly(client, pid, peer):
-    prefix = f"/product-api/v2/projects/{pid}/tables/weekly/csv/"
     source, additional = sample_files()
 
-    def post(who, op, opts, data, code=200):
-        return who.call(prefix + op, data, expected=(code,), headers={
+    def post(who, op, opts, data, code=200, project=pid):
+        path = f"/product-api/v2/projects/{project}/tables/weekly/csv/{op}"
+        response = who.call(path, data, expected=(code,), headers={
             "Content-Type": "application/octet-stream", "X-Weekly": json.dumps(opts)
         })
+        if code == 409:
+            assert response == {"detail": "weekly_changed"}
+        elif code == 404:
+            assert set(response) == {"detail"} and set(response["detail"]) == {"code", "message"}
+            assert response["detail"]["code"] == "brief_unavailable"
+        return response
 
     scope = post(client, "inspect", {}, source)
     choices = dict(CHOICE, ticket=scope["ticket"], until=scope["until"], confirmed=True)
@@ -61,6 +68,37 @@ def weekly(client, pid, peer):
     assert (item["baseline"]["contribution"], item["current"]["contribution"]) == ("-350.50", "280.00")
     assert sum(Decimal(i["current"]["contribution"]) for i in review["items"]) == Decimal("1190.00")
 
+    # Hold the account, session and cutoff fixed while changing one boundary at a time.
+    other = sync.project(client, "Different scope")
+    assert other != pid
+    changed = source.replace(b"dev-005", b"dev-006", 1)
+    assert sum(x != y for x, y in zip(source, changed, strict=True)) == 1
+
+    def reject(code, project=pid, data=source):
+        post(client, "evidence", proof, data, code, project)
+        post(client, "followup", follow, data + additional, code, project)
+
+    reject(409, project=other)
+    reject(409, data=changed)
+    base = "/product-api/v2/projects/" + pid
+    entry = next(row for row in peer.projects() if row["project_id"] == pid)
+    archived = peer.call(base + "/trash", dict(expected_version=entry["project_version"]))
+    assert archived["trashed"]
+    reject(404)
+    print("PASS weekly source, cross-project and archive checks", flush=True)
+    restored = peer.call(base + "/restore", dict(expected_version=archived["project_version"]))
+    assert not restored["trashed"] and restored["project_version"] > entry["project_version"]
+    print("Checking pre-archive evidence and follow-up after restore", flush=True)
+    reject(409)
+    fresh = post(client, "inspect", {}, source)
+    assert fresh["ticket"] != scope["ticket"]
+    confirmed = dict(choices, ticket=fresh["ticket"], until=fresh["until"])
+    again = post(client, "check", confirmed, source)
+    assert again["items"] == result["items"] and again["receipt"] != result["receipt"]
+    recovered = post(client, "evidence", dict(confirmed, receipt=again["receipt"]), source)
+    assert recovered["records"] == evidence["records"]
+    print("PASS weekly project, source, archive and fresh confirmation boundaries", flush=True)
+
 
 def read_http(method, path, expected, headers=None):
     with closing(HTTPConnection("127.0.0.1", sync.PORT, timeout=8)) as connection:
@@ -71,10 +109,15 @@ def read_http(method, path, expected, headers=None):
         return data
 
 
-def assets():
+def assets(examples=None):
     shell = read_http("GET", "/studio/", 200)
     assert b'studio-projects' in shell and b'local-tables" content="persistent"' in shell
     assert b'studio-hybrid' not in shell
+    if examples is None:
+        assert b'weekly-examples' not in shell
+    else:
+        payload = b".".join(base64.b64encode(data) for data in examples)
+        assert b'<meta name="weekly-examples" content="' + payload + b'">' in shell
     for path in ("/app.js", "/session-write.js", "/auth-line.js", "/auth-scene.js",
                  "/studio/app.js", "/studio/workbench.js", "/studio/weekly.js",
                  "/studio/weekly-review.js", "/studio/weekly.css"):
@@ -148,9 +191,10 @@ def check_login(profile):
 
 
 def preview(profile):
-    with TemporaryDirectory(prefix="eac-preview-csv-") as folder, sync.web(profile):
-        assets()
-        for name, data in zip(("two-weeks.csv", "third-week.csv"), sample_files(), strict=True):
+    examples = sample_files()
+    with TemporaryDirectory(prefix="eac-preview-csv-") as folder, sync.web(profile, weekly_examples=examples):
+        assets(examples)
+        for name, data in zip(("two-weeks.csv", "third-week.csv"), examples, strict=True):
             (Path(folder) / name).write_bytes(data)
         print("READY", sync.ORIGIN + "/studio/", flush=True)
         print("Use a new test account only. Synthetic CSV folder", folder, flush=True)

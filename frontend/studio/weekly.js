@@ -32,7 +32,7 @@ const errors={
   deadline:["Use one local deadline per product (YYYY-MM-DDTHH:MM) or leave it blank. Check clock changes.","每种商品请填同一当地截止时间（YYYY-MM-DDTHH:MM）或留空，并核实夏令时。"],
   confirm:["Confirm the refund basis and business time zone. Choose an unambiguous time after the second week.","请确认退款口径和业务时区，选择第二周结束后无歧义的时间。"],
   expired:["This check expired. Choose the file again and reconfirm the scope.","本次检查已过期，请重新选取文件并确认范围。"],
-  changed:["The source or calculation changed. Choose the intended version and check again.","来源或计算版本已变，请重新选择正确文件并确认。"],
+  changed:["The project, file or calculation changed. Reopen the project, select the file and confirm the scope again.","项目、文件或计算版本已变，请重新打开项目、选择文件并确认范围。"],
   busy:["Another check is running. Wait for it to finish, then retry.","有其他检查正在运行，请稍后重试。"],
   resource:["The check could not finish. Retry later or select fewer products and reconfirm the scope.","未能完成检查。请稍后重试，或缩小商品范围并重新确认。"]
 };
@@ -225,6 +225,18 @@ export function weeklyExport(result){
   return JSON.stringify(copy,null,2);
 }
 
+// Present only in the disposable rehearsal. A File follows the normal signed
+// workflow. Neither example sets a consent checkbox or submits a report.
+export function weeklyExamples(meta){
+  if(typeof meta?.content!=="string")return null;
+  const parts=meta.content.split(".");
+  if(parts.length!==2||parts.some(s=>!s||s.length>32768))return null;
+  try{
+    return parts.map((s,i)=>new File([Uint8Array.from(atob(s),c=>c.charCodeAt(0))],
+      i?"third-week.csv":"two-weeks.csv",{type:"text/csv"}));
+  }catch{return null;}
+}
+
 function start(){
   return `<details id="weekly">
     <summary>${glyph("checks",19)}<strong>${t("Weekly business check","检查本周经营")}</strong>
@@ -258,10 +270,19 @@ export function mountWeekly(box,request,active){
   box.querySelector(".rawTitle").insertAdjacentHTML("afterend",start());
   const area=box.querySelector("#weekly"),get=id=>area.querySelector("#weekly"+id);
   const picker=get("File"),view=get("View"),alert=get("Alert"),status=get("Status");
-  let pending,expiry;
+  const examples=weeklyExamples(document.querySelector?.('meta[name="weekly-examples"]'));
+  let pending,expiry,exampleButton;
+  if(examples){
+    exampleButton=document.createElement("button");
+    exampleButton.type="button";exampleButton.className="border";
+    exampleButton.textContent=t("Load two weeks · Synthetic data","载入两周合成数据");
+    get("Info").before(exampleButton);
+    exampleButton.onclick=()=>choose(examples[0]);
+  }
   function clear(message=""){
     clearTimeout(expiry);
     pending?.abort();pending=null;
+    if(exampleButton){exampleButton.hidden=false;exampleButton.disabled=false;}
     picker.value="";picker.disabled=false;get("Template").disabled=false;view.replaceChildren();
     get("Pick").textContent=t("Choose file","选择文件");
     get("Info").textContent=t("CSV or single-sheet XLSX · Up to 2 MiB","CSV 或单表 XLSX · 最大 2 MiB");
@@ -314,6 +335,7 @@ export function mountWeekly(box,request,active){
   function inspect(file,scope){
     expiry=setTimeout(()=>clear(weeklyError({code:"weekly_expired"})),scope.until*1000-Date.now());
     view.innerHTML=weeklyForm(scope);
+    if(exampleButton)exampleButton.hidden=true;
     get("Pick").textContent=t("Change file","更换文件");
     get("Info").textContent=file.name+" · "+t("Available until ","有效期至 ")+new Date(scope.until*1000).toLocaleString(t("en-AU","zh-CN"))+t(" (device time)","（设备时间）");
     const form=get("Scope"),basis=get("Basis"),confirm=get("Confirm");
@@ -339,6 +361,19 @@ export function mountWeekly(box,request,active){
         }
         bindReview(report,result,evidence,(next,asOf,done)=>
           run(file,"followup",{source:result,next,asOf},done),showError);
+        const field=report.querySelector("#nextFile");
+        if(field&&file===examples?.[0]&&opts.zone==="Asia/Shanghai"&&opts.basis==="gross"){
+          const next=document.createElement("button");
+          next.type="button";next.className="border";
+          next.textContent=t("Load week three · Synthetic data","载入第三周合成数据");
+          field.closest(".wkFields").before(next);
+          next.onclick=()=>{
+            const transfer=new DataTransfer();
+            transfer.items.add(examples[1]);field.files=transfer.files;
+            report.querySelector("#nextAsOf").value="2026-03-16T10:00";
+            field.dispatchEvent(new Event("input",{bubbles:true}));
+          };
+        }
         for(const button of report.querySelectorAll("[data-weekly-evidence]")){
           button.onclick=()=>evidence(data=>{
             const item=result.items[Number(button.dataset.weeklyEvidence)];
@@ -353,15 +388,19 @@ export function mountWeekly(box,request,active){
         });
       });
     };
+    if(file===examples?.[0]){
+      basis.value="gross";get("Zone").value="Asia/Shanghai";get("AsOf").value="2026-03-09T10:00";
+      get("Formula").textContent=formula(basis.value);
+    }
     basis.focus();
   }
-  clear();
-  picker.onchange=()=>{
-    const file=picker.files[0];
-    if(!file)return;
+  function choose(file){
+    if(!file||pending||!valid())return;
     clear();
     run(file,"inspect",{},scope=>inspect(file,scope));
-  };
+  }
+  clear();
+  picker.onchange=()=>choose(picker.files[0]);
   get("Template").onclick=()=>save(weeklyTemplate(),"weekly-synthetic.csv","text/csv;charset=utf-8");
   area.ontoggle=()=>{if(!area.open)clear();};
   window.addEventListener("pagehide",reset);

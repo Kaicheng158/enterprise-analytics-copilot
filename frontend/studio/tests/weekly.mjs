@@ -1,6 +1,6 @@
 import test,{beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {weeklyTemplate,weeklyForm,weeklyReport,weeklyRows,weeklyRequest,weeklyError,weeklyExport,mountWeekly} from "../weekly.js";
+import {weeklyExamples,weeklyTemplate,weeklyForm,weeklyReport,weeklyRows,weeklyRequest,weeklyError,weeklyExport,mountWeekly} from "../weekly.js";
 import {label,pricingField} from "../table-labels.js";
 import {report} from "../tables.js";
 import {focusDescription} from "../report-reading.js";
@@ -181,6 +181,46 @@ test("No requests for expired scopes, skipped confirmations or oversized files. 
   }
   const aborted=async()=>{c.abort();return s;};
   await assert.rejects(weeklyRequest(aborted,file,"inspect",{},c.signal),{name:"AbortError"});
+});
+
+test("Only the optional rehearsal marker supplies two byte-exact CSV inputs",async()=>{
+  for(const content of ["","abc","!.!","YQ==.","YQ==.YQ==.YQ==","a".repeat(32769)+".YQ=="]){
+    assert.equal(weeklyExamples({content}),null);
+  }
+  assert.equal(weeklyExamples(null),null);
+  const data=["one\r\n","two\r\n"];
+  const examples=weeklyExamples({content:data.map(x=>btoa(x)).join(".")});
+  assert.deepEqual(examples.map(f=>f.name),["two-weeks.csv","third-week.csv"]);
+  assert.deepEqual(await Promise.all(examples.map(f=>f.text())),data);
+});
+
+test("Closing while a rehearsal is loading leaves the sample button usable and clears stale results",async()=>{
+  globalThis.window=new EventTarget();
+  const elements=new Map(),button={disabled:false};
+  document.createElement=()=>button;
+  document.querySelector=()=>({content:"YQ==.Yg=="});
+  const node=key=>{
+    if(!elements.has(key))elements.set(key,{isConnected:true,insertAdjacentHTML(){},before(){},
+      replaceChildren(){this.innerHTML="";},querySelector:node,querySelectorAll:()=>[button],remove(){}});
+    return elements.get(key);
+  };
+  const check=node("#weekly"),calls=[];
+  const controller=mountWeekly(node("box"),(_,init)=>new Promise(resolve=>calls.push({init,resolve})),()=>true);
+  check.open=true;
+  button.onclick();
+  assert.equal(calls.length,1);
+  assert.equal(button.disabled,true);
+  check.open=false;check.ontoggle();
+  assert.equal(calls[0].init.signal.aborted,true);
+  assert.equal(button.disabled,false);
+  check.open=true;button.onclick();
+  assert.equal(calls.length,2);
+  calls[0].resolve(scope());
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(node("#weeklyView").innerHTML,"");
+  assert.equal(button.disabled,true);
+  controller.dispose();
+  calls[1].resolve(scope());
 });
 
 test("Project disposal aborts a pending read and discards the report and file selection",async()=>{
