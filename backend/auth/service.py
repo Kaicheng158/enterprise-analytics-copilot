@@ -67,7 +67,7 @@ class LocalAuthService:
             csrf_token=csrf_token,
         ), token
 
-    def register(self, request: RegisterRequest, *, client_address: str) -> tuple[SessionView, str]:
+    def register(self, request: RegisterRequest, *, client_address: str, on_create=None) -> tuple[SessionView, str]:
         self._require_enabled()
         now = self._clock()
         password = request.password.get_secret_value()
@@ -78,6 +78,7 @@ class LocalAuthService:
             password_hash=encoded,
             password_policy_version=self._passwords.algorithm_version,
             now=now,
+            **({"on_create": on_create} if on_create else {}),
         )
         return self._new_session(user, encoded)
 

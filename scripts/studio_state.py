@@ -96,6 +96,8 @@ def provision(profile, bootstrap):
                 from backend.local_tables import weekly_mail, weekly_monitor
                 weekly_monitor.provision(conn)
                 weekly_mail.provision(conn)
+                from backend.auth import signup
+                signup.provision(conn)
             if profile_port(profile.root) in (8836,8846):
                 from backend.local_tables.scope_journal import provision as provision_scope
                 provision_scope(conn)
@@ -165,7 +167,7 @@ def initialize(root):
     return profile
 
 
-def application(profile, *, local_tables=False):
+def application(profile, *, local_tables=False, registration=None):
     from backend.auth.settings import LocalAuthSettings
     from backend.authorization import ProjectAuthorizationSettings
     from backend.local_product_facade_app import create_local_product_facade_app
@@ -186,6 +188,7 @@ def application(profile, *, local_tables=False):
         dataset_settings=ProductDatasetSettings(enabled=True, storage_root=str(profile.storage),
                                                 idempotency_secret=SecretStr(profile.signing)),
         connection_factory=profile.connections, studio_profile=profile, local_tables=local_tables,
+        registration=registration,
         retention_enabled=True, brief_enabled=True, region_enabled=True, studio_enabled=True,
     )
 

@@ -155,6 +155,7 @@ def create_local_product_facade_app(
     retention_enabled: bool = False,
     studio_enabled: bool = False,
     studio_profile=None,
+    registration=None,
     local_tables: bool = False,
     connection_factory=None,
 ) -> FastAPI:
@@ -207,7 +208,10 @@ def create_local_product_facade_app(
             dataset_settings=local_dataset_settings,
         )
 
+    if registration is not None and (not local_tables or registration.profile is not studio_profile):
+        raise ValueError("Registration requires its isolated Studio")
     app = create_local_auth_app(
+        registration=registration,
         settings=local_auth_settings,
         service=local_auth_service,
         connection_factory=connections,
@@ -215,6 +219,7 @@ def create_local_product_facade_app(
     )
     app.title = "Enterprise Analytics Copilot Local Product Facade"
     hybrid = None
+    app.state.registration = registration
     expected = urlsplit(facade_settings.allowed_origin)
     expected_origin = f"{expected.scheme}://{expected.netloc}"
 

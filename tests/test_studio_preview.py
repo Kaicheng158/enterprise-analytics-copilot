@@ -63,6 +63,16 @@ class PreviewGateTests(TestCase):
         self.create.assert_not_called()
         self.serve.assert_not_called()
 
+    def test_registration_preview_is_local_and_brevo_fails_closed_before_docker(self):
+        from backend.local_tables import brevo_delivery as api
+        with patch.object(api, "load_config", side_effect=api.BrevoConfigError()) as load:
+            self.invoke("--registration-preview", "--serve", status=0)
+            self.free.assert_called_once_with(18852)
+            load.assert_not_called()
+            self.assertIn("BLOCKED", self.invoke("--brevo-preview", "--serve", status=1))
+            load.assert_called_once_with()
+            self.free.assert_called_once_with(18852)
+
     def test_mail_preview_has_its_own_fixed_port_and_never_replaces_an_occupied_server(self):
         def inspect(profile):
             self.assertEqual(preview.sync.Browser.origin, "http://127.0.0.1:18851")

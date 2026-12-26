@@ -1,4 +1,4 @@
-// Project-scoped, disposable Studio only. Delivery is to the Studio inbox.
+// Project-scoped, disposable Studio only. Project email delivery requires separate opt-in.
 // The server owns the clock, authorization, source access and notification history.
 import {t,esc} from "./views.js";
 import {glyph} from "./orbit.js";
@@ -44,7 +44,7 @@ export function monitorForm(s){
     <div id="wmSource" ${pg?"":"hidden"}>
       ${sourceTerms()}
       <label class="wkConsent"><input type="checkbox" id="wmAlerts" ${s.alerts?"checked":""}>
-        ${t("Notify me when a new risk appears or clears.","发现新风险或风险解除时，另发站内提醒。")}</label>
+        ${t("Notify me when a new risk appears or clears.","发现新风险或风险解除时通知我。")}</label>
     </div>
     ${existing?`<p class="wkCaution" id="wmSwitch" hidden>${t(
       "Changing the source or time zone starts a new series and deletes existing automatic reports and inbox messages. Upload reminders stop database access.",
@@ -190,7 +190,7 @@ export function mountMonitor(root,request,active,onUnread){
       ${button("Reload",t("Reload schedule","重新载入计划"),"border")}
       <div id="wmBody"></div>
       ${withMail()?`<div class="wmFooter between wrap">
-        <small>${t("Try weekly emails in this project’s test inbox.","在本项目的测试收件箱体验周报邮件。")}</small>
+        <small>${t("Choose which updates to receive by email.","设置本项目需要通过邮件接收的通知。")}</small>
         <button id="wmMailSettings" type="button" class="link" data-action="prefs" data-i="notifications">${glyph("mail",16)}${t("Email notifications","邮件通知")}${glyph("right",14)}</button>
       </div>`:""}
     </div>`;

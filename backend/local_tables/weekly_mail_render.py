@@ -11,6 +11,9 @@ import re
 
 
 _NOTICE = {
+    "register": ("验证注册邮箱", "Verify your registration email",
+                 "请在注册页面输入下方验证码。注册后可自行选择是否订阅周报和风险提醒。",
+                 "Enter this code when creating your account. Weekly reports and alerts are optional."),
     "verify": ("确认收件邮箱", "Verify your email",
                "在通知设置中输入下方验证码，确认此邮箱可以接收通知。",
                "Enter this code in Notifications to confirm your email address."),
@@ -150,7 +153,7 @@ def render(kind, *, lang="zh", end="", report=None, code="", url="", alert=False
     def t(cn, en):
         return cn if zh else en
 
-    verify = kind == "verify"
+    verify = kind in ("verify", "register")
     cn, en, zh_intro, en_intro = _NOTICE[kind]
     title, intro = t(cn, en), t(zh_intro, en_intro)
     if kind == "report" and alert:
@@ -162,6 +165,8 @@ def render(kind, *, lang="zh", end="", report=None, code="", url="", alert=False
             intro = t("当前仅发送通知。如需试收经营数字和商品名称，请在通知设置中开启「附上经营数据摘要」，再发送样信。",
                       "This sample is notice only. Choose “Include business figures” in Notifications and send another sample to preview the numbers and products.")
     demo = t("合成数据演示", "Synthetic demo")
+    if kind == "register":
+        demo = t("账号注册", "Account registration")
     subject = f"Analytics Copilot · {title}"
     period = ""
     body = html = ""

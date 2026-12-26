@@ -1,4 +1,4 @@
-"""Opt-in project mail. Only the disposable SMTP mailbox can be addressed.
+"""Opt-in project mail. Delivery targets are resolved from verified accounts in Studio.
 
 Consent, inbox, and a small durable outbox are signed as one bounded value.
 Schedule changes and their mail intents commit together. Before SMTP a claim
@@ -300,7 +300,7 @@ def _receive(profile, scope, doc, job, content, now):
     del doc["messages"][MAX_INBOX:]
 
 
-def attempt(profile, scope, doc, job, schedule, now):
+def attempt(profile, scope, doc, job, schedule, now, *, provider=None, recipient=None):
     from .weekly_smtp import DeliveryError
 
     doc["queue"].remove(job)
@@ -309,8 +309,13 @@ def attempt(profile, scope, doc, job, schedule, now):
         if not content:
             doc["delivery"] = "idle"
             return
-        _receive(profile, scope, doc, job, content, now)
-        doc["delivery"] = "sent"
+        if provider is None:
+            _receive(profile, scope, doc, job, content, now)
+            doc["delivery"] = "sent"
+        else:
+            from . import brevo_delivery
+            brevo_delivery.send(provider, recipient, job["id"], *content)
+            doc["delivery"] = "accepted"
     except DeliveryError as exc:
         if exc.code == "retry" and job["tries"] <= len(RETRY_AFTER):
             job.update(sending=False, due=now+RETRY_AFTER[job["tries"]-1])
@@ -324,7 +329,17 @@ def attempt(profile, scope, doc, job, schedule, now):
         LOG.warning("Mail outcome not confirmed. No automatic resend.")
 
 
-def _phase(profile, ids, claim=None, clock=None):
+def _account(conn, ids, doc, registration):
+    """Old project-only test proofs can never authorize a registration-based send."""
+    if not registration:
+        return None
+    current = registration.recipient(conn, ids[1])
+    if current and (not doc or doc.get("identity") == current[1]):
+        return current
+    return None
+
+
+def _phase(profile, ids, claim=None, clock=None, *, registration=None):
     from .weekly_monitor import _worker_scope
 
     with profile.connections() as conn, conn.transaction():
@@ -351,22 +366,34 @@ def _phase(profile, ids, claim=None, clock=None):
             if not job:
                 return None
             schedule = _schedule(conn, profile, ids, scope, now) if job["event"] else None
-            attempt(profile, scope, doc, job, schedule, now)
+            if registration:
+                current = _account(conn, ids, doc, registration)
+                if not current or not doc["verified"] or job["kind"] == "verify":
+                    _delete(conn, ids)
+                    return None
+                attempt(profile, scope, doc, job, schedule, now, provider=registration.provider,
+                        recipient=current[0])
+            elif "identity" in doc:
+                # Missing runtime configuration must never silently switch channels.
+                doc["queue"].remove(job)
+                doc["delivery"] = "failed"
+            else:
+                attempt(profile, scope, doc, job, schedule, now)
         _write(conn, profile, ids, scope, doc)
         return claim
 
 
-def dispatch(profile, ids, clock=None):
+def dispatch(profile, ids, clock=None, *, registration=None):
     if not weekly_store.disposable(profile.root):
         return
     for _ in range(MAX_QUEUE):
-        claim = _phase(profile, ids, clock=clock)
+        claim = _phase(profile, ids, clock=clock, registration=registration)
         if not claim:
             return
-        _phase(profile, ids, claim, clock)
+        _phase(profile, ids, claim, clock, registration=registration)
 
 
-def tick(profile, now=None):
+def tick(profile, now=None, *, registration=None):
     if not weekly_store.disposable(profile.root):
         return
     when = int(time.time()) if now is None else now
@@ -377,43 +404,71 @@ def tick(profile, now=None):
         """, (when,)).fetchall()
     for ids in due:
         try:
-            dispatch(profile, ids, now)
+            dispatch(profile, ids, now, registration=registration)
         except (HTTPException, OSError, psycopg.Error):
             LOG.warning("Mail blocked. Check grant or database availability.")
 
 
-def _access(profile, user, ids, binding, csrf, op, params):
+def _reset_verified(conn, profile, ids, scope, now, identity):
+    # Persist a fresh optimistic version even after unsubscribe so an old tab
+    # cannot replay its first opt-in. No address, content or subscription is kept.
+    doc = empty()
+    doc.update(verified=True, identity=identity, version=uuid4().hex,
+               configured=False, expires=now + weekly_store.TTL)
+    _write(conn, profile, ids, scope, doc)
+    return doc
+
+
+def _access(profile, user, ids, binding, csrf, op, params, registration):
     with profile.connections() as conn, conn.transaction():
         conn.execute("SET LOCAL lock_timeout = '2s'")
         conn.execute("SET LOCAL statement_timeout = '3s'")
         scope, deadline = weekly_store._scope(conn, profile, user, ids[0], csrf)
         require(scope == binding, 409)
         now = int(time.time())
-        doc = _read(conn, profile, ids, scope, now) or empty()
+        doc = _read(conn, profile, ids, scope, now)
+        if registration:
+            require(op not in ("issue", "verify"), 409)
+            current = _account(conn, ids, doc, registration)
+            require(current is not None, 409)
+            if not doc:
+                doc = _reset_verified(conn, profile, ids, scope, now, current[1])
+        else:
+            doc = doc or empty()
+            require("identity" not in doc, 409)
         schedule = _schedule(conn, profile, ids, scope, now)
         status = 200
         if op != "load":
             status = edit(profile, scope, doc, op, params, now)
             if op == "disconnect":
                 _delete(conn, ids)
-                doc = empty()
+                doc = _reset_verified(conn, profile, ids, scope, now, current[1]) if registration else empty()
             else:
+                if registration and not doc["configured"]:
+                    doc.update(expires=now + weekly_store.TTL, configured=True)
                 _write(conn, profile, ids, scope, doc)
         require(conn.execute("SELECT clock_timestamp()<%s", (deadline,)).fetchone()[0], 403)
-        return status, _public(profile, scope, doc, schedule, now)
+        state = _public(profile, scope, doc, schedule, now)
+        if registration:
+            state.update(channel=registration.channel, address=current[0])
+            if not doc["configured"]:
+                state["expires"] = None
+            if registration.provider is not None:
+                state["messages"] = []
+        return status, state
 
 
-def access(profile, user, project, binding, csrf, op, params):
+def access(profile, user, project, binding, csrf, op, params, *, registration=None):
     if not weekly_store.disposable(profile.root):
         raise HTTPException(404, "weekly_unavailable")
     validate(op, params)
     ids = (project, user.user_id)
     try:
-        status, state = _access(profile, user, ids, binding, csrf, op, params)
+        status, state = _access(profile, user, ids, binding, csrf, op, params, registration)
         require(status == 200, status)
         if op in ("issue", "sample"):
-            dispatch(profile, ids)
-            _, state = _access(profile, user, ids, binding, csrf, "load", {})
+            dispatch(profile, ids, registration=registration)
+            _, state = _access(profile, user, ids, binding, csrf, "load", {}, registration)
         return state
     except (OSError, psycopg.Error):
         raise HTTPException(503, "weekly_resource") from None

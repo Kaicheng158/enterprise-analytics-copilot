@@ -493,7 +493,8 @@ body:has(#modal.accountPop[open], #modal.settingsPage[open]) #tasks .accountSlot
 #mailSettings p:empty,#mailSettings small:empty {display:none}
 #mailSettings button {font-size:13px}
 #mailSettings button:disabled {cursor:default}
-#mailNotice {color:var(--g)}
+#mailNotice,#mailSettings .mailAccepted {color:var(--g)}
+#mailSampleConfirm p {margin:0 0 10px;color:var(--navy)}
 #mailSettings :is(#mailError,.mailDanger,.mailCaution) {color:#98431e}
 #mailSettings .mailDanger:hover,#mailSettings .mailCaution,#mailConfirm {background:#fff5eb}
 #mailConfirm,#mailSettings .mailCaution {border-radius:9px;padding:11px 14px}

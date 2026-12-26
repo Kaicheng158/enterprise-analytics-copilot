@@ -278,14 +278,14 @@ def _transact(profile, ids, op, params, *, user=None, csrf=None, binding=None, c
         return True if job else result
 
 
-def access(profile, user, project_id, binding, csrf, op, params):
+def access(profile, user, project_id, binding, csrf, op, params, *, registration=None):
     validate(op, params)
     try:
         ids = (project_id, user.user_id)
         result = _transact(profile, ids, op, params, user=user, csrf=csrf, binding=binding)
         if op == "run":
             try:
-                weekly_mail.dispatch(profile, ids)
+                weekly_mail.dispatch(profile, ids, registration=registration)
             except (HTTPException, psycopg.Error, OSError):
                 LOG.warning("Delivery deferred. Check mailbox status.")
         return result
@@ -293,7 +293,7 @@ def access(profile, user, project_id, binding, csrf, op, params):
         raise HTTPException(503, "weekly_resource") from None
 
 
-def tick(profile, now=None):
+def tick(profile, now=None, *, registration=None):
     """Latest closed period only. Concurrent dispatchers must recheck under lock."""
     if not weekly_store.disposable(profile.root):
         return 0
@@ -310,7 +310,7 @@ def tick(profile, now=None):
             completed += int(_transact(profile, ids, "tick", {}, clock=now))
         except (psycopg.Error, OSError, HTTPException):
             LOG.warning("Weekly job blocked. Check grant or database availability.")
-    weekly_mail.tick(profile, now)
+    weekly_mail.tick(profile, now, registration=registration)
     return completed
 
 
@@ -322,7 +322,7 @@ def install(app, profile):
     def loop():
         while not stop.is_set():
             try:
-                tick(profile)
+                tick(profile, registration=getattr(app.state, "registration", None))
             except Exception:
                 # Never put DSNs, identifiers, SQL or report values in logs.
                 LOG.warning("Weekly scheduler unavailable. Will retry.")

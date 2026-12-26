@@ -164,12 +164,17 @@ function auth(main, page) {
     if (await authClient.authenticate(page, payload)) {
       sessions?.postMessage('changed');
       if (!studio) go('overview');
+    } else {
+      // If the user navigated while an inline signup request was pending, leave the loading view.
+      if (page==='register' && authClient.verification && !main.isConnected) render(false);
+      return authClient.snapshot.errorKey;
     }
   }
   if (realAuth) {
     disposeSource = signIn(main, {
       join:page==='register', locale:state.locale, t, announce, go,
       snapshot:authClient.snapshot, enterWorkspace,
+      verification:authClient.verification, registrationCode:authClient.registrationCode,
       forgot:()=>authClient.recovery
         ? recoveryDialog({notify:()=>sessions?.postMessage('changed')})
         : announce('auth.reset')

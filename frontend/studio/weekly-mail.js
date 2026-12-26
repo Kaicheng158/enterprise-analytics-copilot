@@ -1,4 +1,4 @@
-// Isolated Studio only. No free-form recipients, persistence or external delivery.
+// The server derives the recipient. Settings only submit project preferences.
 import {t,esc,button} from "./views.js";
 import {glyph} from "./orbit.js";
 
@@ -43,6 +43,19 @@ function preferences(s){
   </div>`;
 }
 
+function identity(s){
+  // Only the original isolated test profile has per-project code challenges.
+  if(s.channel===undefined)return binding(s);
+  return `<div class="mailIdentity">
+    <div class="between wrap"><h3>${t("Registration email","注册邮箱")}</h3>
+      <span class="mailVerified">${glyph("check",15)}${s.channel==="local"?
+        t("Verified in preview","预览验证通过"):t("Verified","已验证")}</span>
+    </div>
+    <strong class="mailAddress">${esc(s.address)}</strong>
+    <p>${schedule(s)}</p>
+  </div>`;
+}
+
 function binding(s){
   const pending=s.pending&&!expired(s.codeExpires);
   return `<div class="mailIdentity">
@@ -67,15 +80,44 @@ function binding(s){
 }
 
 function delivery(s){
+  if(s.channel==="brevo"&&s.delivery==="accepted")return `<p class="mailAccepted" role="status">${t(
+    "Brevo accepted the email. Check your inbox or spam folder to confirm delivery.",
+    "Brevo 已受理，请查看收件箱或垃圾邮件，确认是否收到。")}</p>`;
   const states={
-    queued:t("Queued for delivery. Refresh to check the inbox.","邮件已排队，请刷新收件箱查看。"),
+    queued:s.channel==="brevo"?t("Queued. Refresh to check delivery status.","邮件已排队，请刷新查看投递状态。"):t("Queued for delivery. Refresh to check the inbox.","邮件已排队，请刷新收件箱查看。"),
     failed:t("Delivery failed. Check the schedule and try again later.","投递失败，请核对计划后稍后再试。"),
     unknown:t("Delivery is unconfirmed. Check the inbox before trying again.","投递状态待核实，请先检查收件箱，避免重复发送。")
   };
   return Object.hasOwn(states,s.delivery)?`<p class="mailCaution">${states[s.delivery]}</p>`:"";
 }
 
+function trial(s){
+  if(!s.verified)return "";
+  const live=s.channel==="brevo";
+  return `<div class="mailTrial">
+    <strong>${t("Try a weekly email","试收一封周报")}</strong>
+    <small>${s.details?t("Includes synthetic figures.","包含合成经营数据。"):
+      t("Notice only. Turn on business figures and save for a detailed report.","当前仅发送通知。开启并保存经营数据摘要后，可试收详细周报。")}</small>
+    ${action("Sample",live?t("Review sample delivery","确认样信收件人"):t("Send sample email","发送周报样例"),"border")}
+    ${live?`<div id="mailSampleConfirm" hidden>
+      <p>${t("Send one sample email via Brevo to ","通过 Brevo 向 ")}<bdi>${esc(s.address)}</bdi>${t("?"," 发送一封样信吗？")}</p>
+      <div class="row wrap">${action("CancelSample",t("Cancel","取消"))}
+        ${action("SendNow",t("Send one email","发送一封样信"),"primary")}</div>
+    </div>`:""}
+  </div>`;
+}
+
 function inbox(s){
+  if(s.channel==="brevo")return `<aside class="mailCard">
+    <div class="between wrap">
+      <h3>${glyph("mail",18)}${t("Email via Brevo","通过 Brevo 投递")}</h3>
+      ${action("Refresh",t("Refresh","刷新"))}
+    </div>
+    <small>${t("Brevo sends the emails you enable and save to your registration email. Samples are sent once on request.",
+      "保存后，Brevo 会把已开启的通知发到注册邮箱。试收样信仅发送一次。")}</small>
+    ${trial(s)}
+    ${delivery(s)}
+  </aside>`;
   return `<aside class="mailCard">
     <div class="between wrap">
       <h3>${glyph("mail",18)}${t("Test inbox","测试收件箱")}</h3>
@@ -83,12 +125,7 @@ function inbox(s){
     </div>
     <small>${t("Only this project receives mail here. No external email is sent.",
       "这里只接收本项目的测试邮件，不会发到外部邮箱。")}</small>
-    ${s.verified?`<div class="mailTrial">
-      <strong>${t("Try a weekly email","试收一封周报")}</strong>
-      <small>${s.details?t("Includes synthetic figures.","包含合成经营数据。"):
-        t("Notice only. Turn on business figures and save for a detailed report.","当前仅发送通知。开启并保存经营数据摘要后，可试收详细周报。")}</small>
-      ${action("Sample",t("Send sample email","发送周报样例"),"border")}
-    </div>`:""}
+    ${trial(s)}
     ${delivery(s)}
     <div id="mailInbox">${s.messages.map((m,i)=>{
       const pin=s.pending&&m.kind==="verify"&&!expired(s.codeExpires)&&i===0?m.plain.match(/\b[0-9]{6}\b/)?.[0]:null;
@@ -100,24 +137,35 @@ function inbox(s){
   </aside>`;
 }
 
+function removal(s){
+  const registered=s.channel!==undefined;
+  if(!(registered?s.expires:s.version))return "";
+  const confirm=registered?t(
+    "Stop emails and reset preferences for this project? Your registration email and Monday schedule stay in place.",
+    "停止本项目的邮件并重置偏好？注册邮箱和周一计划均会保留。")+
+    (s.channel==="local"?t(" This also clears the test inbox.","测试收件箱也将清空。"):""):t(
+    "Stop project emails and remove this binding, preferences and test inbox? Your Monday schedule will stay in place.",
+    "停止此项目的邮件，删除邮箱绑定、偏好和测试邮件？周一计划会保留。");
+  return `<div class="between wrap mailBottom">
+    <small>${s.expires?t("Expires by ","最晚到期 ")+when(s.expires)+" · ":""}
+      ${registered?t("This preview clears project settings when it stops.","预览停止时清除项目设置。"):t("Cleared when this preview stops.","预览结束后清除。")}</small>
+    ${action("Disconnect",registered?t("Reset notifications","重置通知"):t("Remove address","解除绑定"),"mailDanger")}
+  </div>
+  <div id="mailConfirm" hidden>
+    <p>${confirm}</p>
+    <div class="row wrap">${action("Keep",t("Cancel","取消"))}
+      ${action("Revoke",registered?t("Stop and reset","确认停止并重置"):t("Remove and delete","确认解绑并删除"),"border mailDanger")}</div>
+  </div>`;
+}
+
 export function mailPanel(s,project){
   return `<div class="mailScope">${glyph("projects",16)}<b>${esc(project.name)}</b>
       <span>${t("Project only","仅限当前项目")}</span></div>
     <div class="mailLayout">
-      <div>${binding(s)}${s.verified?preferences(s):""}</div>
+      <div>${identity(s)}${s.verified?preferences(s):""}</div>
       ${inbox(s)}
     </div>
-    ${s.version?`<div class="between wrap mailBottom">
-      <small>${s.expires?t("Expires by ","最晚到期 ")+when(s.expires)+" · ":""}
-        ${t("Cleared when this preview stops.","预览结束后清除。")}</small>
-      ${action("Disconnect",t("Remove address","解除绑定"),"mailDanger")}
-    </div>
-    <div id="mailConfirm" hidden>
-      <p>${t("Stop project emails and remove this binding, preferences and test inbox? Your Monday schedule will stay in place.",
-        "停止此项目的邮件，删除邮箱绑定、偏好和测试邮件？周一计划会保留。")}</p>
-      <div class="row wrap">${action("Keep",t("Cancel","取消"))}
-        ${action("Revoke",t("Remove and delete","确认解绑并删除"),"border mailDanger")}</div>
-    </div>`:""}`;
+    ${removal(s)}`;
 }
 
 // A received message never enters the application DOM. Keep only layout markup
@@ -172,9 +220,9 @@ function errorNotice(status,op){
   if([401,403,404].includes(status))return t("Check access and reopen the project.","请核对权限并重新打开项目。");
   if(status===409)return t("This project changed. Reload before continuing.","项目已更新，请重新加载后继续。");
   if(status===429)return t("Please wait before trying again.","操作频繁，请稍后再试。");
-  if(status===410)return t("Expired. Reload and request a new code.","已过期，请重新加载并获取新验证码。");
+  if(status===410)return t("Expired. Reload notification settings.","已过期，请重新加载通知设置。");
   if(status===422&&op==="verify")return t("Check the latest code and try again.","请核对最新验证码后重试。");
-  return op==="load"?t("Could not load the inbox. Please retry.","收件箱暂时不可用，请重试。"):
+  return op==="load"?t("Could not load notifications. Please retry.","通知设置暂时不可用，请重试。"):
     t("Result unconfirmed. Reload to check before trying again.","无法确认结果，请重新加载核对后再试。");
 }
 
@@ -219,12 +267,21 @@ export async function bindMailNotifications(host,project,request){
     }
     if(state.expires||state.pending||wait(state.blockedUntil)||wait(state.resendAt))timer=setTimeout(status,1000);
   }
+  function validate(next){
+    if(!next||!Array.isArray(next.messages)||typeof next.version!=="string")throw Error();
+    if(next.channel!==undefined){
+      if(!["local","brevo"].includes(next.channel)||next.verified!==true||next.pending||
+          typeof next.address!=="string"||!next.address.trim()||
+          (next.channel==="brevo"&&next.messages.length))throw Error();
+    }
+    if(state&&(state.channel!==next.channel||state.address!==next.address))throw Error();
+  }
   function paint(next){
     state=next;
     dirty=false;
     body.innerHTML=mailPanel(state,project);
-    bind("Issue",()=>send("issue",{lang:locale()}));
-    if(get("Verification"))get("Verification").onsubmit=e=>{
+    if(!state.channel)bind("Issue",()=>send("issue",{lang:locale()}));
+    if(!state.channel&&get("Verification"))get("Verification").onsubmit=e=>{
       e.preventDefault();
       const code=get("Code").value;
       if(get("Verify").disabled||!/^\d{6}$/.test(code))return;
@@ -232,7 +289,13 @@ export async function bindMailNotifications(host,project,request){
       return send("verify",{code});
     };
     bind("Refresh",()=>send("load"));
-    bind("Disconnect",()=>{get("Confirm").hidden=false;get("Keep").focus();});
+    const live=state.channel==="brevo";
+    const confirmSample=show=>{
+      if(!live)return;
+      get("SampleConfirm").hidden=!show;
+      get("Sample").hidden=show;
+    };
+    bind("Disconnect",()=>{confirmSample(false);get("Confirm").hidden=false;get("Keep").focus();});
     bind("Keep",()=>{get("Confirm").hidden=true;get("Disconnect").focus();});
     bind("Revoke",()=>{if(!get("Confirm").hidden)return send("disconnect");});
     for(const item of body.querySelectorAll("[data-mail-open]")){
@@ -243,13 +306,30 @@ export async function bindMailNotifications(host,project,request){
     const options=()=>({lang:get("Lang").value,...Object.fromEntries(choices.map(key=>
       [key,get(key[0].toUpperCase()+key.slice(1)).checked]))});
     get("Options").onchange=()=>{
+      confirmSample(false);
       const fields=options();
       dirty=fields.lang!==(state.lang||locale())||choices.some(k=>fields[k]!==state[k]);
       notice.textContent="";
       status();
     };
     bind("Save",()=>{if(dirty)return send("save",options());});
-    bind("Sample",()=>{if(!dirty&&!get("Sample").disabled)return send("sample",{lang:get("Lang").value});});
+    const sample=()=>send("sample",{lang:get("Lang").value});
+    bind("Sample",()=>{
+      if(dirty||get("Sample").disabled)return;
+      if(!live)return sample();
+      if(get("Confirm"))get("Confirm").hidden=true;
+      confirmSample(true);
+      get("CancelSample").focus();
+    });
+    if(live){
+      confirmSample(false);
+      bind("CancelSample",()=>{confirmSample(false);get("Sample").focus();});
+      bind("SendNow",()=>{
+        if(dirty||get("Sample").disabled||get("SampleConfirm").hidden)return;
+        confirmSample(false);
+        return sample();
+      });
+    }
   }
   async function send(op,params={},openId=null){
     if(busy||!host.isConnected||document.hidden||get("Reader").open)return;
@@ -264,13 +344,14 @@ export async function bindMailNotifications(host,project,request){
     try{
       const next=await request(op,op==="load"?{}:{version:old.version,...params});
       if(!host.isConnected)return;
-      if(!next||!Array.isArray(next.messages)||typeof next.version!=="string")throw Error();
+      validate(next);
       if(op!=="load"||!dirty||next.version!==old?.version)paint(next);
       notice.textContent=({
         issue:next.delivery==="sent"?t("Check your test inbox.","请查看测试收件箱。"):"",
         verify:t("Verified. Choose what to receive.","邮箱已验证，请选择通知偏好。"),
         save:t("Email preferences saved.","邮件偏好已保存。"),
-        disconnect:t("Removed the address and cleared the inbox.","已解绑并清空测试收件箱。")
+        disconnect:next.channel?t("Project emails stopped. Your registration email is unchanged.","本项目邮件已停止，注册邮箱保持不变。"):
+          t("Removed the address and cleared the inbox.","已解绑并清空测试收件箱。")
       })[op]||"";
       body.inert=false;
       if(op==="issue")get("Code")?.focus();
@@ -284,6 +365,7 @@ export async function bindMailNotifications(host,project,request){
         try{
           const fresh=await request("load",{});
           if(!host.isConnected)return;
+          validate(fresh);
           paint(fresh);
           notice.textContent="";
           error.textContent=detail;

@@ -71,6 +71,14 @@
   & .wide:hover svg {transform:translateX(3px)}
   & .auth-foot {display:flex;align-items:baseline;flex-wrap:wrap;line-height:1.45;margin-top:25px;letter-spacing:-.013em;font-size:14px;color:#63748b;gap:5px}
   & .auth-foot button {text-decoration:underline;text-underline-offset:4px;text-decoration-color:#a6b9ce}
+  & .field-error:empty {display:none}
+  & .verify-email {display:flex;align-items:center;gap:12px}
+  & .verify-email input {min-width:0;flex:1;letter-spacing:.1em}
+  & .verify-email input::placeholder {letter-spacing:normal}
+  & .send-code {flex:none;background:#eaf0f8;color:#284c72;border-radius:7px;padding:9px 12px;font-size:13px;white-space:nowrap}
+  & .send-code:disabled {cursor:default;text-decoration:none;color:#556d86;background:#f1f4f8}
+  & .code-info {margin:6px 0 0;font-size:12px;line-height:1.4;color:#536781}
+  & #demo-preview-code {color:#235688;font-variant-numeric:tabular-nums;letter-spacing:.075em;font-size:14px}
   & .field-error {margin-bottom:14px;font-size:14px;line-height:1.45;color:#a24048}
   &:lang(zh-CN) :is(h1,h2,em) {letter-spacing:0;line-height:1.24}
   &:lang(zh-CN) h2 {font-family:"Songti SC",serif}

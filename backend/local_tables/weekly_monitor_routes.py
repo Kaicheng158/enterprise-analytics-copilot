@@ -43,7 +43,7 @@ def mount_monitor(app, base, profile, authorize, writer, session, csrf):
                 raise HTTPException(413, "weekly_limit") from None
             raise HTTPException(422, "weekly_confirm") from None
         result = await run_in_threadpool(action, profile, user, project_id, owner,
-                                         header, op, params)
+                                         header, op, params, registration=getattr(app.state, "registration", None))
         if authorize(project_id, token, header, True) != owner:
             raise HTTPException(409, "weekly_changed")
         if result["expires"] and result["expires"] <= time.time():

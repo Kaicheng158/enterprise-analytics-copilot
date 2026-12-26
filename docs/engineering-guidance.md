@@ -1,5 +1,9 @@
 # 工程研究与质量决策
 
+## 2026-12-26 · 注册和经营通知
+
+[Brevo 事务邮件 API](https://developers.brevo.com/reference/send-transac-email) 的 201 和消息 ID 只证明服务端受理。[免费计划](https://help.brevo.com/hc/en-us/articles/208580669)每日 300 次发送，超额事务邮件可能排队。验证码可能在送达前失效。本人试收在本机另设每滚动 24 小时 12 次尝试，仍不能推断供应商剩余额度。只给[事务邮件资源](https://help.brevo.com/hc/en-us/articles/40158277171474)权限。实测仅覆盖本地 SMTP、模拟 HTTP 响应及一次性 PG17，不作为 Brevo 可达、域名认证、反滥发或生产安全验收。
+
 ## 2026-12-26 · 周报邮件的接收与重试
 
 按 [Python 3.12 smtplib](https://docs.python.org/3.12/library/smtplib.html) 和 [RFC 5321](https://www.rfc-editor.org/rfc/rfc5321.html#section-4.2.5) 区分 DATA 前明确失败、投递后确认和结果未知。只在明确临时拒绝时自动重试。参考 [PostgreSQL 17 锁](https://www.postgresql.org/docs/17/explicit-locking.html) 处理计划变更与并发领取。参考 [OWASP 一次性凭证建议](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html) 设置时效、单次使用和速率控制。仅用于通知演练，禁止把同界面收件作为外部所有权或账号恢复证明。实际工程结果见[验证记录](stage-zero.md#周报邮件与通知偏好)。

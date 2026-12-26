@@ -55,10 +55,10 @@ class Browser(LocalSession):
 
 
 @contextmanager
-def web(profile, *, weekly_examples=None):
+def web(profile, *, weekly_examples=None, registration=None):
     with state.exclusive(profile.root):
         state.free(PORT)
-        app = state.application(profile, local_tables=True)
+        app = state.application(profile, local_tables=True, registration=registration)
         if weekly_examples is not None:
             assert profile.origin == ORIGIN and profile.root.parent == Path(gettempdir()).resolve()
             app.state.weekly_examples = weekly_examples

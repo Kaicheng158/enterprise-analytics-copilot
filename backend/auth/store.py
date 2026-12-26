@@ -45,6 +45,7 @@ class PostgresAuthStore:
         password_hash: str,
         password_policy_version: str,
         now: datetime,
+        on_create=None,
     ) -> UserRecord:
         user_id = uuid.uuid4()
         with self._connection() as connection, connection.transaction():
@@ -64,6 +65,8 @@ class PostgresAuthStore:
                    VALUES (%s,%s,%s,%s)""",
                 (user_id, password_hash, password_policy_version, now),
             )
+            if on_create is not None:
+                on_create(connection, user_id, account)
             self._audit(connection, "register", "success", user_id, None, now)
         return self._user(row)
 

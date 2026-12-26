@@ -170,3 +170,95 @@ test("Unconfirmed writes are never replayed, and disconnect needs deliberate con
   assert.deepEqual(calls.map(c=>c[0]),["load","sample","load","disconnect"]);
   assert.doesNotMatch(get("Body").innerHTML,/mailSample|mailRevoke/);
 });
+
+const registered=channel=>({...verified(),channel,address:"owner@example.invalid"});
+for(const lang of ["en","zh-CN"]){
+  test("Registered address is read-only, subscriptions start off and delivery modes stay distinct · "+lang,()=>{
+    document.documentElement.lang=lang;
+    const zh=lang==="zh-CN";
+    for(const channel of ["local","brevo"]){
+      const html=mailPanel(registered(channel),project);
+      assert.match(html,zh?/注册邮箱/:/Registration email/);
+      assert.match(html,/owner@example\.invalid/);
+      assert.match(html,/mailReports.*type="checkbox"/);
+      assert.match(html,/mailAlerts.*type="checkbox"/);
+      assert.doesNotMatch(html,/ checked|mailDisconnect|mailCode|mailIssue|mailVerify|type="email"|Remove address|解除绑定/);
+      if(channel==="local"){
+        assert.match(html,/mailInbox/);
+        assert.match(html,zh?/不会发到外部邮箱/:/No external email/);
+        assert.doesNotMatch(html,/Brevo|mailSendNow/);
+      }else{
+        assert.match(html,/Brevo/);
+        assert.match(html,/id="mailSampleConfirm" hidden/);
+        assert.doesNotMatch(html,/mailInbox|测试收件箱|Test inbox/);
+      }
+    }
+    const accepted=mailPanel({...registered("brevo"),delivery:"accepted",expires:1700000000},project);
+    assert.match(accepted,zh?/Brevo 已受理/:/Brevo accepted/);
+    assert.match(accepted,/mailDisconnect/);
+    assert.doesNotMatch(accepted,/delivered|已送达|解除绑定|Remove address/i);
+    const escaped=mailPanel({...registered("brevo"),address:"<script>bad</script>"},project);
+    assert.doesNotMatch(escaped,/<script>/);
+  });
+}
+
+test("Real sample requires explicit confirmation and never sends a recipient or an email challenge",async t=>{
+  const {start,calls,answers,get}=fixture(t);
+  answers.push(registered("brevo"),{...registered("brevo"),delivery:"accepted",version:"next"});
+  await start();
+  assert.equal(get("Issue").onclick,undefined);
+  assert.equal(get("Verification").onsubmit,undefined);
+  get("Lang").value="en";
+  await get("SendNow").onclick();
+  get("Sample").onclick();
+  assert.equal(get("SampleConfirm").hidden,false);
+  get("CancelSample").onclick();
+  await get("SendNow").onclick();
+  get("Sample").onclick();
+  get("Reports").checked=true;
+  get("Options").onchange();
+  assert.equal(get("SampleConfirm").hidden,true);
+  get("Reports").checked=false;
+  get("Options").onchange();
+  await get("SendNow").onclick();
+  assert.deepEqual(calls,[["load",{}]]);
+  get("Sample").onclick();
+  const sent=get("SendNow").onclick();
+  await get("SendNow").onclick();
+  await sent;
+  assert.deepEqual(calls,[["load",{}],["sample",{version:"bound",lang:"en"}]]);
+  assert.match(get("Body").innerHTML,/Brevo accepted/);
+});
+
+test("Project opt-in only persists explicit preferences. Reset retains registration and clears project options",async t=>{
+  const {start,calls,answers,get}=fixture(t);
+  const saved={...registered("local"),reports:true,alerts:true,version:"saved",expires:Math.floor(Date.now()/1000)+60};
+  answers.push(registered("local"),saved,registered("local"));
+  await start();
+  get("Lang").value="en";
+  get("Alerts").checked=get("Reports").checked=true;
+  get("Options").onchange();
+  await get("Save").onclick();
+  assert.match(get("Body").innerHTML,/mailDisconnect/);
+  get("Disconnect").onclick();
+  await get("Revoke").onclick();
+  assert.deepEqual(calls,[["load",{}],
+    ["save",{version:"bound",lang:"en",reports:true,alerts:true,details:false,reminders:false}],
+    ["disconnect",{version:"saved"}]]);
+  assert.match(get("Body").innerHTML,/owner@example\.invalid/);
+  assert.match(get("Notice").textContent,/registration email is unchanged/);
+  assert.doesNotMatch(get("Body").innerHTML,/ checked|mailIssue|mailDisconnect/);
+});
+
+test("Invalid account state or channel change closes the panel without falling back to binding or sending again",async t=>{
+  for(const next of [registered("local"),verified(),{...registered("brevo"),verified:false},
+    {...registered("brevo"),address:"different@example.invalid"},{...registered("brevo"),messages:pin().messages}]){
+    const {start,calls,answers,get}=fixture(t);
+    answers.push(registered("brevo"),next);
+    await start();
+    await get("Refresh").onclick();
+    assert.deepEqual(calls,[["load",{}],["load",{}]]);
+    assert.equal(get("Body").innerHTML,"");
+    assert.equal(get("Reload").hidden,false);
+  }
+});

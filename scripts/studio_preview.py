@@ -141,7 +141,7 @@ def logout(client):
 
 
 def database(profile):
-    assert sync.PORT in (18847, 18848, 18849, 18851) and profile.origin == sync.ORIGIN == f"http://127.0.0.1:{sync.PORT}"
+    assert sync.PORT in (18847, 18848, 18849, 18851, 18852, 18853) and profile.origin == sync.ORIGIN == f"http://127.0.0.1:{sync.PORT}"
     assert sync.state.StudioProfile.load(profile.root) == profile
     assert sync.state.check_container(profile) == "running"
     image = sync.state.docker("inspect", "--type=container", "--format", "{{.Config.Image}}", profile.container)
@@ -196,13 +196,23 @@ def check_login(profile):
 
 
 def preview(profile):
+    from backend.auth.signup import Registration
+    # API credentials are never loaded in local mode or in gate tests.
+    provider = None
+    if sync.PORT == 18853:
+        from backend.local_tables.brevo_delivery import load_config
+        provider = load_config()
+    signup = Registration(profile, provider)
     examples = sample_files()
-    with TemporaryDirectory(prefix="eac-preview-csv-") as folder, sync.web(profile, weekly_examples=examples):
+    with TemporaryDirectory(prefix="eac-preview-csv-") as folder, sync.web(
+            profile, weekly_examples=examples, registration=signup):
         assets(examples)
         for name, data in zip(("two-weeks.csv", "third-week.csv"), examples, strict=True):
             (Path(folder) / name).write_bytes(data)
         print("READY", sync.ORIGIN + "/studio/", flush=True)
-        print("Use a new test account only. Synthetic CSV folder", folder, flush=True)
+        print("Brevo owner delivery enabled. Use the configured mailbox only." if provider else
+              "Use a fictional address. Mail stays on this device.", flush=True)
+        print("Synthetic CSV folder", folder, flush=True)
         print("No model calls. Ctrl+C removes this temporary profile and database.", flush=True)
         while True:
             time.sleep(1)
@@ -218,7 +228,18 @@ def main(argv=None):
                           help="Use a separate disposable import demo on port 18849")
     instance.add_argument("--mail-preview", action="store_const", dest="port", const=18851,
                           help="Use a separate disposable mailbox demo on port 18851")
+    instance.add_argument("--registration-preview", action="store_const", dest="port", const=18852,
+                          help="Registration and local inbox only on port 18852")
+    instance.add_argument("--brevo-preview", action="store_const", dest="port", const=18853,
+                          help="LIVE emails to the configured owner only on port 18853")
     args = parser.parse_args(argv)
+    if args.port == 18853:
+        from backend.local_tables.brevo_delivery import load_config, BrevoConfigError
+        try:
+            load_config()
+        except BrevoConfigError:
+            print("BLOCKED Brevo requires local setup. Run python -m scripts.configure_brevo first.")
+            return 1
     if args.port is not None:
         origin = f"http://127.0.0.1:{args.port}"
         with patch.multiple(sync, PORT=args.port, ORIGIN=origin), \

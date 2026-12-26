@@ -19,6 +19,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 import psycopg
 
+from backend.auth.signup import CodeRequest, VerifiedSignup
 from backend.auth.models import AuthServiceError, LoginRequest, RegisterRequest, SessionView, WorkspaceIdentity
 from backend.auth.service import LocalAuthService
 from backend.auth.recovery import ManageCode, Recover
@@ -31,6 +32,10 @@ WORKSPACE_DIR = Path(__file__).resolve().parents[1] / "frontend" / "workspace"
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
 SAFE_ERRORS = {
+    "auth_verification_invalid": (422, "Request a valid registration code"),
+    "auth_verification_limited": (429, "Please wait before trying again"),
+    "auth_verification_restricted": (403, "This address is outside the test scope"),
+    "auth_verification_unavailable": (503, "Registration email unavailable"),
     "auth_recovery_invalid": (400, "Recovery details could not be verified"),
     "auth_recovery_reuse": (422, "Choose a different password"),
     "auth_disabled": (503, "Local authentication is not enabled"),
@@ -75,6 +80,7 @@ def create_local_auth_app(
     service: LocalAuthService | None = None,
     connection_factory=None,
     mount_workspace: bool = True,
+    registration=None,
 ) -> FastAPI:
     auth_settings = settings or load_local_auth_settings()
     auth_service = service or LocalAuthService(
@@ -155,7 +161,7 @@ def create_local_auth_app(
             "account_format": "email",
             "password_min_length": 12,
             "recovery": "saved-code-v1" if auth_settings.enabled and auth_settings.offline_recovery else "hold",
-            "email_verification": "hold",
+            "email_verification": registration.channel if registration else "hold",
         }
 
     if auth_settings.enabled and auth_settings.offline_recovery:
@@ -178,15 +184,36 @@ def create_local_auth_app(
             except AuthServiceError as error:
                 raise _safe_service_error(error) from None
 
-    @app.post("/auth-api/register", response_model=SessionView, status_code=status.HTTP_201_CREATED)
-    def register(request_body: RegisterRequest, request: Request, response: Response):
+    signup = app.post("/auth-api/register", response_model=SessionView, status_code=status.HTTP_201_CREATED)
+
+    def create_account(request_body, request, response):
         try:
-            view, token = auth_service.register(request_body, client_address=request.client.host)
+            opts = {"on_create": registration.verify(request_body)} if registration else {}
+            view, token = auth_service.register(request_body, client_address=request.client.host, **opts)
         except AuthServiceError as error:
             raise _safe_service_error(error) from None
         set_session_cookie(response, token)
         LOGGER.info("local_auth_event %s", {"status": "success", "event": "register"})
         return view
+
+    if registration is not None:
+        if not auth_settings.enabled or registration.profile.origin != expected_origin:
+            raise ValueError("Invalid registration profile")
+
+        @app.post("/auth-api/registration-code")
+        def issue_registration_code(body: CodeRequest):
+            try:
+                return registration.issue(body)
+            except AuthServiceError as error:
+                raise _safe_service_error(error) from None
+
+        @signup
+        def verified_register(request_body: VerifiedSignup, request: Request, response: Response):
+            return create_account(request_body, request, response)
+    else:
+        @signup
+        def register(request_body: RegisterRequest, request: Request, response: Response):
+            return create_account(request_body, request, response)
 
     @app.post("/auth-api/login", response_model=SessionView)
     def login(request_body: LoginRequest, request: Request, response: Response):
