@@ -193,7 +193,7 @@ export async function requestNext(request,file,next,s,asOf,signal){
   return out;
 }
 
-function missingInputs(gaps){
+export function missingInputs(gaps){
   if(!gaps?.length)return "";
   const headers=t(["Product","Date","Cell","Column","Reason"],["商品","日期","单元格","字段","原因"]);
   const label=t("Missing inputs in week three","第三周待补数据");

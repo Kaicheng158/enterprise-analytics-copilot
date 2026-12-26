@@ -1,4 +1,4 @@
-"""Local-only, session or dedicated workspace staging. No raw or derived rows go into the project DB."""
+"""Local-only, session or dedicated workspace staging. An opt-in aggregate journal is limited to disposable demos."""
 
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext, suppress
@@ -137,6 +137,7 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
                 f"{access.authorization_version}/{project}/{user.user_id}/{binding}".encode()
             ).hexdigest()
 
+    from .weekly_journal_routes import mount_journal
     from .weekly_routes import mount_weekly
     from .weekly_followup import mount_followup
 
@@ -145,6 +146,7 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
     def authorize_weekly(project, token, header, write_access):
         return authorize(project, token, header, write_access, weekly=True)
 
+    mount_journal(app, base, profile, authorize_weekly, writer, session, csrf, preview_slot)
     mount_followup(app, base, profile, authorize_weekly, session, csrf, preview_slot)
     mount_weekly(app, base, profile, authorize_weekly, session, csrf, preview_slot)
 

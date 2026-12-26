@@ -13,6 +13,7 @@ from pathlib import Path
 import secrets
 from tempfile import TemporaryDirectory
 import time
+from unittest.mock import patch
 from uuid import uuid4
 
 from scripts import check_studio_docker as probe
@@ -120,7 +121,7 @@ def assets(examples=None):
         assert b'<meta name="weekly-examples" content="' + payload + b'">' in shell
     for path in ("/app.js", "/session-write.js", "/auth-line.js", "/auth-scene.js",
                  "/studio/app.js", "/studio/workbench.js", "/studio/weekly.js",
-                 "/studio/weekly-review.js", "/studio/weekly.css"):
+                 "/studio/weekly-review.js", "/studio/weekly-journal.js", "/studio/weekly.css"):
         root = sync.state.ROOT / "frontend"
         local = root / path[1:] if path.startswith("/studio/") else root / "workspace" / path[1:]
         assert read_http("GET", path, 200) == local.read_bytes(), path
@@ -136,7 +137,7 @@ def logout(client):
 
 
 def database(profile):
-    assert profile.origin == sync.ORIGIN and sync.PORT == 18847
+    assert sync.PORT in (18847, 18848) and profile.origin == sync.ORIGIN == f"http://127.0.0.1:{sync.PORT}"
     assert sync.state.StudioProfile.load(profile.root) == profile
     assert sync.state.check_container(profile) == "running"
     image = sync.state.docker("inspect", "--type=container", "--format", "{{.Config.Image}}", profile.container)
@@ -206,7 +207,16 @@ def preview(profile):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--serve", action="store_true", help="Keep the verified, temporary Studio open")
+    parser.add_argument("--secondary", action="store_true", help="Use a separate disposable demo on port 18848")
     args = parser.parse_args(argv)
+    if args.secondary:
+        origin = "http://127.0.0.1:18848"
+        with patch.multiple(sync, PORT=18848, ORIGIN=origin), patch.multiple(sync.Browser, port=18848, origin=origin):
+            return run(args.serve)
+    return run(args.serve)
+
+
+def run(serve):
     if not __debug__:
         raise RuntimeError("Assertions required")
     stage = "Docker prerequisites"
@@ -222,7 +232,7 @@ def main(argv=None):
             sync.exercise(profile)
             stage = "sign-in, weekly review and database restart"
             check_login(profile)
-            if args.serve:
+            if serve:
                 stage = "local preview"
                 preview(profile)
             stage = "disposable database cleanup"

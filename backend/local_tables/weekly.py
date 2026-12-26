@@ -4,6 +4,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from decimal import Decimal
+import hmac
 import json
 from pathlib import Path
 import re
@@ -250,7 +251,7 @@ def diagnose(path, op, *, basis=None, zone=None, asOf=None):
     return result
 
 
-def followup(path, *, basis, zone, asOf, nextAsOf, end, currency, products, ids):
+def followup(path, *, basis, zone, asOf, nextAsOf, end, currency, products, ids, id_key=None):
     """Only the isolated reader receives the confirmed scope and checks the W2 file."""
     check(basis in ("gross", "net") and zone in ZONES, "confirm")
     start = date.fromisoformat(end) + timedelta(days=1)
@@ -268,7 +269,10 @@ def followup(path, *, basis, zone, asOf, nextAsOf, end, currency, products, ids)
     groups = defaultdict(list)
     for entry in entries:
         check(start <= entry.day <= last, "period")
-        check(entry.raw[0].strip() not in prior, "duplicate")
+        rid = entry.raw[0].strip()
+        if id_key is not None:
+            rid = hmac.digest(id_key.encode(), rid.encode(), "sha256").hex()
+        check(rid not in prior, "duplicate")
         check(not gross or entry.sales >= 0, "money")
         groups[entry.product].append(entry)
     weeks = {}

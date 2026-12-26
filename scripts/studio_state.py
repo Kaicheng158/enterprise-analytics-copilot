@@ -90,6 +90,8 @@ def provision(profile, bootstrap):
             from backend.auth.recovery import enable_schema
             enable_schema(conn)
             create_studio_table(conn)
+            from backend.local_tables.weekly_store import provision as provision_weekly
+            provision_weekly(conn, profile.root)
             if profile_port(profile.root) in (8836,8846):
                 from backend.local_tables.scope_journal import provision as provision_scope
                 provision_scope(conn)

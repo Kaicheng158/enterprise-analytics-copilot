@@ -1,6 +1,7 @@
 // Weekly checks use an independent, short-lived input. Never add a file,
 // report or source row to project memory, drafts, URLs or model requests.
 import {esc,t} from "./views.js";
+import {mountJournal} from "./weekly-journal.js";
 import {glyph} from "./orbit.js";
 import {advice,brief,reviewPanel,bindReview,requestNext} from "./weekly-review.js";
 
@@ -244,7 +245,7 @@ export function weeklyExamples(meta){
   }catch{return null;}
 }
 
-function start(){
+function start(withJournal){
   return `<details id="weekly">
     <summary>${glyph("checks",19)}<strong>${t("Weekly business check","检查本周经营")}</strong>
       <small>${t("Two weeks · No question needed","两周对比 · 无需提问")}</small>${glyph("down",16)}</summary>
@@ -267,6 +268,7 @@ function start(){
         aria-label="${t("Weekly file","经营检查文件")}" aria-describedby="weeklyInfo"></label>
         <small id="weeklyInfo"></small></div>
       <p id="weeklyAlert" role="alert"></p>
+      ${withJournal?'<details id="wkJournal"></details>':""}
       <div id="weeklyView"></div>
       <p id="weeklyStatus" role="status"></p>
     </div>
@@ -274,11 +276,12 @@ function start(){
 }
 
 export function mountWeekly(box,request,active){
-  box.querySelector(".rawTitle").insertAdjacentHTML("afterend",start());
+  const examples=weeklyExamples(document.querySelector?.('meta[name="weekly-examples"]'));
+  box.querySelector(".rawTitle").insertAdjacentHTML("afterend",start(!!examples));
   const area=box.querySelector("#weekly"),get=id=>area.querySelector("#weekly"+id);
   const picker=get("File"),view=get("View"),alert=get("Alert"),status=get("Status");
-  const examples=weeklyExamples(document.querySelector?.('meta[name="weekly-examples"]'));
   let pending,expiry,exampleButton;
+  const journal=examples&&mountJournal(area.querySelector("#wkJournal"),request,()=>valid()&&!pending,weeklyError,examples[1]);
   if(examples){
     exampleButton=document.createElement("button");
     exampleButton.type="button";exampleButton.className="border";
@@ -287,6 +290,7 @@ export function mountWeekly(box,request,active){
     exampleButton.onclick=()=>choose(examples[0]);
   }
   function clear(message=""){
+    journal?.reset();
     clearTimeout(expiry);
     pending?.abort();pending=null;
     if(exampleButton){exampleButton.hidden=false;exampleButton.disabled=false;}
@@ -306,7 +310,7 @@ export function mountWeekly(box,request,active){
     alert.scrollIntoView({block:"nearest"});
   }
   async function run(file,op,opts,done){
-    if(!valid()||pending)return;
+    if(!valid()||pending||journal?.busy())return;
     const controller=pending=new AbortController();
     const controls=area.querySelectorAll("button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled)");
     for(const control of controls)control.disabled=true;
@@ -358,6 +362,7 @@ export function mountWeekly(box,request,active){
       run(file,"check",opts,result=>{
         if(result.revision!==scope.revision)fail("changed");
         view.innerHTML=weeklyReport(result);
+        journal?.offer(file,{...opts,receipt:result.receipt});
         const report=get("Report"),rows=get("Rows");
         report.focus();
         function evidence(use){
@@ -402,14 +407,19 @@ export function mountWeekly(box,request,active){
     basis.focus();
   }
   function choose(file){
-    if(!file||pending||!valid())return;
+    if(!file||pending||journal?.busy()||!valid())return;
+    if(journal?.guard()){picker.value="";return;}
     clear();
     run(file,"inspect",{},scope=>inspect(file,scope));
   }
   clear();
   picker.onchange=()=>choose(picker.files[0]);
   get("Template").onclick=()=>save(weeklyTemplate(),"weekly-synthetic.csv","text/csv;charset=utf-8");
-  area.ontoggle=()=>{if(!area.open)clear();};
+  area.ontoggle=()=>{
+    if(area.open)return;
+    if(active()&&journal?.guard()){area.open=true;area.querySelector("#wjDraft").focus();}
+    else clear();
+  };
   window.addEventListener("pagehide",reset);
   return {reset,dispose(){
     window.removeEventListener("pagehide",reset);

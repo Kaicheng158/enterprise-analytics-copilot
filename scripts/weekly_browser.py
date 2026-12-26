@@ -95,7 +95,7 @@ def isolated_server():
         for path in files:
             if path.name in ("practice.csv", "next.csv"):
                 assets["/" + path.name] = ("text/csv", path.read_bytes())
-        for name in ("weekly.js", "weekly-review.js", "views.js", "orbit.js", "art.js", "studio.css", "weekly.css",
+        for name in ("weekly.js", "weekly-review.js", "weekly-journal.js", "views.js", "orbit.js", "art.js", "studio.css", "weekly.css",
                      "shell.css", "raw.css", "project-controls.css", "workbench.css", "collections.css"):
             mime = "text/css" if name.endswith(".css") else "text/javascript"
             assets["/" + name] = (mime, (STUDIO / name).read_bytes())

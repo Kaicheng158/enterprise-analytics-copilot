@@ -83,3 +83,27 @@
 #weekly #wkReview #wkCorrection .wkFields {margin:12px 0}
 #weekly #wkRepeat:empty {display:none}
 #weekly #wkRepeat {color:#884926;margin:8px 0 0}
+/* The optional account journal is separate from the in-panel rehearsal. */
+#weekly #wkJournal {
+  margin-top:16px;border:1px solid var(--raw-line);border-radius:10px;
+  background:linear-gradient(115deg,#f5f9ff,#fcfdff);padding:0 16px;overflow-wrap:anywhere;
+}
+#weekly #wkJournal[open] {padding-bottom:14px}
+#weekly #wkJournal summary {font-weight:600;color:var(--b);cursor:pointer;padding:11px 0}
+#weekly #wkJournal details {border-top:1px solid var(--raw-line);margin-top:8px}
+#weekly #wkJournal :is(p,form) {margin:6px 0 10px}
+#weekly #wkJournal h3 {margin:14px 0 4px}
+#weekly #wkJournal article {margin:10px 0;padding:12px 14px;background:white;border-radius:9px}
+#weekly #wkJournal article small {display:block;margin-top:4px}
+#weekly #wkJournal .wkConsent input {flex:none;accent-color:var(--raw-blue)}
+#weekly #wkJournal [hidden] {display:none}
+#weekly #wkJournal :is(input,select) {min-width:0}
+#weekly #wjError:not(:empty) {color:#884926;background:#fff5eb;padding:10px;border-radius:8px}
+#weekly #wjMessage {color:#275f59;font-weight:600}
+#weekly #wkJournal :is(#wjMessage,#wjError):empty {display:none}
+#weekly #wkJournal :is(#wjMessage,#wjError):focus-visible {outline:2px solid #628ac1;outline-offset:2px}
+@media(max-width:630px){
+  #weekly #wkJournal {padding-inline:11px}
+  #weekly #wkJournal .wkFields {grid-template-columns:minmax(0,1fr)}
+}
+#weekly #wjLoad {display:flex;margin-top:10px}

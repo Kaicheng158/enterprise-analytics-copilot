@@ -63,6 +63,23 @@ class PreviewGateTests(TestCase):
         self.create.assert_not_called()
         self.serve.assert_not_called()
 
+    def test_secondary_preview_uses_a_separate_fixed_port_and_restores_context(self):
+        def inspect(profile):
+            self.assertEqual(preview.sync.Browser.origin, "http://127.0.0.1:18848")
+            self.assertEqual(preview.sync.Browser.port, 18848)
+            self.assertEqual(profile, self.profile)
+        self.serve.side_effect = inspect
+        self.invoke("--secondary", "--serve", status=0)
+        self.free.assert_called_once_with(18848)
+        self.assertEqual(self.events, ["check", 18848, "enter", "database", "projects", "login", "cleanup"])
+        self.serve.assert_called_once()
+        self.assertEqual(preview.sync.PORT, 18847)
+        self.assertEqual(preview.sync.Browser.origin, "http://127.0.0.1:18847")
+        self.free.side_effect = OSError("private-diagnostic")
+        self.invoke("--secondary", "--serve", status=1)
+        self.serve.assert_called_once()
+        self.assertEqual(preview.sync.PORT, 18847)
+
     def test_gate_failures_prevent_serving_and_do_not_echo_diagnostics(self):
         for stage in (self.database, self.sync, self.login):
             with self.subTest(stage=stage):
@@ -294,7 +311,7 @@ class PreviewSampleTests(TestCase):
 
         with patch.object(preview, "read_http", side_effect=read):
             preview.assets()
-            for path in ("/studio/", "/app.js", "/auth-line.js", "/studio/weekly-review.js", "/studio/weekly.css"):
+            for path in ("/studio/", "/app.js", "/auth-line.js", "/studio/weekly-review.js", "/studio/weekly-journal.js", "/studio/weekly.css"):
                 stale.clear()
                 stale.add(path)
                 with self.subTest(asset=path), self.assertRaises(AssertionError):
