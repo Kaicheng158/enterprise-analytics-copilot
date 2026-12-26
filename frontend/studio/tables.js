@@ -4,7 +4,7 @@ import {names} from "./shell.js";
 import {glyph,planet} from "./orbit.js";
 import {hintIndex,overlap,picker,qualitySummary,review,scopeWarning} from "./preparation.js";
 
-import {label,pricingField,unit} from "./table-labels.js";
+import {importFailure,label,pricingField,unit} from "./table-labels.js";
 
 function exact(values){
   const scale=Math.max(2,...values.map(v=>v.split(".")[1]?.length||0));
@@ -895,7 +895,7 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
     }else if(s.stage==="failed"){
       el("#rawProgress").textContent="";
       if(studio)el("#rawHint").textContent=t("Check the source file and try again.","请检查源文件后重试。");
-      show(label(s.reason));
+      show(importFailure(s));
       if(["interrupted","resource"].includes(s.reason)){
         el("#rawPreparation").innerHTML=`<button id="rawRetry">${t("Restart from the same file","按原文件重新计算")}</button>`;
         el("#rawRetry").onclick=()=>start("/retry",json({}));

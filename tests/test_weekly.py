@@ -127,7 +127,7 @@ class WeeklyTests(TestCase):
     def test_reject_old_weekly_confirmation_and_receipt(self):
         post, _ = self.api()
         body = self.source().read_bytes()
-        for rule in ("weekly-v1", "weekly-v2"):
+        for rule in ("weekly-v1", "weekly-v2", "weekly-v3"):
             with patch.object(weekly_routes, "RULE", rule):
                 scope = post("inspect", {}, body).json()
                 opts = dict(OPTIONS, ticket=scope["ticket"], until=scope["until"], confirmed=True)

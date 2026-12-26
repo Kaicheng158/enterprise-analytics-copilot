@@ -91,6 +91,7 @@ const terms={
  planner_quota:["Local planning allowance exhausted. No request sent.","本机规划额度已用完，本次未发送。"],
  clarify:["This question needs a different field or scope. Try one available measure.","当前字段或范围不足，请选择一个已有指标。"],
  groups:["Too many groups or periods. Narrow the scope or aggregate the source before retrying. No partial totals.","分组或期间过多，未发布不完整结果。请缩短时间范围或先按目标粒度汇总后重试。"],
+ date_measure:["A numeric field contains an Excel date or time. Verify the value and cell format, then upload the corrected file.","数值列中出现 Excel 日期或时间。请核实原值与单元格格式，修正后重新上传。"],
  basis:["Calculation rules changed. Upload the source again and verify costs, refunds and dates.","计算规则已更新，请重新上传原表并复核成本、退款和日期范围。"],
  currency:["Check the currency and amount scale. No automatic conversion.","请核对币种和金额量级，系统不会自动换算。"],resource:["Worker limit reached.","处理资源超限。"],interrupted:["Worker interrupted.","处理已中断。"]
 };
@@ -107,6 +108,11 @@ export function pricingField(key){
   if(/^expense_pending_\d+$/.test(key))return t("Extra charge · confirm basis","附加费用 · 待核口径");
   if(/^refund_\d+$/.test(key))return t("Refund field · excluded from estimated profit","退款信息 · 未计入推算利润");
   return Object.hasOwn(priceFields,key)?t(...priceFields[key]):"";
+}
+export function importFailure({reason,sheet,cell}){
+  if(reason!=="date_measure"||!Number.isInteger(sheet)||sheet<1||sheet>64||
+    typeof cell!=="string"||!/^(?:[A-Z]|A[A-Z]|B[A-L])[1-9][0-9]{0,5}$/.test(cell))return label(reason);
+  return t(`Visible sheet ${sheet} · ${cell}`,`第 ${sheet} 张可见工作表 · ${cell}`)+" — "+label(reason);
 }
 export function label(k){
   if(k.startsWith("projection_")){

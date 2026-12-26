@@ -13,7 +13,7 @@ from backend.datasets.column_roles import POLICY, evidence
 from .ranking import MAX_ITEM_GROUPS
 from .series import Series
 from .facets import Facets, ROLES
-from .reader import MAX_COLS, MAX_ROWS, Stop, check, tables
+from .reader import ExcelDate, MAX_COLS, MAX_ROWS, Stop, check, tables
 
 D = Decimal
 
@@ -243,6 +243,40 @@ def schema(names):
         check("units" in fields and len(fields.keys() & {"storage", "delivery", "inbound"}) == 1, "schema")
     check(len(currencies) <= 1, "currency")
     return fields, next(iter(currencies), "¤")
+
+
+# Match the measure map used for cleaned numeric exports. Date, identifier
+# and dimension columns retain their source values, including Excel serials.
+_MEASURES = MONEY | {"units", "score", "audience", "conversion", "frequency", "basket",
+                     "turnover", "delay", "duration", "ontime", "util", "age", "prime"}
+
+
+def numeric_columns(fields):
+    return {i for role, i in fields.items() if role in _MEASURES or role.startswith(("discount", "expense"))}
+
+
+def measure_positions(fields, header):
+    # Refund dates can also carry a refund_* role. Only an amount has to be numeric.
+    positions = numeric_columns(fields)
+    positions.update(i for role, i in fields.items() if role.startswith("refund_")
+                     and CURRENCY_AFFIX.sub("", key(header[i])) in _REFUND_AMOUNTS)
+    return sorted(positions)
+
+
+class DateMeasure(Stop):
+    """An Excel date/time in a numeric field. Never return source values."""
+
+    def __init__(self, index, row, column):
+        super().__init__("date_measure")
+        self.sheet = index + 1
+        prefix, suffix = divmod(column, 26)
+        self.cell = (chr(64 + prefix) if prefix else "") + chr(65 + suffix) + str(row)
+
+
+def validate_measures(positions, index, number, row):
+    for pos in positions:
+        if pos < len(row) and isinstance(row[pos], ExcelDate):
+            raise DateMeasure(index, number, pos)
 
 
 class Cube:
@@ -791,6 +825,7 @@ def analyze(path, indexes, progress, *, row_filter=None, withhold_order_fees=Fal
                     units.add(unit)
                 check(len(units) <= 1, "currency")
                 width, header = len(row), n
+                measures = measure_positions(columns, row) if encoding == "xlsx" else ()
                 signature = table_family(columns)
                 if row_filter and signature in ("list", "lines", "amount"):
                     # Distinct sale representations can describe the same events.
@@ -799,6 +834,8 @@ def analyze(path, indexes, progress, *, row_filter=None, withhold_order_fees=Fal
                 seen.add(signature)
                 continue
             check(len(row) <= width or not any(row[width:]), "schema")
+            if measures:
+                validate_measures(measures, index, n, row)
             row.extend([""] * max(0, width - len(row)))
             r = {role: row[i].strip() for role, i in columns.items()}
             check(all(len(x) <= MAX_COLS * 64 for x in r.values()), "limit")

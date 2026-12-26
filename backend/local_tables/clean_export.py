@@ -6,7 +6,7 @@ import re
 from html import escape
 from zipfile import ZIP_DEFLATED, ZipFile
 
-from .engine import MONEY, schema
+from .engine import numeric_columns, schema
 from .reader import MAX_COLS, MAX_ROWS, MAX_SHEETS, Stop, check
 
 EXPORT_TYPES = {
@@ -135,9 +135,7 @@ def _json(stream, sheets):
 
 def _numeric_columns(header):
     fields, _ = schema(header)
-    measures = MONEY | {"units", "score", "audience", "conversion", "frequency", "basket",
-                        "turnover", "delay", "duration", "ontime", "util", "age", "prime"}
-    return {i for role, i in fields.items() if role in measures or role.startswith(("discount", "expense"))}
+    return numeric_columns(fields)
 
 
 def _sheet(target, header, rows):

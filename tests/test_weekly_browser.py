@@ -74,6 +74,34 @@ class WeeklyBrowserTests(TestCase):
             fresh = dict(JANUARY, confirmed=True, ticket=scope["ticket"], until=scope["until"])
             self.assertEqual(post(name, "check", fresh)["status"], status)
 
+    def test_dates_and_week_three_correction_with_original_scope(self):
+        def post(op, body, opts=None, expected=200):
+            code, raw = self.call("/weekly/xlsx/" + op, body, opts)
+            self.assertEqual(code, expected)
+            return json.loads(raw)
+
+        for style in (14, 164):
+            reply = post("inspect", self.samples[f"date-{style}.xlsx"], expected=422)
+            self.assertEqual(reply, {"detail": "weekly_date_measure:G9"})
+        prior = self.samples["loss.xlsx"]
+        scope = post("inspect", prior)
+        choices = dict(JANUARY, confirmed=True, ticket=scope["ticket"], until=scope["until"])
+        original = post("check", prior, choices)
+        proof = dict(choices, receipt=original["receipt"])
+        evidence = post("evidence", prior, proof)
+        opts = dict(proof, nextConfirmed=True, nextFormat="xlsx", split=len(prior),
+                    nextAsOf="2026-01-26T00:00")
+        missing = post("followup", prior + self.samples["gap-g5.xlsx"], opts)
+        self.assertIsNone(missing["items"][0]["current"]["contribution"])
+        self.assertEqual(missing["nextGaps"][0]["row"], 5)
+        issue = post("followup", prior + self.samples["date-g5.xlsx"], opts, 422)
+        self.assertEqual(issue, {"detail": "weekly_date_measure:G5"})
+        fixed = post("followup", prior + self.samples["fixed-g5.xlsx"], opts)
+        self.assertEqual(fixed["items"][0]["current"]["contribution"], "623.00")
+        self.assertNotEqual(fixed["followupReceipt"], missing["followupReceipt"])
+        self.assertEqual(post("followup", prior + self.samples["gap-g5.xlsx"], opts), missing)
+        self.assertEqual(post("evidence", prior, proof), evidence)
+
     def test_practice_to_third_week_is_limited_to_generated_files(self):
         prior, follow = self.samples["practice.csv"], self.samples["next.csv"]
         for name in ("practice.csv", "next.csv"):

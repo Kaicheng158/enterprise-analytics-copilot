@@ -17,7 +17,7 @@ from starlette.concurrency import run_in_threadpool
 
 from .preview import isolated_result
 from .reader import Stop, check
-from .weekly import ERRORS, LIMIT, MAX_RESPONSE, RULE, ZONES
+from .weekly import LIMIT, MAX_RESPONSE, RULE, ZONES, safe_error
 
 
 def unique(pairs):
@@ -64,7 +64,7 @@ def analyze(data, fmt, op, choices):
                                    MAX_RESPONSE, 26)
         result = json.loads(response)
         if "error" in result:
-            raise Stop(result["error"] if result["error"] in ERRORS else "format")
+            raise Stop(safe_error(result["error"]))
         return result
 
 
@@ -81,7 +81,7 @@ def weekly_slot(slot):
         yield
     except Stop as exc:
         code = str(exc)
-        if code not in ERRORS | {"changed", "expired"}:
+        if code not in {"changed", "expired"} and safe_error(code) != code:
             code = "resource"
         status = {"expired": 410, "changed": 409, "limit": 413, "resource": 503}.get(code, 422)
         raise HTTPException(status, "weekly_" + code) from None

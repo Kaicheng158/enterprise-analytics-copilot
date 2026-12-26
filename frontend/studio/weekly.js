@@ -37,9 +37,16 @@ const errors={
   resource:["The check could not finish. Retry later or select fewer products and reconfirm the scope.","未能完成检查。请稍后重试，或缩小商品范围并重新确认。"]
 };
 
-export function weeklyError(e){
+export function weeklyError(e,op){
   if([401,403,404].includes(e?.status))return t("Reopen the project and verify access before choosing the file again.","请重新打开项目、核对访问权限，再选择文件。");
   const key=e?.code?.replace(/^weekly_/,"");
+  const ref=/^date_measure:([D-G])([1-9][0-9]{0,3})$/.exec(key);
+  if(ref&&+ref[2]>=2&&+ref[2]<=2001){
+    const cell=ref[1]+ref[2],field=columns[ref[1].charCodeAt(0)-65];
+    const source=op==="followup"?t("Week three · ","第三周 · "):"";
+    return source+t(`${cell} (${field}) contains an Excel date or time. Verify the source, enter a number and reselect the corrected file.`,
+      `${cell}（${field}）为 Excel 日期或时间。请核对原始记录，填入真实数值后重新选择订正文件。`);
+  }
   if(Object.hasOwn(errors,key))return t(...errors[key]);
   return t("Could not verify this check. Confirm project access and retry with the template.","未能核实检查结果，请确认项目权限，再按模板重试。");
 }
@@ -316,8 +323,8 @@ export function mountWeekly(box,request,active){
       done(result);
     }catch(error){
       if(!valid()||pending!==controller)return;
-      const message=weeklyError(error);
-      if(op==="inspect"||["weekly_expired","weekly_changed"].includes(error.code)||[401,403,404].includes(error.status))clear(message);
+      const message=weeklyError(error,op);
+      if(op==="inspect"||["weekly_expired","weekly_changed"].includes(error.code)||[401,403,404,410].includes(error.status))clear(message);
       else{
         status.textContent="";alert.textContent=message;
         if(get("Confirm"))get("Confirm").checked=false;

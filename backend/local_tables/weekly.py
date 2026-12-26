@@ -1,4 +1,4 @@
-"""Public weekly-v3 trial. Independent of estimated profit, planner and saved reports."""
+"""Public weekly-v4 trial. Independent of estimated profit, planner and saved reports."""
 
 from collections import defaultdict
 from dataclasses import dataclass
@@ -13,9 +13,9 @@ import sys
 from zipfile import ZipFile
 from zoneinfo import ZoneInfo
 
-from .reader import Stop, catalog, check, tables
+from .reader import ExcelDate, Stop, catalog, check, tables
 
-RULE = "weekly-v3"
+RULE = "weekly-v4"
 HEADERS = ["RecordID", "Date", "Product", "Quantity", "SalesAmount", "RefundAmount",
            "NetVariableCost", "Currency", "Deadline"]
 LIMIT = 2 * 1024**2
@@ -23,6 +23,16 @@ MAX_RESPONSE = 4 * 1024**2
 ZONES = ("Australia/Melbourne", "Asia/Shanghai", "UTC")
 ERRORS = {"format", "limit", "schema", "duplicate", "grain", "date", "money", "currency",
           "deadline", "confirm", "resource", "boolean", "coverage", "period"}
+
+
+def safe_error(code):
+    # Never return arbitrary parser text, source values or unverified references.
+    if isinstance(code, str) and code in ERRORS:
+        return code
+    if isinstance(code, str) and re.fullmatch(r"date_measure:[D-G][1-9][0-9]{0,3}", code):
+        if 2 <= int(code.split(":")[1][1:]) <= 2001:
+            return code
+    return "format"
 
 
 def cents(value, *, signed=False):
@@ -50,7 +60,13 @@ def calendar(value, excel, *, minute=False):
         try:
             parsed = datetime.fromisoformat(value)
             literal = parsed.isoformat(timespec="minutes") if minute else parsed.date().isoformat()
-            check(parsed.tzinfo is None and literal == value, code)
+            # OOXML t="d" may include a zero time component. Do not silently
+            # truncate a non-midnight day, fractional time or timezone.
+            if isinstance(value, ExcelDate) and value == parsed.isoformat(timespec="seconds"):
+                check(not (parsed.second or parsed.microsecond) and (minute or not (parsed.hour or parsed.minute)), code)
+            else:
+                check(literal == value, code)
+            check(parsed.tzinfo is None, code)
         except ValueError:
             raise Stop(code) from None
     check(1901 <= parsed.year <= 9998, code)
@@ -103,6 +119,9 @@ def read(path):
                 excluded.append(number)
                 continue
             raw += [""] * (len(HEADERS) - len(raw))
+            for index, column in enumerate("DEFG", 3):
+                if isinstance(raw[index], ExcelDate):
+                    raise Stop(f"date_measure:{column}{number}")
             rid, when, product, qty, sales, refund, cost, currency, deadline = (s.strip() for s in raw)
             check(rid and product and rid.isprintable() and product.isprintable(), "grain")
             day = calendar(when, excel)
@@ -253,14 +272,26 @@ def followup(path, *, basis, zone, asOf, nextAsOf, end, currency, products, ids)
         check(not gross or entry.sales >= 0, "money")
         groups[entry.product].append(entry)
     weeks = {}
+    gaps = []
     for product, due in deadlines.items():
         if due is not None:
             instant(due, tz)
         # read() already enforces one record per (product, day).
         check(len(groups[product]) == 7, "coverage")
         weeks[product] = display_week(summarize(groups[product], 2, gross, []))
-    return dict(nextStart=start.isoformat(), nextEnd=last.isoformat(), nextAsOf=nextAsOf,
-                nextRows=len(entries), currency=currency, weeks=weeks)
+    # Only report blanks that prevent this week's contribution. Never include
+    # identifiers or whole source rows in the next-week response.
+    for entry in entries:
+        location = dict(product=entry.product, date=entry.day.isoformat(), row=entry.row)
+        if gross and entry.refund is None:
+            gaps.append(dict(location, column="F", field=HEADERS[5], reason="missing_refund"))
+        if entry.cost is None:
+            gaps.append(dict(location, column="G", field=HEADERS[6], reason="missing_cost"))
+    result = dict(nextStart=start.isoformat(), nextEnd=last.isoformat(), nextAsOf=nextAsOf,
+                  nextRows=len(entries), currency=currency, weeks=weeks)
+    if gaps:
+        result["nextGaps"] = gaps
+    return result
 
 
 if __name__ == "__main__":
@@ -280,6 +311,6 @@ if __name__ == "__main__":
     except MemoryError:
         sys.exit(5)
     except Stop as exc:
-        print(json.dumps({"error": str(exc) if str(exc) in ERRORS else "format"}))
+        print(json.dumps({"error": safe_error(str(exc))}))
     except Exception:
         print('{"error":"format"}')

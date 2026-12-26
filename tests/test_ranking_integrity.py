@@ -86,7 +86,7 @@ class RankingIntegrity(TestCase):
         args = fixture.project, fixture.uid
         self.assertEqual(fixture.api["get"](*args)["stage"], "ready")
         path = fixture.folder / "progress"
-        for basis in ("amount-v2", "amount-v3", "amount-v4"):
+        for basis in ("amount-v2", "amount-v3", "amount-v4", "amount-v5"):
             with self.subTest(basis=basis):
                 worker.write(path, dict(json.loads(path.read_text()), basis=basis))
                 snapshot = {f.name: f.read_bytes() for f in fixture.folder.iterdir()}

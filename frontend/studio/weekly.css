@@ -77,3 +77,9 @@
   #weekly #wkReview {padding:14px 12px}
   #weekly #wkReview .wkFields {grid-template-columns:minmax(0,1fr)}
 }
+
+#weekly #wkReview .wkMissing .wkGrid {max-height:220px;background:white;margin-bottom:0;color:var(--navy)}
+#weekly #wkReview #wkCorrection {padding:16px;margin:14px 0;border:1px solid var(--raw-line);border-radius:9px;background:#f7faff}
+#weekly #wkReview #wkCorrection .wkFields {margin:12px 0}
+#weekly #wkRepeat:empty {display:none}
+#weekly #wkRepeat {color:#884926;margin:8px 0 0}

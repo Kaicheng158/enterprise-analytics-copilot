@@ -1,6 +1,6 @@
 import test,{beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {decision,recordAction,outcome,requestNext,reviewPanel,totals,shift} from "../weekly-review.js";
+import {bindReview,decision,recordAction,outcome,requestNext,reviewPanel,totals,shift} from "../weekly-review.js";
 import {weeklyReport,weeklyError} from "../weekly.js";
 
 beforeEach(()=>{globalThis.document={documentElement:{lang:"zh-CN"}};});
@@ -8,7 +8,7 @@ const week=(units,contribution,days=7)=>({units,contribution,days});
 const prior=week(30,"100.00"),baseline=week(100,"-350.50"),current=week(95,"280.00");
 const finding={product:"<sku>",kind:"risk",impact:"350.50",urgency:"later",deadline:"2026-03-15T12:00"};
 const report=()=>({
-  ticket:"temporary",receipt:"original",revision:"a1",rule:"weekly-v3",currency:"CNY",
+  ticket:"temporary",receipt:"original",revision:"a1",rule:"weekly-v4",currency:"CNY",
   start:"2026-02-23",end:"2026-03-08",asOf:"2026-03-09T10:00",zone:"Asia/Shanghai",basis:"gross",
   until:Math.floor(Date.now()/1000)+600,items:[{product:finding.product,weeks:[prior,baseline],rank:1}],
   gaps:[],excluded:[],rows:14,products:1,findings:[finding],totalFindings:1,status:"findings"
@@ -102,4 +102,112 @@ test("Mixed scopes, expired data, stale responses and aborted reads are rejected
   const controller=new AbortController();
   controller.abort();
   await assert.rejects(run({},s,controller.signal),{name:"AbortError"});
+});
+
+const missing = (s,patch={})=>({...result(s),
+  nextStart:"2026-01-19",nextEnd:"2026-01-25",nextAsOf:"2026-01-26T00:00",currency:"AUD",zone:"UTC",
+  items:[{product:"A",baseline:week(100,"-100.00"),current:{...week(7,null),cost:null}}],
+  nextGaps:[{product:"A",date:"2026-01-22",row:5,column:"G",field:"NetVariableCost",reason:"missing_cost"}],
+  ...patch});
+const january=()=>({...report(),currency:"AUD",zone:"UTC",end:"2026-01-18",start:"2026-01-05",asOf:"2026-01-19T00:00",
+  findings:[{...finding,product:"A"}],items:[{product:"A",weeks:[prior,week(100,"-100.00")],rank:1}]});
+
+for(const lang of ["zh-CN","en"]){
+  test("Week three locates every missing field and distinguishes the baseline · "+lang,()=>{
+    document.documentElement.lang=lang;
+    const cn=lang==="zh-CN",s=january(),data=missing(s);
+    data.nextGaps.push({product:"A",date:"2026-01-22",row:5,column:"F",field:"RefundAmount",reason:"missing_refund"});
+    const html=outcome(data,new Map(),"Unknown");
+    for(const value of ["2026-01-22","G5","F5","NetVariableCost","RefundAmount","A"]){
+      assert.ok(html.includes(value),value);
+    }
+    assert.match(html,cn?/缺少净变动成本/:/Missing net variable cost/);
+    assert.match(html,cn?/缺少已结算退款/:/Missing settled refund/);
+    assert.doesNotMatch(html,/达到目标|Target reached/);
+    const earlier=missing(s,{items:[{product:"A",baseline:week(100,null),current:week(7,"623.00")}],nextGaps:[]});
+    assert.match(outcome(earlier,new Map(),"Unknown"),cn?/基期证据不足/:/Missing baseline evidence/);
+  });
+}
+
+test("Correction locations must belong to the approved products, period, missing measures and sales basis",async()=>{
+  const s=january(),data=missing(s),gap=data.nextGaps[0],file=new File(["input"],"s.csv");
+  const run=(nextGaps,scope=s)=>requestNext(async()=>({...data,nextGaps,basis:scope.basis}),
+    file,file,scope,data.nextAsOf,new AbortController().signal);
+  assert.deepEqual((await run([gap])).nextGaps,[gap]);
+  for(const patch of [{row:1},{row:2.1},{row:2002},{field:"SalesAmount"},{reason:"other"},
+    {date:"2026-01-26"},{date:"2026-01-18"},{product:"B"},{column:"F"}]){
+    await assert.rejects(run([{...gap,...patch}]),stops("changed"));
+  }
+  for(const bad of [null,[],[gap,gap],[null],undefined])await assert.rejects(run(bad),stops("changed"));
+  const refund={...gap,column:"F",field:"RefundAmount",reason:"missing_refund"};
+  await assert.rejects(run([refund],{...s,basis:"net"}),stops("changed"));
+});
+
+test("A corrected week keeps the first result and the original decision, execution, time and factors",()=>{
+  const s=january(),data=missing(s),calls=[];
+  const submit=el=>el.onsubmit({preventDefault(){}});
+  const formNode=()=>({reportValidity:()=>true});
+  const choice={...formNode(),elements:{choice:{},plan:{}},values:form};
+  const execution={...formNode(),values:{...action,date:"2026-01-20"}};
+  let editable=choice,proofReads=0,entryText="",corrector="";
+  const entry={
+    set innerHTML(value){entryText=value;editable=value.includes('name="action"')?execution:null;},
+    querySelector:selector=>selector==="form"?editable:{focus(){}}
+  };
+  const firstConsent={checked:true},initial={...formNode(),elements:{factors:{value:"Traffic unknown"}}};
+  const output={focus(){},scrollIntoView(){},querySelector:()=>({insertAdjacentHTML(_,html){
+    corrector=html;
+    Object.assign(nodes,{wkCorrection:formNode(),correctedFile:{files:["revised"]},nextConfirm:{checked:false},wkRepeat:{}});
+  }})};
+  const nodes={entry0:entry,nextForm:initial,nextConfirm:firstConsent,nextFile:{files:["first"]},
+    nextAsOf:{value:data.nextAsOf},wkNext:{remove(){}},wkReview:{querySelectorAll:()=>[]},wkOutcome:output};
+  const reportNode={querySelector:selector=>nodes[selector.slice(1)]};
+  const corrected=missing(s,{nextRevision:"b2",followupReceipt:"second",nextGaps:[],
+    items:[{product:"A",baseline:week(100,"-100.00"),current:week(7,"623.00")}]});
+  const previous=globalThis.FormData;
+  globalThis.FormData=class{constructor(node){return Object.entries(node.values);}};
+  try{
+    bindReview(reportNode,s,done=>{proofReads++;done();},(file,time,done)=>{
+      calls.push([file,time]);
+      done(calls.length<3?data:corrected);
+    },err=>{throw err;});
+    submit(choice);submit(execution);
+    const locked=entryText;
+    assert.match(locked,/demo-001/);
+    submit(initial);
+    const original=output.innerHTML;
+    assert.match(original,/G5/);
+    assert.match(corrector,/correctedFile/);
+    assert.match(corrector,/nextConfirm/);
+    assert.doesNotMatch(corrector,/nextAsOf|name="factors"|checked/);
+    // Only a fresh opt-in can submit a new file. Old decision controls stay locked.
+    submit(choice);submit(execution);submit(initial);submit(nodes.wkCorrection);
+    nodes.nextConfirm.checked=true;
+    nodes.wkCorrection.oninput({target:nodes.correctedFile});
+    submit(nodes.wkCorrection);
+    assert.equal(calls.length,1);
+    nodes.correctedFile.files=["same"];
+    nodes.nextConfirm.checked=true;
+    submit(nodes.wkCorrection);
+    assert.match(nodes.wkRepeat.textContent,/已复盘/);
+    assert.equal(output.innerHTML,original);
+    assert.equal(nodes.nextConfirm.checked,false);
+    nodes.correctedFile.files=["revised"];
+    initial.elements.factors.value="Changed";
+    nodes.nextAsOf.value="2026-01-28T00:00";
+    nodes.nextConfirm.checked=true;
+    submit(nodes.wkCorrection);
+    assert.equal(nodes.nextConfirm.checked,false);
+    assert.deepEqual(calls,[["first",data.nextAsOf],["same",data.nextAsOf],["revised",data.nextAsOf]]);
+    assert.equal(proofReads,2);
+    assert.equal(entryText,locked);
+    const latest=output.innerHTML.split("<details>")[0];
+    assert.match(latest,/623\.00/);
+    assert.match(latest,/达到目标/);
+    assert.match(latest,/Traffic unknown/);
+    assert.doesNotMatch(latest,/Changed|G5|缺少|证据不足/);
+    assert.ok(output.innerHTML.includes(original));
+    assert.match(output.innerHTML,/先前结果.*b1/);
+    assert.doesNotMatch(output.innerHTML,/temporary|demo-001|private-|followupReceipt/);
+  }finally{globalThis.FormData=previous;}
 });

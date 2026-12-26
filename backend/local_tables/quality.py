@@ -4,7 +4,7 @@ from collections import Counter
 from hashlib import sha256
 import json
 
-from .engine import fee_order_key, schema
+from .engine import fee_order_key, measure_positions, schema, validate_measures
 from .reader import MAX_COLS, MAX_ROWS, check, tables
 
 
@@ -68,7 +68,7 @@ def _fingerprint(row):
     return sha256(json.dumps(row[:end], ensure_ascii=False).encode()).digest()
 
 
-def _walk(rows, options, stats, progress=None, *, profiling=False):
+def _walk(rows, index, options, stats, progress=None, *, profiling=False):
     columns = None
     # Per-sheet, short-lived fingerprints only. Never compare just an order ID,
     # or collapse formula cells whose cached results happen to match.
@@ -91,6 +91,7 @@ def _walk(rows, options, stats, progress=None, *, profiling=False):
                 check(len(columns) >= 2 and not formulas, "schema")
                 width = len(row)
                 required = _required(set(columns))
+                measures = measure_positions(columns, row)
             yield n, row, formulas
             continue
 
@@ -99,6 +100,8 @@ def _walk(rows, options, stats, progress=None, *, profiling=False):
         if progress and stats["total"] % 5000 == 0:
             progress("scan", stats["total"])
         check(not any(row[width:]), "schema")
+        # A bad numeric type must not disappear through deduplication or row exclusion.
+        validate_measures(measures, index, n, original)
         row.extend([""] * max(0, width - len(row)))
         # Validate order scope before any row exclusion. Neither cleaning nor
         # narrowing to one SKU can allocate a fee that spans multiple lines.
@@ -146,7 +149,7 @@ def scan(path, indexes, progress):
     stats = _profile()
     for index, _, rows in tables(path, indexes, progress, preserve=True):
         before = stats["total"] - stats["incomplete"]
-        for _ in _walk(rows, set(), stats, progress, profiling=True):
+        for _ in _walk(rows, index, set(), stats, progress, profiling=True):
             pass
         if stats["total"] - stats["incomplete"] == before:
             stats.setdefault("unusable", []).append(index + 1)
@@ -158,4 +161,4 @@ def filtered(rows, index, options):
     """Replay a scanned sheet, retaining source row numbers for provenance."""
     options = set(options)
     check(options <= {"incomplete", "duplicates"}, "selection")
-    yield from _walk(rows, options, _profile())
+    yield from _walk(rows, index, options, _profile())

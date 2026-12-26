@@ -8,12 +8,12 @@ import resource
 import signal
 import sys
 
-from .engine import analyze
+from .engine import DateMeasure, analyze
 from .reader import Stop, catalog, check
 
 
-# Never reuse rankings or costs generated before grain and cost-basis validation.
-BASIS = "amount-v5"
+# Older reports can include Excel date serials as costs or quantities.
+BASIS = "amount-v6"
 
 
 def write(path, data):
@@ -103,6 +103,8 @@ if __name__ == "__main__":
     folder = Path(sys.argv[1])
     try:
         run(folder)
+    except DateMeasure as exc:
+        write(folder / "progress", dict(stage="failed", reason=exc.args[0], sheet=exc.sheet, cell=exc.cell))
     except Stop as exc:
         write(folder / "progress", dict(stage="failed", reason=exc.args[0]))
     except Exception:

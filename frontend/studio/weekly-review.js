@@ -145,6 +145,26 @@ export function reviewPanel(s){
   </section>`;
 }
 
+// An unlocatable missing amount must not be shown as a completed review.
+function checkLocations(result){
+  const {items,nextStart,nextRows,nextGaps=[]}=result;
+  if(!Array.isArray(nextGaps)||nextGaps.length>nextRows*2)invalid("changed");
+  const current=new Map(items.map(i=>[i.product,i.current]));
+  const days=new Set(Array.from({length:7},(_,i)=>shift(nextStart,i)));
+  const cells=new Set(),products=new Set();
+  for(const gap of nextGaps){
+    const {product,date,row,column,field,reason}=gap??{};
+    const value=current.get(product);
+    if(!value||value.contribution!==null||!days.has(date)||!Number.isInteger(row)||row<2||row>2001||
+       !((column==="G"&&field==="NetVariableCost"&&reason==="missing_cost"&&value.cost==null)||
+         (column==="F"&&field==="RefundAmount"&&reason==="missing_refund"&&result.basis==="gross"&&value.refund==null))||
+       cells.has(column+row))invalid("changed");
+    cells.add(column+row);
+    products.add(product);
+  }
+  if(items.some(i=>i.current.contribution===null&&!products.has(i.product)))invalid("changed");
+}
+
 export async function requestNext(request,file,next,s,asOf,signal){
   const extension=f=>f?.name.split(".").pop().toLowerCase();
   const fmt=extension(file),nextFormat=extension(next);
@@ -169,7 +189,41 @@ export async function requestNext(request,file,next,s,asOf,signal){
       return item?.product!==product||item.current?.days!==7||
         Object.keys(weeks[1]).some(k=>weeks[1][k]!==item.baseline?.[k]);
     }))invalid("changed");
+  checkLocations(out);
   return out;
+}
+
+function missingInputs(gaps){
+  if(!gaps?.length)return "";
+  const headers=t(["Product","Date","Cell","Column","Reason"],["商品","日期","单元格","字段","原因"]);
+  const label=t("Missing inputs in week three","第三周待补数据");
+  return `<div class="wkCaution wkMissing">
+    <strong>${label} · ${gaps.length}</strong>
+    <p>${t("Verify these cells in the source. Leave unknown amounts blank. Only enter zero for a confirmed zero.",
+      "请在第三周文件中核对以下单元格。未知金额请留空，只有确认金额为零时才填 0。")}</p>
+    <div class="wkGrid" role="region" aria-label="${label}" tabindex="0"><table>
+      <thead><tr>${headers.map(v=>`<th scope="col">${v}</th>`).join("")}</tr></thead>
+      <tbody>${gaps.map(g=>`<tr><th scope="row">${esc(g.product)}</th><td>${esc(g.date)}</td>
+        <td><b>${esc(g.column)}${esc(g.row)}</b></td><td>${esc(g.field)}</td>
+        <td>${g.reason==="missing_cost"?t("Missing net variable cost","缺少净变动成本"):
+          t("Missing settled refund","缺少已结算退款")}</td></tr>`).join("")}</tbody>
+    </table></div>
+  </div>`;
+}
+
+function correctionForm(){
+  return `<form id="wkCorrection" autocomplete="off">
+    <strong>${t("Recheck week three","订正第三周并重验")}</strong>
+    <p>${t("Use the same products and dates. Decisions, actions, review time and other influences stay locked. Previous results remain available in this panel.",
+      "请保持商品和日期范围一致。决策、行动、复盘时点和其他影响因素已锁定。旧结果会保留在本面板内。")}</p>
+    <div class="wkFields"><label>${t("Corrected file · CSV / XLSX","订正文件 · CSV / XLSX")}
+      <input id="correctedFile" type="file" accept=".csv,.xlsx" required></label></div>
+    <label class="wkConsent"><input id="nextConfirm" type="checkbox" required>
+      ${t("I verified the corrections and the original units, sales, refund, cost, currency and time zone definitions.",
+        "我已核实订正值，确认单位、销售、退款、成本、币种和时区口径不变。")}</label>
+    <button class="primary" type="submit">${t("Recheck corrected file","重新检查订正文件")}</button>
+    <p id="wkRepeat" role="alert"></p>
+  </form>`;
 }
 
 export function outcome(result,entries,factors){
@@ -179,7 +233,9 @@ export function outcome(result,entries,factors){
     const actual=v.current!==null&&v.prior!==null;
     const execution=d?.executed?t("Execution recorded","已登记执行"):
       d?t("No execution recorded","尚未登记执行"):t("No decision","未记录决策");
-    const note=!actual?t("Missing evidence","证据不足"):d?.executed&&d.target!=null?
+    const missing=v.prior===null&&v.current===null?t("Missing evidence in both weeks","基期和第三周均证据不足"):
+      v.prior===null?t("Missing baseline evidence","基期证据不足"):t("Missing evidence in week three","第三周证据不足");
+    const note=!actual?missing:d?.executed&&d.target!=null?
       (cents(v.current)>=cents(d.target)?t("Target reached","达到目标"):t("Below target","未达目标")):"—";
     return `<tr><th scope="row">${esc(item.product)}</th>${[execution,v.prior,d?.target,v.current,v.delta,v.percent,note]
       .map(value=>`<td>${esc(value??"—")}</td>`).join("")}</tr>`;
@@ -189,6 +245,7 @@ export function outcome(result,entries,factors){
   return `<h3>${t("Follow-up","第三周复盘")} · ${esc(result.currency)}</h3>
     <p>${esc(result.nextStart)} – ${esc(result.nextEnd)} · ${esc(result.nextRows)} ${t("rows","行")} ·
       ${esc(result.revision)} → ${esc(result.nextRevision)} · ${esc(result.nextAsOf)} ${esc(result.zone)}</p>
+    ${missingInputs(result.nextGaps)}
     ${brief(items,result.currency)}
     <p>${t("Other influences","其他影响因素")} · ${esc(factors)}</p>
     <p class="wkCaution">${t("These are full-week observations, including days before any action. They cannot establish cause or return on investment.",
@@ -234,6 +291,40 @@ export function bindReview(report,s,evidence,followup,showError){
     }
     bind(form,values=>decision(s,f,values),display);
   });
+  // Store only the already-rendered, escaped result. No raw file, ticket or
+  // editable decision form enters the history of this temporary panel.
+  const versions=[];
+  function displayReview(result,factors,asOf){
+    const output=el("wkOutcome");
+    const hash=result.nextRevision;
+    if(versions.some(v=>v.hash===hash)){
+      el("correctedFile").value="";
+      el("wkRepeat").textContent=t("Already reviewed this file. Select a different corrected copy.",
+        "该文件已复盘，请选择内容已订正的文件。");
+      return;
+    }
+    const html=outcome(result,entries,factors);
+    const older=versions.map(({hash,html})=>
+      `<details><summary>${t("Previous result","先前结果")} · ${esc(hash)}</summary>${html}</details>`).join("");
+    output.innerHTML=html+older;
+    versions.unshift({hash,html});
+    if(result.nextGaps?.length){
+      output.querySelector(".wkMissing").insertAdjacentHTML("afterend",correctionForm());
+      const form=el("wkCorrection"),file=el("correctedFile"),confirm=el("nextConfirm");
+      form.oninput=e=>{
+        if(e.target!==confirm)confirm.checked=false;
+        el("wkRepeat").textContent="";
+      };
+      form.onsubmit=e=>{
+        e.preventDefault();
+        if(!confirm.checked||!form.reportValidity())return;
+        confirm.checked=false;
+        followup(file.files[0],asOf,revised=>displayReview(revised,factors,asOf));
+      };
+    }
+    output.focus();
+    output.scrollIntoView({block:"start"});
+  }
   const consent=el("nextConfirm");
   next.oninput=e=>{if(e.target!==consent)consent.checked=false;};
   next.onsubmit=e=>{
@@ -244,9 +335,8 @@ export function bindReview(report,s,evidence,followup,showError){
     const pending=[...el("wkReview").querySelectorAll(".wkEntry form")].some(form=>
       [...new FormData(form).values()].some(v=>v.trim()));
     if(pending)return showError({code:"weekly_unsaved"});
-    followup(el("nextFile").files[0],el("nextAsOf").value,result=>{
-      const output=el("wkOutcome");
-      output.innerHTML=outcome(result,entries,factors);
+    const asOf=el("nextAsOf").value;
+    followup(el("nextFile").files[0],asOf,result=>{
       locked=true;
       s.findings.forEach((f,i)=>{
         const entry=el("entry"+i);
@@ -254,8 +344,7 @@ export function bindReview(report,s,evidence,followup,showError){
         else entry.remove();
       });
       el("wkNext").remove();
-      output.focus();
-      output.scrollIntoView({block:"start"});
+      displayReview(result,factors,asOf);
     });
   };
 }

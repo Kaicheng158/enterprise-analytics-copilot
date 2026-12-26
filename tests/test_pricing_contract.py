@@ -195,3 +195,110 @@ class PricingContractTests(TestCase):
                     self.assertEqual(r["issues"]["refund_basis"], 2)
                     self.assertEqual(panel(r, "profit")["value"], "130.00")
                     self.assertNotIn("试点", words(compare(r), 1))
+
+
+class PricingDateTypeTests(TestCase):
+    """Date formatting is cell metadata, not a numeric range or date-like label."""
+
+    def example(self, target="F2", *, style=14, column="TotalCost", invalid=False, second=False,
+                kind="n", value="46027", cached=False):
+        import re
+        from zipfile import ZipFile
+
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        path = Path(temp.name) / "input.xlsx"
+        sale = ['2026-01-05', 'A', 10, 20, 0]
+        sheet = [PRICE + [column], [*sale, 120]]
+        if invalid:
+            sheet[1][2] = ""
+        workbook(path, [sheet, sheet] if second else [sheet])
+        with ZipFile(path) as z:
+            entries = {n: z.read(n).decode() for n in z.namelist()}
+        key = "xl/worksheets/t2.xml" if second else "xl/worksheets/t1.xml"
+        if target == "AA2":
+            # The fixture writer generates single-letter references. Keep the
+            # header and its value aligned across an actual sparse worksheet.
+            entries[key] = entries[key].replace('r="F1"', 'r="AA1"').replace('r="F2"', 'r="AA2"')
+        formula = "<f>1</f>" if cached else ""
+        cell = f'<c r="{target}" s="1" t="{kind}">{formula}<v>{value}</v></c>'
+        entries[key], count = re.subn(f'<c r="{target}" .*?</c>', cell, entries[key])
+        self.assertEqual(count, 1)
+        relpath = "xl/_rels/workbook.xml.rels"
+        entries[relpath] = entries[relpath].replace(
+            "</Relationships>", '<Relationship Id="style" '
+            'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" '
+            'Target="styles.xml"/></Relationships>')
+        entries["[Content_Types].xml"] = entries["[Content_Types].xml"].replace(
+            "</Types>", '<Override PartName="/xl/styles.xml" '
+            'ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>')
+        custom = '<numFmts count="1"><numFmt numFmtId="164" formatCode="yyyy-mm-dd"/></numFmts>' if style == 164 else ""
+        entries["xl/styles.xml"] = (
+            '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+            f'{custom}<cellXfs count="2"><xf numFmtId="0"/><xf numFmtId="{style}" '
+            'applyNumberFormat="1"/></cellXfs></styleSheet>')
+        with ZipFile(path, "w") as z:
+            for n, payload in entries.items():
+                z.writestr(n, payload)
+        return path
+
+    def test_reject_dates_in_measure_columns_with_original_coordinates(self):
+        for cell, opts in [("F2", {}), ("F2", {"style": 164}), ("C2", {}), ("D2", {}),
+                           ("E2", {"style": 20, "value": "0.5"}), ("F2", {"column": "MaterialCost"}),
+                           ("F2", {"column": "RefundAmount"}), ("F2", {"column": "OrderFee"}),
+                           ("F2", {"cached": True}), ("AA2", {"second": True}),
+                           ("F2", {"kind": "d", "value": "2026-01-05", "style": 0})]:
+            path = self.example(cell, **opts)
+            index = int(opts.get("second", False))
+            for analyze in (quality.scan, engine.analyze):
+                with self.subTest(cell=cell, opts=opts, path=analyze.__name__):
+                    with self.assertRaises(engine.DateMeasure) as caught:
+                        analyze(path, [index], lambda *_: None)
+                    exc = caught.exception
+                    self.assertEqual((str(exc), exc.sheet, exc.cell), ("date_measure", index + 1, cell))
+
+    def test_exclusion_cannot_hide_date_typed_cost(self):
+        path = self.example(invalid=True)
+        with self.assertRaisesRegex(engine.DateMeasure, "^date_measure$"):
+            engine.analyze(path, [0], lambda *_: None,
+                           row_filter=lambda rows, i: quality.filtered(rows, i, ["incomplete"]))
+
+    def test_worker_fails_without_report_or_source_echo(self):
+        from hashlib import sha256
+        import json
+        import subprocess
+        import sys
+        from backend.local_tables import worker
+
+        for prepare in (True, False):
+            path = self.example(style=164)
+            folder = path.parent
+            worker.write(folder / "meta", dict(format="xlsx", prepare=prepare,
+                                               digest=sha256(path.read_bytes()).hexdigest()))
+            worker.write(folder / "selection", [0])
+            subprocess.run([sys.executable, "-B", "-m", "backend.local_tables.worker", str(folder)],
+                           check=True, timeout=20)
+            self.assertEqual(json.loads((folder / "progress").read_text()),
+                             dict(stage="failed", reason="date_measure", cell="F2", sheet=1))
+            self.assertFalse((folder / "report").exists())
+
+    def test_date_column_and_ordinary_numbers_stay_valid(self):
+        for cell, opts, profit in [("A2", {}, "80.00"), ("A2", {"kind": "d", "style": 0,
+                                                                  "value": "2026-01-05"}, "80.00"),
+                                   ("F2", {"style": 0}, "-45827.00"),
+                                   ("F2", {"style": 2, "value": "0"}, "200.00")]:
+            path = self.example(cell, **opts)
+            with self.subTest(cell=cell, opts=opts):
+                quality.scan(path, [0], lambda *_: None)
+                result = engine.analyze(path, [0], lambda *_: None,
+                                        row_filter=lambda rows, i: quality.filtered(rows, i, []))
+                self.assertEqual(panel(result, "profit")["value"], profit)
+        date_only = engine.analyze(self.example(column="RefundDate"), [0], lambda *_: None)
+        self.assertEqual(panel(date_only, "units")["value"], "10.00")
+        with self.assertRaisesRegex(Stop, "^number$"):
+            engine.analyze(self.example(style=0, kind="b", value="0"), [0], lambda *_: None)
+        missing = engine.analyze(self.example(value=""), [0], lambda *_: None)
+        self.assertEqual(missing["issues"]["incomplete_cost"], 1)
+        self.assertFalse(any(p["metric"] == "profit" for p in missing["panels"]))
+        csv_result = PricingContractTests().load(["TotalCost"], [A + [46027]], "csv")
+        self.assertEqual(panel(csv_result, "profit")["value"], "-45827.00")

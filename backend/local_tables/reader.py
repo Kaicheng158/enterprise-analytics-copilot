@@ -136,18 +136,126 @@ def catalog(path):
         return found
 
 
-def cells(z, name):
+class ExcelDate(str):
+    """A date/time cell's original text, not a converted timestamp or a measure."""
+
+    __slots__ = ()
+
+    def strip(self, chars=None):
+        # Preserve provenance when the optional quality filter trims cells.
+        return ExcelDate(super().strip(chars))
+
+
+# Excel's built-in dates, times and elapsed time codes, including localized
+# East Asian and Thai variants. These IDs refer to number formats, not cell XFs.
+_DATE_FORMATS = frozenset((*range(14, 23), *range(27, 37), *range(45, 48),
+                           *range(50, 59), *range(71, 82)))
+_FORMAT_TOKENS = re.compile(r'"[^"]*"|[\\_*].|\[[^\]]*\]|general|a/p|e[+-][0#?]+|.', re.I | re.S)
+
+
+def _temporal(code):
+    """Recognise date/time tokens outside literals, padding and locale directives."""
+    check(len(code) <= MAX_CELL, "limit")
+    section = 0
+    for match in _FORMAT_TOKENS.finditer(code):
+        token = match[0].lower()
+        check(token not in ('"', "["))  # malformed literal or bracket directive
+        if token == ";":
+            section += 1
+            # The fourth section is for text only. Mixed numeric sections are
+            # ambiguous for measures; ask the caller to verify them.
+            if section == 3:
+                break
+        elif token in {"y", "m", "d", "h", "s", "g", "e", "a/p", "[h]", "[hh]",
+                       "[m]", "[mm]", "[s]", "[ss]", "[$-f800]", "[$-f400]",
+                       "[$-x-sysdate]", "[$-x-systime]"}:
+            return True
+    return False
+
+
+def _id(value):
+    check(1 <= len(value) <= 10 and value.isascii() and value.isdigit())
+    return int(value)
+
+
+def _date_styles(z):
+    """Bound styles once per workbook. Resolve cell XF indexes, not serial ranges."""
+    targets = []
+    for op, tag, attrs in events(z, "xl/_rels/workbook.xml.rels"):
+        if op == 1 and tag == "Relationship" and attrs.get("Type", "").endswith("/styles"):
+            targets.append(posixpath.normpath(posixpath.join("xl", attrs["Target"])).lstrip("/"))
+            check(len(targets) == 1)
+    name = targets[0] if targets else "xl/styles.xml"
+    if not targets and name not in z.namelist():
+        return (False,)
+    check(name.startswith("xl/") and name in z.namelist())
+    check(z.getinfo(name).file_size <= 16 * 1024**2, "limit")
+    custom, bases, xfs, path = {}, [], [], []
+    for op, tag, attrs in events(z, name):
+        if op == 0:
+            path.pop()
+        elif op == 1:
+            if not path:
+                check(tag == "styleSheet")
+            elif len(path) == 2 and path[-1] == "numFmts" and tag == "numFmt":
+                check(len(custom) < 65536, "limit")
+                check("numFmtId" in attrs and "formatCode" in attrs)
+                index = _id(attrs["numFmtId"])
+                check(index not in custom)
+                custom[index] = _temporal(attrs["formatCode"])
+            elif len(path) == 2 and tag == "xf" and path[-1] in ("cellStyleXfs", "cellXfs"):
+                number = _id(attrs["numFmtId"]) if "numFmtId" in attrs else None
+                if path[-1] == "cellStyleXfs":
+                    check(len(bases) < 65536, "limit")
+                    bases.append(number or 0)
+                else:
+                    check(len(xfs) < 65536, "limit")
+                    xfs.append((number, _id(attrs.get("xfId", "0")),
+                                attrs.get("applyNumberFormat") in ("0", "false")))
+            path.append(tag)
+
+    def temporal(number):
+        check(number < 164 or number in custom)
+        return custom.get(number, number in _DATE_FORMATS)
+
+    result = []
+    for number, parent, inherit in xfs:
+        if number is None or inherit:
+            check(parent < len(bases) or parent == 0)
+            if bases and temporal(bases[parent]):
+                result.append(True)
+                continue
+        result.append(temporal(number or 0))
+    return tuple(result) or (False,)
+
+
+def cells(z, name, *, date_styles=None):
     row = None
     cell = part = False
     last = 0
+    # Only full record reads request typing. Discovery and raw preview operate
+    # on prefixes or raw values and do not need to expand additional parts.
+    column_styles = {}
+    ranges = 0
     for op, tag, a in events(z, name):
         if op == 2:
             if part:
                 value += a
                 check(len(value) <= MAX_CELL, "limit")
         elif op == 1:
-            if tag == "row":
+            if tag == "col" and date_styles is not None and "style" in a:
+                ranges += 1
+                check(ranges <= 16384, "limit")
+                low, high = _id(a["min"]), _id(a["max"])
+                check(1 <= low <= high <= 16384)
+                style = _id(a["style"])
+                for index in range(low, min(high, MAX_COLS) + 1):
+                    column_styles[index] = style
+            elif tag == "row":
                 check(row is None)
+                row_style = None
+                if date_styles is not None and "s" in a and a.get("customFormat") not in ("0", "false"):
+                    row_style = _id(a["s"])
                 number = int(a["r"])
                 check(number > last and number <= MAX_ROWS + 64, "limit")
                 row = []
@@ -162,6 +270,13 @@ def cells(z, name):
                 check(len(row) < pos <= MAX_COLS, "limit")
                 row.extend([None] * (pos - len(row) - 1))
                 kind, value, formula, cell = a.get("t", "n"), "", False, True
+                if date_styles is not None and kind == "n":
+                    style = _id(a["s"]) if "s" in a else row_style
+                    if style is None:
+                        style = column_styles.get(pos, 0)
+                    check(style < len(date_styles))
+                    if date_styles[style]:
+                        kind = "d"
             elif tag in ("v", "t") and cell:
                 part = True
             elif tag == "f" and cell:
@@ -215,8 +330,10 @@ def shared_strings(z, needed):
     return out
 
 
-def records(z, sheet, strings, *, preserve=False, reject_booleans=False):
-    for number, row in cells(z, sheet):
+def records(z, sheet, strings, *, preserve=False, reject_booleans=False, date_styles=None):
+    if date_styles is None and isinstance(z, ZipFile):
+        date_styles = _date_styles(z)
+    for number, row in cells(z, sheet, date_styles=date_styles):
         data, cached = [], set()
         for i, item in enumerate(row):
             if not item:
@@ -227,6 +344,8 @@ def records(z, sheet, strings, *, preserve=False, reject_booleans=False):
             # OOXML booleans store FALSE/TRUE as 0/1. Reject before discarding the type.
             if reject_booleans:
                 check(kind != "b", "boolean")
+            if kind == "d" and v.strip():
+                v = ExcelDate(v)
             # Compare literals before trimming in the opt-in quality pass.
             data.append(strings[int(v)] if kind == "s" else (v if preserve else v.strip()))
             if formula:
@@ -258,7 +377,8 @@ def tables(path: Path, indexes, progress, *, preserve=False, reject_booleans=Fal
         return
     with ZipFile(path) as z:
         progress("index", 0)
+        date_styles = _date_styles(z)
         strings = dictionary(z, [sheets[i][1] for i in indexes])
         for i in indexes:
             yield i, "xlsx", records(z, sheets[i][1], strings, preserve=preserve,
-                                     reject_booleans=reject_booleans)
+                                     reject_booleans=reject_booleans, date_styles=date_styles)

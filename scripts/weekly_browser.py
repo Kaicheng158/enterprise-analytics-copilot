@@ -12,6 +12,7 @@ import re
 
 from scripts.verify_weekly import FIELDS, specimen, third_week
 from tests.test_weekly import WeeklyTests
+from tests.test_weekly_revisions import january_followup, set_format
 
 
 STUDIO = Path(__file__).resolve().parents[1] / "frontend/studio"
@@ -62,6 +63,15 @@ def fixtures(case):
     paths.append(case.source().rename(case.root / "practice.csv"))
     case.data = third_week()
     paths.append(case.source().rename(case.root / "next.csv"))
+    for style in (14, 164):
+        path = set_format(case.typed_week(), "G9", style, "46027")
+        paths.append(path.rename(case.root / f"date-{style}.xlsx"))
+    case.data = january_followup()
+    paths.append(case.source("xlsx").rename(case.root / "gap-g5.xlsx"))
+    case.data[4][6] = "11"
+    paths.append(case.source("xlsx").rename(case.root / "fixed-g5.xlsx"))
+    path = set_format(case.source("xlsx"), "G5", 14, "46027")
+    paths.append(path.rename(case.root / "date-g5.xlsx"))
     return paths
 
 
