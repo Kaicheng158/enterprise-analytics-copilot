@@ -80,6 +80,41 @@ class PreviewGateTests(TestCase):
         self.serve.assert_called_once()
         self.assertEqual(preview.sync.PORT, 18847)
 
+    def test_import_preview_uses_only_18849_and_restores_context_on_interrupt(self):
+        def check(port):
+            for client, origin in ((preview.sync.PORT, preview.sync.ORIGIN),
+                                   (preview.sync.Browser.port, preview.sync.Browser.origin)):
+                self.assertEqual((client, origin), (port, f"http://127.0.0.1:{port}"))
+
+        def interrupt(profile):
+            self.assertIs(profile, self.profile)
+            check(18849)
+            raise KeyboardInterrupt
+
+        self.serve.side_effect = interrupt
+        self.invoke("--import-preview", "--serve", status=130)
+        self.free.assert_called_once_with(18849)
+        self.assertEqual(self.events, ["check", 18849, "enter", "database", "projects", "login", "cleanup"])
+        check(18847)
+
+    def test_occupied_import_preview_never_falls_back(self):
+        self.free.side_effect = OSError("private-diagnostic")
+        self.assertIn("FAILED", self.invoke("--import-preview", "--serve", status=1))
+        self.free.assert_called_once_with(18849)
+        self.create.assert_not_called()
+        self.serve.assert_not_called()
+        self.assertEqual(preview.sync.PORT, 18847)
+        self.assertEqual(preview.sync.Browser.origin, "http://127.0.0.1:18847")
+
+    def test_import_preview_rejects_conflicting_mode_or_custom_port_before_preflight(self):
+        for options in (["--secondary"], ["--port", "8846"], ["--import-preview=8846"]):
+            with self.subTest(options=options), redirect_stderr(StringIO()), self.assertRaises(SystemExit) as exc:
+                preview.main(["--import-preview", "--serve", *options])
+            self.assertEqual(exc.exception.code, 2)
+        self.probe.assert_not_called()
+        self.free.assert_not_called()
+        self.create.assert_not_called()
+
     def test_gate_failures_prevent_serving_and_do_not_echo_diagnostics(self):
         for stage in (self.database, self.sync, self.login):
             with self.subTest(stage=stage):
@@ -160,6 +195,20 @@ class DatabaseContractTests(TestCase):
             with self.subTest(key=key, value=value), patch.object(self.info, key, value):
                 with self.assertRaises(AssertionError):
                     preview.database(self.profile)
+
+    def test_import_database_requires_exact_loopback_origin_and_fixed_port(self):
+        for port in (18849, 8846, 18850):
+            origin = f"http://127.0.0.1:{port}"
+            with self.subTest(port=port), patch.multiple(preview.sync, PORT=port, ORIGIN=origin):
+                with self.assertRaises(AssertionError):
+                    preview.database(self.profile)
+                with patch.object(self.profile, "origin", origin):
+                    if port == 18849:
+                        self.assertEqual(preview.database(self.profile), 30)
+                    else:
+                        with self.assertRaises(AssertionError):
+                            preview.database(self.profile)
+        self.container.assert_called_once()
 
     def test_wrong_extension_privilege_or_migration_is_refused(self):
         for key, value in (("vector", []), ("vector", [("0.8.6",)]),
@@ -311,7 +360,9 @@ class PreviewSampleTests(TestCase):
 
         with patch.object(preview, "read_http", side_effect=read):
             preview.assets()
-            for path in ("/studio/", "/app.js", "/auth-line.js", "/studio/weekly-review.js", "/studio/weekly-journal.js", "/studio/weekly.css"):
+            for path in ("/studio/", "/app.js", "/auth-line.js", "/studio/weekly-review.js",
+                         "/studio/weekly-journal.js", "/studio/weekly.css", "/studio/workbench.js",
+                         "/studio/tables.js", "/studio/table-labels.js", "/studio/raw.css"):
                 stale.clear()
                 stale.add(path)
                 with self.subTest(asset=path), self.assertRaises(AssertionError):

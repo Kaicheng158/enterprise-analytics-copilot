@@ -98,3 +98,23 @@ class HandoffTests(TestCase):
         self.api["retry"](self.project,self.uid)
         self.assertTrue(self.ready.wait(2))
         self.assertEqual(len(self.calls),2)
+
+    def test_retry_accepts_only_finished_import_failures_and_preserves_choices(self):
+        self.drained()
+        routes.write(self.folder/"selection", [0])
+        answer = {"ticket": "a"*64, "duplicates": "keep"}
+        routes.write(self.folder/"decision", answer)
+        for stage, reason in (("failed", "format"), ("failed", "basis"), ("ready", "resource")):
+            routes.write(self.folder/"progress", dict(stage=stage, reason=reason, basis=routes.BASIS))
+            with self.assertRaises(HTTPException) as refusal:
+                self.api["retry"](self.project, self.uid)
+            self.assertEqual(refusal.exception.status_code, 409)
+        for count, reason in enumerate(("interrupted", "resource", "import_timeout", "import_memory",
+                                        "import_monitor", "import_output"), start=2):
+            routes.write(self.folder/"progress", dict(stage="failed", reason=reason))
+            self.assertTrue(self.api["retry"](self.project, self.uid)["started"])
+            self.drained()
+            self.assertEqual(len(self.calls), count)
+            self.assertEqual(self.state()["stage"], "ready")
+            self.assertEqual(routes.load(self.folder/"decision"), answer)
+            self.assertEqual(routes.load(self.folder/"selection"), [0])

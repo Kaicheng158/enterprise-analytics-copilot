@@ -52,10 +52,11 @@ const terms={
  volume_gap:["Modeled and reported units differ.","推算数量与原表不符。"],price_gap:["Listed price × units differs from recorded amounts.","标价乘件数与实际金额不符。"],
  anonymous:["Missing customer keys excluded from customer counts only.","缺少客户键，仅从客户计数中排除。"],orphan:["Unmatched keys. No joined totals.","关联键缺失，不合并汇总。"],
  mismatch:["Keys disagree. No joined totals.","关联属性冲突，不合并汇总。"],
- profiling:["Checking data","检查数据中"],selection:["Review your choices.","请核对所选内容。"],
+ profiling:["Checking data","核对数据"],confirming:["Verifying your choices","核对已确认的处理方式"],
+ processing:["Checking and importing rows","核对并导入数据"],selection:["Review your choices.","请核对所选内容。"],
  missing:["A cell contains an error or a formula without a saved value. Check the source.","单元格存在错误或公式缺少缓存值，请核对原表。"],
  changed:["Reopen the project. If this version is outdated, upload the source again and verify costs, refunds and dates.","请重新打开项目。若版本失效，请重新上传原表并复核成本、退款和日期范围。"],
- queued:["Queued","排队中"],index:["Indexing selected sheets","索引所选工作表"],scan:["Scanning rows","逐行处理"],summarize:["Checking totals","核对汇总"],
+ queued:["Waiting to import","等待导入"],index:["Reading selected sheets","读取所选工作表"],scan:["Processing rows","逐行处理"],summarize:["Checking totals","核对汇总"],
  quota:["Eight files per session. End the instance to release storage.","本实例最多八个文件，结束实例释放存储。"],
  limit:["Limit reached. No partial report. Check size, rows, columns and cell length.","超出限额，未发布部分结果。请核对大小、行列数或单元格长度。"],
  unsafe:["Active content or external link blocked.","已阻止活动内容或外链。"],
@@ -93,7 +94,13 @@ const terms={
  groups:["Too many groups or periods. Narrow the scope or aggregate the source before retrying. No partial totals.","分组或期间过多，未发布不完整结果。请缩短时间范围或先按目标粒度汇总后重试。"],
  date_measure:["A numeric field contains an Excel date or time. Verify the value and cell format, then upload the corrected file.","数值列中出现 Excel 日期或时间。请核实原值与单元格格式，修正后重新上传。"],
  basis:["Calculation rules changed. Upload the source again and verify costs, refunds and dates.","计算规则已更新，请重新上传原表并复核成本、退款和日期范围。"],
- currency:["Check the currency and amount scale. No automatic conversion.","请核对币种和金额量级，系统不会自动换算。"],resource:["Worker limit reached.","处理资源超限。"],interrupted:["Worker interrupted.","处理已中断。"]
+ currency:["Check the currency and amount scale. No automatic conversion.","请核对币种和金额量级，系统不会自动换算。"],
+ resource:["The import did not finish.","文件未能完成导入。"],
+ interrupted:["The import was interrupted.","导入意外中断。"],
+ import_timeout:["The import took too long.","导入超时。"],
+ import_memory:["The selected data needed more memory than available.","所选数据占用的内存超出上限。"],
+ import_monitor:["The system could not verify memory use.","暂时无法核实内存使用情况。"],
+ import_output:["The import summary was too large to save.","导入汇总过大，无法保存。"]
 };
 const priceFields={
   expense_material:["Material cost per unit","单件材料成本"],
@@ -108,6 +115,29 @@ export function pricingField(key){
   if(/^expense_pending_\d+$/.test(key))return t("Extra charge · confirm basis","附加费用 · 待核口径");
   if(/^refund_\d+$/.test(key))return t("Refund field · excluded from estimated profit","退款信息 · 未计入推算利润");
   return Object.hasOwn(priceFields,key)?t(...priceFields[key]):"";
+}
+export function importProgress({stage,rows}){
+  const phase=label(stage);
+  if(!Number.isSafeInteger(rows)||rows<=0)return phase;
+  const count=rows.toLocaleString(t("en","zh-CN"));
+  return phase+" · "+t(count+(rows===1?" row":" rows"),count+" 行");
+}
+export function importRecovery(reason){
+  switch(reason){
+    case "resource":
+    case "import_timeout":
+    case "import_memory":
+      return t("Retry this file. If it still stops, upload a copy with fewer sheets or a shorter date range.",
+        "可直接重试。若仍未完成，请减少工作表或缩短日期范围，再上传副本。");
+    case "import_output":
+      return t("Keep only the products or dates you need in a smaller copy before uploading again.",
+        "请仅保留所需的商品或日期范围，另存为较小的副本后重新上传。");
+    case "import_monitor":
+    case "interrupted":
+      return t("Retry this file in a moment. If it stops again, contact the workspace owner.",
+        "请稍后直接重试。若再次中断，请联系工作区负责人。");
+    default:return "";
+  }
 }
 export function importFailure({reason,sheet,cell}){
   if(reason!=="date_measure"||!Number.isInteger(sheet)||sheet<1||sheet>64||

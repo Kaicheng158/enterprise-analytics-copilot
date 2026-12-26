@@ -13,6 +13,13 @@ MAX_COLS = 64
 MAX_SHEETS = 8
 MAX_CELL = 4096
 
+# Cap *both* the actual XML bytes and number of entries, independent of
+# workbook-supplied counts. Larger parts use the selective index pass.
+_SMALL_SST_BYTES = 8 * 1024**2
+_SMALL_SST_ITEMS = 131_072
+_CELL_REF = re.compile(r"([A-Z]{1,3})(\d+)")
+_PLAIN_ATTRS = frozenset(("r", "s", "t", "spans", "ht", "customHeight", "customFormat"))
+
 
 class Stop(Exception):
     """Closed internal error code, never a source value."""
@@ -27,6 +34,17 @@ def events(z, name):
     parser = expat.ParserCreate(namespace_separator="|")
     queue = []
     depth = 0
+    local_names = {}
+
+    def local(tag):
+        # XML element names are highly repetitive. Keep this tiny cache
+        # local to one part and bounded even for unusual namespaces.
+        short = local_names.get(tag)
+        if short is None:
+            short = tag.rsplit("|", 1)[-1]
+            if len(local_names) < 64 and len(tag) <= 512:
+                local_names[tag] = short
+        return short
 
     # Excel stores pronunciation guides in rPh/t next to the real runs.
     # Ignore only their text so discovery, preview, analysis and exports
@@ -37,17 +55,19 @@ def events(z, name):
         nonlocal depth, phonetic
         depth += 1
         check(depth <= 64 and len(attrs) <= 64, "limit")
-        tag = tag.rsplit("|", 1)[-1]
+        tag = local(tag)
         if phonetic:
             check(tag == "t")
         if tag == "rPh":
             phonetic = True
-        queue.append((1, tag, {k.rsplit("|", 1)[-1]: v for k, v in attrs.items()}))
+        if attrs and not attrs.keys() <= _PLAIN_ATTRS:
+            attrs = {k.rsplit("|", 1)[-1]: v for k, v in attrs.items()}
+        queue.append((1, tag, attrs))
 
     def end(tag):
         nonlocal depth, phonetic
         depth -= 1
-        tag = tag.rsplit("|", 1)[-1]
+        tag = local(tag)
         if tag == "rPh":
             phonetic = False
         queue.append((0, tag, None))
@@ -259,16 +279,22 @@ def cells(z, name, *, date_styles=None):
                 number = int(a["r"])
                 check(number > last and number <= MAX_ROWS + 64, "limit")
                 row = []
+                row_digits = str(number)
                 last = number
             elif tag == "c":
                 check(row is not None and not cell)
-                ref = re.fullmatch(r"([A-Z]{1,3})(\d+)", a["r"])
-                check(ref and int(ref[2]) == number)
-                pos = 0
-                for ch in ref[1]:
-                    pos = pos * 26 + ord(ch) - 64
-                check(len(row) < pos <= MAX_COLS, "limit")
-                row.extend([None] * (pos - len(row) - 1))
+                # Dense rows usually carry the exact next coordinate. Comparing
+                # the whole reference verifies the column AND the row number.
+                pos = len(row) + 1
+                check(pos <= MAX_COLS, "limit")
+                if pos > 26 or a["r"] != chr(64 + pos) + row_digits:
+                    ref = _CELL_REF.fullmatch(a["r"])
+                    check(ref and int(ref[2]) == number)
+                    pos = 0
+                    for ch in ref[1]:
+                        pos = pos * 26 + ord(ch) - 64
+                    check(len(row) < pos <= MAX_COLS, "limit")
+                    row.extend([None] * (pos - len(row) - 1))
                 kind, value, formula, cell = a.get("t", "n"), "", False, True
                 if date_styles is not None and kind == "n":
                     style = _id(a["s"]) if "s" in a else row_style
@@ -298,6 +324,17 @@ def cells(z, name, *, date_styles=None):
             row = None
 
 
+def _strings_for_records(z, selected):
+    # Only the records reader inside the worker sees this per-file cache.
+    # Small parts avoid a full pass over selected sheets just to find IDs.
+    name = "xl/sharedStrings.xml"
+    if name in z.namelist() and z.getinfo(name).file_size <= _SMALL_SST_BYTES:
+        strings = shared_strings(z, None)
+        if strings is not None:
+            return strings
+    return dictionary(z, selected)
+
+
 def dictionary(z, selected):
     # Keep only shared strings referenced by the selected worksheets.
     if "xl/sharedStrings.xml" not in z.namelist():
@@ -313,20 +350,27 @@ def dictionary(z, selected):
 
 
 def shared_strings(z, needed):
+    # None requests the bounded fast path. If an unused entry is too
+    # long, defer its validation to the normal selected-reference pass.
+    preload = needed is None
     out = {}
     index, take = -1, False
     for op, tag, a in events(z, "xl/sharedStrings.xml"):
         if op == 1 and tag == "si":
             index += 1
+            if preload and index >= _SMALL_SST_ITEMS:
+                return None
             value = ""
         elif tag == "t":
-            take = op == 1 and index in needed
+            take = op == 1 and index >= 0 and (preload or index in needed)
         elif op == 2 and take:
             value += a
+            if preload and len(value) > MAX_CELL:
+                return None
             check(len(value) <= MAX_CELL, "limit")
-        elif op == 0 and tag == "si" and index in needed:
+        elif op == 0 and tag == "si" and (preload or index in needed):
             out[index] = value
-    check(len(needed) == len(out))
+    check(preload or len(needed) == len(out))
     return out
 
 
@@ -347,7 +391,12 @@ def records(z, sheet, strings, *, preserve=False, reject_booleans=False, date_st
             if kind == "d" and v.strip():
                 v = ExcelDate(v)
             # Compare literals before trimming in the opt-in quality pass.
-            data.append(strings[int(v)] if kind == "s" else (v if preserve else v.strip()))
+            if kind == "s":
+                index = int(v)
+                check(index in strings)
+                data.append(strings[index])
+            else:
+                data.append(v if preserve else v.strip())
             if formula:
                 cached.add(i)
         yield number, data, cached
@@ -378,7 +427,7 @@ def tables(path: Path, indexes, progress, *, preserve=False, reject_booleans=Fal
     with ZipFile(path) as z:
         progress("index", 0)
         date_styles = _date_styles(z)
-        strings = dictionary(z, [sheets[i][1] for i in indexes])
+        strings = _strings_for_records(z, [sheets[i][1] for i in indexes])
         for i in indexes:
             yield i, "xlsx", records(z, sheets[i][1], strings, preserve=preserve,
                                      reject_booleans=reject_booleans, date_styles=date_styles)

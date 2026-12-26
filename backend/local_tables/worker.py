@@ -1,5 +1,6 @@
 """Isolated import process. No credentials, network clients or user code."""
 
+import errno
 import hashlib
 import json
 import os
@@ -47,45 +48,64 @@ def run(folder):
             return
     indexes = json.loads(selected.read_text())
     summary = {}
-    row_filter = None
-    blocked = False
     if prepare:
-        from .quality import filtered, scan
+        from .quality import CheckedAggregate, filtered, scan
 
-        update("profiling", 0)
-        quality = scan(path, indexes, lambda _, count: update("profiling", count))
+        decision = folder / "decision"
+        answer = None
+        if decision.is_file():
+            try:
+                answer = json.loads(decision.read_text())
+            except ValueError:
+                raise Stop("changed") from None
+            check(isinstance(answer, dict) and isinstance(answer.get("ticket"), str)
+                  and answer.keys() <= {"ticket", "duplicates", "incomplete"}, "changed")
+        options = set()
+        if answer is not None:
+            if answer.get("incomplete") == "exclude":
+                options.add("incomplete")
+            if answer.get("duplicates") == "remove":
+                options.add("duplicates")
+
+        # Recompute the complete audit from the same immutable bytes as the
+        # tentative sums. Never trust cached counts or persist partial reports.
+        stage = "confirming" if answer is not None else "processing"
+        update(stage, 0)
+        aggregate = CheckedAggregate(confirmed=answer is not None)
+        quality = scan(path, indexes, lambda _, count: update(stage, count),
+                       aggregate=aggregate, options=options)
         catalog_rows = catalog(path)
         summary = dict(quality=quality, selected=[catalog_rows[i][0] for i in indexes])
-        options = set()
         if quality["incomplete"] or quality["duplicates"]:
-            # Bind a decision to this exact upload, chosen sheets and rescan.
             payload = [folder.name, meta["digest"], indexes, quality, "preparation-v1"]
             ticket = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
-            decision = folder / "decision"
-            if not decision.is_file():
+            if answer is None:
                 write(folder / "progress", dict(stage="review", ticket=ticket, **summary))
                 return
-            answer = json.loads(decision.read_text())
             check(answer["ticket"] == ticket, "changed")
-            if quality["incomplete"]:
-                check(answer["incomplete"] == "exclude", "selection")
-                options.add("incomplete")
-            if quality["duplicates"]:
-                check(answer["duplicates"] in ("keep", "remove"), "selection")
-                if answer["duplicates"] == "remove":
-                    options.add("duplicates")
+            check(answer.get("incomplete") in (("exclude",) if quality["incomplete"] else (None,)), "selection")
+            check(answer.get("duplicates") in (("keep", "remove") if quality["duplicates"] else (None,)), "selection")
+            check(not quality.get("unusable"), "selection")
+        else:
+            check(answer is None, "changed")
         summary["excluded"] = sorted(options)
-        blocked = quality.get("orderFeeConflict", False)
-
-        def row_filter(rows, index):
-            return filtered(rows, index, options)
-
-    result = analyze(path, indexes, update, row_filter=row_filter, withhold_order_fees=blocked)
-    if prepare:
+        if quality.get("orderFeeConflict"):
+            # A repeated order can invalidate charges on earlier rows, even if
+            # the offending line is excluded. Discard all provisional sums.
+            del aggregate
+            result = analyze(path, indexes, update, row_filter=lambda rows, i: filtered(rows, i, options),
+                             withhold_order_fees=True)
+        else:
+            if aggregate.error is not None:
+                raise aggregate.error
+            check(aggregate.book is not None, "changed")
+            result = aggregate.book.finish(update)
         check(result["rows"] == quality["total"] - sum(quality[k] for k in options), "changed")
         # Keep the source selection and counts in the checksummed evidence.
         result["preparation"] = dict(quality=quality, excluded=summary["excluded"])
         summary["issues"] = dict(result["issues"])
+    else:
+        result = analyze(path, indexes, update)
     result["basis"] = BASIS
     result["digest"] = meta["digest"]
     write(folder / "report", result)
@@ -107,5 +127,10 @@ if __name__ == "__main__":
         write(folder / "progress", dict(stage="failed", reason=exc.args[0], sheet=exc.sheet, cell=exc.cell))
     except Stop as exc:
         write(folder / "progress", dict(stage="failed", reason=exc.args[0]))
+    except MemoryError:
+        write(folder / "progress", dict(stage="failed", reason="import_memory"))
+    except OSError as exc:
+        reason = "import_output" if exc.errno == errno.EFBIG else "interrupted"
+        write(folder / "progress", dict(stage="failed", reason=reason))
     except Exception:
         write(folder / "progress", dict(stage="failed", reason="format"))

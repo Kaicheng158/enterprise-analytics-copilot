@@ -4,8 +4,8 @@ from collections import Counter
 from hashlib import sha256
 import json
 
-from .engine import fee_order_key, measure_positions, schema, validate_measures
-from .reader import MAX_COLS, MAX_ROWS, check, tables
+from .engine import Workbook, fee_order_key, measure_positions, schema, validate_measures
+from .reader import MAX_COLS, MAX_ROWS, Stop, check, tables
 
 
 def _required(fields):
@@ -144,12 +144,57 @@ def _walk(rows, index, options, stats, progress=None, *, profiling=False):
     check(columns and stats["total"] > start, "schema")
 
 
-def scan(path, indexes, progress):
+class CheckedAggregate:
+    """Tentative sums only. Nothing is published before the full profile is verified."""
+
+    def __init__(self, confirmed):
+        self.book = Workbook()
+        self.confirmed = confirmed
+        self.error = None
+
+    def add(self, index, encoding, checked, stats):
+        if self.book is None:
+            return
+        source_failed = False
+
+        def eligible():
+            nonlocal source_failed
+            try:
+                for entry in checked:
+                    # Stop tentative work as soon as user input is necessary.
+                    # A late order conflict requires replay without that fee.
+                    if stats.get("orderFeeConflict") or (
+                        not self.confirmed and (stats["incomplete"] or stats["duplicates"])
+                    ):
+                        self.book = None
+                        return
+                    yield entry
+            except Stop:
+                source_failed = True
+                raise
+
+        try:
+            self.book.add(index, encoding, eligible(), prepared=True)
+        except Stop as exc:
+            if source_failed:
+                # A failure from the reader or quality checks must never be
+                # downgraded to an engine issue or hidden by a review.
+                raise
+            self.book = None
+            self.error = exc.with_traceback(None)
+
+
+def scan(path, indexes, progress, *, aggregate=None, options=()):
     """Count all input records before any optional exclusions across selections."""
     stats = _profile()
-    for index, _, rows in tables(path, indexes, progress, preserve=True):
+    for index, encoding, rows in tables(path, indexes, progress, preserve=True):
         before = stats["total"] - stats["incomplete"]
-        for _ in _walk(rows, index, set(), stats, progress, profiling=True):
+        checked = _walk(rows, index, options, stats, progress, profiling=True)
+        if aggregate is not None:
+            aggregate.add(index, encoding, checked, stats)
+        # A review, fee conflict or deferred analysis error can stop aggregation
+        # early. Finish validation even then, including every excluded row.
+        for _ in checked:
             pass
         if stats["total"] - stats["incomplete"] == before:
             stats.setdefault("unusable", []).append(index + 1)

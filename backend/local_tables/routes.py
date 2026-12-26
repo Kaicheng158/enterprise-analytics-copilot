@@ -9,6 +9,7 @@ import hmac
 import json
 import re
 import shutil
+import signal
 from pathlib import Path
 import subprocess
 import sys
@@ -62,6 +63,40 @@ def load(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+RETRY_REASONS = frozenset({
+    "resource", "interrupted", "import_timeout", "import_memory", "import_monitor", "import_output",
+})
+
+
+def _monitor_import(child, start):
+    while child.poll() is None:
+        time.sleep(0.25)
+        if child.poll() is not None:
+            break
+        if time.monotonic() - start > 240:
+            return "import_timeout"
+        try:
+            rss = int(worker_sample(child, 2))
+        except (OSError, subprocess.TimeoutExpired, ValueError, TypeError, OverflowError):
+            rss = None
+        # A worker can finish between polling and sampling.
+        if child.poll() is not None:
+            break
+        if rss is None or rss <= 0:
+            return "import_monitor"
+        if rss > 768 * 1024:
+            return "import_memory"
+    return None
+
+
+def _exit_reason(code):
+    if code in (-signal.SIGXCPU, -signal.SIGALRM):
+        return "import_timeout"
+    if code == -signal.SIGXFSZ:
+        return "import_output"
+    return "interrupted"
+
+
 def process(folder):
     # The child holds this lock even if the Web process disappears.
     with (folder / "lock").open("a") as lock:
@@ -71,33 +106,28 @@ def process(folder):
             return
         start = time.monotonic()
         cmd = [sys.executable, "-B", "-m", "backend.local_tables.worker", str(folder)]
-        with subprocess.Popen(
-            cmd,
-            cwd=Path(__file__).resolve().parents[2],
-            pass_fds=(lock.fileno(),),
-            env={"PATH": "/usr/bin:/bin", "PYTHONNOUSERSITE": "1"},
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        ) as child:
+        try:
+            child = subprocess.Popen(
+                cmd,
+                cwd=Path(__file__).resolve().parents[2],
+                pass_fds=(lock.fileno(),),
+                env={"PATH": "/usr/bin:/bin", "PYTHONNOUSERSITE": "1"},
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+        except OSError:
+            write(folder / "progress", dict(stage="failed", reason="interrupted"))
+            return
+        with child:
+            reason = None
             try:
-                while child.poll() is None:
-                    time.sleep(0.25)
-                    if child.poll() is not None:
-                        break
-                    sample = worker_sample(child, 2)
-                    if child.poll() is not None:
-                        break
-                    if (
-                        sample is None or not 0 < int(sample) <= 768 * 1024
-                        or time.monotonic() - start > 240
-                    ):
-                        child.kill()
-                        break
+                reason = _monitor_import(child, start)
             finally:
                 if child.poll() is None:
                     child.kill()
-                if child.wait() != 0:
-                    write(folder / "progress", dict(stage="failed", reason="resource"))
+                code = child.wait()
+                if reason or code:
+                    write(folder / "progress", dict(stage="failed", reason=reason or _exit_reason(code)))
 
 
 def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=None, hybrid=None):
@@ -190,6 +220,8 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
     def status(folder):
         with guard:
             data = load(folder / "progress")
+            if data["stage"] == "failed" and folder in busy:
+                return dict(stage="queued", rows=0)
             if data["stage"] in ("choose", "review"):
                 # Choices become actionable only after the producer
                 # retires. An orphaned child can still own the file lock.
@@ -466,7 +498,8 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
         owned(folder, authorize(project_id, token, header, True))
         with guard:
             owned(folder, authorize(project_id, token, header, True))
-            if status(folder).get("reason") not in ("resource", "interrupted") or folder in busy:
+            state = status(folder)
+            if state["stage"] != "failed" or state.get("reason") not in RETRY_REASONS or folder in busy:
                 raise HTTPException(409, "changed")
             launch(folder)
         return dict(started=True)

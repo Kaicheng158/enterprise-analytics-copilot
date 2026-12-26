@@ -799,12 +799,15 @@ def table_family(columns):
     return next((key for key in keys if key in columns), "lines")
 
 
-def analyze(path, indexes, progress, *, row_filter=None, withhold_order_fees=False):
-    analysis = Analysis()
-    seen, units = set(), set()
-    for index, encoding, rows in tables(path, indexes, progress, preserve=row_filter is not None):
-        if row_filter is not None:
-            rows = row_filter(rows, index)
+class Workbook:
+    """Incremental aggregation so a verified input stream need not be opened twice."""
+
+    def __init__(self):
+        self.analysis = Analysis()
+        self.seen, self.units = set(), set()
+
+    def add(self, index, encoding, rows, *, prepared, withhold_order_fees=False, progress=None):
+        analysis, seen, units = self.analysis, self.seen, self.units
         columns = None
         start, cached, first, end = analysis.count, 0, None, None
         for n, row, formulas in rows:
@@ -827,7 +830,7 @@ def analyze(path, indexes, progress, *, row_filter=None, withhold_order_fees=Fal
                 width, header = len(row), n
                 measures = measure_positions(columns, row) if encoding == "xlsx" else ()
                 signature = table_family(columns)
-                if row_filter and signature in ("list", "lines", "amount"):
+                if prepared and signature in ("list", "lines", "amount"):
                     # Distinct sale representations can describe the same events.
                     signature = "sales"
                 check(signature not in seen, "ambiguous")
@@ -843,7 +846,7 @@ def analyze(path, indexes, progress, *, row_filter=None, withhold_order_fees=Fal
             first, end = first or n, n
             try:
                 analysis.consume(r)
-                if analysis.count % 5000 == 0:
+                if progress and analysis.count % 5000 == 0:
                     progress("scan", analysis.count)
             except KeyError:
                 raise Stop("schema") from None
@@ -861,5 +864,17 @@ def analyze(path, indexes, progress, *, row_filter=None, withhold_order_fees=Fal
                 fields=columns,
             )
         )
-    progress("summarize", analysis.count)
-    return dict(analysis.finish(), currency=next(iter(units), "¤"))
+
+    def finish(self, progress):
+        progress("summarize", self.analysis.count)
+        return dict(self.analysis.finish(), currency=next(iter(self.units), "¤"))
+
+
+def analyze(path, indexes, progress, *, row_filter=None, withhold_order_fees=False):
+    book = Workbook()
+    for index, encoding, rows in tables(path, indexes, progress, preserve=row_filter is not None):
+        if row_filter is not None:
+            rows = row_filter(rows, index)
+        book.add(index, encoding, rows, prepared=row_filter is not None,
+                 withhold_order_fees=withhold_order_fees, progress=progress)
+    return book.finish(progress)

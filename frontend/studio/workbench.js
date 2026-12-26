@@ -459,13 +459,19 @@ export function workbench(box,request,memory){
     status(id,s){
       current=id;
       if(s.reason==="basis")outdated.add(id);
-      if(s.stage==="choose"||s.stage==="review"){
+      if(s.stage==="failed"){
+        node(".rawTitle h1").textContent=t("Import incomplete","导入未完成");
+        node(".rawTitle p").textContent=t("Check the import details below. You can still edit your question.","请查看下方导入提示。你仍可以编辑分析问题。");
+      }else if(s.stage==="choose"||s.stage==="review"){
         if(canPreview){
           node("#rawJobs").insertAdjacentHTML("afterend",previewButton());
           node("#previewData").onclick=()=>preview(id);
         }
         node(".rawTitle h1").textContent=s.stage==="choose"?t("Choose sheets to import","确认导入工作表"):t("Review your data","核对数据");
         node(".rawTitle p").textContent=t("You can draft a question while preparing your data.","准备数据时，也可以先写下问题。");
+      }else if(s.stage!=="ready"){
+        node(".rawTitle h1").textContent=t("Preparing your data","正在准备数据");
+        node(".rawTitle p").textContent=t("You can draft a question while the file is processed.","处理文件时，可以先写下分析问题。");
       }
     },
     ready(id,s,h){

@@ -120,7 +120,8 @@ def assets(examples=None):
         payload = b".".join(base64.b64encode(data) for data in examples)
         assert b'<meta name="weekly-examples" content="' + payload + b'">' in shell
     for path in ("/app.js", "/session-write.js", "/auth-line.js", "/auth-scene.js",
-                 "/studio/app.js", "/studio/workbench.js", "/studio/weekly.js",
+                 "/studio/app.js", "/studio/workbench.js", "/studio/tables.js",
+                 "/studio/table-labels.js", "/studio/raw.css", "/studio/weekly.js",
                  "/studio/weekly-review.js", "/studio/weekly-journal.js", "/studio/weekly.css"):
         root = sync.state.ROOT / "frontend"
         local = root / path[1:] if path.startswith("/studio/") else root / "workspace" / path[1:]
@@ -137,7 +138,7 @@ def logout(client):
 
 
 def database(profile):
-    assert sync.PORT in (18847, 18848) and profile.origin == sync.ORIGIN == f"http://127.0.0.1:{sync.PORT}"
+    assert sync.PORT in (18847, 18848, 18849) and profile.origin == sync.ORIGIN == f"http://127.0.0.1:{sync.PORT}"
     assert sync.state.StudioProfile.load(profile.root) == profile
     assert sync.state.check_container(profile) == "running"
     image = sync.state.docker("inspect", "--type=container", "--format", "{{.Config.Image}}", profile.container)
@@ -207,11 +208,16 @@ def preview(profile):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--serve", action="store_true", help="Keep the verified, temporary Studio open")
-    parser.add_argument("--secondary", action="store_true", help="Use a separate disposable demo on port 18848")
+    instance = parser.add_mutually_exclusive_group()
+    instance.add_argument("--secondary", action="store_const", dest="port", const=18848,
+                          help="Use a separate disposable demo on port 18848")
+    instance.add_argument("--import-preview", action="store_const", dest="port", const=18849,
+                          help="Use a separate disposable import demo on port 18849")
     args = parser.parse_args(argv)
-    if args.secondary:
-        origin = "http://127.0.0.1:18848"
-        with patch.multiple(sync, PORT=18848, ORIGIN=origin), patch.multiple(sync.Browser, port=18848, origin=origin):
+    if args.port is not None:
+        origin = f"http://127.0.0.1:{args.port}"
+        with patch.multiple(sync, PORT=args.port, ORIGIN=origin), \
+                patch.multiple(sync.Browser, port=args.port, origin=origin):
             return run(args.serve)
     return run(args.serve)
 

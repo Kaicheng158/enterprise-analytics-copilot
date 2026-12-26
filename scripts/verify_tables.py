@@ -163,7 +163,7 @@ def test_api():
                 time.sleep(0.05)
             else:
                 raise AssertionError("owned worker")
-            assert wait_for("failed")["reason"] == "resource"
+            assert wait_for("failed")["reason"] == "interrupted"
             owner.call(path + "/retry", {})
             owner.call(path + "/retry", {}, expected=(409,))
             submit(raw, expected=409)

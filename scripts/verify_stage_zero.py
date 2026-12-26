@@ -36,6 +36,8 @@ def main():
     tests = ["tests.test_pricing_contract", "tests.test_ranking_integrity", "tests.test_weekly",
              "tests.test_weekly_followup", "tests.test_weekly_revisions", "tests.test_excel_date_formats",
              "tests.test_weekly_store", "tests.test_weekly_journal", "tests.test_trial_plan",
+             "tests.test_import_monitor", "tests.test_table_handoff", "tests.test_import_quality",
+             "tests.test_workbook_stream", "tests.test_streaming_import", "tests.test_clean_page",
              "tests.test_worker_memory", "tests.test_studio_pressure", "tests.test_table_preview", "tests.test_clean_export"]
     files = sorted((ROOT/"frontend/studio/tests").glob("*.mjs"))
     workspace = sorted((ROOT/"frontend/workspace/tests").glob("*.test.js"))

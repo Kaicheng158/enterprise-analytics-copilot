@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {bindTables} from "../tables.js";
+import {importFailure,importProgress,importRecovery} from "../table-labels.js";
 
 // Test the existing DOM binding against synthetic replies, without a browser or provider.
 const until=Date.now()/1000+40;
@@ -269,4 +270,121 @@ test("Changing the file clears the signed question and comparison before a new s
   assert.equal(nodes.rawSuggestions.hidden,true);
   await submit("Fresh question");
   assert.equal(calls[1].previous,null);
+});
+
+// Exercise the draft and import lifecycle with the normal page binding.
+async function importCase(t,locale,states,retry=async()=>({started:true})){
+  const requests=[],polls=[];
+  t.mock.method(globalThis,"setTimeout",(action,delay)=>{
+    if(delay===1200)polls.push(action);
+    return 0;
+  });
+  nodes={};
+  document.documentElement.lang=locale;
+  bindTables(new Element("box"),async(url,init)=>{
+    requests.push([url,init]);
+    if(url==="")return {ids:["file"],jobs:[[until,"file","digest","xlsx"]]};
+    if(url==="/file/retry")return retry();
+    if(url==="/file/history")return {turns:[]};
+    if(url==="/file"&&states.length){
+      const s=states.shift();
+      if(s instanceof Error)throw s;
+      return {...s,until};
+    }
+    throw Error("unexpected request "+url);
+  });
+  await flush();
+  return {requests,polls,urls:()=>requests.map(([path])=>path)};
+}
+
+for(const locale of ["en","zh-CN"]){
+  const zh=locale==="zh-CN";
+  test("Import limits and recovery messages distinguish the cause · "+locale,()=>{
+    document.documentElement.lang=locale;
+    for(const [reason,prompt] of [
+      ["import_timeout",zh?/超时/:/too long/],
+      ["import_memory",zh?/内存超出/:/more memory/],
+      ["import_monitor",zh?/核实内存/:/verify memory/],
+      ["import_output",zh?/汇总过大/:/summary was too large/],
+      ["resource",zh?/未能完成导入/:/did not finish/],
+      ["interrupted",zh?/意外中断/:/interrupted/]
+    ]){
+      assert.match(importFailure({reason}),prompt);
+      assert.match(importRecovery(reason),zh?/重试|重新上传/:/Retry|uploading/);
+    }
+    for(const key of ["date_measure","unsafe","live_limit","unknown"])assert.equal(importRecovery(key),"");
+    assert.doesNotMatch(importProgress({stage:"queued",rows:0}),/0/);
+    assert.doesNotMatch(importProgress({stage:"processing",rows:"<data>"}),/<data>/);
+  });
+
+  test("Recovering a timed-out import keeps the active question without posting it · "+locale,async t=>{
+    const {requests,polls,urls}=await importCase(t,locale,[
+      {stage:"confirming"},{stage:"failed",reason:"import_timeout"},
+      {stage:"processing",rows:12000},{stage:"ready",rows:14000,briefs:true,live:hybrid}
+    ]);
+    assert.match(nodes.rawProgress.textContent,zh?/处理方式/:/choices/);
+    const field=nodes.rawQuestion;
+    field.value=zh?"哪个商品最受欢迎？":"Which product is most popular?";
+    field.oninput();
+    await polls.shift()();
+    assert.match(nodes.rawPreparation.innerHTML,zh?/导入超时.*减少工作表/:/too long.*fewer sheets/);
+    assert.match(nodes.rawPreparation.innerHTML,/class="primary" aria-describedby="importHelp"/);
+    assert.equal(polls.length,0);
+    assert.deepEqual(urls(),["","/file","/file"]);
+    const click=nodes.rawRetry.onclick;
+    await Promise.all([click(),click()]);
+    assert.match(nodes.rawProgress.textContent,zh?/12,000 行/:/12,000 rows/);
+    await polls.shift()();
+    assert.equal(nodes.rawQuestion,field);
+    assert.equal(field.value,zh?"哪个商品最受欢迎？":"Which product is most popular?");
+    assert.ok(nodes.rawAsk);
+    assert.deepEqual(urls(),["","/file","/file","/file/retry","/file","/file","/file/history"]);
+    assert.equal(requests[3][1].method,"POST");
+    assert.equal(requests[3][1].body,"{}");
+  });
+
+  test("Uncertain import writes offer a read only, and polling can recover · "+locale,async t=>{
+    const {urls,polls}=await importCase(t,locale,[
+      {stage:"failed",reason:"resource"},{stage:"scan",rows:5},new TypeError("Disconnected"),
+      {stage:"ready",rows:12,briefs:true}
+    ],async()=>{throw Object.assign(Error(),{status:503});});
+    const field=nodes.rawQuestion;
+    field.value=draft;
+    field.oninput();
+    await nodes.rawRetry.onclick();
+    assert.match(nodes.rawPreparation.innerHTML,zh?/查看进度/:/Check status/);
+    await nodes.rawRetry.onclick();
+    await polls.shift()();
+    assert.match(nodes.rawPreparation.innerHTML,zh?/查看进度/:/Check status/);
+    await nodes.rawRetry.onclick();
+    assert.equal(nodes.rawQuestion,field);
+    assert.equal(field.value,draft);
+    assert.deepEqual(urls(),["","/file","/file/retry","/file","/file","/file","/file/history"]);
+  });
+}
+
+test("A second session's import restart refreshes the state without another write",async t=>{
+  const {urls}=await importCase(t,"en",[
+    {stage:"failed",reason:"interrupted"},{stage:"ready",rows:12,briefs:true}
+  ],async()=>{throw Object.assign(Error(),{status:409});});
+  await nodes.rawRetry.onclick();
+  assert.ok(nodes.rawAsk);
+  assert.deepEqual(urls(),["","/file","/file/retry","/file","/file/history"]);
+});
+
+test("Denied import access clears the editor and makes no follow-up request",async t=>{
+  const {urls}=await importCase(t,"en",[{stage:"failed",reason:"import_monitor"}],
+    async()=>{throw Object.assign(Error(),{status:404});});
+  nodes.rawQuestion.value=draft;
+  nodes.rawQuestion.oninput();
+  await nodes.rawRetry.onclick();
+  assert.equal(nodes.rawQuestion,undefined);
+  assert.deepEqual(urls(),["","/file","/file/retry"]);
+});
+
+test("No retry button for unsafe or invalid source data",async t=>{
+  const {urls}=await importCase(t,"en",[{stage:"failed",reason:"date_measure",sheet:2,cell:"G9"}]);
+  assert.match(nodes.rawInfo.textContent,/G9/);
+  assert.equal(nodes.rawRetry,undefined);
+  assert.deepEqual(urls(),["","/file"]);
 });

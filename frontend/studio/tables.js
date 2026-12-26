@@ -4,7 +4,7 @@ import {names} from "./shell.js";
 import {glyph,planet} from "./orbit.js";
 import {hintIndex,overlap,picker,qualitySummary,review,scopeWarning} from "./preparation.js";
 
-import {importFailure,label,pricingField,unit} from "./table-labels.js";
+import {importFailure,importProgress,importRecovery,label,pricingField,unit} from "./table-labels.js";
 
 function exact(values){
   const scale=Math.max(2,...values.map(v=>v.split(".")[1]?.length||0));
@@ -695,9 +695,55 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
     };
     if(studio)el("#rawHint").textContent=t("Confirm the data choices before running.","请先确认数据处理方式。");
   }
-  async function poll(n,turn){
+  // Re-check a single existing revision. Never repeat an uncertain POST or
+  // replace the editable question while switching between import states.
+  function recovery(n,until,reason){
+    const retry=!!reason;
+    const message=retry?label(reason):t("Could not confirm import status.","暂时无法确认导入进度。");
+    const help=retry?importRecovery(reason):t("Check the current status before trying again.","请先查看最新进度，避免重复提交。");
+    const area=el("#rawPreparation");
+    show("");
+    el("#rawProgress").textContent="";
+    area.innerHTML=`<div class="importRecovery">
+      <div id="importHelp" role="alert"><strong>${esc(message)}</strong><p>${esc(help)}</p></div>
+      <button id="rawRetry" type="button" class="primary" aria-describedby="importHelp">${retry?
+        t("Retry import","按原文件重试"):t("Check status","查看进度")}</button>
+    </div>`;
+    const button=el("#rawRetry");
+    button.onclick=async()=>{
+      if(button.disabled||!current(n)||!button.isConnected)return;
+      if(Date.now()>=until*1000){expire(n);return;}
+      button.disabled=true;
+      area.replaceChildren();
+      el("#rawProgress").textContent=retry?t("Restarting import…","正在重新导入…"):t("Checking status…","正在核对进度…");
+      if(retry){
+        try{await request(path()+"/retry",json({}));}
+        catch(e){
+          if(!current(n)||e.name==="AbortError")return;
+          // Another session may already have restarted this import.
+          if(e.status!==409){
+            if(e.status>=500||e instanceof TypeError)recovery(n,until,null);
+            else fail(e);
+            return;
+          }
+        }
+      }
+      if(current(n))await poll(n,undefined,until).catch(e=>{if(current(n))fail(e);});
+    };
+  }
+  async function poll(n,turn,knownUntil){
     if(!current(n))return;
-    const s=await request(path());
+    let s;
+    try{s=await request(path());}
+    catch(e){
+      if(!current(n)||e.name==="AbortError")return;
+      if(knownUntil&&(e.status>=500||e instanceof TypeError)){
+        if(Date.now()>=knownUntil*1000){expire(n);return;}
+        recovery(n,knownUntil,null);
+        return;
+      }
+      throw e;
+    }
     if(!current(n))return;
     clearTimeout(timer);
     if(s.until*1000<=Date.now()){expire(n);return;}
@@ -894,18 +940,19 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
       };
     }else if(s.stage==="failed"){
       el("#rawProgress").textContent="";
-      if(studio)el("#rawHint").textContent=t("Check the source file and try again.","请检查源文件后重试。");
-      show(importFailure(s));
-      if(["interrupted","resource"].includes(s.reason)){
-        el("#rawPreparation").innerHTML=`<button id="rawRetry">${t("Restart from the same file","按原文件重新计算")}</button>`;
-        el("#rawRetry").onclick=()=>start("/retry",json({}));
+      if(importRecovery(s.reason)){
+        if(studio)el("#rawHint").textContent=t("Your question stays here when you retry.","重试时将保留当前问题。");
+        recovery(n,s.until,s.reason);
+      }else{
+        if(studio)el("#rawHint").textContent=t("Check the source file and try again.","请检查源文件后重试。");
+        show(importFailure(s));
       }
     }else{
-      const status=label(s.stage)+(s.rows?" · "+s.rows:"");
-      el("#rawProgress").textContent=status;
+      const status=importProgress(s),progress=el("#rawProgress");
+      if(progress.textContent!==status)progress.textContent=status;
       if(studio)el("#rawHint").textContent=t("Checking your data. You can write your question now.","正在检查数据，可同时填写问题。");
       show("");
-      setTimeout(()=>poll(n).catch(e=>{if(current(n))fail(e);}),1200);
+      setTimeout(()=>poll(n,undefined,s.until).catch(e=>{if(current(n))fail(e);}),1200);
     }
   }
   async function start(url,opts,turn){
@@ -917,13 +964,16 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
     show(t("Reading…","读取中…"));
     try{
       if(opts)await request(path()+url,opts);
+      let until;
       if(opts&&current(n)){
         const data=await request("");
         if(!current(n))return;
         list(data);
         if(!data.ids.includes(id)){expire(n);return;}
+        until=data.jobs.find(job=>job[1]===id)?.[0];
+        if(until)timer=setTimeout(()=>expire(n),until*1000-Date.now());
       }
-      if(current(n))await poll(n,turn);
+      if(current(n))await poll(n,turn,until);
     }catch(e){if(current(n))fail(e);}
   }
 
