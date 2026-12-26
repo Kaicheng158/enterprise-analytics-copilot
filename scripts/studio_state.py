@@ -90,8 +90,11 @@ def provision(profile, bootstrap):
             from backend.auth.recovery import enable_schema
             enable_schema(conn)
             create_studio_table(conn)
-            from backend.local_tables.weekly_store import provision as provision_weekly
-            provision_weekly(conn, profile.root)
+            from backend.local_tables import weekly_store
+            weekly_store.provision(conn, profile.root)
+            if weekly_store.disposable(profile.root):
+                from backend.local_tables import weekly_monitor
+                weekly_monitor.provision(conn)
             if profile_port(profile.root) in (8836,8846):
                 from backend.local_tables.scope_journal import provision as provision_scope
                 provision_scope(conn)
@@ -113,6 +116,9 @@ def provision(profile, bootstrap):
                              "TO studio_runtime")
             conn.execute("GRANT USAGE ON SCHEMA app_migrations TO studio_runtime")
             conn.execute("GRANT SELECT ON app_migrations.applied TO studio_runtime")
+            if weekly_store.disposable(profile.root):
+                from backend.local_tables import weekly_feed
+                weekly_feed.provision(conn)
 
 
 def initialize(root):

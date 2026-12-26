@@ -361,7 +361,8 @@ class PreviewSampleTests(TestCase):
         with patch.object(preview, "read_http", side_effect=read):
             preview.assets()
             for path in ("/studio/", "/app.js", "/auth-line.js", "/studio/weekly-review.js",
-                         "/studio/weekly-journal.js", "/studio/weekly.css", "/studio/workbench.js",
+                         "/studio/weekly-journal.js", "/studio/weekly-monitor.js",
+                         "/studio/weekly.css", "/studio/workbench.js",
                          "/studio/tables.js", "/studio/table-labels.js", "/studio/raw.css"):
                 stale.clear()
                 stale.add(path)

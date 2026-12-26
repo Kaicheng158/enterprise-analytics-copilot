@@ -2,6 +2,7 @@
 // report or source row to project memory, drafts, URLs or model requests.
 import {esc,t} from "./views.js";
 import {mountJournal} from "./weekly-journal.js";
+import {mountMonitor} from "./weekly-monitor.js";
 import {mountReminder} from "./weekly-reminder.js";
 import {automatic,choiceOf,mapEditor,provenance,sameChoice,watchNext} from "./weekly-fields.js";
 import {glyph} from "./orbit.js";
@@ -292,7 +293,7 @@ function fortnight(){
   </svg>`;
 }
 
-function start(withJournal){
+function start(withJournal,withMonitor){
   return `<div id="analysisModes" role="group" aria-label="${t("Analysis mode","分析模式")}">
     <button type="button" id="modeAnalyze" aria-pressed="true" aria-controls="rawGrid">${glyph("analyze",17)}${t("Analyze data","自由分析")}</button>
     <button type="button" id="modeWeekly" aria-pressed="false" aria-controls="weekly">${glyph("checks",17)}${t("Weekly check","经营周检")}</button>
@@ -305,6 +306,7 @@ function start(withJournal){
         <p>${t("Compare two weeks to spot bestsellers losing money and products gaining momentum.",
           "对比连续两个经营周，找出亏损的畅销商品和增长机会，无需先提问。")}</p>
       </header>
+      ${withMonitor?'<div id="wkMonitor"></div>':""}
       <div class="wkSource">
         ${fortnight()}
         <div class="wkIntro">
@@ -344,7 +346,8 @@ function start(withJournal){
 
 export function mountWeekly(box,request,active){
   const examples=weeklyExamples(document.querySelector?.('meta[name="weekly-examples"]'));
-  box.querySelector(".rawTitle").insertAdjacentHTML("beforebegin",start(!!examples));
+  const scheduled=!!examples&&document.querySelector?.('meta[name="weekly-monitor"]')?.content==="project";
+  box.querySelector(".rawTitle").insertAdjacentHTML("beforebegin",start(!!examples,scheduled));
   const area=box.querySelector("#weekly"),get=id=>area.querySelector("#weekly"+id);
   const picker=get("File"),view=get("View"),alert=get("Alert"),status=get("Status");
   const modes=box.querySelector("#analysisModes"),analyze=box.querySelector("#modeAnalyze"),weekly=box.querySelector("#modeWeekly");
@@ -362,6 +365,24 @@ export function mountWeekly(box,request,active){
     analyze.disabled=busy;
   }
   const journal=examples&&mountJournal(area.querySelector("#wkJournal"),request,()=>valid()&&!pending,weeklyError,examples[1],switching);
+  // Poll the authenticated inbox only. The server clock owns the actual work.
+  let monitor,interval;
+  function refreshMonitor(){
+    if(!document.hidden&&active()&&!pending&&!journal?.busy())monitor?.refresh();
+  }
+  if(scheduled){
+    const badge=document.createElement("span");
+    badge.className="wkUnread";badge.hidden=true;badge.setAttribute("role","status");
+    weekly.append(badge);
+    monitor=mountMonitor(area.querySelector("#wkMonitor"),request,active,count=>{
+      badge.hidden=count===0;
+      badge.textContent=count?String(count):"";
+      badge.setAttribute("aria-label",t(count+" unread notifications",count+" 条未读通知"));
+    });
+    document.addEventListener("visibilitychange",refreshMonitor);
+    interval=window.setInterval(refreshMonitor,30000);
+    refreshMonitor();
+  }
   if(examples){
     exampleButton=document.createElement("button");
     exampleButton.type="button";exampleButton.className="border";
@@ -530,6 +551,10 @@ export function mountWeekly(box,request,active){
   weekly.onclick=()=>{
     if(!active())return;
     area.open=true;display(true);
+    if(monitor){
+      if(weekly.querySelector(".wkUnread:not([hidden])"))monitor.open();
+      refreshMonitor();
+    }
   };
   get("Clear").onclick=()=>{
     if(!valid()||pending||journal?.busy()||journal?.guard())return;
@@ -554,6 +579,11 @@ export function mountWeekly(box,request,active){
   };
   window.addEventListener("pagehide",reset);
   return {reset,busy(flag){modes.hidden=flag;},dispose(){
+    if(monitor){
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange",refreshMonitor);
+      monitor.dispose();
+    }
     window.removeEventListener("pagehide",reset);
     reset();area.remove();modes.remove();
   }};

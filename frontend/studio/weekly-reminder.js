@@ -37,10 +37,10 @@ export function mountReminder(root){
   root.innerHTML=`<summary>
     <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
       <rect x="2.5" y="4" width="15" height="13.5" rx="2.5"/><path d="M6 2v4m8-4v4M3 8.5h14m-11 4.4 2.3 2.3 4.2-4.2"/>
-    </svg>${t("Monday reminder","周一提醒")}${glyph("down",15)}
+    </svg>${t("Add a calendar reminder","添加到个人日历")}${glyph("down",15)}
   </summary>
-  <small>${t("Import the file into your calendar and enable alerts. Each weekly check needs fresh sales data.",
-    "将下载的文件导入日历并开启通知。每周仍需上传最新销售数据，才能生成周报。")}</small>
+  <small>${t("Optional for uploads. Import once and enable calendar alerts. This is separate from your Studio schedule.",
+    "手动上传时可用。将文件导入日历并开启通知。此提醒与工作台的周一计划各自独立。")}</small>
   <div class="wkSchedule">
     <label>${t("Every Monday","每周一")} <input id="wkReminderTime" type="time" value="09:00" required step="60"></label>
     <small id="wkReminderNext"></small>

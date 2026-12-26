@@ -115,15 +115,16 @@ def assets(examples=None):
     assert b'studio-projects' in shell and b'local-tables" content="persistent"' in shell
     assert b'studio-hybrid' not in shell
     if examples is None:
-        assert b'weekly-examples' not in shell
+        assert b'weekly-examples' not in shell and b'weekly-monitor' not in shell
     else:
+        assert b'<meta name="weekly-monitor" content="project">' in shell
         payload = b".".join(base64.b64encode(data) for data in examples)
         assert b'<meta name="weekly-examples" content="' + payload + b'">' in shell
     for path in ("/app.js", "/session-write.js", "/auth-line.js", "/auth-scene.js",
                  "/studio/app.js", "/studio/workbench.js", "/studio/tables.js",
                  "/studio/table-labels.js", "/studio/raw.css", "/studio/weekly.js",
                  "/studio/weekly-review.js", "/studio/weekly-journal.js", "/studio/weekly-fields.js",
-                 "/studio/weekly-reminder.js", "/studio/weekly.css"):
+                 "/studio/weekly-reminder.js", "/studio/weekly-monitor.js", "/studio/weekly.css"):
         root = sync.state.ROOT / "frontend"
         local = root / path[1:] if path.startswith("/studio/") else root / "workspace" / path[1:]
         assert read_http("GET", path, 200) == local.read_bytes(), path

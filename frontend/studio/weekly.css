@@ -216,3 +216,97 @@
 #weekly .wkProvenance dd {margin:0;font-weight:550}
 #weekly .wkMap .wkFields label {overflow-wrap:anywhere}
 #weekly .wkSource.wkOver {outline:2px dashed var(--raw-blue);outline-offset:3px}
+
+#analysisModes .wkUnread:not([hidden]) {
+  display:inline-flex;align-items:center;justify-content:center;min-width:18px;
+  height:18px;padding:0 5px;border-radius:10px;background:#a94428;color:white;font-size:11px;
+}
+#weekly:has(#wmPanel:not([hidden])):not(:has(#weeklyScope,#weeklyReport,#weeklyMap))
+  :is(.wkHeading p,.wkHelp,.wkPrivacy,.wkCalendar,.wkIntro) {display:none}
+#weekly:has(#wmPanel:not([hidden])) .wkSource {
+  display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;
+  border:1px dashed #a5bad3;padding:12px 16px;min-height:auto;
+}
+#weekly:has(#wmPanel:not([hidden])) .wkSource .wkActions {margin:0}
+
+/* A project schedule and inbox stay separate from manual file checks. */
+#weekly #wkMonitor:not(:empty) {
+  margin:0 0 18px;border:1px solid var(--raw-line);border-radius:12px;font-size:13px;
+  scroll-margin:12px;overflow-wrap:anywhere;
+}
+#weekly #wkMonitor [hidden],#weekly #wkMonitor :is(#wmNotice,#wmError):empty {display:none}
+#weekly #wmToggle {
+  display:flex;width:100%;justify-content:flex-start;gap:10px;text-align:left;padding:10px 14px;
+  background:linear-gradient(106deg,#f5f9ff,#fff);border-radius:inherit;color:var(--raw-blue)
+}
+#weekly #wmToggle:hover {background:#edf4ff}
+#weekly #wmToggle[aria-expanded=true] {border-radius:12px 12px 0 0}
+#weekly #wmToggle[aria-expanded=true]>svg {transform:rotate(180deg)}
+#weekly .wmClock {
+  display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:10px;
+  color:#32557c;background:#e3eefc;
+}
+#weekly .wmCaption {display:flex;align-items:center;gap:3px 10px;flex-wrap:wrap;flex:1;min-width:0}
+#weekly .wmCaption strong {font-size:14px;color:var(--navy);font-weight:600}
+#weekly .wmCaption>span:last-child {margin-left:auto;font-weight:400}
+#weekly .wmCount {
+  display:inline-block;border-radius:12px;padding:2px 8px;background:var(--raw-blue);
+  color:white;font-size:12px;font-weight:550;vertical-align:middle
+}
+#weekly #wmPanel {padding:15px 18px;border-top:1px solid var(--raw-line)}
+#weekly #wmPanel :is(small,p) {font-size:13px}
+#weekly #wmPanel #wmNotice {color:#22635e;margin:0 0 8px}
+#weekly #wmPanel #wmError,#weekly #wmPanel #wmConfirmRevoke p {color:#8b4821}
+#weekly #wmReload {margin-bottom:10px}
+#weekly #wmPanel .wkConsent {cursor:pointer;align-items:baseline;margin:8px 0}
+#weekly #wmPanel input:is([type=radio],[type=checkbox]) {flex:none;width:15px;height:15px;margin:2px 0 0;accent-color:var(--raw-blue)}
+#weekly .wmOptions {
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));
+  gap:10px;min-width:0;margin:0;padding:0;border:none;
+}
+#weekly .wmOptions legend {font-size:15px;font-weight:600;padding:0;margin-bottom:8px}
+#weekly .wmOptions label {
+  display:flex;align-items:flex-start;gap:10px;cursor:pointer;padding:12px;border-radius:9px;
+  border:1px solid var(--raw-line);min-width:0;
+}
+#weekly .wmOptions label:hover {background:#f7faff}
+#weekly .wmOptions label:has(input:checked) {border-color:#82a6d2;background:#f2f7fe}
+#weekly #wmPanel :is(.wmOptions,.wmControl) small {display:block;margin-top:3px}
+#weekly .wmTerms {padding:12px 15px;background:#f5f8fc;border-radius:8px}
+#weekly .wmTerms b {display:flex;align-items:center;gap:6px}
+#weekly .wmTerms p {margin:4px 0}
+#weekly .wmControl {gap:10px}
+#weekly .wmControl .row {gap:6px}
+#weekly #wmPanel section,#weekly .wmFooter {padding-top:12px;margin-top:14px;border-top:1px solid var(--raw-line)}
+#weekly #wmPanel details {margin-top:7px}
+#weekly #wmPanel summary {cursor:pointer;color:var(--raw-blue);font-weight:500;width:fit-content;padding:4px 0}
+#weekly .wmComparison .wkNumbers {
+  grid-template-columns:repeat(auto-fit,minmax(min(195px,100%),1fr));margin:10px 0;gap:8px
+}
+#weekly .wmComparison .wkNumbers>div {border:0;background:#f6f9fd;padding:12px 14px;gap:2px}
+#weekly .wmComparison .wkNumbers>div:first-child {background:linear-gradient(115deg,#eef4ff,#fff5eb)}
+#weekly .wmComparison .wkNumbers strong {font-size:21px}
+#weekly .wmComparison .wkFinding {margin:7px 0;padding:9px 13px}
+#weekly .wmComparison .wkFinding p {margin:2px 0 0}
+#weekly #wmInbox ul {max-height:200px;overflow:auto;padding:0;list-style:none}
+#weekly #wmInbox li {display:flex;align-items:baseline;gap:3px 14px;flex-wrap:wrap;padding:6px 0 6px 15px;color:var(--raw-muted)}
+#weekly #wmInbox .wmUnread {position:relative;font-weight:550;color:var(--raw-ink)}
+#weekly #wmInbox .wmUnread::before {
+  content:"";position:absolute;top:13px;left:1px;width:6px;height:6px;border-radius:50%;background:#5785b7
+}
+#weekly #wmInbox li small {margin-left:auto;font-weight:400}
+#weekly #wmPanel .wmDanger {color:#964c29}
+#weekly #wmPanel .wmDanger:hover {background:#fff3e9}
+#weekly #wmConfirmRevoke {padding:6px 12px 10px;background:#fff7ef;border-radius:8px}
+@media(max-width:630px) {
+  #weekly #wmPanel {padding:12px}
+  #weekly #wmToggle {gap:8px;padding:10px}
+  #weekly .wmCaption>span:last-child,#weekly #wmInbox li small {margin-left:0;font-size:12px}
+  #weekly .wmCaption>span:last-child {flex-basis:100%}
+  #weekly .wmControl button {padding:8px 10px}
+  #weekly #wmPanel .wmControl .row {gap:5px}
+  #weekly #wmPanel .wkConsent {align-items:flex-start}
+  #weekly .wmComparison .wkNumbers>div {display:grid;align-items:center;grid-template-columns:auto 1fr;gap:0 7px}
+  #weekly .wmComparison .wkNumbers>div strong {text-align:right;font-size:18px}
+  #weekly .wmComparison .wkNumbers>div span {grid-column:1/-1}
+}

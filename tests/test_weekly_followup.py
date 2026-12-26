@@ -92,7 +92,9 @@ class FollowupTests(TestCase):
             row[0] = row[0].rjust(64, "品")
         self.third = next_week(100)
         self.confirm()
-        result = self.replay().json()
+        reply = self.replay()
+        self.assertEqual(reply.status_code, 200, reply.text[:100])
+        result = reply.json()
         self.assertEqual((result["nextRows"], len(result["items"])), (700, 100))
         self.assertEqual(result["items"][-1]["product"], "sku99")
         self.third[-1][0] = self.original[-1][0]
