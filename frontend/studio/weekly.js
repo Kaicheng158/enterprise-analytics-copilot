@@ -86,7 +86,8 @@ function rules(){
 export function weeklyForm(s){
   return `<form id="weeklyScope" autocomplete="off">
     <h3>${t("Confirm two full weeks","确认两个完整经营周")}</h3>
-    <p>${weeks(s)}</p><p>${source(s)}</p>
+    <div class="wkPeriod"><span>${t("Prior week","上周")} <b>${esc(s.start)} – ${day(s.start,6)}</b></span><span>${t("Current week","本周")} <b>${day(s.start,7)} – ${esc(s.end)}</b></span></div>
+    <p>${source(s)}</p>
     <details><summary>${t("Check the first row","核对首行记录")}</summary>
       ${grid(columns,[s.sample],t("First row","首行记录"))}</details>
     <div class="wkFields">
@@ -245,48 +246,102 @@ export function weeklyExamples(meta){
   }catch{return null;}
 }
 
+// The two rows of seven tiles echo the two complete weeks in the file.
+function fortnight(){
+  const row=(y,fill)=>Array.from({length:7},(_,i)=>
+    `<rect x="${43+15*i}" y="${y}" width="11" height="11" rx="3" fill="${fill}"/>`).join("");
+  return `<svg class="wkCalendar" aria-hidden="true" width="172" height="112" viewBox="0 0 188 118" fill="none">
+    <defs>
+      <linearGradient id="wkPaper" x2=".3" y2="1"><stop stop-color="white"/><stop offset="1" stop-color="#dceaff"/></linearGradient>
+      <linearGradient id="wkCover" x2="1" y2=".4"><stop stop-color="#9dc6ef"/><stop offset="1" stop-color="#547fb9"/></linearGradient>
+      <radialGradient id="wkOrb" cx=".26" cy=".23" r=".76"><stop stop-color="#fff9ee"/><stop offset="1" stop-color="#ed995d"/></radialGradient>
+    </defs>
+    <ellipse cx="94" cy="62" rx="91" ry="32" transform="rotate(-16 94 62)" stroke="#c1d6ee"/>
+    <g transform="rotate(-5 94 59)">
+      <rect x="30" y="24" width="128" height="82" rx="12" fill="#acc7eb" opacity=".38"/>
+      <rect x="30" y="19" width="128" height="82" rx="12" fill="url(#wkPaper)" stroke="#afc7e7"/>
+      <path d="M30 31Q30 19 42 19H146Q158 19 158 31V41H30Z" fill="url(#wkCover)"/>
+      <path d="M56 13v13m76-13v13" stroke="#375e93" stroke-width="6" stroke-linecap="round"/>
+      <path d="M55 14v10m76-10v10" stroke="#a2c2ed" stroke-width="2" stroke-linecap="round"/>
+      ${row(53,"#93b8e5")}${row(74,"#efb388")}
+    </g>
+    <circle cx="158" cy="84" r="12" fill="url(#wkOrb)" stroke="white"/>
+    <circle cx="17" cy="53" r="4" fill="#83a7d7" stroke="white"/>
+  </svg>`;
+}
+
 function start(withJournal){
-  return `<details id="weekly">
-    <summary>${glyph("checks",19)}<strong>${t("Weekly business check","检查本周经营")}</strong>
-      <small>${t("Two weeks · No question needed","两周对比 · 无需提问")}</small>${glyph("down",16)}</summary>
+  return `<div id="analysisModes" role="group" aria-label="${t("Analysis mode","分析模式")}">
+    <button type="button" id="modeAnalyze" aria-pressed="true" aria-controls="rawGrid">${glyph("analyze",17)}${t("Analyze data","自由分析")}</button>
+    <button type="button" id="modeWeekly" aria-pressed="false" aria-controls="weekly">${glyph("checks",17)}${t("Weekly check","经营周检")}</button>
+  </div>
+  <details id="weekly" aria-labelledby="modeWeekly">
+    <summary hidden>${t("Weekly business check","检查本周经营")}</summary>
     <div class="wkBody">
-      <div class="between wrap">
-        <div><h2>${t("Are bestsellers losing money?","畅销商品是否在亏损？")}</h2>
-          <p>${t("Select a separate file for a local check. No model call. Closing the panel clears the result.","单独选取文件在本机检查，不调用模型。收起面板即清除本次结果。")}</p></div>
-        <button class="border" id="weeklyTemplate" type="button">${glyph("download",16)}${t("Synthetic CSV template","合成示例模板 · CSV")}</button>
+      <header class="wkHeading">
+        <h1>${t("Weekly business check","检查本周经营")}</h1>
+        <p>${t("Compare two weeks to spot bestsellers losing money and products gaining momentum.",
+          "对比连续两个经营周，找出亏损的畅销商品和增长机会，无需先提问。")}</p>
+      </header>
+      <div class="wkSource">
+        ${fortnight()}
+        <div class="wkIntro">
+          <h2>${t("Drop two weeks of sales here","拖入两周销售明细")}</h2>
+          <p>${t("Monday to Sunday · One row per product per day","周一至周日 · 每种商品每天一行")}</p>
+        </div>
+        <small id="weeklyInfo"></small>
+        <div class="wkActions">
+          <label class="wkChoose">${glyph("upload",16)}<span id="weeklyPick"></span>
+            <input type="file" id="weeklyFile" accept=".csv,.xlsx" autocomplete="off"
+              aria-label="${t("Weekly file","经营检查文件")}" aria-describedby="weeklyInfo"></label>
+          <button class="link" type="button" id="weeklyClear">${t("Clear check","清除本次检查")}</button>
+        </div>
       </div>
-      <details class="wkRules"><summary>${t("File format and example","字段格式与示例")}</summary>
-        <p>${t("Use the nine headers below in order. One unique ID per row and one row per product and day, including explicit zeros on days without sales.",
-          "按以下顺序填写九个表头，记录号唯一。每个商品每日一行，无销售日请明确填零。")}</p>
-        ${grid(columns,[weeklyTemplate().split("\r\n")[1].split(",")],t("Synthetic row","合成示例行"))}
-        <p>${definitions()}</p>
-        <p>${t("Use two Monday–Sunday weeks. Keep one local restock deadline per product or leave it blank. Use one currency and up to two decimal places. Missing costs or refunds may leave amounts unverified.",
-          "连续两个周一至周日，每个商品统一填写当地补货截止时间或留空。使用单一币种，金额最多两位小数，缺成本或退款可能导致金额无法核定。")}</p>
-      </details>
-      <div class="row wrap"><label class="wkChoose"><span id="weeklyPick"></span>
-        <input type="file" id="weeklyFile" accept=".csv,.xlsx" autocomplete="off"
-        aria-label="${t("Weekly file","经营检查文件")}" aria-describedby="weeklyInfo"></label>
-        <small id="weeklyInfo"></small></div>
       <p id="weeklyAlert" role="alert"></p>
+      <p id="weeklyStatus" role="status"></p>
+      <div class="wkHelp">
+        <button class="link" id="weeklyTemplate" type="button">${glyph("download",16)}${t("CSV template","下载 CSV 模板")}</button>
+        <details class="wkRules"><summary>${t("File requirements","文件要求")}${glyph("down",15)}</summary>
+          <p>${t("Use these nine headers in order. Give every row a unique ID and enter zero on days without sales. Use verified values instead of formulas.",
+            "按以下顺序填写九个表头，记录号唯一。无销售日请明确填零，公式请替换为核实过的数值。")}</p>
+          ${grid(columns,[weeklyTemplate().split("\r\n")[1].split(",")],t("Synthetic row","合成示例行"))}
+          <p>${t("UTF-8 CSV or one Excel sheet · Up to 100 products and 2,000 rows, including blanks.",
+            "UTF-8 CSV 或单表 Excel · 最多 100 种商品、含空白行共 2,000 行。")}</p>
+          <p>${definitions()}</p>
+          <p>${t("Use two consecutive Monday–Sunday weeks, one currency and at most two decimal places. Keep one local restock deadline per product or leave it blank. Missing costs or refunds may leave amounts unverified.",
+            "连续两个周一至周日，每个商品统一填写当地补货截止时间或留空。使用单一币种，金额最多两位小数，缺成本或退款可能导致金额无法核定。")}</p>
+        </details>
+      </div>
+      <small class="wkPrivacy">${glyph("shield",15)}${t("Uses a separate file. Runs locally without a model call.","单独选择周检文件，在本机计算，不调用模型。")}</small>
       ${withJournal?'<details id="wkJournal"></details>':""}
       <div id="weeklyView"></div>
-      <p id="weeklyStatus" role="status"></p>
     </div>
   </details>`;
 }
 
 export function mountWeekly(box,request,active){
   const examples=weeklyExamples(document.querySelector?.('meta[name="weekly-examples"]'));
-  box.querySelector(".rawTitle").insertAdjacentHTML("afterend",start(!!examples));
+  box.querySelector(".rawTitle").insertAdjacentHTML("beforebegin",start(!!examples));
   const area=box.querySelector("#weekly"),get=id=>area.querySelector("#weekly"+id);
   const picker=get("File"),view=get("View"),alert=get("Alert"),status=get("Status");
+  const modes=box.querySelector("#analysisModes"),analyze=box.querySelector("#modeAnalyze"),weekly=box.querySelector("#modeWeekly");
   let pending,expiry,exampleButton;
-  const journal=examples&&mountJournal(area.querySelector("#wkJournal"),request,()=>valid()&&!pending,weeklyError,examples[1]);
+  // Hiding a mode preserves this project's in-memory draft, but never pauses
+  // the authorization clock. A real close still discards the weekly source.
+  function display(show){
+    area.hidden=area.open&&!show;
+    analyze.ariaPressed=String(!show);
+    weekly.ariaPressed=String(show);
+  }
+  function switching(busy){
+    analyze.disabled=busy;
+  }
+  const journal=examples&&mountJournal(area.querySelector("#wkJournal"),request,()=>valid()&&!pending,weeklyError,examples[1],switching);
   if(examples){
     exampleButton=document.createElement("button");
     exampleButton.type="button";exampleButton.className="border";
-    exampleButton.textContent=t("Load two weeks · Synthetic data","载入两周合成数据");
-    get("Info").before(exampleButton);
+    exampleButton.textContent=t("Try sample data","体验合成示例");
+    get("Clear").before(exampleButton);
     exampleButton.onclick=()=>choose(examples[0]);
   }
   function clear(message=""){
@@ -294,16 +349,19 @@ export function mountWeekly(box,request,active){
     clearTimeout(expiry);
     pending?.abort();pending=null;
     if(exampleButton){exampleButton.hidden=false;exampleButton.disabled=false;}
+    switching(false);view.ariaBusy="false";
     picker.value="";picker.disabled=false;get("Template").disabled=false;view.replaceChildren();
+    get("Clear").disabled=false;
+    area.querySelector(".wkHelp details").open=false;
     get("Pick").textContent=t("Choose file","选择文件");
     get("Info").textContent=t("CSV or single-sheet XLSX · Up to 2 MiB","CSV 或单表 XLSX · 最大 2 MiB");
     status.textContent="";alert.textContent=message;
   }
   function reset(){
-    clear();area.open=false;
+    clear();area.open=false;display(false);
   }
   function valid(){
-    return active()&&area.isConnected&&area.open;
+    return active()&&area.isConnected&&area.open&&!area.hidden;
   }
   function showError(error){
     alert.textContent=weeklyError(error);
@@ -311,6 +369,7 @@ export function mountWeekly(box,request,active){
   }
   async function run(file,op,opts,done){
     if(!valid()||pending||journal?.busy())return;
+    switching(true);view.ariaBusy="true";
     const controller=pending=new AbortController();
     const controls=area.querySelectorAll("button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled)");
     for(const control of controls)control.disabled=true;
@@ -328,7 +387,12 @@ export function mountWeekly(box,request,active){
     }catch(error){
       if(!valid()||pending!==controller)return;
       const message=weeklyError(error,op);
-      if(op==="inspect"||["weekly_expired","weekly_changed"].includes(error.code)||[401,403,404,410].includes(error.status))clear(message);
+      if(op==="inspect"||["weekly_expired","weekly_changed"].includes(error.code)||[401,403,404,410].includes(error.status)){
+        clear(message);
+        if(op==="inspect"&&["weekly_format","weekly_schema"].includes(error.code)){
+          area.querySelector(".wkHelp details").open=true;
+        }
+      }
       else{
         status.textContent="";alert.textContent=message;
         if(get("Confirm"))get("Confirm").checked=false;
@@ -338,7 +402,7 @@ export function mountWeekly(box,request,active){
       }
     }finally{
       if(pending===controller){
-        pending=null;
+        pending=null;switching(false);view.ariaBusy="false";
         for(const control of controls)control.disabled=false;
       }
     }
@@ -347,6 +411,7 @@ export function mountWeekly(box,request,active){
     expiry=setTimeout(()=>clear(weeklyError({code:"weekly_expired"})),scope.until*1000-Date.now());
     view.innerHTML=weeklyForm(scope);
     if(exampleButton)exampleButton.hidden=true;
+    area.querySelector(".wkHelp details").open=false;
     get("Pick").textContent=t("Change file","更换文件");
     get("Info").textContent=file.name+" · "+t("Available until ","有效期至 ")+new Date(scope.until*1000).toLocaleString(t("en-AU","zh-CN"))+t(" (device time)","（设备时间）");
     const form=get("Scope"),basis=get("Basis"),confirm=get("Confirm");
@@ -413,16 +478,29 @@ export function mountWeekly(box,request,active){
     run(file,"inspect",{},scope=>inspect(file,scope));
   }
   clear();
+  analyze.ariaPressed="true";weekly.ariaPressed="false";
+  analyze.onclick=()=>{
+    if(!pending&&!journal?.busy())display(false);
+  };
+  weekly.onclick=()=>{
+    if(!active())return;
+    area.open=true;display(true);
+  };
+  get("Clear").onclick=()=>{
+    if(!valid()||pending||journal?.busy()||journal?.guard())return;
+    clear();
+    picker.focus();
+  };
   picker.onchange=()=>choose(picker.files[0]);
   get("Template").onclick=()=>save(weeklyTemplate(),"weekly-synthetic.csv","text/csv;charset=utf-8");
   area.ontoggle=()=>{
-    if(area.open)return;
+    if(area.open){if(!area.hidden)display(true);return;}
     if(active()&&journal?.guard()){area.open=true;area.querySelector("#wjDraft").focus();}
-    else clear();
+    else {clear();display(false);}
   };
   window.addEventListener("pagehide",reset);
-  return {reset,dispose(){
+  return {reset,busy(flag){modes.hidden=flag;},dispose(){
     window.removeEventListener("pagehide",reset);
-    reset();area.remove();
+    reset();area.remove();modes.remove();
   }};
 }

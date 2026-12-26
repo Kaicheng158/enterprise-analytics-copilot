@@ -425,7 +425,7 @@ export function workbench(box,request,memory){
     busyNow:()=>waiting,
     busy(flag){
       if(flag)weekly?.reset();
-      if(weekly)node("#weekly").hidden=flag;
+      weekly?.busy(flag);
       waiting=flag;create.disabled=flag;
       byId("project").disabled=flag;
       if(node("#rawQuestion"))node("#rawQuestion").readOnly=flag;

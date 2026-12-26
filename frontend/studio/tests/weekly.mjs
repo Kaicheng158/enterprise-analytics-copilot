@@ -256,5 +256,92 @@ test("Project disposal aborts a pending read and discards the report and file se
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(node("#weeklyView").innerHTML,"");
   assert.equal(node("#weeklyFile").value,"");
-  assert.deepEqual(removed,["#weekly"]);
+  assert.deepEqual(removed,["#weekly","#analysisModes"]);
+});
+
+function modeFixture(t,lang="en",failure){
+  globalThis.window=new EventTarget();
+  document.documentElement.lang=lang;
+  document.querySelector=()=>null;
+  const calls=[],nodes=new Map();
+  let markup="",expire;
+  const node=id=>{
+    if(!nodes.has(id))nodes.set(id,{
+      isConnected:true,open:false,hidden:false,innerHTML:"",
+      insertAdjacentHTML(position,html){assert.equal(position,"beforebegin");markup=html;},
+      querySelector:node,querySelectorAll:()=>[],focus(){this.focused=true;},
+      replaceChildren(){this.innerHTML="";},remove(){this.isConnected=false;}
+    });
+    return nodes.get(id);
+  };
+  t.mock.method(globalThis,"setTimeout",cb=>{expire=cb;return 1;});
+  const controller=mountWeekly(node("box"),async(path,init)=>{
+    calls.push(path);
+    if(failure)throw {code:failure};
+    assert.equal(init.body.name,"sales.csv");
+    return scope();
+  },()=>true);
+  t.after(()=>controller.dispose());
+  const select=async()=>{
+    node("#weeklyFile").files=[new File(["synthetic"],"sales.csv")];
+    node("#weeklyFile").onchange();
+    assert.equal(node("#modeAnalyze").disabled,true);
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(node("#modeAnalyze").disabled,false);
+  };
+  return {node,calls,markup,select,expire:()=>expire()};
+}
+
+for(const lang of ["zh-CN","en"]){
+  test("Two separate modes keep the weekly scope until cleared, with no implicit call · "+lang,async t=>{
+    const {node,calls,markup,select}=modeFixture(t,lang);
+    assert.match(markup,lang==="zh-CN"?/自由分析.*经营周检/s:/Analyze data.*Weekly check/s);
+    assert.doesNotMatch(markup,/id="wkJournal"/);
+    assert.equal(node("#modeAnalyze").ariaPressed,"true");
+    node("#modeWeekly").onclick();
+    assert.equal(node("#modeWeekly").ariaPressed,"true");
+    assert.equal(node("#weekly").open,true);
+    assert.deepEqual(calls,[]);
+    await select();
+    const form=node("#weeklyView").innerHTML;
+    assert.match(form,/id="weeklyScope"/);
+    assert.match(form,/class="wkPeriod"/);
+    node("#modeAnalyze").onclick();
+    assert.equal(node("#weekly").hidden,true);
+    assert.equal(node("#weekly").open,true);
+    node("#weeklyFile").onchange();
+    node("#modeWeekly").onclick();
+    assert.equal(node("#weekly").hidden,false);
+    assert.equal(node("#weeklyView").innerHTML,form);
+    node("#weeklyClear").onclick();
+    assert.equal(node("#weeklyView").innerHTML,"");
+    assert.equal(node("#weeklyFile").focused,true);
+    assert.deepEqual(calls,["/weekly/csv/inspect"]);
+  });
+}
+
+test("A hidden weekly scope still expires and cannot be revived by toggling",async t=>{
+  const {node,select,calls,expire}=modeFixture(t);
+  node("#modeWeekly").onclick();
+  await select();
+  node("#modeAnalyze").onclick();
+  expire();
+  assert.equal(node("#weekly").hidden,true);
+  node("#modeWeekly").onclick();
+  assert.equal(node("#weeklyView").innerHTML,"");
+  assert.match(node("#weeklyAlert").textContent,/expir/i);
+  assert.equal(calls.length,1);
+  window.dispatchEvent(new Event("pagehide"));
+  assert.equal(node("#weekly").open,false);
+  assert.equal(node("#modeAnalyze").ariaPressed,"true");
+});
+
+test("An incompatible spreadsheet opens the file guide without forwarding it to general analysis",async t=>{
+  const {node,select,calls}=modeFixture(t,"zh-CN","weekly_schema");
+  node("#modeWeekly").onclick();
+  await select();
+  assert.equal(node(".wkHelp details").open,true);
+  assert.match(node("#weeklyAlert").textContent,/九个表头/);
+  assert.equal(node("#weeklyView").innerHTML,"");
+  assert.deepEqual(calls,["/weekly/csv/inspect"]);
 });

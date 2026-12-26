@@ -209,7 +209,7 @@ function bindDecision(form,state){
   return guard;
 }
 
-export function mountJournal(root,request,valid,weeklyError,example){
+export function mountJournal(root,request,valid,weeklyError,example,onBusy=()=>{}){
   let source,state,pending,timer,guard;
   const get=id=>root.querySelector("#wj"+id);
   function expire(){
@@ -221,14 +221,18 @@ export function mountJournal(root,request,valid,weeklyError,example){
   function refresh(next,message="",error=""){
     clearTimeout(timer);
     pending?.abort();pending=null;
-    state=next;guard=null;
+    state=next;guard=null;onBusy(false);
     root.innerHTML=`<summary>${state?.baseline?t("Saved weekly review","已保存的跨周复盘"):source?
       t("Save this baseline for next week","保存基准，下周接续"):t("Continue a saved week","接续已保存的经营周")}</summary>
-      <p>${t("Synthetic rehearsal only. One baseline per project, up to 28 days or until this demo stops. Renaming or trashing the project invalidates its journal, even after restore.",
-        "仅供合成演练。每项目一份基准，最多 28 天，演练服务关闭即清除。重命名或移入回收站后记录失效，恢复项目也无法找回。")}</p>
-      <small>${t("Load after signing in again. Edits never extend access. To replace a baseline, load it and delete its saved weeks first.",
-        "重新登录后可手动载入，修改不续期。如需更换基准，请先载入并删除原跨周记录。")}</small>
-      <button type="button" class="border" id="wjLoad">${t("Load saved work","载入已存记录")}</button>
+      <div class="wjStart">
+        <small>${t("Synthetic data only · One baseline per project · 28 days or until this demo stops",
+          "仅限合成演练 · 每项目一份基准 · 最多保存 28 天，演练结束即清除")}</small>
+        <button type="button" class="border" id="wjLoad">${t("Load saved work","载入已存记录")}</button>
+      </div>
+      <details class="wjPolicy"><summary>${t("Storage and access","保存与访问规则")}</summary>
+        <p>${t("Load after signing in again. Edits never extend access. Renaming or trashing a project invalidates its journal, even after restore. To replace a baseline, load and delete its saved weeks first.",
+          "重新登录后可手动载入，修改不续期。项目重命名或移入回收站后记录失效，恢复项目也无法找回。如需更换基准，请先载入并删除原跨周记录。")}</p>
+      </details>
       <p id="wjMessage" role="status" tabindex="-1"></p><p id="wjError" role="alert" tabindex="-1"></p>
       ${state?.incompatible?eraseForm("wjErase",t("Delete the incompatible baseline and all related records.","删除口径不兼容的基准及全部关联记录。")):
         state?.baseline?journalView(state):source?`<form id="wjSave" autocomplete="off">
@@ -289,6 +293,7 @@ export function mountJournal(root,request,valid,weeklyError,example){
       return;
     }
     const controller=pending=new AbortController();
+    onBusy(true);
     const controls=root.querySelectorAll("input,button,select");
     for(const el of controls)el.disabled=true;
     get("Message").textContent=t("Checking saved work…","正在核对记录…");
@@ -319,7 +324,7 @@ export function mountJournal(root,request,valid,weeklyError,example){
       get("Error").focus();
     }finally{
       if(pending===controller){
-        pending=null;
+        pending=null;onBusy(false);
         for(const el of controls)el.disabled=false;
       }
     }
