@@ -1,0 +1,150 @@
+"""Evidence checks shared by product comparisons in Studio. Never call a provider."""
+from decimal import Decimal
+import re
+
+from .live_evidence import DEMAND, METRICS, amount, ordered, winners
+from .ranking import limits_for
+from .reader import check
+
+PRICE = re.compile(r"越便宜|越贵|价格(?:越|和|与|对|有|呢)|低价.{0,8}(?:销量|卖)|(?<!最)便宜.{0,10}(?:销量|卖)|价[格钱].{0,8}销量|"
+                   r"销量.{0,8}价格|\b(?:cheaper|lower prices?|less expensive|price[s]? (?:and|affect|relat\w*|matter|impact|vs))\b", re.I)
+SEASON = re.compile(r"季节|淡旺季|旺季|月份.{0,6}(?:有关|关系|影响)|\bseason(?:s|al|ality|ally)?\b", re.I)
+LOSS = re.compile(r"亏钱|亏损|赔钱|负利润|利润为负|\b(?:loss(?:es)?|unprofitable|lose money|los(?:ing|es) money|negative profits?)\b", re.I)
+DEMAND_WORD = re.compile(r"人气|受欢迎|畅销|热销|热卖|销量|卖[的得]?(?:最好|最多)|销售量|"
+                         r"\b(?:popular\w*|best[- ]?sellers?|best[- ]selling|demand|units(?: sold)?|quantity|sales volume|sell(?:s)? (?:the )?(?:best|most))\b", re.I)
+# Associate an extreme with the adjacent metric. A global "lowest" cannot
+# change the direction of a different objective in the same sentence.
+_NOUN = {
+    "units": r"销量|销售量|销售数量|售出件数|\b(?:sales volume|units(?: sold)?|quantity|demand)\b",
+    "profit": r"利润(?!率)|盈利|\bprofits?\b(?!\s+margin)",
+    "margin_pct": r"利润率|毛利率|\b(?:profit )?margin\b",
+    "sales": r"销售额|营收|\b(?:revenue|gmv|sales(?! volume))\b",
+}
+_EXTREME = r"最高|最大|最多|最低|最少|最小|第一名?|\b(?:highest|lowest|most|least|fewest|largest|smallest|minimum|maximum)\b"
+_DOWN = re.compile(r"最低|最少|最小|lowest|least|fewest|smallest|minimum", re.I)
+
+
+_NEGATED = re.compile(
+    rf"(?:而不是|不要(?:按|看|用|考虑)?|不看|忽略|不用|不考虑|不按|\b(?:not|instead of|ignore)(?: the)?)"
+    rf"\s*(?:{_EXTREME})?\s*(?:的)?(?:{'|'.join(_NOUN.values())})\s*(?:{_EXTREME}|排名)?", re.I)
+
+
+def positive_goals(text):
+    revised, count = _NEGATED.subn(" ", text)
+    if count:
+        check(any(re.search(n, revised, re.I) for n in _NOUN.values())
+              or re.search(r"赚钱|profitable", revised, re.I), "live_ambiguous")
+    return revised
+
+
+def extrema(text):
+    goals = {}
+    spans = []
+    for metric, name in _NOUN.items():
+        for regex in (rf"(?:{name})\s*(?:是|为|the |is the )?\s*(?P<order>{_EXTREME})",
+                      rf"(?P<order>{_EXTREME})\s*(?:的|number of )?\s*(?:{name})"):
+            for hit in re.finditer(regex, text, re.I):
+                direction = "low" if _DOWN.fullmatch(hit["order"]) else "high"
+                check(metric not in goals or goals[metric] == direction, "live_ambiguous")
+                goals[metric] = direction
+                spans.append((hit.start(), metric))
+    if re.search(r"最受欢迎|最畅销|卖[的得]?最多|\bmost popular\b", text, re.I):
+        check(goals.get("units", "high") == "high", "live_ambiguous")
+        if "units" not in goals:
+            return {"units": "high", **goals}
+    return {key: goals[key] for _, key in sorted(spans)}
+
+
+def _labels(names):
+    return ", ".join(names[:4]) + (f" (+{len(names)-4})" if len(names) > 4 else "")
+
+
+def joint(report, goals):
+    panels = {p["metric"]: p for p in report["panels"] if p["by"] == "item"}
+    if not goals.keys() <= panels.keys() or report["ranking_limits"]:
+        return ["The combined ranking is unverified. Check costs, coverage and scope for all products.",
+                "多项排名暂不能合并判断。请核对所有商品的成本、覆盖日期和范围。"]
+    common = None
+    en, zh = [], []
+    for key, direction in goals.items():
+        rows = ordered(panels[key], direction == "low")
+        if len(rows) < 2:
+            return ["At least two products are required.", "至少需要两个商品才能比较。"]
+        names = winners(rows)
+        common = set(names) if common is None else common.intersection(names)
+        val = amount(key, rows[0][1], report["currency"])
+        label, cname = METRICS[key]
+        en.append(f"{'Lowest' if direction == 'low' else 'Highest'} {label} · {_labels(names)} ({val})")
+        zh.append(f"{cname}{'最低' if direction == 'low' else '最高'}为 {_labels(names)}（{val}）")
+    same = _labels(sorted(common))
+    return [(f"Meets all criteria · {same}. " if same else "No product meets all criteria. ") + ". ".join(en) + ".",
+            (f"同时满足条件的商品为 {same}。" if same else "没有商品同时满足全部条件。") + "，".join(zh) + "。"]
+
+
+def loss_check(report, *, explicit, leader_only):
+    """Screen sold items independently of the displayed top rank. No invented threshold."""
+    panels = {p["metric"]: p for p in report["panels"] if p["by"] == "item"}
+    volume = next((panels[k] for k in DEMAND if k in panels), None)
+    if (not volume or "profit" not in panels or report["ranking_limits"]
+            or any(report["issues"].get(k) for k in ("price_gap", "cost_gap", "volume_gap"))):
+        return (["Loss check withheld. Verify prices, costs, quantities and comparable dates for all items.",
+                 "亏损筛查证据不足。请补齐并核对所有商品的成交价、成本、销量及可比日期。"] if explicit else None)
+    qty = ordered(volume)
+    profit = {r[0]: r for r in panels["profit"]["rows"]}
+    if any(r[2] != profit[r[0]][2] for r in qty):
+        return ["Profit and units cover different records. Reconcile them first.", "利润与销量覆盖的记录不一致，请先对账。"]
+    if leader_only:
+        top = set(winners(qty))
+        qty = [r for r in qty if r[0] in top]
+    sold = [r for r in qty if Decimal(r[1]) > 0]
+    if not sold:
+        return ["No positive unit totals to check.", "没有正销量商品可供筛查。"] if explicit else None
+    losses = [r for r in sold if Decimal(profit[r[0]][1]) < 0]
+    en = ("Among demand leaders" if leader_only else "Across all products with sales, ranked by units")
+    zh = ("在销量最高的商品中" if leader_only else "按销量从高到低核查全部正销量商品")
+    if not losses:
+        return ([f"{en}, none of {len(sold)} had negative estimated profit.",
+                 f"{zh}，{len(sold)} 款中未发现推算利润为负的商品。"] if explicit else None)
+    examples = ", ".join(f"{name} ({units} / {amount('profit', profit[name][1], report['currency'])})"
+                         for name, units, *_ in losses[:3])
+    explanation = ["", ""]
+    if "sales" in panels and "cost" in panels:
+        name = losses[0][0]
+        rows = [next(row for row in panels[k]["rows"] if row[0] == name) for k in ("sales", "cost")]
+        sale, cost = rows
+        if (sale[2] == cost[2] == profit[name][2]
+                and Decimal(sale[1]) - Decimal(cost[1]) == Decimal(profit[name][1])):
+            a, b = (amount("sales", row[1], report["currency"]) for row in rows)
+            explanation = [f" For {name}, sales of {a} fell short of costs of {b}.",
+                           f"{name} 的销售额 {a} 低于总成本 {b}。"]
+    return [f"{en}, {len(losses)} of {len(sold)} had negative estimated profit. Units / estimated profit · "
+            f"{examples}.{explanation[0]} Check unit costs and discounts before restocking.",
+            f"{zh}，{len(sold)} 款中有 {len(losses)} 款推算亏损。销量 / 推算利润分别为 {examples}。{explanation[1]}补货前先核对单件成本和折扣。"]
+
+
+def investigate(report, data, goals, *, price, season, loss, proactive):
+    """Keep the primary panel intact. Expose a separate result for each requested check."""
+    notes = []
+    comparable = dict(report, ranking_limits=limits_for(data, "item"))
+    if len(goals) > 1:
+        notes.append(joint(comparable, goals))
+    if loss or proactive:
+        risk = loss_check(comparable, explicit=loss,
+                          leader_only=loss and any(goals.get(k) == "high" for k in DEMAND))
+        if risk:
+            notes.append(risk)
+    if price or season:
+        from .demand_probe import probe
+        units = next((p["metric"] for p in report["panels"] if p["metric"] in DEMAND), None)
+        if units:
+            evidence, extra = probe(data, units, price=price, season=season)
+            notes.extend(evidence)
+            keys = {(p["metric"], p["by"]) for p in report["panels"]}
+            report["panels"].extend(p for p in extra if (p["metric"], p["by"]) not in keys)
+        else:
+            notes.append(["Price and season checks need observed units.", "缺少可核对的实际销量，无法验证价格或季节关系。"])
+    if notes:
+        # Keep limitations at the front when the user has narrowed the scope.
+        index = 0 if (loss or len(goals) > 1) and not report["ranking_limits"] else 1
+        report["insights"][index:index] = notes
+        report["inquiry"] = notes

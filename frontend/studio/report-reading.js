@@ -39,6 +39,17 @@ export function focusRange(r){
   return r?.focus?.scope?t(...r.focus.scope):"";
 }
 
+// Only explicit server attribution distinguishes a local decision from an
+// older comparison or a model-backed report that used a specialist tool.
+export function localComparison(r){
+  return r?.topic==="comparison"&&r.focus?.local===true&&!r.planning;
+}
+
+export function reportSource(r){
+  if(localComparison(r))return t("Local analysis · No model call","本机分析 · 未调用模型");
+  return r?.planning?.provider==="deepseek"?t("Planned by DeepSeek · Calculated locally","DeepSeek 规划 · 本机计算"):"";
+}
+
 export function focusDescription(r){
   const focus=r.focus||r.panels?.[0];
   if(!focus)return "";
@@ -64,9 +75,20 @@ export function followupIdeas(r){
   return ideas;
 }
 
-const isAdvice=([en])=>/^(Defer investment |For |Shortlist |This ranking alone |No positive |There is no unique leader)/.test(en);
+// Group only the server's known product checks. Unknown notes retain their
+// original wording and position among the limits.
+function checkTitle([en]){
+  if(en.startsWith("Price · "))return t("Price","价格关系");
+  if(en.startsWith("Seasonality · "))return t("Seasonality","季节性");
+  if(/^(Among demand leaders,|Across all products with sales,|Loss check withheld\.|Profit and units cover |No positive unit totals to check\.)/.test(en))
+    return t("Loss check","亏损筛查");
+  if(/^(Meets all criteria · |No product meets all criteria\.|The combined ranking is unverified\.)/.test(en))
+    return t("Combined criteria","综合条件");
+  return "";
+}
+const isAdvice=pair=>!checkTitle(pair)&&/^(Defer investment |For |Shortlist |This ranking alone |No positive |There is no unique leader)/.test(pair[0]);
 export function hasBrief(r){
-  return r?.topic==="comparison"&&r.planning?.provider==="deepseek"&&r.insights?.length>0&&!!r.panels?.length;
+  return r?.topic==="comparison"&&!!reportSource(r)&&r.insights?.length>0&&!!r.panels?.length;
 }
 
 // Accept only the requested, freshly reauthorized turn. Do not serialize
@@ -77,7 +99,8 @@ export function briefText(snapshot,turn,now=Date.now()){
   if(!turn||!hasBrief(r)||r.turn!==turn||!(r.until*1000>now)||matches?.length!==1)throw Error("Unavailable");
   const [main,...notes]=r.insights;
   const advice=notes.find(isAdvice);
-  const limits=notes.filter(n=>n!==advice&&!n[0].startsWith("Comparing "));
+  const findings=notes.filter(checkTitle);
+  const limits=notes.filter(n=>n!==advice&&!findings.includes(n)&&!n[0].startsWith("Comparing "));
   const comparisons=notes.filter(n=>n[0].startsWith("Comparing "));
   const checks=Object.entries(r.issues||{}).filter(([,v])=>v>0).map(([key,n])=>label(key)+" ("+n+")");
   if(r.sources?.some(s=>"list" in s.fields))checks.push(costAssumptions(r));
@@ -88,9 +111,10 @@ export function briefText(snapshot,turn,now=Date.now()){
     t("Analysis summary","分析摘要"),matches[0][1],basis,
     section(t("Key finding","核心结论"),[t(...main)]),
     section(t("Next step","行动建议"),advice?[t(...advice)]:[]),
+    section(t("Additional findings","补充调查"),findings.map(n=>t(...n))),
     section(t("Key comparisons","关键对比"),comparisons.map(n=>t(...n))),
     section(t("Checks and limitations","检查与限制"),[...limits.map(n=>t(...n)),...checks]),
-    t("Planned by DeepSeek · Calculated locally","DeepSeek 规划 · 本机计算")
+    reportSource(r)
   ].filter(Boolean).join("\n\n")+"\n";
 }
 
@@ -105,14 +129,14 @@ export function costAssumptions(r){
 }
 
 export function reading(r){
-  const live=r.planning?.provider==="deepseek";
-  const pairs=live&&r.topic==="comparison"?r.insights||[]:[];
+  const pairs=reportSource(r)&&r.topic==="comparison"?r.insights||[]:[];
   const [main,...notes]=pairs;
   if(!main)return {summary:"",detail:""};
   // Stable prefixes from live_evidence.execute identify the decision and comparisons.
   // They only affect placement. No free-form claim is synthesized or dropped.
   const decision=notes.find(isAdvice);
-  const context=notes.filter(pair=>pair!==decision);
+  const findings=notes.filter(checkTitle);
+  const context=notes.filter(pair=>pair!==decision&&!findings.includes(pair));
   const contrast=context.filter(([en])=>en.startsWith("Comparing "));
   const limits=context.filter(pair=>!contrast.includes(pair));
   // A short "why?" follow-up should make its comparison visible on first read.
@@ -123,6 +147,10 @@ export function reading(r){
   const advice=decision?shown(t(...decision),r.panels):"";
   const quick=limits.filter(([en])=>!en.startsWith("These are associations.")&&!en.startsWith("Units measure "));
   const demand=notes.some(([en])=>en.startsWith("Units measure "));
+  const checks=findings.map(pair=>{
+    const title=checkTitle(pair),text=t(...pair),prefix=title+" · ";
+    return `<dt>${esc(title)}</dt><dd>${esc(text.startsWith(prefix)?text.slice(prefix.length):text)}</dd>`;
+  }).join("");
   const summary=`<section class="reportReading${decision||driver?" withDecision":""}">
     <div><h3>${t("Key finding","核心结论")}</h3><p>${lead}</p>
     ${demand?`<small>${t("Units reflect demand. Individual preferences remain unknown.","销量反映需求，无法据此判断个人偏好。")}</small>`:""}</div>
@@ -131,6 +159,7 @@ export function reading(r){
       <p>${shown(t(...driver),r.panels)}</p>
       <small>${t("This association alone cannot establish a cause.","这项对比只能说明关联，不能确定原因。")}</small></div>`:""}
     </section>
+    ${checks?`<dl class="reportFindings">${checks}</dl>`:""}
     ${quick.map(pair=>`<p class="reportGap">${esc(t(...pair))}</p>`).join("")}`;
   const detail=`<div class="reportContext">
     ${contrast.length?`<h3>${t("Key comparisons","关键对比")}</h3>

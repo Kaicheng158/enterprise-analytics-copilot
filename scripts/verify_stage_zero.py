@@ -33,7 +33,8 @@ def main():
     ):
         print(key, len(paths), fingerprint(paths), flush=True)
     python = [sys.executable, "-B", "-m"]
-    tests = ["tests.test_pricing_contract", "tests.test_ranking_integrity", "tests.test_weekly",
+    tests = ["tests.test_product_inquiry", "tests.test_demand_probe", "tests.test_studio_decisions",
+             "tests.test_studio_live", "tests.test_pricing_contract", "tests.test_ranking_integrity", "tests.test_weekly",
              "tests.test_local_auth", "tests.test_brevo_delivery",
              "tests.test_weekly_mail", "tests.test_weekly_mail_render", "tests.test_weekly_smtp",
              "tests.test_weekly_feed", "tests.test_weekly_monitor",
@@ -78,6 +79,8 @@ def main():
             failed.append("Verified preview mail, notifications and retry")
         elif subprocess.run([*python, "scripts.verify_registration"], cwd=ROOT).returncode:
             failed.append("Registration email proof and project subscriptions")
+        elif subprocess.run([*python, "scripts.verify_product_inquiry"], cwd=ROOT).returncode:
+            failed.append("Product comparison, revised goals and account isolation")
         elif subprocess.run([*python, "scripts.studio_preview"], cwd=ROOT).returncode:
             failed.append("Disposable Studio sync, login and restart")
         print("Interactive browser verification is separate. See docs/stage-zero.md.", flush=True)

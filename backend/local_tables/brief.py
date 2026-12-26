@@ -225,9 +225,17 @@ def revise_forecast(result, brief, root, text, reference):
 
 
 def investigate_brief(result, question, previous=None, *, prior_report=None, root_report=None,
-                      planner=MOCK, revision="0"*64, recheck=None):
+                      planner=MOCK, revision="0"*64, recheck=None, rescope=None):
     check(0 < len(question) <= MAX_TEXT, "question")
     text = question.strip()
+    # A provider's specialist handoff (no planner or rescope) cannot
+    # manufacture a local decision or inherit a different branch.
+    if (rescope is not None or planner is not None) and (
+            previous is None or (prior_report or {}).get("focus", {}).get("local") is True):
+        from .decision import local_report
+        local = local_report(result, text, prior_report, rescope)
+        if local is not None:
+            return local
     parent = previous if isinstance(previous, dict) else {}
     brief = parent.get("brief") or (parent if "sections" in parent else None)
     if brief:

@@ -161,6 +161,78 @@ const comparison=(turn,focus=demand)=>({
   }))
 });
 
+const localComparison=(turn,focus=demand)=>{
+  const {planning,live,...report}=comparison(turn,{...focus,local:true});
+  return {...report,insights:[["Highest units · Coat.","按销量衡量，Coat 领先。"],
+    ["For units, check profit first.","若以销量为目标，先核实利润。"]]};
+};
+
+for(const locale of ["en","zh-CN"]){
+  const zh=locale==="zh-CN";
+  test("Local decisions keep scope and editable suggestions with no model selector · "+locale,async t=>{
+    t.mock.method(globalThis,"setTimeout",()=>0);
+    const parent="f".repeat(64),next="e".repeat(64);
+    await setup(undefined);
+    document.documentElement.lang=locale;
+    reply=localComparison(parent,{...demand,scope:["Only <West>","仅限 <西区>"]});
+    await submit("Private source question");
+    assert.equal(nodes.rawMode,undefined);
+    assert.match(nodes.rawReport.innerHTML,zh?/本机分析/:/Local analysis/);
+    assert.match(nodes.rawReport.innerHTML,zh?/先核实利润/:/check profit first/);
+    assert.doesNotMatch(nodes.rawReport.innerHTML,/DeepSeek|<West>|<西区>/);
+    nodes.rawFollow.onclick();
+    assert.equal(nodes.rawFocus.hidden,false);
+    assert.match(nodes.rawFocus.innerHTML,zh?/仅限 &lt;西区&gt;/:/Only &lt;West&gt;/);
+    assert.doesNotMatch(nodes.rawSuggestions.innerHTML,/West|西区|private-item|Private source/);
+    nodes.rawIdea1.onclick();
+    assert.match(nodes.rawQuestion.value,zh?/利润/:/profit/);
+    assert.equal(calls.length,1);
+    const edit=zh?"只看2026年1月，改为利润优先":"Only in 2026-01, prioritize profit";
+    reply=localComparison(next,{...demand,metric:"profit",scope:["2026-01","2026-01"],followup:true});
+    await submit(edit);
+    assert.deepEqual(calls[1],{text:edit,previous:parent});
+    assert.match(nodes.rawFocus.innerHTML,/2026-01/);
+    assert.match(nodes.rawReport.innerHTML,zh?/追问结果/:/Follow-up/);
+    nodes.rawIdea0.onclick();
+    const why=zh?"为什么？":"Why?";
+    assert.equal(nodes.rawQuestion.value,why);
+    assert.equal(calls.length,2);
+    error={status:422,code:"live_ambiguous"};
+    await submit(why);
+    assert.deepEqual(calls[2],{text:why,previous:next});
+    assert.equal(nodes.rawQuestion.value,why);
+    assert.match(nodes.rawWarning.textContent,zh?/分组或指标/:/group or measure/);
+    assert.equal(nodes.rawFocus.hidden,false);
+    error=null;
+    nodes.rawReset.onclick();
+    assert.equal(nodes.rawFocus.hidden,true);
+    assert.equal(nodes.rawSuggestions.hidden,true);
+    await submit("Fresh");
+    assert.deepEqual(calls[3],{text:"Fresh",previous:null});
+  });
+}
+
+test("A restored local comparison never sends its parent or suggestions to DeepSeek",async t=>{
+  t.mock.method(globalThis,"setTimeout",()=>0);
+  const parent="d".repeat(64);
+  await setup(hybrid,{revision:"r1",turn:parent},{
+    turns:[[parent,"earlier local"],["newer","unrelated"]],reply:localComparison(parent)
+  });
+  assert.equal(nodes.rawMode.value,"local");
+  assert.equal(nodes.rawFocus.hidden,false);
+  nodes.rawIdea0.onclick();
+  assert.equal(nodes.rawQuestion.value,"Why?");
+  choose("deepseek");
+  assert.equal(nodes.rawQuestion.value,"");
+  assert.equal(nodes.rawFocus.hidden,true);
+  assert.equal(nodes.rawSuggestions.hidden,true);
+  assert.equal(calls.length,0);
+  await submit("New live question");
+  assert.deepEqual(calls[0],{text:"New live question",previous:null,live:true,funding:"platform",access_version:hybrid.version});
+  choose("local");
+  assert.equal(nodes.rawFocus.hidden,true);
+});
+
 for(const locale of ["en","zh-CN"]){
   test("A follow-up references only its active signed parent and the current draft · "+locale,async t=>{
     t.mock.method(globalThis,"setTimeout",()=>0);

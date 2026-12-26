@@ -104,6 +104,8 @@ def page(entry, revision, index, total):
             wanted = "projection_" + winners[0] + "_gross"
             p = next((s for s in panels if s["metric"] == wanted), p)
     rows = [row for row in p["rows"] if row[1] is not None]
+    if report["topic"] == "comparison" and p["by"] == "item" and report.get("focus"):
+        rows.sort(key=lambda x: D(x[1]), reverse=report["focus"]["order"] == "high")
     if p["by"] == "method":
         rows.sort(key=lambda x: D(x[1]) if p["metric"].startswith(("mae_", "wape_")) else -D(x[1]))
     selected = rows[:6] if len(rows) <= 6 else [*rows[:3], *rows[-3:]]
@@ -183,7 +185,16 @@ def page(entry, revision, index, total):
         note = "Check source limitations in Studio before acting. No causal or profit guarantee."
     if report.get("ranking_limits"):
         note = " ".join([*(pair[0] for pair in report["ranking_limits"]), note])
-    box(note, 55, 583, 1165, 54, 15, "132B50")
+    if report.get("inquiry"):
+        findings = " ".join(pair[0] for pair in report["inquiry"])
+        # Keep every limitation intact. The summary export in Studio carries
+        # the full investigation when a long note cannot fit on this slide.
+        if len(findings) + len(note) > 620:
+            findings = (report["inquiry"][0][0] if len(report["inquiry"][0][0]) + len(note) <= 490
+                        else "") + " See the analysis summary for all checks before acting."
+        box(findings + " " + note, 55, 571, 1165, 78, 11, "132B50")
+    else:
+        box(note, 55, 583, 1165, 54, 15, "132B50")
     box(
         f"Revision {revision}   /   {report['rows']} input rows   /   local snapshot   /   reopen Studio for full evidence",
         55,

@@ -628,10 +628,11 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
                 parent = turns.get(body.previous)
                 if not parent or signature(uid, meta, state, parent) != body.previous:
                     raise HTTPException(409, "changed")
-                if body.live and parent["report"].get("topic") != "comparison":
+                local_parent = (parent["report"].get("focus") or {}).get("local") is True
+                if body.live and (local_parent or parent["report"].get("topic") != "comparison"):
                     raise HTTPException(422, "live_context")
                 # The legacy independent calculator cannot inherit scoped comparisons.
-                if not body.live and parent["report"].get("topic") == "comparison" and parent["context"].get("filters"):
+                if not body.live and not local_parent and parent["report"].get("topic") == "comparison":
                     raise HTTPException(422, "live_context")
                 previous = parent["context"]
                 if needs_review(previous):
@@ -659,7 +660,7 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
                 if fresh != meta or evidence(folder, fresh)[0]["checksum"] != state["checksum"]:
                     raise HTTPException(409, "changed")
 
-                if parent is not None and body.live:
+                if parent is not None and (body.live or local_parent):
                     saved = load(history) if history.is_file() else {}
                     if saved.get(body.previous) != parent or signature(uid, meta, state, parent) != body.previous:
                         raise HTTPException(409, "changed")
@@ -695,16 +696,16 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
                 report = investigate_brief(result, body.text, previous,
                                        planner=planner, revision=binding, recheck=confirm_revision,
                                        prior_report=parent["report"] if body.previous else None,
-                                       root_report=root_report)
+                                       root_report=root_report, rescope=rescope)
         except Stop as exc:
             if str(exc) in ("incomplete_cost", "refund_basis", "order_grain", "order_fee_basis", "charge_basis"):
                 raise HTTPException(422, str(exc)) from None
-            if body.live and str(exc) in ("site_quota", "live_busy"):
+            if str(exc) == "live_busy" or (body.live and str(exc) == "site_quota"):
                 raise HTTPException(429, str(exc)) from None
             if body.live and str(exc) in ("live_key", "live_provider"):
                 code = "live_key" if body.funding == "byok" and str(exc) == "live_key" else "live_provider"
                 raise HTTPException(422, code) from None
-            if body.live and str(exc) in (
+            if str(exc) in (
                     "live_plan", "live_fields", "live_scope", "live_limit", "live_groups",
                     "live_context", "live_metric", "live_filter", "live_ambiguous"):
                 raise HTTPException(422, str(exc)) from None
@@ -717,7 +718,7 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
         entry = dict(text=body.text, previous=body.previous, context=report["context"], report=report)
         key = signature(uid, meta, state, entry)
         with guard:
-            if "planning" in report:
+            if "planning" in report or (report.get("focus") or {}).get("local"):
                 confirm_revision()
             else:
                 owned(folder, authorize(project_id, token, header, True, paid=body.live))

@@ -105,6 +105,8 @@ class RuntimeGateTests(TestCase):
         self.assertEqual(self.run_gate("--runtime", fail=before[-1]), (1, before))
         before.append("scripts.verify_registration")
         self.assertEqual(self.run_gate("--runtime", fail=before[-1]), (1, before))
+        before.append("scripts.verify_product_inquiry")
+        self.assertEqual(self.run_gate("--runtime", fail=before[-1]), (1, before))
         for fail in (None, "scripts.studio_preview"):
             status, steps = self.run_gate("--runtime", fail=fail)
             self.assertEqual(steps, before + ["scripts.studio_preview"])

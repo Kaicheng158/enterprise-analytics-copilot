@@ -73,6 +73,50 @@ class PreviewGateTests(TestCase):
             load.assert_called_once_with()
             self.free.assert_called_once_with(18852)
 
+    def test_decision_preview_uses_only_its_local_inbox_and_fixed_port(self):
+        def inspect(profile):
+            self.assertEqual(preview.sync.Browser.origin, "http://127.0.0.1:18854")
+            self.assertEqual(preview.sync.Browser.port, 18854)
+            self.assertEqual(preview.sync.PORT, 18854)
+
+        self.serve.side_effect = inspect
+        with patch("backend.local_tables.brevo_delivery.load_config") as load:
+            self.invoke("--decision-preview", "--serve", status=0)
+            self.free.assert_called_once_with(18854)
+            self.free.side_effect = OSError("occupied")
+            self.invoke("--decision-preview", "--serve", status=1)
+            self.serve.assert_called_once_with(self.profile)
+            self.create.assert_called_once()
+            load.assert_not_called()
+        self.assertEqual(preview.sync.PORT, 18847)
+        self.assertEqual(preview.sync.Browser.port, 18847)
+        with redirect_stderr(StringIO()), self.assertRaises(SystemExit) as exc:
+            preview.main(["--decision-preview", "--brevo-preview", "--serve"])
+        self.assertEqual(exc.exception.code, 2)
+
+    def test_product_inquiry_uses_separate_port_and_cleans_up_on_failure(self):
+        from scripts import verify_product_inquiry as inquiry
+
+        def inspect(profile):
+            self.assertIs(profile, self.profile)
+            self.assertEqual(preview.sync.Browser.origin, "http://127.0.0.1:18855")
+            self.assertEqual(preview.sync.Browser.port, 18855)
+            self.assertEqual(preview.sync.PORT, 18855)
+            raise RuntimeError("private-diagnostic")
+
+        with patch.object(inquiry, "exercise", side_effect=inspect) as verify, redirect_stdout(StringIO()) as log:
+            self.assertEqual(inquiry.main(), 1)
+            self.assertEqual(self.events, ["check", 18855, "enter", "database", "cleanup"])
+            self.assertIn("RuntimeError", log.getvalue())
+            self.assertNotIn("private-diagnostic", log.getvalue())
+            self.free.side_effect = OSError("occupied")
+            self.assertEqual(inquiry.main(), 1)
+            verify.assert_called_once_with(self.profile)
+            self.create.assert_called_once()
+            self.serve.assert_not_called()
+        self.assertEqual(preview.sync.PORT, 18847)
+        self.assertEqual(preview.sync.Browser.port, 18847)
+
     def test_mail_preview_has_its_own_fixed_port_and_never_replaces_an_occupied_server(self):
         def inspect(profile):
             self.assertEqual(preview.sync.Browser.origin, "http://127.0.0.1:18851")
@@ -219,18 +263,18 @@ class DatabaseContractTests(TestCase):
                     preview.database(self.profile)
 
     def test_import_database_requires_exact_loopback_origin_and_fixed_port(self):
-        for port in (18849, 8846, 18850):
+        for port in (18849, 18854, 18855, 8846, 18850, 18856):
             origin = f"http://127.0.0.1:{port}"
             with self.subTest(port=port), patch.multiple(preview.sync, PORT=port, ORIGIN=origin):
                 with self.assertRaises(AssertionError):
                     preview.database(self.profile)
                 with patch.object(self.profile, "origin", origin):
-                    if port == 18849:
+                    if port in (18849, 18854, 18855):
                         self.assertEqual(preview.database(self.profile), 30)
                     else:
                         with self.assertRaises(AssertionError):
                             preview.database(self.profile)
-        self.container.assert_called_once()
+        self.assertEqual(self.container.call_count, 3)
 
     def test_wrong_extension_privilege_or_migration_is_refused(self):
         for key, value in (("vector", []), ("vector", [("0.8.6",)]),
@@ -301,6 +345,20 @@ class SessionContractTests(TestCase):
 
 
 class PreviewSampleTests(TestCase):
+    def test_decision_preview_registration_has_no_provider(self):
+        profile = object()
+        with patch.multiple(preview.sync, PORT=18854, ORIGIN="http://127.0.0.1:18854"), \
+                patch("backend.local_tables.brevo_delivery.load_config") as load, \
+                patch("backend.auth.signup.Registration") as registration, \
+                patch.object(preview.sync, "web", return_value=nullcontext()) as web, \
+                patch.object(preview, "assets"), patch.object(preview.time, "sleep", side_effect=KeyboardInterrupt), \
+                redirect_stdout(StringIO()), self.assertRaises(KeyboardInterrupt):
+            preview.preview(profile)
+        registration.assert_called_once_with(profile, None)
+        web.assert_called_once_with(profile, weekly_examples=preview.sample_files(),
+                                    registration=registration.return_value)
+        load.assert_not_called()
+
     def test_public_csv_files_are_comparable_with_disjoint_ids(self):
         first, third = [list(csv.DictReader(StringIO(data.decode("utf-8")))) for data in preview.sample_files()]
         self.assertEqual((len(first), len(third)), (84, 42))

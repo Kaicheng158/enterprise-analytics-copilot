@@ -4,6 +4,8 @@
 
 [五项产品战略](docs/product-vision-v2.md) · [路线图](docs/product-roadmap-v2.md) · [任务与估点](docs/product-backlog.md) · [产品管理](docs/product-management.md) · [首轮对照](docs/uat-operations.md) · [企业规模与权限验收](docs/uat-enterprise.md)
 
+**[本机商品调查](docs/studio-decisions.md)**　用项目 Python 运行 `python -B -m scripts.studio_preview --decision-preview --serve`，打开 http://127.0.0.1:18854/studio/ 。使用虚构邮箱和页面上的本地验证码注册。在「自由分析」上传合成明细，问“哪个产品最受欢迎？越便宜卖得越好吗？和季节有关吗？”。点击「继续探索」缩小年份，再问“如果优先看利润呢？”和“为什么？”。此入口不调用模型，不外发邮件。
+
 **大表导入与恢复**　[合成验证](docs/studio-import.md#large-imports)覆盖 50 万行 XLSX 的检查、确认排除、汇总和清洗后预览。选好文件就能看到导入阶段和本轮用时，同时可以起草问题。首次检查显示已读行数，确认清洗后有可靠总数才显示进度条。状态暂时不明时点“查看进度”，确认中断后可在原版本有效期内“按原文件重试”。试用独立登录版可运行 `analytics-agent-env/bin/python -B -m scripts.studio_preview --import-preview --serve`，使用空闲回环端口 18849、新临时账号与合成数据。请勿把 64 MiB 的上传上限当成所有文件均能完成计算的保证。
 
 **阶段 0 开发检查点 · 尚未部署。** 在已登录项目的 Analysis studio 中选择「自由分析」提问，或切到「经营周检」核对两周商品明细。周检可直接拖入 2 MiB 以内的原始 CSV 或 XLSX，按商品日明细核对两周。本机识别工作表与中英文表头，只追问有歧义或缺少的必要字段。CSV 模板可选，隔离体验版也可点「体验合成示例」。核对销售额口径、时区与决策时点后确认。无需输入问题，最多展示三项。点击原始记录复算，按需下载两周证据 JSON。可将[周一提醒](docs/stage-zero.md#原表匹配与周一提醒)导入个人日历，仍需补充新数据。独立于通用 Agent、模型额度与历史。详见[规则、证据与 R01–R15](docs/stage-zero.md)。通用价表需按 `amount-v6` 重新导入，未分摊订单费时仅查非成本指标。净额问题须先核实退款口径。周检查 `weekly-v4` 拒收 Excel 布尔值，数量和金额列遇到 Excel 日期或时间会指出单元格，须核对后重选。旧范围需重新确认。第三周缺少成本或应扣退款时，可在原授权内补传订正文件，决策和各版结果仅在本次面板保留。

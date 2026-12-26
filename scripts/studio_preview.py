@@ -141,7 +141,8 @@ def logout(client):
 
 
 def database(profile):
-    assert sync.PORT in (18847, 18848, 18849, 18851, 18852, 18853) and profile.origin == sync.ORIGIN == f"http://127.0.0.1:{sync.PORT}"
+    assert sync.PORT in (18847, 18848, 18849, 18851, 18852, 18853, 18854, 18855)
+    assert profile.origin == sync.ORIGIN == f"http://127.0.0.1:{sync.PORT}"
     assert sync.state.StudioProfile.load(profile.root) == profile
     assert sync.state.check_container(profile) == "running"
     image = sync.state.docker("inspect", "--type=container", "--format", "{{.Config.Image}}", profile.container)
@@ -232,6 +233,8 @@ def main(argv=None):
                           help="Registration and local inbox only on port 18852")
     instance.add_argument("--brevo-preview", action="store_const", dest="port", const=18853,
                           help="LIVE emails to the configured owner only on port 18853")
+    instance.add_argument("--decision-preview", action="store_const", dest="port", const=18854,
+                          help="Local product analysis with a simulated inbox on port 18854")
     args = parser.parse_args(argv)
     if args.port == 18853:
         from backend.local_tables.brevo_delivery import load_config, BrevoConfigError

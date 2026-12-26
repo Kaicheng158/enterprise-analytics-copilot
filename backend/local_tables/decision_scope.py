@@ -18,6 +18,9 @@ RESET = re.compile(r"清除(?:全部|所有)?筛选|恢复全部(?:数据)?|回�
 DROP = re.compile(r"(?:排除|剔除|去掉|除去|不考虑|不含|不包括|\b(?:exclude|excluding|without|except|remove|omit))\s*$", re.I)
 TOP = re.compile(r"(?:排除|剔除|去掉|不考虑)(?:上轮|上次|之前的|刚才的)?(?:第一名|第一位|冠军|排名第一的商品|销量第一(?:名|的商品|的产品)|它)|"
                  r"\b(?:exclude|excluding|without|remove) (?:the )?(?:(?:current|previous) )?(?:leader|winner|top product|it)\b", re.I)
+SINGULAR = re.compile(
+    r"它的|这款(?:产品|商品)?的|该(?:产品|商品)的|这款(?:产品|商品)?(?:有|卖|赚|亏)|"
+    r"\b(?:its|this product'?s|that product'?s|the winner'?s|the leader'?s)\b", re.I)
 # Catch unresolved portions of compound filters after removing only verified spans.
 UNBOUND = re.compile(
     r"(?:\d{4}年|\d+日|\d+号|[-/]\d{1,2}\b|[上下]半年|[上下]季度|季度内|季度末|去年|前[一二三四五六七八九十\d]+[名个月天]|"
@@ -43,6 +46,8 @@ def _leader(prior):
     check(prior and prior["panels"], "live_context")
     focus = prior.get("focus") or prior["planning"]["plan"]
     check(focus["by"] in ("item", "category", "group"), "live_ambiguous")
+    inquiry = prior["context"].get("inquiry", {})
+    check(not inquiry.get("loss") and len(inquiry.get("goals", {})) < 2, "live_ambiguous")
     first = prior["panels"][0]
     ranked = ordered(first, focus["order"] == "low")
     names = winners(ranked)
@@ -106,6 +111,12 @@ def bind(result, question, prior):
         rules[dim] = ["exclude", name]
         text = text[:target.start()] + " " + text[target.end():]
         changed = True
+    if SINGULAR.search(text):
+        dim, name = _leader(prior)
+        check(dim == "item" and (dim not in rules or rules[dim] == ["include", name]), "live_ambiguous")
+        rules[dim] = ["include", name]
+        text = SINGULAR.sub(" ", text)
+        changed = True
     matched = set()
     labels = {(p["by"], row[0]) for p in candidate_panels(result) if p["by"] in ("item", "group", "category")
               for row in p["rows"] if row[0] and row[0] != "∅"}
@@ -125,8 +136,14 @@ def bind(result, question, prior):
         excluded = DROP.search(before)
         included = PREFIX.search(before)
         if not excluded and not included:
-            continue
+            # "商品A的销量" or "profit for product B" denotes a single subject,
+            # even when there is no explicit 'only'. Reject unresolved lists.
+            subject = re.search(r"(?:商品|产品|单品|\b(?:product|item|sku)\s+)\s*$", before, re.I)
+            if not subject or dim != "item":
+                continue
+            included = subject
         check(len(by_name[name.casefold()]) == 1 and dim not in matched, "live_ambiguous")
+        check(not (dim == "item" and SINGULAR.search(question)), "live_ambiguous")
         tail = text[part.end():]
         check(_BOUNDARY.match(tail) and not _EXTRA.match(tail), "live_filter")
         if dim in rules and excluded:
@@ -135,6 +152,8 @@ def bind(result, question, prior):
         rules[dim] = ["exclude" if excluded else "include", name]
         text = before[:(excluded or included).start()] + " " + text[part.end():]
         changed = True
+    check(not re.search(r"(?:产品|商品|单品)\s*[a-zA-Z0-9]|(?:^|[\s，,])[a-zA-Z0-9]+(?:的)?(?:商品|产品|单品)", text),
+          "live_filter")
     check(not _UNKNOWN_REGION.search(text), "live_filter")
     if changed or prior:
         check(not UNBOUND.search(text), "live_filter")

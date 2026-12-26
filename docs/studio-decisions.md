@@ -1,5 +1,23 @@
 # Studio P0 · Follow-up analysis and decision evidence
 
+## 2026-12-27 · 商品调查与追问
+
+工程开发用例，基线为 `8b16c8a`。在已见合成数据上验证原始问题、计算和追问，独立评测另行执行。原有通用分析、上传与周检继续保留。新版隔离入口用项目 Python 运行 `python -B -m scripts.studio_preview --decision-preview --serve`。在本机 18854 注册虚构账号，从本地测试收件箱读取验证码。在「分析工作台 → 自由分析」导入 `tests.test_studio_live.fixture` 生成的两张明细表。
+
+| 问法或操作 | 必须可复算的结果 |
+| --- | --- |
+| 哪个商品最受欢迎？越便宜卖得越好吗？跟季节有关吗？ | 以销量衡量，C 为 720 件。成交价 A 45、B 36、C 27，三对均为价低者销量高。各月总量均为 60。不能断言降价会增加销量或推断某一单品的季节性 |
+| 只看 2025 年 | 144 行缩至 72 行，C 为 360 件。重做价格调查。只有一年时明确季节性证据不足 |
+| 如果改成利润优先呢？ → 为什么？ | 同一时期 B 推算利润 5,280，比 A 多 720。销售额差 3,240 减成本差 2,520。仅在收入、成本、利润三项可对账时解释差额 |
+| 恢复全部数据 | 保持当前利润目标，B 为 10,560。回到首份历史报告「继续探索」时另开分支 |
+| 回到销量冠军，追问“它的利润是多少？” | 对唯一可指代的 C 重读原表，推算利润 4,320。不能改答 B。并列或多重目标要求明确商品 |
+| 销量最高同时利润最低的是哪款？ | 旧全局方向规则误将销量排为最低，取 A 240。新规则分别排序后求交集，得到 C 720 和 4,320。若两榜无交集则明说 |
+| 销量高的商品真的亏损吗？ | 先核实前提。未定义“高”时明示按销量排序检查全部正销量商品，指定第一时含所有并列。缺成本、口径不清或日期不齐须保留缺口 |
+
+**推理边界。** 本机支持中英文商品比较、联合排名、亏损筛查、价格和季节追查。其余领域沿用原工具。它不代替通用语言模型。已启用且获授权的 DeepSeek 比较计划在执行前也做目标与方向校验，模型拒绝、失败或超额时不切换模式。仅用模拟提案检验这一接口，未评测新模型。全量商品上限为 200，显示截断不参与计算。价格按显示的加权成交价作成对比较，分开计同价、同量和反例。月序列须包含连续完整自然年、至少 24 个月，合计可对账。商品间的相关性、年峰值和推算利润不证明因果、未来回报或扣退款贡献额。
+
+**工程复验。** `tests/test_product_inquiry.py`、`tests/test_demand_probe.py` 覆盖多语言、否定目标、方向、拒答、反例和长尾。使用 `python -B -m scripts.verify_product_inquiry` 在独立端口 18855 创建一次性 PG17 实例，走登录、导入、五轮分析、历史、五页 PPTX 和同文件跨账号拒绝访问。首次第三轮 HTTP 非预期，原因未确认。补充仅输出错误分类的诊断后，两次连续通过。此脚本已加入 `verify_stage_zero --runtime`，与交互预览、浏览器走查和真人签收分别记录。
+
 ## Acceptance plan · 2026-12-25
 
 Baseline 436bb01. On this baseline a live request rejects every parent and the editor drops it. A model cannot use a prior goal to interpret a short follow-up. One ranking and two comparisons may overlook a loss-making leader. The local decision workflow below must not forward prior text, report labels, file names or cell data. Keep all independent release holds.

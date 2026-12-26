@@ -312,6 +312,13 @@ body:has(#sourcePreview[open]) {overflow:hidden}
 #localTables .reportReading small {color:#5c7088;font-size:12.5px;line-height:1.5;margin-top:5px;display:block}
 #localTables .reportReading :is(.reportDecision,.reportContrast) p {font-size:14px;font-weight:450;line-height:1.6}
 #localTables .reportNumber {font-variant-numeric:tabular-nums}
+#localTables .reportFindings {
+  display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 20px;margin:0 0 18px;
+  padding:14px 18px;border-radius:12px;background:#f5f8fc;color:#415770;
+  font-size:13px;line-height:1.6;overflow-wrap:anywhere;font-variant-numeric:tabular-nums
+}
+#localTables .reportFindings dt {color:#365c85;font-weight:600}
+#localTables .reportFindings dd {margin:0}
 #localTables #rawReport .reportGap {margin:0 0 14px;color:#845027;font-size:13px}
 #localTables #workbenchHighlights .cvVisual {margin-bottom:10px}
 #localTables.workbench #showSource {scroll-margin-top:76px;gap:6px}
@@ -344,6 +351,8 @@ body:has(#sourcePreview[open]) {overflow:hidden}
 @media(max-width:740px) {
   #localTables .reportReading.withDecision {grid-template-columns:minmax(0,1fr);gap:14px}
   #localTables .reportReading p {font-size:15px}
+  #localTables .reportFindings {grid-template-columns:minmax(0,1fr);gap:3px;padding:12px}
+  #localTables .reportFindings dd+dt {margin-top:9px}
   #localTables.workbench #sourceEvidence {padding:12px}
   #localTables.workbench .workTools {gap:4px;margin:10px 0 16px}
   #localTables.workbench .rawActions {justify-content:space-between;gap:6px}

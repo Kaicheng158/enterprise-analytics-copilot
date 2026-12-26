@@ -1,6 +1,6 @@
 import test,{beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {readable,reading,reportMenu,review} from "../report-reading.js";
+import {briefText,hasBrief,readable,reading,reportMenu,review} from "../report-reading.js";
 import {report} from "../tables.js";
 import {exportRows} from "../collections.js";
 import {resultsFile} from "../workbench.js";
@@ -44,6 +44,47 @@ test("Presentation rounds after exact integer comparison and preserves tiny nonz
 
 for(const lang of ["en","zh-CN"]){
   const zh=lang==="zh-CN";
+  test("Independent checks stay visible before the chart and in the brief · "+lang,()=>{
+    document.documentElement.lang=lang;
+    const r=sample();
+    delete r.planning;
+    r.turn="q1";r.until=2000;
+    r.focus={local:true,metric:"units",by:"item",order:"high",followup:false};
+    const checks=[
+      ["No positive unit totals to check.","没有正销量商品可供筛查。"],
+      ["Price · Check <Item>.","价格关系 · 请检查 <商品>。"],
+      ["Seasonality · Verify dates.","季节性 · 请核对日期。"]
+    ];
+    r.insights.splice(1,0,...checks);
+    const [front]=report(r,true).split('<section id="sourceEvidence" hidden>');
+    ordered(front,zh?"行动建议":"Next step",r.insights.at(-1)[+zh],"reportFindings",
+      zh?"亏损筛查":"Loss check",checks[0][+zh],zh?"价格关系":"Price",zh?"&lt;商品&gt;":"&lt;Item&gt;",
+      zh?"季节性":"Seasonality",zh?"请核对日期。":"Verify dates.","workbenchHighlights");
+    assert.doesNotMatch(front,/<Item>|<商品>|reportGap/);
+    const text=briefText({reply:r,turns:[["q1","Question"]]},"q1",0);
+    ordered(text,zh?"补充调查":"Additional findings",...checks.map(pair=>pair[+zh]),zh?"关键对比":"Key comparisons");
+  });
+  test("Local insights retain evidence, decision, scope and source in both views and the text export · "+lang,()=>{
+    document.documentElement.lang=lang;
+    const r=sample();
+    delete r.planning;
+    r.turn="q1";r.until=2000;
+    r.focus={local:true,metric:"units",by:"item",order:"high",followup:true,scope:["Only <West>","仅限 <西区>"]};
+    const local=zh?"本机分析":"Local analysis";
+    const [front,details]=report(r,true).split('<section id="sourceEvidence" hidden>');
+    ordered(front,local,zh?"追问结果":"Follow-up",zh?"&lt;西区&gt;":"&lt;West&gt;",
+      zh?"核心结论":"Key finding",zh?"行动建议":"Next step",r.insights[4][+zh],"workbenchHighlights");
+    ordered(details,r.insights[2][+zh],r.insights[3][+zh],raw);
+    assert.ok(hasBrief(r));
+    const text=briefText({reply:r,turns:[["q1","Question"]]},"q1",0);
+    assert.ok(text.includes(local));
+    for(const pair of r.insights)assert.ok(text.includes(pair[+zh]));
+    assert.ok(report(r).includes(local));
+    assert.doesNotMatch(front+details+report(r),/DeepSeek|<West>|<西区>/);
+    assert.doesNotMatch(text,/DeepSeek/);
+    assert.equal(hasBrief({...r,focus:{...r.focus,local:false}}),false);
+    assert.throws(()=>briefText({reply:r,turns:[["q1","Question"]]},"q1",2000000));
+  });
   test("Results precede the chart, details preserve exact values and assumptions · "+lang,()=>{
     document.documentElement.lang=lang;
     const r=sample(),copy=structuredClone(r);
