@@ -115,16 +115,17 @@ def assets(examples=None):
     assert b'studio-projects' in shell and b'local-tables" content="persistent"' in shell
     assert b'studio-hybrid' not in shell
     if examples is None:
-        assert b'weekly-examples' not in shell and b'weekly-monitor' not in shell
+        assert b'weekly-examples' not in shell and b'weekly-monitor' not in shell and b'weekly-mail' not in shell
     else:
         assert b'<meta name="weekly-monitor" content="project">' in shell
+        assert b'<meta name="weekly-mail" content="preview">' in shell
         payload = b".".join(base64.b64encode(data) for data in examples)
         assert b'<meta name="weekly-examples" content="' + payload + b'">' in shell
     for path in ("/app.js", "/session-write.js", "/auth-line.js", "/auth-scene.js",
                  "/studio/app.js", "/studio/workbench.js", "/studio/tables.js",
                  "/studio/table-labels.js", "/studio/raw.css", "/studio/weekly.js",
                  "/studio/weekly-review.js", "/studio/weekly-journal.js", "/studio/weekly-fields.js",
-                 "/studio/weekly-reminder.js", "/studio/weekly-monitor.js", "/studio/weekly.css"):
+                 "/studio/weekly-reminder.js", "/studio/weekly-monitor.js", "/studio/weekly-mail.js", "/studio/weekly.css"):
         root = sync.state.ROOT / "frontend"
         local = root / path[1:] if path.startswith("/studio/") else root / "workspace" / path[1:]
         assert read_http("GET", path, 200) == local.read_bytes(), path
@@ -140,7 +141,7 @@ def logout(client):
 
 
 def database(profile):
-    assert sync.PORT in (18847, 18848, 18849) and profile.origin == sync.ORIGIN == f"http://127.0.0.1:{sync.PORT}"
+    assert sync.PORT in (18847, 18848, 18849, 18851) and profile.origin == sync.ORIGIN == f"http://127.0.0.1:{sync.PORT}"
     assert sync.state.StudioProfile.load(profile.root) == profile
     assert sync.state.check_container(profile) == "running"
     image = sync.state.docker("inspect", "--type=container", "--format", "{{.Config.Image}}", profile.container)
@@ -215,6 +216,8 @@ def main(argv=None):
                           help="Use a separate disposable demo on port 18848")
     instance.add_argument("--import-preview", action="store_const", dest="port", const=18849,
                           help="Use a separate disposable import demo on port 18849")
+    instance.add_argument("--mail-preview", action="store_const", dest="port", const=18851,
+                          help="Use a separate disposable mailbox demo on port 18851")
     args = parser.parse_args(argv)
     if args.port is not None:
         origin = f"http://127.0.0.1:{args.port}"
@@ -260,6 +263,9 @@ def run(serve):
                 location = f"{path.name} line {frame.tb_lineno}"
             frame = frame.tb_next
         print("FAILED", stage, type(exc).__name__, location)
+        if (location.startswith("verify_studio_sync.py") and isinstance(exc, AssertionError)
+                and len(exc.args) == 1 and type(exc.args[0]) is int and 400 <= exc.args[0] <= 599):
+            print("HTTP", exc.args[0])
         return 1
     print("PASS disposable Studio verification and cleanup")
     return 0

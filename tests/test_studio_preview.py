@@ -63,6 +63,18 @@ class PreviewGateTests(TestCase):
         self.create.assert_not_called()
         self.serve.assert_not_called()
 
+    def test_mail_preview_has_its_own_fixed_port_and_never_replaces_an_occupied_server(self):
+        def inspect(profile):
+            self.assertEqual(preview.sync.Browser.origin, "http://127.0.0.1:18851")
+            self.assertEqual(preview.sync.Browser.port, 18851)
+        self.serve.side_effect = inspect
+        self.invoke("--mail-preview", "--serve", status=0)
+        self.free.assert_called_once_with(18851)
+        self.free.side_effect = OSError("occupied")
+        self.invoke("--mail-preview", "--serve", status=1)
+        self.serve.assert_called_once()
+        self.assertEqual(preview.sync.PORT, 18847)
+
     def test_secondary_preview_uses_a_separate_fixed_port_and_restores_context(self):
         def inspect(profile):
             self.assertEqual(preview.sync.Browser.origin, "http://127.0.0.1:18848")
@@ -361,7 +373,7 @@ class PreviewSampleTests(TestCase):
         with patch.object(preview, "read_http", side_effect=read):
             preview.assets()
             for path in ("/studio/", "/app.js", "/auth-line.js", "/studio/weekly-review.js",
-                         "/studio/weekly-journal.js", "/studio/weekly-monitor.js",
+                         "/studio/weekly-journal.js", "/studio/weekly-monitor.js", "/studio/weekly-mail.js",
                          "/studio/weekly.css", "/studio/workbench.js",
                          "/studio/tables.js", "/studio/table-labels.js", "/studio/raw.css"):
                 stale.clear()

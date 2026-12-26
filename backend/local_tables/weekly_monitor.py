@@ -21,7 +21,7 @@ import psycopg
 from psycopg.types.json import Jsonb
 
 from backend.authorization.service import _project_write_lock_key
-from . import weekly_feed as feed, weekly_store
+from . import weekly_feed as feed, weekly_mail, weekly_store
 from .weekly import RULE, ZONES
 from .weekly_routes import sign
 
@@ -273,14 +273,22 @@ def _transact(profile, ids, op, params, *, user=None, csrf=None, binding=None, c
             _remove(conn, ids)
             return False if job else empty()
         result = old if new == old else _store(conn, profile, ids, scope, new, old)
+        if new != old:
+            weekly_mail.on_schedule(conn, profile, ids, scope, old, new, now, op)
         return True if job else result
 
 
 def access(profile, user, project_id, binding, csrf, op, params):
     validate(op, params)
     try:
-        return _transact(profile, (project_id, user.user_id), op, params,
-                         user=user, csrf=csrf, binding=binding)
+        ids = (project_id, user.user_id)
+        result = _transact(profile, ids, op, params, user=user, csrf=csrf, binding=binding)
+        if op == "run":
+            try:
+                weekly_mail.dispatch(profile, ids)
+            except (HTTPException, psycopg.Error, OSError):
+                LOG.warning("Delivery deferred. Check mailbox status.")
+        return result
     except (psycopg.Error, OSError):
         raise HTTPException(503, "weekly_resource") from None
 
@@ -302,6 +310,7 @@ def tick(profile, now=None):
             completed += int(_transact(profile, ids, "tick", {}, clock=now))
         except (psycopg.Error, OSError, HTTPException):
             LOG.warning("Weekly job blocked. Check grant or database availability.")
+    weekly_mail.tick(profile, now)
     return completed
 
 

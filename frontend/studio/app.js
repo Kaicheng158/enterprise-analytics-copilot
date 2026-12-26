@@ -7,6 +7,7 @@ import {saveLocale} from "/i18n.js";
 import {sessionLock,sessionWrite} from "/session-write.js";
 import * as ui from "./shell.js";
 import {avatarPreference,bindProfile,initial,profileForm} from "./profile-editor.js";
+import {bindMailNotifications} from "./weekly-mail.js";
 import {bindModelAccess} from "./model-access.js";
 import {monthly,goals,lab,previewTable} from "./panels.js";
 import {icon} from "./art.js";
@@ -22,6 +23,7 @@ const profileEditable=!!document.querySelector('meta[name="studio-profile-edit"]
 const durableTables=document.querySelector('meta[name="local-tables"]')?.content==="persistent";
 const localTables=!!document.querySelector('meta[name="local-tables"]');
 const hybrid=localTables&&!!document.querySelector('meta[name="studio-hybrid"]');
+const weeklyMail=localTables&&document.querySelector('meta[name="weekly-mail"]')?.content==="preview";
 const syncedProjects=localTables&&!!document.querySelector('meta[name="studio-projects"]');
 const catalogPath=syncedProjects?"/product-api/v2/studio/projects":"/product-api/v2/workspace";
 const foundation=!!document.querySelector('meta[name="studio-foundation"]');
@@ -441,10 +443,20 @@ function showProfile(g){
   $("profileName").focus({preventScroll:true});
 }
 function showPrefs(tab){
-  if(tab==="model"&&!hybrid)return;
+  if((tab==="model"&&!hybrid)||(tab==="notifications"&&!weeklyMail))return;
   modal.className=tab?"settingsPage":"accountPop";
-  modal.innerHTML=tab?ui.settingsPage(tab,prefs,auth.recovery,localTables,hybrid,localTables):ui.accountMenu();
+  modal.innerHTML=tab?ui.settingsPage(tab,prefs,auth.recovery,localTables,hybrid,localTables,weeklyMail):ui.accountMenu();
   modal.showModal();
+  if(tab==="notifications"){
+    const g=generation,project=state.projects.find(p=>p.project_id===state.pid);
+    const host=$("mailSettings"),path=root()+"/tables/weekly-mail/";
+    bindMailNotifications(host,project,async(op,body)=>{
+      if(!host.isConnected||!project||state.pid!==project.project_id)throw new DOMException("Changed","AbortError");
+      const result=await api(g,path+op,{...post(body),redirect:"error"});
+      await sameUser(g);
+      return result;
+    });
+  }
   if(tab==="model"){
     const g=generation,path="/product-api/v2/model-access";
     const request=async init=>{
@@ -757,6 +769,9 @@ const projectSync={
     for(const id of workspaces.keys())if(!projects.some(p=>p.project_id===id))workspaces.delete(id);
     const selected=projects.find(p=>p.project_id===state.pid);
     const pid=selected?.project_id||projects[0]?.project_id||"";
+    if($("mailSettings")&&(pid!==state.pid||selected?.project_version!==known.get(state.pid)?.project_version)){
+      modal.close();modal.replaceChildren();
+    }
     Object.assign(state,{projects,hiddenProjects,pid});
     if(!listing&&!archived&&selected&&$("project")){
       // Rename or add options in place so an unsent question stays intact.

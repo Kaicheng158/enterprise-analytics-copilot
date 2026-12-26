@@ -4,6 +4,7 @@ import {t,esc} from "./views.js";
 import {glyph} from "./orbit.js";
 import {shift} from "./weekly-review.js";
 
+const withMail=()=>document.querySelector?.('meta[name="weekly-mail"]')?.content==="preview";
 const zones=["Australia/Melbourne","Asia/Shanghai","UTC"];
 const button=(id,label,cls="link",icon="")=>`<button id="wm${id}" class="${cls}" type="button">${icon?glyph(icon,15):""}${label}</button>`;
 const postgres=s=>s.mode==="postgres";
@@ -48,7 +49,8 @@ export function monitorForm(s){
     ${existing?`<p class="wkCaution" id="wmSwitch" hidden>${t(
       "Changing the source or time zone starts a new series and deletes existing automatic reports and inbox messages. Upload reminders stop database access.",
       "切换数据来源或时区会重置计划，删除已有自动周报和站内消息。改用上传提醒后将停止读取数据库。")}</p>`:""}
-    <p>${t("Studio inbox only. The schedule and results last up to 28 days or until this preview stops.",
+    <p>${withMail()?t("The schedule and results last up to 28 days or until this preview stops.",
+      "计划与结果最多保留 28 天，预览停止后清除。"):t("Studio inbox only. The schedule and results last up to 28 days or until this preview stops.",
       "仅发送站内消息。计划与结果最多保留 28 天，预览停止后清除。")}</p>
     <div class="between wrap">
       <label class="wkConsent"><input type="checkbox" id="wmConfirm" required>
@@ -187,6 +189,10 @@ export function mountMonitor(root,request,active,onUnread){
       <p id="wmNotice" role="status"></p><p id="wmError" role="alert"></p>
       ${button("Reload",t("Reload schedule","重新载入计划"),"border")}
       <div id="wmBody"></div>
+      ${withMail()?`<div class="wmFooter between wrap">
+        <small>${t("Try weekly emails in this project’s test inbox.","在本项目的测试收件箱体验周报邮件。")}</small>
+        <button id="wmMailSettings" type="button" class="link" data-action="prefs" data-i="notifications">${glyph("mail",16)}${t("Email notifications","邮件通知")}${glyph("right",14)}</button>
+      </div>`:""}
     </div>`;
   const toggle=get("Toggle"),panel=get("Panel"),body=get("Body"),reload=get("Reload");
   const notice=get("Notice"),error=get("Error");

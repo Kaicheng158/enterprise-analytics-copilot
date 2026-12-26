@@ -1,5 +1,9 @@
 # 工程研究与质量决策
 
+## 2026-12-26 · 周报邮件的接收与重试
+
+按 [Python 3.12 smtplib](https://docs.python.org/3.12/library/smtplib.html) 和 [RFC 5321](https://www.rfc-editor.org/rfc/rfc5321.html#section-4.2.5) 区分 DATA 前明确失败、投递后确认和结果未知。只在明确临时拒绝时自动重试。参考 [PostgreSQL 17 锁](https://www.postgresql.org/docs/17/explicit-locking.html) 处理计划变更与并发领取。参考 [OWASP 一次性凭证建议](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html) 设置时效、单次使用和速率控制。仅用于通知演练，禁止把同界面收件作为外部所有权或账号恢复证明。实际工程结果见[验证记录](stage-zero.md#周报邮件与通知偏好)。
+
 ## 2026-12-26 · 经营工作流与企业基础的评估依据
 
 - 参考 OpenAI 的[数据分析](https://help.openai.com/en/articles/8437071-data-analysis-with-chatgpt)和[项目](https://help.openai.com/en/articles/10169521-projects-in-chatgpt)说明。对照允许表格核验与熟练模板，冻结可见设置。首轮不覆盖跨周项目记忆，不能从一次性任务推出整体产品优劣。

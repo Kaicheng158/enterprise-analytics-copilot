@@ -93,8 +93,9 @@ def provision(profile, bootstrap):
             from backend.local_tables import weekly_store
             weekly_store.provision(conn, profile.root)
             if weekly_store.disposable(profile.root):
-                from backend.local_tables import weekly_monitor
+                from backend.local_tables import weekly_mail, weekly_monitor
                 weekly_monitor.provision(conn)
+                weekly_mail.provision(conn)
             if profile_port(profile.root) in (8836,8846):
                 from backend.local_tables.scope_journal import provision as provision_scope
                 provision_scope(conn)

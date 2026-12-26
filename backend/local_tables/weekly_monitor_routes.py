@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
 from backend.product_facade.brief_routes import boundary
-from . import weekly_monitor as monitor, weekly_store
+from . import weekly_mail, weekly_monitor as monitor, weekly_store
 from .reader import Stop
 from .weekly_journal_routes import payload
 
@@ -22,6 +22,14 @@ def mount_monitor(app, base, profile, authorize, writer, session, csrf):
     @app.post(base + "/weekly-monitor/{op}", include_in_schema=False)
     async def endpoint(project_id: UUID, op: str, request: Request, token: str | None = session,
                        header: str | None = csrf):
+        return await perform(monitor.access, project_id, op, request, token, header)
+
+    @app.post(base + "/weekly-mail/{op}", include_in_schema=False)
+    async def mail(project_id: UUID, op: str, request: Request, token: str | None = session,
+                   header: str | None = csrf):
+        return await perform(weekly_mail.access, project_id, op, request, token, header)
+
+    async def perform(action, project_id, op, request, token, header):
         if (not getattr(app.state, "weekly_examples", None) or request.url.query
                 or not weekly_store.disposable(profile.root)):
             raise HTTPException(404, "weekly_unavailable")
@@ -34,7 +42,7 @@ def mount_monitor(app, base, profile, authorize, writer, session, csrf):
             if str(exc) == "limit":
                 raise HTTPException(413, "weekly_limit") from None
             raise HTTPException(422, "weekly_confirm") from None
-        result = await run_in_threadpool(monitor.access, profile, user, project_id, owner,
+        result = await run_in_threadpool(action, profile, user, project_id, owner,
                                          header, op, params)
         if authorize(project_id, token, header, True) != owner:
             raise HTTPException(409, "weekly_changed")
