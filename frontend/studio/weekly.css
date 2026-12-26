@@ -47,26 +47,26 @@
 #weekly .wkHelp details[open] summary svg {transform:rotate(180deg)}
 #weekly .wkPrivacy {display:flex;gap:7px;align-items:center;margin:6px 0 18px}
 #weekly .wkPrivacy svg {flex:none}
-#weeklyAlert:empty,#weeklyStatus:empty,#weekly:not(:has(#weeklyScope,#weeklyReport)) #weeklyClear {display:none}
+#weeklyAlert:empty,#weeklyStatus:empty,#weekly:not(:has(#weeklyScope,#weeklyReport,#weeklyMap)) #weeklyClear {display:none}
 #weeklyStatus:not(:empty) {display:flex;align-items:center;gap:8px;padding:9px 0;color:var(--raw-blue)}
 #weekly:has(#weeklyView[aria-busy=true]) #weeklyStatus::before {content:"";width:12px;height:12px;border-radius:50%;border:2px solid #ccdff2;border-top-color:#3f709b}
 @media(prefers-reduced-motion:no-preference) {
   #weekly:has(#weeklyView[aria-busy=true]) #weeklyStatus::before {animation:wkSpin .9s linear infinite}
 }
 @keyframes wkSpin {to{transform:rotate(1turn)}}
-#weekly:has(#weeklyScope,#weeklyReport) :is(.wkIntro,.wkCalendar,.wkHelp,.wkPrivacy,.wkHeading p) {display:none}
-#weekly:has(#weeklyScope,#weeklyReport) .wkSource {
+#weekly:has(#weeklyScope,#weeklyReport,#weeklyMap) :is(.wkIntro,.wkCalendar,.wkHelp,.wkPrivacy,.wkHeading p) {display:none}
+#weekly:has(#weeklyScope,#weeklyReport,#weeklyMap) .wkSource {
   display:flex;flex-direction:row;justify-content:space-between;flex-wrap:wrap;text-align:left;gap:8px;
   background:#f6f9fe;border:1px solid var(--raw-line);padding:12px 16px;
 }
-#weekly:has(#weeklyScope,#weeklyReport) #weeklyInfo {flex:1 1 280px;min-width:0;color:var(--raw-ink)}
-#weekly:has(#weeklyScope,#weeklyReport) .wkActions {margin:0;gap:5px}
-#weekly:has(#weeklyScope,#weeklyReport) .wkChoose {
+#weekly:has(#weeklyScope,#weeklyReport,#weeklyMap) #weeklyInfo {flex:1 1 280px;min-width:0;color:var(--raw-ink)}
+#weekly:has(#weeklyScope,#weeklyReport,#weeklyMap) .wkActions {margin:0;gap:5px}
+#weekly:has(#weeklyScope,#weeklyReport,#weeklyMap) .wkChoose {
   position:relative;background:white;color:var(--raw-blue);border:1px solid #cfdef2;padding:7px 12px;
 }
-#weekly:has(#weeklyScope,#weeklyReport) .wkChoose:hover {background:#edf3fb}
+#weekly:has(#weeklyScope,#weeklyReport,#weeklyMap) .wkChoose:hover {background:#edf3fb}
 #weekly #weeklyClear {padding:7px 10px;color:var(--raw-muted)}
-#weekly:has(#weeklyScope) #wkJournal {display:none}
+#weekly:has(#weeklyScope,#weeklyMap) #wkJournal {display:none}
 #weekly .wkPeriod {display:flex;flex-wrap:wrap;gap:8px 24px;margin:10px 0;align-items:center}
 #weekly .wkPeriod span {display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;color:var(--raw-muted);font-size:13px}
 #weekly .wkPeriod span::before {content:"";width:9px;height:9px;background:#80a8da;border-radius:3px}
@@ -81,7 +81,7 @@
 #weekly .wkCaution button {padding:1px 6px}
 #weekly ul {margin:5px 0 0;padding-left:19px}
 #weekly .wkRules {margin:10px 0 16px}
-#weekly :is(#weeklyScope,#weeklyReport) {border-top:1px solid var(--line);padding-top:18px;margin-top:18px}
+#weekly :is(#weeklyScope,#weeklyReport,#weeklyMap) {border-top:1px solid var(--line);padding-top:18px;margin-top:18px}
 #weekly .wkFields {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:14px;margin:16px 0}
 #weekly .wkFields label {display:grid;gap:4px;font-size:13px}
 #weekly .wkFields :is(select,input) {width:100%;height:41px;padding:8px;font:inherit;color:var(--navy);border:1px solid var(--raw-line);background:white;border-radius:8px}
@@ -177,3 +177,42 @@
 #weekly #wkJournal .wjPolicy {border:0;font-size:13px;margin-top:0}
 #weekly #wkJournal .wjPolicy summary {font-weight:500;font-size:13px}
 #weekly #wkJournal .wjPolicy p {font-size:13px}
+
+/* Optional calendar download, no account settings or uploads. */
+#weekly:has(#weeklyScope,#weeklyMap) #wkReminder {display:none}
+#weekly #wkReminder {border-top:1px solid var(--raw-line)}
+#weekly #wkReminder summary {
+  display:flex;align-items:center;gap:7px;cursor:pointer;list-style:none;
+  padding:13px 0;color:var(--raw-blue);font-size:13.5px;font-weight:600;
+}
+#weekly #wkReminder summary::-webkit-details-marker {display:none}
+#weekly #wkReminder summary svg:last-child {margin-left:auto}
+#weekly #wkReminder[open] summary svg:last-child {transform:rotate(180deg)}
+#weekly #wkReminder[open] {padding-bottom:14px}
+#weekly #wkReminder+#wkJournal {margin-top:0}
+#weekly .wkSchedule {display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:10px}
+#weekly .wkSchedule label {display:inline-flex;align-items:center;gap:8px;font-size:13px}
+#weekly .wkSchedule input {font:inherit;border:1px solid var(--raw-line);border-radius:8px;background:white;padding:7px 10px}
+#weekly .wkSchedule button {margin-left:auto}
+#weekly #wkReminderStatus:not(:empty) {display:block;color:#275f59;margin-top:9px}
+@media(max-width:630px) {
+  #weekly .wkSchedule {gap:9px}
+  #weekly .wkSchedule button {margin-left:0}
+}
+
+#weekly .wkMap {padding:19px 0 12px;border-top:1px solid var(--raw-line);margin-top:18px}
+#weekly .wkMap .between label {display:flex;align-items:center;gap:10px;font-size:13px;max-width:100%}
+#weekly .wkMap .between select {flex:1;min-width:0}
+#weekly .wkMap .wkResolve {padding:15px 18px;background:#f1f6fd;border-radius:12px;border:1px solid #dde8f7}
+#weekly .wkMap .wkOverrides:has(>label[hidden]+label[hidden]),#weekly .wkMapNote:empty {display:none}
+#weekly .wkMap .wkOverrides label[hidden] {display:none}
+#weekly .wkMap summary,#weekly .wkProvenance summary {cursor:pointer;color:var(--raw-blue);font-size:13px;padding:6px 0}
+#weekly .wkMapNote {color:#934521}
+#weekly .wkMap button {margin-top:14px}
+#weekly .wkMapped {display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#weekly .wkProvenance {flex:1 1 210px;min-width:0}
+#weekly .wkProvenance dl {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:8px 20px;font-size:13px;margin:10px 0}
+#weekly .wkProvenance dt {color:var(--raw-muted)}
+#weekly .wkProvenance dd {margin:0;font-weight:550}
+#weekly .wkMap .wkFields label {overflow-wrap:anywhere}
+#weekly .wkSource.wkOver {outline:2px dashed var(--raw-blue);outline-offset:3px}

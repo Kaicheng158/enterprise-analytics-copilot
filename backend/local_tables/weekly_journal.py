@@ -73,8 +73,9 @@ def append_week(doc, next_week, data, now):
     gaps = next_week.get("nextGaps", [])
     reports = doc["reports"]
     for number, previous in enumerate(reports, start=1):
-        # Equivalent batches, including re-encodings, never displace a later correction.
-        if previous["digest"] == digest or (items == previous["items"] and gaps == previous["nextGaps"]):
+        # The same bytes can yield corrected amounts or missing-cell locations
+        # after remapping. Compare the verified result, not just the source.
+        if items == previous["items"] and gaps == previous["nextGaps"]:
             return doc, number if number < len(reports) else None
     require(len(reports) < 12, "full")
     report = {k: next_week[k] for k in ("nextStart", "nextEnd", "nextAsOf")}

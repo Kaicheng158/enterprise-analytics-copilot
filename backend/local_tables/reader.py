@@ -386,7 +386,9 @@ def records(z, sheet, strings, *, preserve=False, reject_booleans=False, date_st
             kind, v, formula = item
             check(kind != "e", "missing")
             # OOXML booleans store FALSE/TRUE as 0/1. Reject before discarding the type.
-            if reject_booleans:
+            # Weekly mapping may opt into strict types for specific source
+            # columns. Unrelated checkboxes are never read as measures.
+            if reject_booleans is True or (reject_booleans and i in reject_booleans):
                 check(kind != "b", "boolean")
             if kind == "d" and v.strip():
                 v = ExcelDate(v)

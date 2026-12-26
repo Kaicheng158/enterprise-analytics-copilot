@@ -26,12 +26,36 @@ ERRORS = {"format", "limit", "schema", "duplicate", "grain", "date", "money", "c
           "deadline", "confirm", "resource", "boolean", "coverage", "period"}
 
 
+def column_name(index):
+    # The shared reader accepts A..BL (64 columns).
+    check(type(index) is int and 0 <= index < 64, "schema")
+    return (chr(64 + index // 26) if index >= 26 else "") + chr(65 + index % 26)
+
+
+def validate_mapping(value):
+    check(type(value) is dict and set(value) == {"sheet", "header", "cols", "currency", "costMode"}, "confirm")
+    cols = value["cols"]
+    check(type(value["sheet"]) is int and 0 <= value["sheet"] < 8
+          and type(value["header"]) is int and 1 <= value["header"] <= 20
+          and type(cols) is list and len(cols) == len(HEADERS), "confirm")
+    used = [c for c in cols if c is not None]
+    check(all(type(c) is int and 0 <= c < 64 for c in used)
+          and len(used) == len(set(used))
+          and all(cols[i] is not None for i in (1, 2, 3, 4)), "confirm")
+    currency = value["currency"]
+    check((cols[7] is not None and currency is None)
+          or (cols[7] is None and type(currency) is str and re.fullmatch("[A-Z]{3}", currency)), "confirm")
+    check(value["costMode"] == "line" or (value["costMode"] == "unit" and cols[6] is not None), "confirm")
+    return value
+
+
 def safe_error(code):
     # Never return arbitrary parser text, source values or unverified references.
     if isinstance(code, str) and code in ERRORS:
         return code
-    if isinstance(code, str) and re.fullmatch(r"date_measure:[D-G][1-9][0-9]{0,3}", code):
-        if 2 <= int(code.split(":")[1][1:]) <= 2001:
+    if isinstance(code, str) and re.fullmatch(
+            r"(?:date_measure:[D-G]|mapped_date:[D-G]:(?:[A-Z]|A[A-Z]|B[A-L]))[1-9][0-9]{0,3}", code):
+        if 2 <= int(re.search(r"[0-9]+$", code)[0]) <= 2001:
             return code
     return "format"
 
@@ -98,34 +122,64 @@ class Entry:
         return self.sales - (self.refund if gross else 0) - self.cost
 
 
-def read(path):
+def read(path, mapping=None):
     check(0 < path.stat().st_size <= LIMIT, "limit")
     excel = path.suffix == ".xlsx"
     if excel:
         with ZipFile(path) as archive:
             check(sum(i.file_size for i in archive.infolist()) <= 16 * 1024**2, "limit")
     sheets = catalog(path)
-    check(len(sheets) == 1, "schema")
+    if mapping is None:
+        check(len(sheets) == 1, "schema")
+        sheet, header, cols = 0, 1, list(range(len(HEADERS)))
+    else:
+        validate_mapping(mapping)
+        sheet, header, cols = mapping["sheet"], mapping["header"], mapping["cols"]
+        check(sheet < len(sheets) <= 8, "schema")
+        from .weekly_mapping import discover
+        candidates = discover(path)["sheets"]
+        check(any(s["index"] == mapping["sheet"] and s["header"] == mapping["header"]
+                  for s in candidates), "schema")
     entries, excluded, deadlines = [], [], {}
     ids, keys, currencies = set(), set(), set()
-    for _, encoding, rows in tables(path, [0], lambda *_: None, preserve=True,
-                                    reject_booleans=True):
+    selected = frozenset(c for c in cols if c is not None)
+    for _, encoding, rows in tables(path, [sheet], lambda *_: None, preserve=True,
+                                    reject_booleans=selected if mapping else True):
         check(encoding in ("utf-8-sig", "xlsx"))
-        check(next(rows, None) == (1, HEADERS, set()), "schema")
-        for number, raw, formulas in rows:
-            check(not formulas)
-            check(len(raw) <= len(HEADERS), "schema")
-            check(number <= 2001 and all(len(cell) <= 64 for cell in raw), "limit")
-            if not any(cell.strip() for cell in raw):
+        head = next((row for row in rows if row[0] >= header), None)
+        check(head and head[0] == header and not head[2], "schema")
+        titles = head[1]
+        if mapping is None:
+            check(titles == HEADERS, "schema")
+        check(len(titles) <= 64 and all(c is None or
+              (c < len(titles) and titles[c].strip() and len(titles[c]) <= 64) for c in cols), "schema")
+        for number, original, formulas in rows:
+            check(not (formulas & selected if mapping else formulas))
+            check(len(original) <= (64 if mapping else len(HEADERS)), "schema")
+            check(number <= 2001, "limit")
+            if not any(cell.strip() for cell in original):
                 excluded.append(number)
                 continue
-            raw += [""] * (len(HEADERS) - len(raw))
-            for index, column in enumerate("DEFG", 3):
+            raw = [original[c] if c is not None and c < len(original) else "" for c in cols]
+            check(all(len(cell) <= 64 for cell in raw), "limit")
+            for index in (3, 4, 5, 6):
                 if isinstance(raw[index], ExcelDate):
-                    raise Stop(f"date_measure:{column}{number}")
-            rid, when, product, qty, sales, refund, cost, currency, deadline = (s.strip() for s in raw)
+                    cell = column_name(cols[index]) + str(number)
+                    raise Stop(f"mapped_date:{column_name(index)}:{cell}" if mapping else f"date_measure:{cell}")
+            day_literal = raw[1].strip()
+            if mapping:
+                # Accept only unambiguous year-first business dates. Preserve
+                # the original text in the evidence, including its delimiter.
+                match = re.fullmatch(r"([0-9]{4})([-/])([0-9]{1,2})\2([0-9]{1,2})", day_literal)
+                if match:
+                    day_literal = f"{match[1]}-{match[3].zfill(2)}-{match[4].zfill(2)}"
+                if cols[7] is None:
+                    raw[7] = mapping["currency"]
+                if cols[0] is None:
+                    raw[0] = "auto-" + calendar(day_literal, excel).isoformat() + "-" + str(number)
+            rid, _, product, qty, sales, refund, cost, currency, deadline = (s.strip() for s in raw)
             check(rid and product and rid.isprintable() and product.isprintable(), "grain")
-            day = calendar(when, excel)
+            day = calendar(day_literal, excel)
             check(rid not in ids, "duplicate")
             check((product, day) not in keys, "grain")
             ids.add(rid)
@@ -137,15 +191,23 @@ def read(path):
             due = calendar(deadline, excel, minute=True) if deadline else None
             check(deadlines.setdefault(product, due) == due, "deadline")
             check(len(deadlines) <= 100 and len(entries) < 1400, "limit")
+            net_cost = cents(cost, signed=True)
+            if mapping and mapping["costMode"] == "unit" and net_cost is not None:
+                net_cost *= int(qty)
             entries.append(Entry(number, raw, day, product, int(qty), cents(sales, signed=True),
-                                 cents(refund), cents(cost, signed=True)))
+                                 cents(refund), net_cost))
     check(entries, "schema")
     first = min(row.day for row in entries)
     start = first - timedelta(days=first.weekday())
     end = start + timedelta(days=13)
     check(max(row.day for row in entries) <= end, "date")
     scope = dict(start=start.isoformat(), end=end.isoformat(), currency=currencies.pop(),
-                 rows=len(entries), products=len(deadlines), sheet=sheets[0][0])
+                 rows=len(entries), products=len(deadlines), sheet=sheets[sheet][0])
+    if mapping:
+        scope["sourceMapping"] = dict(mapping, fields=[
+            dict(field=key, column=column_name(c) if c is not None else None,
+                 title=titles[c] if c is not None else None)
+            for key, c in zip(HEADERS, cols, strict=True)])
     return entries, excluded, deadlines, scope
 
 
@@ -183,8 +245,16 @@ def candidate(rank, previous, current):
     return None
 
 
-def diagnose(path, op, *, basis=None, zone=None, asOf=None):
-    entries, excluded, deadlines, scope = read(path)
+def diagnose(path, op, *, basis=None, zone=None, asOf=None, mapping=None):
+    # Discovery only returns column choices. It cannot publish a report or
+    # suppress a validation error on the original canonical path.
+    try:
+        entries, excluded, deadlines, scope = read(path, mapping)
+    except Stop as exc:
+        if op != "inspect" or mapping is not None or str(exc) != "schema":
+            raise
+        from .weekly_mapping import discover
+        return dict(mapping=discover(path))
     if op == "inspect":
         return dict(scope, sample=entries[0].raw)
     check(op in ("check", "evidence") and basis in ("gross", "net") and zone in ZONES
@@ -246,12 +316,14 @@ def diagnose(path, op, *, basis=None, zone=None, asOf=None):
                   thresholds=dict(maxRank=2, minUnits=100, loss="100.00", growthPercent=20,
                                   minIncrease="100.00", urgentHours=48),
                   findings=findings[:3], totalFindings=len(findings), items=items, gaps=gaps, excluded=excluded)
+    if mapping and mapping["costMode"] == "unit":
+        result["formula"] = result["formula"].replace("NetVariableCost", "(Quantity * NetVariableCost)")
     if op == "evidence":
         result.update(headers=HEADERS, records=records)
     return result
 
 
-def followup(path, *, basis, zone, asOf, nextAsOf, end, currency, products, ids, id_key=None):
+def followup(path, *, basis, zone, asOf, nextAsOf, end, currency, products, ids, id_key=None, mapping=None):
     """Only the isolated reader receives the confirmed scope and checks the W2 file."""
     check(basis in ("gross", "net") and zone in ZONES, "confirm")
     start = date.fromisoformat(end) + timedelta(days=1)
@@ -261,7 +333,7 @@ def followup(path, *, basis, zone, asOf, nextAsOf, end, currency, products, ids,
     after = calendar(nextAsOf, False, minute=True)
     check(start <= before.date() <= last < after.date(), "period")
     check(instant(before, tz) < instant(after, tz), "period")
-    entries, _, deadlines, scope = read(path)
+    entries, _, deadlines, scope = read(path, mapping)
     check(scope["currency"] == currency, "currency")
     check(set(deadlines) == set(products), "coverage")
     gross = basis == "gross"
@@ -285,12 +357,16 @@ def followup(path, *, basis, zone, asOf, nextAsOf, end, currency, products, ids,
         weeks[product] = display_week(summarize(groups[product], 2, gross, []))
     # Only report blanks that prevent this week's contribution. Never include
     # identifiers or whole source rows in the next-week response.
+    def physical(i):
+        col = mapping["cols"][i] if mapping else i
+        return column_name(col) if col is not None else None
+
     for entry in entries:
         location = dict(product=entry.product, date=entry.day.isoformat(), row=entry.row)
         if gross and entry.refund is None:
-            gaps.append(dict(location, column="F", field=HEADERS[5], reason="missing_refund"))
+            gaps.append(dict(location, column=physical(5), field=HEADERS[5], reason="missing_refund"))
         if entry.cost is None:
-            gaps.append(dict(location, column="G", field=HEADERS[6], reason="missing_cost"))
+            gaps.append(dict(location, column=physical(6), field=HEADERS[6], reason="missing_cost"))
     result = dict(nextStart=start.isoformat(), nextEnd=last.isoformat(), nextAsOf=nextAsOf,
                   nextRows=len(entries), currency=currency, weeks=weeks)
     if gaps:

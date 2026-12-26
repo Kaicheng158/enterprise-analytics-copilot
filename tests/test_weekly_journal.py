@@ -161,6 +161,60 @@ class JournalTests(unittest.TestCase):
         self.assertEqual(journal.append_week(first, data, self.third, NOW), (first, None))
         self.assertEqual(journal.append_week(corrected, data, self.third, NOW), (corrected, 1))
 
+    def test_same_file_remapped_cost_is_a_revision_and_replays_cannot_undo_it(self):
+        doc = journal.append_record(self.doc, ACTION, clock("2026-03-15T23:59"))
+        data = self.third.replace(b"NetVariableCost", b"PrivateCostHeader", 1)
+        self.path.write_bytes(data)
+        opts = journal.next_options(doc, self.opts, KEY, NOW)
+        mapping = dict(sheet=0, header=1, cols=list(range(9)), currency=None, costMode="unit")
+        wrong = weekly.followup(self.path, **opts, mapping=mapping)
+        first, _ = journal.append_week(doc, wrong, data, NOW)
+        corrected = weekly.followup(self.path, **opts, mapping=dict(mapping, costMode="line"))
+        latest, matched = journal.append_week(first, corrected, data, NOW + 1)
+        self.assertIsNone(matched)
+        self.assertEqual(len(latest["reports"]), 2)
+        self.assertEqual(latest["reports"][:1], first["reports"])
+        self.assertEqual(latest["records"], doc["records"])
+        self.assertEqual(self.view(first)["records"][0]["met"], False)
+        self.assertEqual(self.view(latest)["records"][0]["met"], True)
+        self.assertEqual(self.view(latest)["records"][0]["delta"], "630.50")
+        self.assertNotIn("PrivateCostHeader", str(latest))
+        self.assertNotIn("next-5-0", str(latest))
+        self.assertEqual(journal.append_week(latest, wrong, data, NOW + 2), (latest, 1))
+        self.assertEqual(journal.append_week(latest, corrected, data, NOW + 3), (latest, None))
+        self.assertEqual(journal.append_week(latest, corrected, data.replace(b"\r\n", b"\n"), NOW + 4),
+                         (latest, None))
+
+    def test_absent_columns_and_blank_physical_cells_are_different_evidence(self):
+        # Same totals, same bytes. On the second review formerly unmatched fields
+        # now point to actual blank cells. Keep both sets of locations.
+        header, *rows = self.third.splitlines()
+        data = b"\n".join([header + b",PrivateCost,PrivateRefund", *(r + b",," for r in rows)])
+        self.path.write_bytes(data)
+        opts = journal.next_options(self.doc, self.opts, KEY, NOW)
+
+        def review(doc, refund, cost):
+            mapping = dict(sheet=0, header=1, cols=[0, 1, 2, 3, 4, refund, cost, 7, 8],
+                           currency=None, costMode="line")
+            result = weekly.followup(self.path, **opts, mapping=mapping)
+            return journal.append_week(doc, result, data, NOW)[0]
+
+        initial = review(self.doc, None, None)
+        revised = review(initial, 10, 9)
+        self.assertEqual(len(revised["reports"]), 2)
+        before, after = self.view(revised)["reports"]
+        self.assertEqual(before["items"], after["items"])
+        self.assertEqual(len(before["nextGaps"]), 84)
+        self.assertTrue(all(g["column"] is None for g in before["nextGaps"]))
+        self.assertEqual([(g["row"], g["column"], g["reason"]) for g in after["nextGaps"][:2]],
+                         [(2, "K", "missing_refund"), (2, "J", "missing_cost")])
+        self.assertNotIn("PrivateCost", str(revised))
+        self.assertNotIn("PrivateRefund", str(revised))
+        fixed = review(revised, 5, 6)
+        self.assertEqual(fixed["reports"][:-1], revised["reports"])
+        self.assertEqual(fixed["reports"][-1]["nextGaps"], [])
+        self.assertEqual(fixed["reports"][-1]["items"][-1]["weeks"][1]["contribution"], "280.00")
+
     def test_unknown_baseline_amount_not_zero_and_negative_base_valid(self):
         self.source["items"][-1]["weeks"][-1]["contribution"] = None
         baseline = journal.start(self.source, KEY, NOW)

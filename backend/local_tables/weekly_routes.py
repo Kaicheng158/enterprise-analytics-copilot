@@ -17,7 +17,7 @@ from starlette.concurrency import run_in_threadpool
 
 from .preview import isolated_result
 from .reader import Stop, check
-from .weekly import LIMIT, MAX_RESPONSE, RULE, ZONES, safe_error
+from .weekly import LIMIT, MAX_RESPONSE, RULE, ZONES, safe_error, validate_mapping
 
 
 def unique(pairs):
@@ -34,10 +34,20 @@ def options(request, op):
     except (ValueError, RecursionError):
         raise Stop("confirm") from None
     check(isinstance(values, dict), "confirm")
+    if "mapping" in values:
+        validate_mapping(values["mapping"])
     if op == "inspect":
-        check(not values, "confirm")
-        return {}
+        if values:
+            check(set(values) == {"mapping", "ticket", "until"}
+                  and type(values["until"]) is int and type(values["ticket"]) is str
+                  and re.fullmatch("[0-9a-f]{64}", values["ticket"]), "confirm")
+        return values
     required = {"ticket", "until", "confirmed", "asOf", "zone", "basis"}
+    if "mapping" in values:
+        required.add("mapping")
+    if op == "followup" and "nextMapping" in values:
+        validate_mapping(values["nextMapping"])
+        required.add("nextMapping")
     if op in ("evidence", "followup"):
         required.add("receipt")
     if op == "followup":
@@ -104,11 +114,18 @@ async def read_body(request, limit=LIMIT):
 
 async def report(profile, owner, token, data, fmt, op, opts, until):
     digest = hashlib.sha256(data).hexdigest()
-    ticket = sign(profile, "scope", owner, token, fmt, digest, until)
+    binding = (owner, token, fmt, digest, until)
+    ticket = sign(profile, "scope", *binding)
+    if "mapping" in opts:
+        if op == "inspect":
+            check(hmac.compare_digest(sign(profile, "discover", *binding), opts["ticket"]), "changed")
+        ticket = sign(profile, "mapped-scope-v1", *binding, opts["mapping"])
     if op != "inspect":
         check(hmac.compare_digest(ticket, opts["ticket"]), "changed")
-    choices = {k: opts[k] for k in ("basis", "zone", "asOf") if k in opts}
+    choices = {k: opts[k] for k in ("basis", "zone", "asOf", "mapping") if k in opts}
     result = await run_in_threadpool(analyze, data, fmt, op, choices)
+    if op == "inspect" and "mapping" in result:
+        ticket = sign(profile, "discover", *binding)
     result.update(revision=digest[:12], until=until, ticket=ticket)
     if op != "inspect":
         summary = {k: v for k, v in result.items() if k not in ("headers", "records")}

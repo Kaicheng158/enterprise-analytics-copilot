@@ -40,6 +40,8 @@ def mount_followup(app, base, profile, authorize, session, csrf, slot):
             choices = {key: source[key] for key in ("basis", "zone", "asOf", "end", "currency")}
             choices.update(nextAsOf=opts["nextAsOf"], products=[i["product"] for i in source["items"]],
                            ids=[r["values"][0].strip() for r in source["records"]])
+            if "nextMapping" in opts:
+                choices["mapping"] = opts["nextMapping"]
             data = body[split:]
             digest = hashlib.sha256(data).hexdigest()
             result = await run_in_threadpool(weekly_routes.analyze, data, opts["nextFormat"],
@@ -51,6 +53,8 @@ def mount_followup(app, base, profile, authorize, session, csrf, slot):
                 dict(product=i["product"], baseline=i["weeks"][1], current=weeks[i["product"]])
                 for i in source["items"]
             ])
+            if "nextMapping" in opts:
+                result["nextMapping"] = opts["nextMapping"]
             result["followupReceipt"] = weekly_routes.sign(
                 profile, "followup-v1", opts["nextFormat"], digest, result)
             recheck()

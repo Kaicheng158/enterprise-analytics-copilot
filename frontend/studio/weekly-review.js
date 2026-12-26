@@ -1,4 +1,5 @@
 // Ephemeral rehearsal. No free text, owner labels or actions leave this view.
+import {choiceOf,letter,mappingFor,sameChoice} from "./weekly-fields.js";
 import {t,esc} from "./views.js";
 
 export function shift(day,offset){
@@ -128,8 +129,8 @@ export function reviewPanel(s){
       "仅供演练。请使用代号和凭据编号。记录只在本面板内，收起周检查、换文件或过期即清除。")}</small>
     ${s.findings.map((f,i)=>entryForm(s,f,i)).join("")}
     <details id="wkNext"><summary>${t("Review the following week","导入第三周并复盘")} · ${period(s)}</summary>
-    <p>${t("Record decisions and actions first. The review locks these entries. Use one new week, with the same nine columns and new record IDs.",
-      "请先记录决策和已执行的行动，复盘完成后锁定记录。第三周使用相同九列和全新记录号，每个商品完整七天。")}</p>
+    <p>${t("Record decisions and actions first. The review locks these entries. Upload the following seven days for the same products. Columns are matched again.",
+      "请先记录决策和已执行的行动，复盘完成后锁定记录。上传同一批商品接下来的完整七天，系统会重新匹配字段。")}</p>
     <form id="nextForm" autocomplete="off">
       <div class="wkFields">
         <label>${t("Next week · CSV / XLSX","第三周 · CSV / XLSX")}<input type="file" id="nextFile" accept=".csv,.xlsx" required></label>
@@ -152,14 +153,15 @@ function checkLocations(result){
   const current=new Map(items.map(i=>[i.product,i.current]));
   const days=new Set(Array.from({length:7},(_,i)=>shift(nextStart,i)));
   const cells=new Set(),products=new Set();
+  const coordinate=i=>letter(result.nextMapping?result.nextMapping.cols[i]:i);
   for(const gap of nextGaps){
     const {product,date,row,column,field,reason}=gap??{};
     const value=current.get(product);
     if(!value||value.contribution!==null||!days.has(date)||!Number.isInteger(row)||row<2||row>2001||
-       !((column==="G"&&field==="NetVariableCost"&&reason==="missing_cost"&&value.cost==null)||
-         (column==="F"&&field==="RefundAmount"&&reason==="missing_refund"&&result.basis==="gross"&&value.refund==null))||
-       cells.has(column+row))invalid("changed");
-    cells.add(column+row);
+       !((column===coordinate(6)&&field==="NetVariableCost"&&reason==="missing_cost"&&value.cost==null)||
+         (column===coordinate(5)&&field==="RefundAmount"&&reason==="missing_refund"&&result.basis==="gross"&&value.refund==null))||
+       cells.has(field+row))invalid("changed");
+    cells.add(field+row);
     products.add(product);
   }
   if(items.some(i=>i.current.contribution===null&&!products.has(i.product)))invalid("changed");
@@ -176,12 +178,14 @@ export async function requestNext(request,file,next,s,asOf,signal){
   const {ticket,until,basis,zone,receipt}=s;
   const options={ticket,until,basis,zone,asOf:s.asOf,confirmed:true,receipt,
     nextConfirmed:true,nextFormat,split:file.size,nextAsOf:asOf};
+  if(s.sourceMapping)options.mapping=choiceOf(s.sourceMapping);
+  if(mappingFor(next))options.nextMapping=mappingFor(next);
   const out=await request("/weekly/"+fmt+"/followup",{method:"POST",redirect:"error",signal,
     headers:{"Content-Type":"application/octet-stream","X-Weekly":JSON.stringify(options)},body:new Blob([file,next])});
   signal.throwIfAborted();
   if(!(s.until*1000>Date.now()))invalid("expired");
   const fields=["ticket","until","basis","zone","asOf","receipt","revision","rule","currency"];
-  if(!out||fields.some(k=>out[k]!==s[k])||!out.followupReceipt||!out.nextRevision||
+  if(!out||!sameChoice(options.nextMapping,out.nextMapping)||fields.some(k=>out[k]!==s[k])||!out.followupReceipt||!out.nextRevision||
     out.nextStart!==shift(s.end,1)||out.nextEnd!==shift(s.end,7)||out.nextAsOf!==asOf||
     out.nextRows!==s.items.length*7||out.items?.length!==s.items.length||
     s.items.some(({product,weeks},i)=>{
@@ -204,7 +208,7 @@ export function missingInputs(gaps){
     <div class="wkGrid" role="region" aria-label="${label}" tabindex="0"><table>
       <thead><tr>${headers.map(v=>`<th scope="col">${v}</th>`).join("")}</tr></thead>
       <tbody>${gaps.map(g=>`<tr><th scope="row">${esc(g.product)}</th><td>${esc(g.date)}</td>
-        <td><b>${esc(g.column)}${esc(g.row)}</b></td><td>${esc(g.field)}</td>
+        <td><b>${g.column?esc(g.column):t("Column absent · row ","无对应列 · 行 ")}${esc(g.row)}</b></td><td>${esc(g.field)}</td>
         <td>${g.reason==="missing_cost"?t("Missing net variable cost","缺少净变动成本"):
           t("Missing settled refund","缺少已结算退款")}</td></tr>`).join("")}</tbody>
     </table></div>
@@ -296,8 +300,8 @@ export function bindReview(report,s,evidence,followup,showError){
   const versions=[];
   function displayReview(result,factors,asOf){
     const output=el("wkOutcome");
-    const hash=result.nextRevision;
-    if(versions.some(v=>v.hash===hash)){
+    const hash=result.nextRevision,receipt=result.followupReceipt;
+    if(versions.some(v=>v.hash===hash&&v.receipt===receipt)){
       el("correctedFile").value="";
       el("wkRepeat").textContent=t("Already reviewed this file. Select a different corrected copy.",
         "该文件已复盘，请选择内容已订正的文件。");
@@ -307,7 +311,7 @@ export function bindReview(report,s,evidence,followup,showError){
     const older=versions.map(({hash,html})=>
       `<details><summary>${t("Previous result","先前结果")} · ${esc(hash)}</summary>${html}</details>`).join("");
     output.innerHTML=html+older;
-    versions.unshift({hash,html});
+    versions.unshift({hash,html,receipt});
     if(result.nextGaps?.length){
       output.querySelector(".wkMissing").insertAdjacentHTML("afterend",correctionForm());
       const form=el("wkCorrection"),file=el("correctedFile"),confirm=el("nextConfirm");

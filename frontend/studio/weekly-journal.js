@@ -1,5 +1,6 @@
 // Disposable rehearsal only. A saved baseline and its actions require separate
 // consent. Never read the unsaved notes in the one-session review panel.
+import {mappingFor} from "./weekly-fields.js";
 import {esc,t} from "./views.js";
 import {advice,brief,missingInputs,shift} from "./weekly-review.js";
 
@@ -21,6 +22,7 @@ export async function journalRequest(request,op,data,signal,file=null){
     if(!["csv","xlsx"].includes(fmt)||!file.size)invalid("format");
     if(file.size>2*1024*1024)invalid("limit");
     if(data.confirmed!==true)invalid("confirm");
+    if(op==="next"&&mappingFor(file))data={...data,mapping:mappingFor(file)};
     init.headers={"Content-Type":"application/octet-stream","X-Weekly":JSON.stringify(data)};
     if(op==="save"){
       if(!(data.until*1000>Date.now()))invalid("expired");
@@ -274,6 +276,8 @@ export function mountJournal(root,request,valid,weeklyError,example,onBusy=()=>{
         const f=get("Next").elements,files=new DataTransfer();
         files.items.add(example);
         f.file.files=files.files;
+        f.file.setCustomValidity("");
+        f.file.form.querySelector(".wkNextMatch")?.remove();
         f.nextAsOf.value=state.reports.at(-1)?.nextAsOf||"2026-03-16T10:00";
         f.confirmed.checked=false;
       };

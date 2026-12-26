@@ -122,7 +122,8 @@ def assets(examples=None):
     for path in ("/app.js", "/session-write.js", "/auth-line.js", "/auth-scene.js",
                  "/studio/app.js", "/studio/workbench.js", "/studio/tables.js",
                  "/studio/table-labels.js", "/studio/raw.css", "/studio/weekly.js",
-                 "/studio/weekly-review.js", "/studio/weekly-journal.js", "/studio/weekly.css"):
+                 "/studio/weekly-review.js", "/studio/weekly-journal.js", "/studio/weekly-fields.js",
+                 "/studio/weekly-reminder.js", "/studio/weekly.css"):
         root = sync.state.ROOT / "frontend"
         local = root / path[1:] if path.startswith("/studio/") else root / "workspace" / path[1:]
         assert read_http("GET", path, 200) == local.read_bytes(), path

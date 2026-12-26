@@ -76,7 +76,8 @@ def mount_journal(app, base, profile, authorize, writer, session, csrf, slot):
             def insert(current):
                 check(time.time() < until, "expired")
                 if current:
-                    check(current["source"] == new["source"] and current["baseline"] == new["baseline"],
+                    check(current["source"] == new["source"] and current["ids"] == new["ids"]
+                          and current["baseline"] == new["baseline"],
                           "changed")
                     return current
                 return new
@@ -89,6 +90,7 @@ def mount_journal(app, base, profile, authorize, writer, session, csrf, slot):
             values = request.headers.getlist("X-Weekly")
             check(len(values) == 1 and len(values[0]) <= 1024, "confirm")
             opts = decode(values[0])
+            mapping = weekly.validate_mapping(opts.pop("mapping")) if "mapping" in opts else None
             check(set(opts) == {"version", "confirmed", "rule", "basis", "currency", "zone", "nextAsOf"}
                   and opts["confirmed"] is True and type(opts["nextAsOf"]) is str
                   and len(opts["nextAsOf"]) == 16, "confirm")
@@ -96,6 +98,8 @@ def mount_journal(app, base, profile, authorize, writer, session, csrf, slot):
             version, _, doc = await access()
             check(doc and version == expected, "changed")
             choices = journal.next_options(doc, opts, row_key(doc["source"]), int(time.time()))
+            if mapping:
+                choices["mapping"] = mapping
             data = await weekly.read_body(request)
             result = await run_in_threadpool(weekly.analyze, data, fmt, "followup", choices)
             updated, previous = journal.append_week(doc, result, data, int(time.time()))

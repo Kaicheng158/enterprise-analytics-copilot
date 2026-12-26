@@ -2,6 +2,8 @@
 // report or source row to project memory, drafts, URLs or model requests.
 import {esc,t} from "./views.js";
 import {mountJournal} from "./weekly-journal.js";
+import {mountReminder} from "./weekly-reminder.js";
+import {automatic,choiceOf,mapEditor,provenance,sameChoice,watchNext} from "./weekly-fields.js";
 import {glyph} from "./orbit.js";
 import {advice,brief,reviewPanel,bindReview,requestNext} from "./weekly-review.js";
 
@@ -21,9 +23,9 @@ const errors={
   execution:["Enter the action, its date in the review week and evidence reference.","请填写实际行动、决策后当周的行动日期和凭据编号。"],
   factors:["Record other influences or mark them unknown.","请记录其他影响因素，不确定时可填未知。"],
   unsaved:["Save or clear unfinished decision and action fields before reviewing.","还有未登记的决策或行动，请先登记或清空后再复盘。"],
-  format:["Use a UTF-8 CSV or one visible XLSX sheet. Replace formulas with verified values.","请使用 UTF-8 CSV 或仅一张可见表的 XLSX，将公式替换为核实过的数值。"],
+  format:["Use UTF-8 CSV or an XLSX detail sheet. Replace formulas with verified values.","请使用 UTF-8 CSV 或 XLSX 中的明细表，将公式替换为核实过的数值。"],
   limit:["Keep up to 100 products, 2,000 rows including blanks and 64 characters per cell. Use a file up to 2 MiB (16 MiB expanded).","请限制在 100 个商品、含空白行 2,000 行以内，每格最多 64 个字符。文件限 2 MiB，解压后限 16 MiB。"],
-  schema:["Use one sheet and the nine template headers in order, including Deadline. Supply rows of values without formulas.","请只保留一张表，严格按模板顺序填写九个表头，含 Deadline。数据行请填核实过的数值，不含公式。"],
+  schema:["Check the header row and use a product detail sheet with dates, quantities and sales. The optional example shows the nine supported fields.","未识别到可用明细表。请检查前 20 行中的表头，至少提供商品、日期、发货件数和销售金额。示例中的九个表头仅供参考，顺序不限。"],
   duplicate:["Verify unique RecordID values and one row per product per day. Reconcile valid transactions before aggregating.","请核实记录号唯一、同商品同日仅一行，先核对合法交易再汇总。"],
   grain:["Check product codes, record IDs and shipped units. Aggregate to one row per product and day.","请检查商品编码、记录号和发货件数，按商品和经营日汇总，每日一行。"],
   date:["Check dates (YYYY-MM-DD) and keep two consecutive Monday–Sunday weeks.","请核对日期（YYYY-MM-DD），仅保留连续两个周一至周日。"],
@@ -41,6 +43,13 @@ const errors={
 export function weeklyError(e,op){
   if([401,403,404].includes(e?.status))return t("Reopen the project and verify access before choosing the file again.","请重新打开项目、核对访问权限，再选择文件。");
   const key=e?.code?.replace(/^weekly_/,"");
+  const mapped=/^mapped_date:([D-G]):([A-Z]|A[A-Z]|B[A-L])([1-9][0-9]{0,3})$/.exec(key);
+  if(mapped&&+mapped[3]>=2&&+mapped[3]<=2001){
+    const cell=mapped[2]+mapped[3],field=columns[mapped[1].charCodeAt(0)-65];
+    return (op==="followup"?t("Week three · ","第三周 · "):"")+t(
+      `${cell} (${field}) is a date or time. Check the column match or select a corrected file.`,
+      `原表 ${cell}（${field}）是日期或时间，请核对列匹配或选择订正文件。`);
+  }
   const ref=/^date_measure:([D-G])([1-9][0-9]{0,3})$/.exec(key);
   if(ref&&+ref[2]>=2&&+ref[2]<=2001){
     const cell=ref[1]+ref[2],field=columns[ref[1].charCodeAt(0)-65];
@@ -49,7 +58,7 @@ export function weeklyError(e,op){
       `${cell}（${field}）为 Excel 日期或时间。请核对原始记录，填入真实数值后重新选择订正文件。`);
   }
   if(Object.hasOwn(errors,key))return t(...errors[key]);
-  return t("Could not verify this check. Confirm project access and retry with the template.","未能核实检查结果，请确认项目权限，再按模板重试。");
+  return t("Could not verify this check. Verify project access and reselect the spreadsheet.","未能核实检查结果，请确认项目权限，再重新选择原表。");
 }
 
 function save(text,name,type){
@@ -68,8 +77,11 @@ function grid(headers,rows,caption){
 const weeks=s=>`${t("Prior week","上周")} ${esc(s.start)} – ${day(s.start,6)} · ${t("Current week","本周")} ${day(s.start,7)} – ${esc(s.end)}`;
 const source=s=>[s.sheet,s.revision,s.currency,t(s.products+" products",s.products+" 种商品"),t(s.rows+" rows",s.rows+" 行")].map(esc).join(" · ");
 const sale=basis=>basis==="gross"?t("SalesAmount before refunds","SalesAmount 未扣退款"):t("SalesAmount after refunds","SalesAmount 已扣退款");
-const formula=basis=>t("Contribution","贡献额")+" = SalesAmount"+(basis==="gross"?" − RefundAmount":"")+" − NetVariableCost";
-const definitions=()=>t(
+const formula=(basis,s)=>t("Contribution","贡献额")+" = SalesAmount"+(basis==="gross"?" − RefundAmount":"")+
+  (s?.sourceMapping?.costMode==="unit"?" − (Quantity × NetVariableCost)":" − NetVariableCost");
+const definitions=m=>m?.costMode==="unit"?t(
+  "Use shipped units and discounted sales. Refunds belong to their settlement day. Cost is per shipped unit, including fulfilment less recoveries. Fixed costs are excluded.",
+  "销量按发货件数，销售额按折后整行金额，退款归结算日。成本列按每件净变动成本乘以发货件数，含履约成本并扣除回收，不含固定成本。"):t(
   "Quantity counts shipped units. SalesAmount is the discounted line total. RefundAmount covers refunds settled that day. NetVariableCost includes fulfilment less recovered costs for the entire line. Contribution excludes fixed costs.",
   "销量按发货件数计算。销售额取整行折后金额，退款归入结算日。净变动成本取整行合计，含履约成本，已抵扣回收成本。贡献额未扣固定成本。");
 function rules(){
@@ -88,6 +100,11 @@ export function weeklyForm(s){
     <h3>${t("Confirm two full weeks","确认两个完整经营周")}</h3>
     <div class="wkPeriod"><span>${t("Prior week","上周")} <b>${esc(s.start)} – ${day(s.start,6)}</b></span><span>${t("Current week","本周")} <b>${day(s.start,7)} – ${esc(s.end)}</b></span></div>
     <p>${source(s)}</p>
+    ${s.sourceMapping?`<div class="wkMapped">${provenance(s.sourceMapping)}
+      <button type="button" class="link" id="weeklyEdit">${glyph("edit",15)}${t("Edit matches","修改匹配")}</button></div>
+      ${s.sourceMapping.cols[5]===null||s.sourceMapping.cols[6]===null?`<p class="wkCaution">${t(
+        "Unknown costs or required refunds prevent contribution checks. Missing values stay unknown.",
+        "缺少净变动成本或应扣退款时，相关贡献额无法核实，缺失项不会按零计算。")}</p>`:""}`:""}
     <details><summary>${t("Check the first row","核对首行记录")}</summary>
       ${grid(columns,[s.sample],t("First row","首行记录"))}</details>
     <div class="wkFields">
@@ -100,7 +117,7 @@ export function weeklyForm(s){
       <label>${t("Decision time after week two","第二周结束后的决策时点")}
         <input id="weeklyAsOf" required type="datetime-local" min="${day(s.end,1)}T00:00"></label>
     </div>
-    <p>${definitions()}</p><strong id="weeklyFormula" aria-live="polite"></strong>
+    <p>${definitions(s.sourceMapping)}</p><strong id="weeklyFormula" aria-live="polite"></strong>
     ${rules()}
     <label class="wkConsent"><input id="weeklyConfirm" required type="checkbox">
       ${t("I confirm these dates, currency, amounts, deadlines and definitions for this file.",
@@ -164,6 +181,7 @@ export function weeklyReport(s){
     <div class="between wrap"><h2>${headline}</h2>
       <button id="weeklyExport" type="button" class="border" aria-describedby="weeklyDownloadNote">${glyph("download",16)}${t("Two-week evidence · JSON","导出两周依据 · JSON")}</button></div>
     <p>${weeks(s)}</p><p>${source(s)} · ${t("As of","决策时点")} ${esc(s.asOf)} ${esc(s.zone)}</p>
+    ${provenance(s.sourceMapping)}
     <h3>${t("Weekly report","经营周报")}</h3>
     ${brief(s.items,s.currency)}
     ${s.status==="clear"?`<p>${t("Keep these figures as a baseline. Check again after the next settlement.",
@@ -184,8 +202,8 @@ export function weeklyReport(s){
       <table><thead><tr>${headers.map(h=>`<th scope="col">${h}</th>`).join("")}</tr></thead>
       <tbody>${body.join("")}</tbody></table></div>
     <div id="weeklyRows" tabindex="-1"></div>
-    <p><b>${formula(s.basis)}</b> · ${sale(s.basis)} · ${esc(s.rule)}</p>
-    <p>${definitions()} ${t("Blank rows excluded","排除空白行")} · ${esc(s.excluded.join(", ")||"0")}</p>
+    <p><b>${formula(s.basis,s)}</b> · ${sale(s.basis)} · ${esc(s.rule)}</p>
+    <p>${definitions(s.sourceMapping)} ${t("Blank rows excluded","排除空白行")} · ${esc(s.excluded.join(", ")||"0")}</p>
     ${rules()}
     <small id="weeklyDownloadNote">${t("This file covers the original two weeks only. Decision notes and follow-up are excluded. Local copies remain after expiry.",
       "下载仅含原两周全部商品的依据，不含决策和第三周复盘。本地副本不会随检查过期而删除。")}</small>
@@ -200,7 +218,8 @@ export function weeklyRows(s,product){
   return `<div class="between wrap"><h3>${esc(product)} · ${esc(s.sheet)} · ${esc(s.revision)}</h3>
     <button type="button" id="weeklyBack" class="link">${t("Back to comparison","返回对比")}</button></div>
     ${gap?`<p>${esc(gapDetail(gap))}</p>`:""}
-    <p>${formula(s.basis)} · ${esc(s.currency)}</p>
+    <p>${formula(s.basis,s)} · ${esc(s.currency)}</p>
+    ${provenance(s.sourceMapping)}
     ${grid([t("Week","周期"),t("Units","销量"),"SalesAmount","RefundAmount","NetVariableCost",t("Contribution","贡献额")],
       item.weeks.map((w,i)=>[i===0?t("Prior","上周"):t("Current","本周"),w.units,w.sales,w.refund,w.cost,w.contribution]),t("Weekly sums","分周合计"))}
     ${grid([t("Source row","原行号"),t("Week","周期"),...s.headers,t("Contribution","贡献额")],rows,t("Source records","原始记录"))}`;
@@ -224,6 +243,9 @@ export async function weeklyRequest(request,file,op,opts,signal){
   signal.throwIfAborted();
   if(!(result?.until*1000>Date.now()))fail("expired");
   if(!result.ticket||!result.revision)fail("changed");
+  if(op!=="inspect"||opts.mapping){
+    if(!sameChoice(opts.mapping,result.sourceMapping)||opts.until!==result.until)fail("changed");
+  }
   if(op!=="inspect"&&(!result.receipt||["ticket","until","basis","zone","asOf"].some(k=>result[k]!==opts[k])||
     (op==="evidence"&&result.receipt!==opts.receipt)))fail("changed");
   return result;
@@ -286,8 +308,8 @@ function start(withJournal){
       <div class="wkSource">
         ${fortnight()}
         <div class="wkIntro">
-          <h2>${t("Drop two weeks of sales here","拖入两周销售明细")}</h2>
-          <p>${t("Monday to Sunday · One row per product per day","周一至周日 · 每种商品每天一行")}</p>
+          <h2>${t("Drop your original spreadsheet here","拖入原始销售表")}</h2>
+          <p>${t("Two full weeks · We’ll match the columns and ask about unclear fields.","连续两个完整周 · 自动识别列名，遇到歧义再请你确认")}</p>
         </div>
         <small id="weeklyInfo"></small>
         <div class="wkActions">
@@ -300,19 +322,20 @@ function start(withJournal){
       <p id="weeklyAlert" role="alert"></p>
       <p id="weeklyStatus" role="status"></p>
       <div class="wkHelp">
-        <button class="link" id="weeklyTemplate" type="button">${glyph("download",16)}${t("CSV template","下载 CSV 模板")}</button>
-        <details class="wkRules"><summary>${t("File requirements","文件要求")}${glyph("down",15)}</summary>
-          <p>${t("Use these nine headers in order. Give every row a unique ID and enter zero on days without sales. Use verified values instead of formulas.",
-            "按以下顺序填写九个表头，记录号唯一。无销售日请明确填零，公式请替换为核实过的数值。")}</p>
+        <button class="link" id="weeklyTemplate" type="button">${glyph("download",16)}${t("Optional CSV template","可选 CSV 模板")}</button>
+        <details class="wkRules"><summary>${t("Supported data","支持的数据")}${glyph("down",15)}</summary>
+          <p>${t("No fixed column order. Include dates, products, shipped units and discounted sales. Extra columns are fine. Optional fields are shown below. Missing costs or refunds are never treated as zero.",
+            "无需改列名或顺序，允许多余列。至少提供商品、日期、发货件数和折后销售金额。无记录号时按日期与原行生成。退款或成本未知时保留缺口。")}</p>
           ${grid(columns,[weeklyTemplate().split("\r\n")[1].split(",")],t("Synthetic row","合成示例行"))}
-          <p>${t("UTF-8 CSV or one Excel sheet · Up to 100 products and 2,000 rows, including blanks.",
-            "UTF-8 CSV 或单表 Excel · 最多 100 种商品、含空白行共 2,000 行。")}</p>
+          <p>${t("UTF-8 CSV or XLSX with up to 8 visible sheets. Use one product per day per row and verified values without formulas. Up to 100 products and 2,000 rows including blanks.",
+            "UTF-8 CSV 或 XLSX，最多 8 张可见表。每个商品每天一行，使用已核实的值，不含公式。最多 100 种商品、含空白行共 2,000 行。")}</p>
           <p>${definitions()}</p>
           <p>${t("Use two consecutive Monday–Sunday weeks, one currency and at most two decimal places. Keep one local restock deadline per product or leave it blank. Missing costs or refunds may leave amounts unverified.",
             "连续两个周一至周日，每个商品统一填写当地补货截止时间或留空。使用单一币种，金额最多两位小数，缺成本或退款可能导致金额无法核定。")}</p>
         </details>
       </div>
-      <small class="wkPrivacy">${glyph("shield",15)}${t("Uses a separate file. Runs locally without a model call.","单独选择周检文件，在本机计算，不调用模型。")}</small>
+      <small class="wkPrivacy">${glyph("shield",15)}${t("Column matching runs locally. Your workbook is never sent to a cloud model.","在本机识别字段并计算，工作簿不会发送给云端模型。")}</small>
+      <details id="wkReminder"></details>
       ${withJournal?'<details id="wkJournal"></details>':""}
       <div id="weeklyView"></div>
     </div>
@@ -325,6 +348,8 @@ export function mountWeekly(box,request,active){
   const area=box.querySelector("#weekly"),get=id=>area.querySelector("#weekly"+id);
   const picker=get("File"),view=get("View"),alert=get("Alert"),status=get("Status");
   const modes=box.querySelector("#analysisModes"),analyze=box.querySelector("#modeAnalyze"),weekly=box.querySelector("#modeWeekly");
+  mountReminder(area.querySelector("#wkReminder"));
+  const cancelNext=watchNext(area,(file,signal)=>weeklyRequest(request,file,"inspect",{},signal),weeklyError);
   let pending,expiry,exampleButton;
   // Hiding a mode preserves this project's in-memory draft, but never pauses
   // the authorization clock. A real close still discards the weekly source.
@@ -345,6 +370,7 @@ export function mountWeekly(box,request,active){
     exampleButton.onclick=()=>choose(examples[0]);
   }
   function clear(message=""){
+    cancelNext();
     journal?.reset();
     clearTimeout(expiry);
     pending?.abort();pending=null;
@@ -354,7 +380,7 @@ export function mountWeekly(box,request,active){
     get("Clear").disabled=false;
     area.querySelector(".wkHelp details").open=false;
     get("Pick").textContent=t("Choose file","选择文件");
-    get("Info").textContent=t("CSV or single-sheet XLSX · Up to 2 MiB","CSV 或单表 XLSX · 最大 2 MiB");
+    get("Info").textContent=t("CSV / XLSX · Up to 2 MiB","CSV / XLSX · 最大 2 MiB");
     status.textContent="";alert.textContent=message;
   }
   function reset(){
@@ -387,13 +413,12 @@ export function mountWeekly(box,request,active){
     }catch(error){
       if(!valid()||pending!==controller)return;
       const message=weeklyError(error,op);
-      if(op==="inspect"||["weekly_expired","weekly_changed"].includes(error.code)||[401,403,404,410].includes(error.status)){
+      if((op==="inspect"&&!opts.mapping)||["weekly_expired","weekly_changed"].includes(error.code)||[401,403,404,410].includes(error.status)){
         clear(message);
         if(op==="inspect"&&["weekly_format","weekly_schema"].includes(error.code)){
           area.querySelector(".wkHelp details").open=true;
         }
-      }
-      else{
+      }else{
         status.textContent="";alert.textContent=message;
         if(get("Confirm"))get("Confirm").checked=false;
         const consent=area.querySelector("#nextConfirm");
@@ -407,23 +432,41 @@ export function mountWeekly(box,request,active){
       }
     }
   }
-  function inspect(file,scope){
+  function inspect(file,scope,discovery=null){
+    clearTimeout(expiry);
     expiry=setTimeout(()=>clear(weeklyError({code:"weekly_expired"})),scope.until*1000-Date.now());
-    view.innerHTML=weeklyForm(scope);
+    const proposal=scope.mapping?scope:discovery;
     if(exampleButton)exampleButton.hidden=true;
     area.querySelector(".wkHelp details").open=false;
     get("Pick").textContent=t("Change file","更换文件");
     get("Info").textContent=file.name+" · "+t("Available until ","有效期至 ")+new Date(scope.until*1000).toLocaleString(t("en-AU","zh-CN"))+t(" (device time)","（设备时间）");
+    const match=(previous=null)=>{
+      const apply=mapping=>run(file,"inspect",{ticket:proposal.ticket,until:proposal.until,mapping},
+        resolved=>inspect(file,resolved,proposal));
+      alert.textContent="";
+      mapEditor(view,proposal.mapping,apply,previous);
+      return apply;
+    };
+    if(scope.mapping){
+      const apply=match(),choice=automatic(scope.mapping);
+      // Release the inspection controller before checking the proposed fields.
+      const panel=get("Map");
+      if(choice)queueMicrotask(()=>{if(valid()&&panel.isConnected)apply(choice);});
+      return;
+    }
+    view.innerHTML=weeklyForm(scope);
+    if(proposal)get("Edit").onclick=()=>match(scope.sourceMapping);
     const form=get("Scope"),basis=get("Basis"),confirm=get("Confirm");
     form.oninput=e=>{
       if(e.target!==confirm)confirm.checked=false;
-      get("Formula").textContent=basis.value?formula(basis.value):"";
+      get("Formula").textContent=basis.value?formula(basis.value,scope):"";
     };
     form.onsubmit=e=>{
       e.preventDefault();
       if(!confirm.checked||!form.reportValidity())return;
       const opts={ticket:scope.ticket,until:scope.until,confirmed:true,basis:basis.value,
         zone:get("Zone").value,asOf:get("AsOf").value};
+      if(scope.sourceMapping)opts.mapping=choiceOf(scope.sourceMapping);
       run(file,"check",opts,result=>{
         if(result.revision!==scope.revision)fail("changed");
         view.innerHTML=weeklyReport(result);
@@ -447,6 +490,8 @@ export function mountWeekly(box,request,active){
           next.onclick=()=>{
             const transfer=new DataTransfer();
             transfer.items.add(examples[1]);field.files=transfer.files;
+            field.setCustomValidity("");
+            field.form.querySelector(".wkNextMatch")?.remove();
             report.querySelector("#nextAsOf").value="2026-03-16T10:00";
             field.dispatchEvent(new Event("input",{bubbles:true}));
           };
@@ -461,13 +506,13 @@ export function mountWeekly(box,request,active){
         }
         get("Export").onclick=()=>evidence(data=>{
           save(weeklyExport(data),"weekly-evidence.json","application/json");
-          status.textContent=t("Download started. The local copy includes all source records.","下载已开始。本地副本包含全部原始记录。");
+          status.textContent=t("Download started. This copy includes the matched fields and original row numbers.","下载已开始。本地副本包含已匹配字段与原行号。");
         });
       });
     };
     if(file===examples?.[0]){
       basis.value="gross";get("Zone").value="Asia/Shanghai";get("AsOf").value="2026-03-09T10:00";
-      get("Formula").textContent=formula(basis.value);
+      get("Formula").textContent=formula(basis.value,scope);
     }
     basis.focus();
   }
@@ -492,6 +537,15 @@ export function mountWeekly(box,request,active){
     picker.focus();
   };
   picker.onchange=()=>choose(picker.files[0]);
+  const drop=area.querySelector(".wkSource");
+  drop.ondragover=e=>{e.preventDefault();e.stopPropagation();drop.classList.add("wkOver");};
+  drop.ondragleave=()=>drop.classList.remove("wkOver");
+  drop.ondrop=e=>{
+    e.preventDefault();e.stopPropagation();drop.classList.remove("wkOver");
+    const files=e.dataTransfer.files;
+    if(files.length===1)choose(files[0]);
+    else alert.textContent=t("Drop one workbook at a time.","请一次拖入一份工作簿。");
+  };
   get("Template").onclick=()=>save(weeklyTemplate(),"weekly-synthetic.csv","text/csv;charset=utf-8");
   area.ontoggle=()=>{
     if(area.open){if(!area.hidden)display(true);return;}

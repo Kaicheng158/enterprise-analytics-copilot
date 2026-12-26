@@ -34,6 +34,7 @@ def main():
         print(key, len(paths), fingerprint(paths), flush=True)
     python = [sys.executable, "-B", "-m"]
     tests = ["tests.test_pricing_contract", "tests.test_ranking_integrity", "tests.test_weekly",
+             "tests.test_weekly_mapping", "tests.test_weekly_mapped_routes",
              "tests.test_weekly_followup", "tests.test_weekly_revisions", "tests.test_excel_date_formats",
              "tests.test_weekly_store", "tests.test_weekly_journal", "tests.test_trial_plan",
              "tests.test_import_monitor", "tests.test_table_handoff", "tests.test_import_quality",
