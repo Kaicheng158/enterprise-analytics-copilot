@@ -169,7 +169,7 @@ export function settingsPage(tab,p,recovery,raw,hybrid=false,workbench=false){
   const body={
     general:pref(t("Language","界面语言"),t("Applies across the workspace.","应用于整个工作区。"),option("language","en","English",zh)+option("language","zh-CN","简体中文",!zh))+
       pref(t("Start page","起始页面"),t("When you open Studio without a deep link.","直接打开工作台时使用，已有链接仍然有效。"),option("start","landing",names().landing,p.start!=="landing")+option("start","home",workbench?names().analysis:names().home,p.start!=="home"))+
-      pref(t("Reduce motion","减少动态效果"),t("Pause the orbit illustration.","暂停星轨插画动效。"),option("motion","off",t("On","开"),p.motion!=="off")+option("motion","on",t("Off","关"),p.motion!=="on")),
+      pref(t("Reduce motion","减少动态效果"),t("Pause orbit and import animations.","暂停星轨和导入动效。"),option("motion","off",t("On","开"),p.motion!=="off")+option("motion","on",t("Off","关"),p.motion!=="on")),
     analysis:pref(t("Chart colors","图表配色"),t("Adjust the contrast of chart marks.","调整图形标记的对比度。"),option("palette","echo",t("Default","默认"),p.palette!=="echo")+option("palette","contrast",t("High contrast","高对比度"),p.palette!=="contrast"))+
       pref(t("Reports","报告"),raw?t("Use a saved revision to export its questions and evidence.","在已保存的修订中导出问题及证据。"):t("Pinned results are stored with the analysis.","固定结果保存在对应分析中。"),raw?(workbench?"CSV · PPTX":"PPTX"):t("In Studio","工作台内")),
     model:hybrid?`<section id="modelAccess"><p role="status">${t("Loading model access…","正在读取模型设置…")}</p></section>`:"",

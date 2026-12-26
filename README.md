@@ -4,7 +4,7 @@
 
 [五项产品战略](docs/product-vision-v2.md) · [路线图](docs/product-roadmap-v2.md) · [任务与估点](docs/product-backlog.md) · [产品管理](docs/product-management.md) · [首轮对照](docs/uat-operations.md) · [企业规模与权限验收](docs/uat-enterprise.md)
 
-**大表导入与恢复**　[合成验证](docs/studio-import.md#large-imports)覆盖 50 万行 XLSX 的检查、确认排除、汇总和清洗后预览。处理中可起草问题。状态暂时不明时点“查看进度”，确认中断后可在原版本有效期内“按原文件重试”。试用独立登录版可运行 `analytics-agent-env/bin/python -B -m scripts.studio_preview --import-preview --serve`，使用空闲回环端口 18849、新临时账号与合成数据。请勿把 64 MiB 的上传上限当成所有文件均能完成计算的保证。
+**大表导入与恢复**　[合成验证](docs/studio-import.md#large-imports)覆盖 50 万行 XLSX 的检查、确认排除、汇总和清洗后预览。选好文件就能看到导入阶段和本轮用时，同时可以起草问题。首次检查显示已读行数，确认清洗后有可靠总数才显示进度条。状态暂时不明时点“查看进度”，确认中断后可在原版本有效期内“按原文件重试”。试用独立登录版可运行 `analytics-agent-env/bin/python -B -m scripts.studio_preview --import-preview --serve`，使用空闲回环端口 18849、新临时账号与合成数据。请勿把 64 MiB 的上传上限当成所有文件均能完成计算的保证。
 
 **阶段 0 开发检查点 · 尚未部署。** 在已登录项目的 Analysis studio → 新分析 → 检查本周经营，下载合成模板，选择同口径两周表，确认金额、时区与决策时点。无需输入问题，最多展示三项。点击原始记录复算，按需下载两周证据 JSON。独立于通用 Agent、模型额度与历史。详见[规则、证据与 R01–R15](docs/stage-zero.md)。通用价表需按 `amount-v6` 重新导入，未分摊订单费时仅查非成本指标。净额问题须先核实退款口径。周检查 `weekly-v4` 拒收 Excel 布尔值，数量和金额列遇到 Excel 日期或时间会指出单元格，须核对后重选。旧范围需重新确认。第三周缺少成本或应扣退款时，可在原授权内补传订正文件，决策和各版结果仅在本次面板保留。
 

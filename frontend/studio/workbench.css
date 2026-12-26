@@ -73,7 +73,7 @@ main.page:has(#projectShelf) .projectBar {min-height:65px;padding-bottom:21px;bo
 }
 #localTables.workbench.imported .rawSource {display:none}
 #localTables.workbench.imported:is([data-source="checks"],[data-source="files"],[data-source="source"]) .rawSource {display:block;margin:-17px 0 28px}
-#localTables.workbench.imported[data-source="checks"] :is(#rawDrop,#rawJobs,label[for=rawJobs],#rawDelete,#rawProgress),
+#localTables.workbench.imported[data-source="checks"] :is(#rawDrop,#rawJobs,label[for=rawJobs],#rawDelete,#rawReady),
 #localTables.workbench.imported[data-source="source"] :is(#rawDrop,#rawJobs,label[for=rawJobs],#rawDelete),
 #localTables.workbench.imported[data-source="files"] #rawPreparation {display:none}
 #localTables.workbench #sourceEvidence .rawChecks {background:white;border:0;border-radius:0}

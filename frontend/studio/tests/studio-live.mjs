@@ -388,3 +388,130 @@ test("No retry button for unsafe or invalid source data",async t=>{
   assert.equal(nodes.rawRetry,undefined);
   assert.deepEqual(urls(),["","/file"]);
 });
+
+test("First upload is visible before a revision exists, and a clock never invents rows",async t=>{
+  nodes={};document.documentElement.lang="zh-CN";
+  let now=10,finish;
+  const wait=new Promise(resolve=>{finish=resolve;});
+  const timers=new Map();
+  let next=0;
+  t.mock.method(performance,"now",()=>now);
+  t.mock.method(globalThis,"setTimeout",(callback,ms)=>{
+    timers.set(++next,{callback,ms});return next;
+  });
+  t.mock.method(globalThis,"clearTimeout",id=>timers.delete(id));
+  function tick(){
+    const entry=[...timers].filter(([,v])=>v.ms===1000);
+    assert.equal(entry.length,1);
+    timers.delete(entry[0][0]);
+    entry[0][1].callback();
+  }
+  const box=new Element("box");
+  let file;
+  bindTables(box,async url=>{
+    if(!url)return file?{ids:[file],jobs:[[until,file,"digest","csv"]]}:{ids:[],jobs:[]};
+    if(url.includes("/upload/csv")){
+      file=url.split("/")[1];
+      await wait;
+      return {id:file};
+    }
+    assert.equal(url,"/"+file);
+    return {stage:"processing",rows:5000,until};
+  });
+  await flush();
+  assert.ok(box.innerHTML.indexOf('id="importActivity"')<box.innerHTML.indexOf('id="rawSourceDetail"'));
+  nodes.rawFile.onchange({target:{files:[{name:"<b>Sales</b>.csv",size:432}]}});
+  assert.equal(nodes.importActivity.hidden,false);
+  assert.match(nodes.rawProgress.textContent,/正在上传/);
+  assert.equal(nodes.importDetail.textContent,"<b>Sales</b>.csv");
+  assert.equal(nodes.importMeter.hidden,true);
+  assert.equal(nodes.importElapsed.textContent,"00:00");
+  now+=2100; tick();
+  assert.equal(nodes.importElapsed.textContent,"00:02");
+  finish();await flush();
+  const progress=nodes.rawProgress.textContent;
+  assert.match(progress,/正在读取.*5,000 行/);
+  assert.equal(nodes.importDetail.hidden,true);
+  assert.equal(nodes.importMeter.hidden,true);
+  assert.doesNotMatch(nodes.importAnnouncement.textContent,/5,000|00:02/);
+  now+=62000;tick();
+  assert.equal(nodes.importElapsed.textContent,"01:04");
+  assert.equal(nodes.rawProgress.textContent,progress);
+  assert.match(nodes.importDetail.textContent,/等待新的进度/);
+  assert.equal(nodes.importDetail.hidden,false);
+  nodes.importActivity.isConnected=false;
+  tick();
+  assert.equal(nodes.importActivity.hidden,true);
+  assert.ok(![...timers.values()].some(v=>v.ms===1000));
+});
+
+test("Only a confirmed replay uses its reviewed total and no meter survives a stage change",async t=>{
+  nodes={};document.documentElement.lang="en";
+  const polls=[],states=[
+    {stage:"review",selected:["Sales"],ticket:"test",quality:{total:50000,duplicates:1,incomplete:0,blanks:0,trimmed:0,missingRows:0,fields:{}}},
+    {stage:"confirming",rows:10000},{stage:"confirming",rows:55000},
+    {stage:"summarize",rows:49999},{stage:"ready",rows:49999}
+  ];
+  t.mock.method(globalThis,"setTimeout",(action,ms)=>{if(ms===1200)polls.push(action);return 0;});
+  bindTables(new Element("box"),async (url,init)=>{
+    if(url==="")return {ids:["v"],jobs:[[until,"v","rev","xlsx"]]};
+    if(url==="/v/prepare"){
+      assert.deepEqual(JSON.parse(init.body),{ticket:"test",duplicates:"remove",incomplete:null});
+      return {started:true};
+    }
+    if(url==="/v/history")return {turns:[]};
+    assert.equal(url,"/v");
+    return {...states.shift(),until};
+  });
+  await flush();
+  assert.equal(nodes.importActivity.hidden,true);
+  nodes.removeCopies.checked=true;
+  nodes.applyCleaning.onclick();
+  await flush();
+  assert.equal(nodes.importActivity.hidden,false);
+  assert.equal(nodes.importMeter.hidden,false);
+  assert.equal(nodes.importMeter.value,10000);
+  assert.equal(nodes.importMeter.max,50000);
+  assert.match(nodes.rawProgress.textContent,/10,000 of 50,000 rows/);
+  await polls.shift()();
+  assert.equal(nodes.importMeter.hidden,true);
+  await polls.shift()();
+  assert.equal(nodes.importMeter.hidden,true);
+  assert.match(nodes.rawProgress.textContent,/Checking totals/);
+  await polls.shift()();
+  assert.equal(nodes.importActivity.hidden,true);
+  assert.equal(nodes.importElapsed.textContent,"");
+  assert.equal(nodes.rawReady.textContent,"Ready · 49999 rows");
+});
+
+test("The import handoff keeps the last observed count without hiding a new queue on retry",async t=>{
+  const {polls}=await importCase(t,"zh-CN",[
+    {stage:"queued",rows:0},{stage:"processing",rows:15000},{stage:"queued",rows:0},{stage:"queued",rows:0},
+    {stage:"failed",reason:"import_timeout"},{stage:"queued",rows:0},{stage:"ready",rows:16000}
+  ]);
+  assert.match(nodes.rawProgress.textContent,/等待导入/);
+  await polls.shift()();
+  assert.match(nodes.rawProgress.textContent,/读取.*15,000 行/);
+  for(let i=0;i<2;i++){
+    await polls.shift()();
+    assert.match(nodes.rawProgress.textContent,/等待核对结果.*15,000 行/);
+    assert.equal(nodes.importMeter.hidden,true);
+  }
+  await polls.shift()();
+  assert.equal(nodes.importActivity.hidden,true);
+  await nodes.rawRetry.onclick();
+  assert.match(nodes.rawProgress.textContent,/等待导入/);
+  assert.doesNotMatch(nodes.rawProgress.textContent,/15,000/);
+  await polls.shift()();
+  assert.equal(nodes.importActivity.hidden,true);
+});
+
+test("An unknown total and an interrupted poll never leave a misleading progress bar",async t=>{
+  const {polls}=await importCase(t,"en",[{stage:"confirming",rows:5000},new TypeError("Disconnected")]);
+  assert.equal(nodes.importMeter.hidden,true);
+  assert.match(nodes.rawProgress.textContent,/5,000 rows/);
+  await polls.shift()();
+  assert.equal(nodes.importActivity.hidden,true);
+  assert.equal(nodes.importAnnouncement.textContent,"");
+  assert.match(nodes.rawPreparation.innerHTML,/Check status/);
+});

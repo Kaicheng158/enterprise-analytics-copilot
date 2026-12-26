@@ -322,7 +322,7 @@ export function workbench(box,request,memory){
     const host=node("#workbenchHighlights");
     mountVisuals(host,r,panel,q);
     panel=0;
-    const basis=esc(r.rows==null?node("#rawProgress").textContent:r.rows+t(" rows"," 行"));
+    const basis=esc(r.rows==null?node("#rawReady").textContent:r.rows+t(" rows"," 行"));
     const evidence=node("#sourceEvidence"),notes=evidence.querySelector(".reportNotes");
     const warning=review(r);
     const checkLink=notes&&warning?`<button type="button" class="link reviewJump" aria-controls="sourceEvidence">
@@ -497,6 +497,6 @@ export function workbench(box,request,memory){
       }
     },
     expired(){answers.delete(current);memory.save(current,"");memory.files.delete(current);memory.turn="";memory.revision="";paint();},
-    dispose(){weekly?.dispose();closePreview?.();closePreview=null;++loading;++reading;clearTimeout(expiry);}
+    dispose(){control?.dispose?.();weekly?.dispose();closePreview?.();closePreview=null;++loading;++reading;clearTimeout(expiry);}
   };
 }

@@ -99,7 +99,7 @@
 | ST-UX | 空项目导航、工作表导入与个人资料编辑 | ST-UI 子项 | 原表导航已由 ST-NAV 更新，资料待真人复核 | ST-UI / ae20855 | 五个入口按任务引导，选表后突出导入，改名不丢草稿，头像颜色按浏览器和账号区分，拒绝覆盖已变更的名称 | [验收与限制](studio-interactions.md) |
 | ST-HYBRID | 平台限额与个人 DeepSeek 密钥 | ST-UI 子项 | 隔离验收通过，待真人复核 | EAC-STUDIO-DS-01 | 每账号每天 5 次，共享上限有效，跨账号隔离，个人密钥不自动回退，历史不重发 | [验收与限制](studio-hybrid.md) |
 | EAC-STUDIO-DS-01 | 原表开放提问接入 DeepSeek | ST-UI 子项 | 两题合成实调通过，待本人试用 | ST-IMPORT、EN-01 | 正确识别需求与利润优先级，本机复核、绑定授权和预算，历史不重发 | [验证与限制](studio-deepseek-v1.md) |
-| ST-IMPORT | 智能选表与数据检查 | ST-UI 子项 | 本地合成验收，待真人复核 | ST-UI、US-06 | 选表不遮挡问题，缺失与重复可解释，排除前确认，原文件不变。大表确认后对账，失联可查状态，可恢复失败保留草稿与选择 | [验收与限制](studio-import.md#large-imports) |
+| ST-IMPORT | 智能选表与数据检查 | ST-UI 子项 | 本地合成验收，待真人复核 | ST-UI、US-06 | 选表不遮挡问题，缺失与重复可解释，排除前确认，原文件不变。首个文件立即显示阶段和用时，按实测行数更新，未知总量不显示比例。大表确认后对账，失联可查状态，可恢复失败保留草稿与选择 | [验收与限制](studio-import.md#large-imports) |
 | ST-UI | 项目与任务式分析工作台 | P0 / 5 | 原表入口见 ST-NAV，月报保留工作区与项目分组，恢复码待真人复验 | ST-D、US-06、EN-01 | 无对话列表，按项目创建、上传、提问、追问、查看证据及回查，设置收进账户 | [验证记录](studio-task-ui.md) |
 | US-11 | 订单与结算口径 | P0 / 3 | [F2 金额口径](header-contract.md) 基础金额、币种和方向独立核验，真人未签收 | 场景已选 | 键、期间、精度、重复与人工对照 | [F1](foundation-sprint.md) |
 | US-06 | 确认列映射、样例、类型与单位 | P0 / 5 | [F2](header-contract.md) 原独立 20/20 通过，美元别名另验 | US-01 ST-D | CSV/XLSX 免 JSON，币种不暗猜 | [F1](foundation-sprint.md) |

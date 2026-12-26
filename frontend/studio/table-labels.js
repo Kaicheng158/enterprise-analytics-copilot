@@ -52,11 +52,15 @@ const terms={
  volume_gap:["Modeled and reported units differ.","推算数量与原表不符。"],price_gap:["Listed price × units differs from recorded amounts.","标价乘件数与实际金额不符。"],
  anonymous:["Missing customer keys excluded from customer counts only.","缺少客户键，仅从客户计数中排除。"],orphan:["Unmatched keys. No joined totals.","关联键缺失，不合并汇总。"],
  mismatch:["Keys disagree. No joined totals.","关联属性冲突，不合并汇总。"],
- profiling:["Checking data","核对数据"],confirming:["Verifying your choices","核对已确认的处理方式"],
- processing:["Checking and importing rows","核对并导入数据"],selection:["Review your choices.","请核对所选内容。"],
+ uploading:["Uploading file","正在上传文件"],selecting:["Submitting sheet selection","正在提交选表结果"],
+ finalizing:["Waiting for check results","正在等待核对结果"],
+ applying:["Submitting your choices","正在提交处理方式"],refreshing:["Checking import status","正在查询导入进度"],
+ retrying:["Restarting import","正在重新导入"],profiling:["Checking data","正在检查数据"],
+ confirming:["Verifying your choices","正在核对处理方式"],
+ processing:["Reading and checking data","正在读取并核对数据"],selection:["Review your choices.","请核对所选内容。"],
  missing:["A cell contains an error or a formula without a saved value. Check the source.","单元格存在错误或公式缺少缓存值，请核对原表。"],
  changed:["Reopen the project. If this version is outdated, upload the source again and verify costs, refunds and dates.","请重新打开项目。若版本失效，请重新上传原表并复核成本、退款和日期范围。"],
- queued:["Waiting to import","等待导入"],index:["Reading selected sheets","读取所选工作表"],scan:["Processing rows","逐行处理"],summarize:["Checking totals","核对汇总"],
+ queued:["Waiting to import","等待导入"],index:["Reading selected sheets","正在读取所选工作表"],scan:["Processing rows","正在逐行处理"],summarize:["Checking totals","正在核对汇总"],
  quota:["Eight files per session. End the instance to release storage.","本实例最多八个文件，结束实例释放存储。"],
  limit:["Limit reached. No partial report. Check size, rows, columns and cell length.","超出限额，未发布部分结果。请核对大小、行列数或单元格长度。"],
  unsafe:["Active content or external link blocked.","已阻止活动内容或外链。"],
@@ -116,10 +120,14 @@ export function pricingField(key){
   if(/^refund_\d+$/.test(key))return t("Refund field · excluded from estimated profit","退款信息 · 未计入推算利润");
   return Object.hasOwn(priceFields,key)?t(...priceFields[key]):"";
 }
-export function importProgress({stage,rows}){
+export function importProgress({stage,rows},total){
   const phase=label(stage);
-  if(!Number.isSafeInteger(rows)||rows<=0)return phase;
+  if(!Number.isSafeInteger(rows)||rows<=0)return phase+"…";
   const count=rows.toLocaleString(t("en","zh-CN"));
+  if(total){
+    const end=total.toLocaleString(t("en","zh-CN"));
+    return phase+" · "+t(count+" of "+end+" rows",count+" / "+end+" 行");
+  }
   return phase+" · "+t(count+(rows===1?" row":" rows"),count+" 行");
 }
 export function importRecovery(reason){

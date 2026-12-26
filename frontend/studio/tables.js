@@ -352,10 +352,31 @@ function rawLayout(page,flow) {
             <span>${t("Choose file","选择文件")}</span>
             <input type="file" id="rawFile" aria-label="${t("Raw file","原始文件")}" accept=".csv,.xlsx">
           </label>
+          <div id="importActivity" hidden>
+            <svg class="sheetScan" viewBox="0 0 40 40" width="40" height="40" fill="none" aria-hidden="true">
+              <rect width="40" height="40" rx="11" fill="#e5effd"/>
+              <rect x="10" y="9" width="20" height="22" rx="3" fill="white" stroke="#527aa7" stroke-width="1.5"/>
+              <path d="M10 15h20M10 20.5h20M10 26h20M17 15v16" stroke="#adc6e3"/>
+              <path d="M13 12h7" stroke="#6287b0" stroke-width="1.6" stroke-linecap="round"/>
+              <g class="scanLine"><path d="M7 20h26" stroke="#cf7437" stroke-width="1.8" stroke-linecap="round"/>
+                <circle cx="32" cy="20" r="2.25" fill="#ee9756"/></g>
+            </svg>
+            <div class="importCopy">
+              <span id="rawProgress"></span>
+              <small id="importDetail" hidden></small>
+            </div>
+            <span class="importClock" role="timer" aria-label="${t("Elapsed time","已用时间")}">
+              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+                <circle cx="8" cy="8" r="6.25"/><path d="M8 4.5V8l2.4 1.6" stroke-linecap="round"/>
+              </svg><span id="importElapsed"></span>
+            </span>
+            <progress id="importMeter" aria-label="${t("Source rows checked","已核对原表行数")}" hidden></progress>
+          </div>
+          <span id="importAnnouncement" role="status" aria-atomic="true"></span>
           <div id="rawSourceDetail">
             <label for="rawJobs">${t("Revision · expires at","文件版本 · 到期时间")}</label>
             <select id="rawJobs" disabled></select>
-            <div id="rawProgress" role="status"></div>
+            <div id="rawReady" role="status"></div>
             <div id="rawPreparation"></div>
             <button id="rawDelete" type="button" disabled>${t("Delete file and reports","删除文件与报告")}</button>
           </div>
@@ -394,6 +415,58 @@ function sourceChecks(data){
     <small>${t("Field positions are one-based. Only evidence returned for this question is shown.","字段从第 1 列开始计数。只显示当前问题返回的依据。")}</small></section>`;
 }
 
+// The clock belongs to a single visible import attempt. Only server samples
+// advance row counts. A review supplies the denominator for its own replay.
+function importActivity(el){
+  const strip=el("#importActivity"),text=el("#rawProgress"),detail=el("#importDetail");
+  const meter=el("#importMeter"),clock=el("#importElapsed"),status=el("#importAnnouncement");
+  let started,lastChange,tick,filename,lastRows;
+
+  function stop(){
+    clearTimeout(tick);
+    started=lastRows=undefined;
+    strip.hidden=meter.hidden=detail.hidden=true;
+    status.textContent=text.textContent=detail.textContent=clock.textContent="";
+    filename="";
+  }
+  function updateClock(){
+    if(!strip.isConnected){stop();return;}
+    const now=performance.now(),seconds=Math.floor((now-started)/1000);
+    clock.textContent=String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(seconds%60).padStart(2,"0");
+    const note=now-lastChange>=15000?t("Waiting for the next progress update.","正在等待新的进度更新。"):filename;
+    if(detail.textContent!==note)detail.textContent=note;
+    detail.hidden=!note;
+    tick=setTimeout(updateClock,1000);
+  }
+  function show(s,total,name=""){
+    // The worker can report queued/0 once more while releasing its lock.
+    // Keep the last observation until a result or an explicit new attempt.
+    if(s.stage==="queued"&&lastRows!==undefined){
+      s={stage:"finalizing",rows:lastRows};
+    }else if(["processing","profiling","confirming","index","scan","summarize"].includes(s.stage)){
+      if(Number.isSafeInteger(s.rows)&&s.rows>=0)lastRows=s.rows;
+    }
+    const known=s.stage==="confirming"&&Number.isSafeInteger(total)&&total>0&&
+      Number.isSafeInteger(s.rows)&&s.rows>=0&&s.rows<=total;
+    const message=importProgress(s,known?total:null);
+    if(started===undefined)started=performance.now();
+    strip.hidden=false;
+    if(text.textContent!==message){
+      text.textContent=message;
+      lastChange=performance.now();
+      filename=name;
+      // Only announce a new phase, never the clock or every batch of rows.
+      const phase=label(s.stage);
+      if(status.textContent!==phase)status.textContent=phase;
+      clearTimeout(tick);
+      updateClock();
+    }
+    meter.hidden=!known;
+    if(known){meter.max=total;meter.value=s.rows;}
+  }
+  return {show,stop};
+}
+
 export function bindTables(box,request,{page="studio",revision="",turn="",input="",flow=null,onRevision=()=>{},onTurn=()=>{}}={}){
   // Only bind a draft to the exact revision that was reauthorized after a rerender.
   let id="",serial=0,previous=null,timer,draft=revision?"":input;
@@ -410,8 +483,9 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
   const show=s=>{warn("");el("#rawInfo").textContent=s;};
   box.dataset.page=page;
   box.innerHTML=rawLayout(page,flow);
-  let restoring=false,opening=null;
-  if(flow)flow.bind({open:(key,answer,resume)=>{
+  const activity=importActivity(el);
+  let restoring=false,opening=null,reviewTotal;
+  if(flow)flow.bind({dispose(){++serial;clearTimeout(timer);activity.stop();},open:(key,answer,resume)=>{
     restoring=resume&&!!answer;
     draft=flow.parent(key)===answer?flow.read(key):"";
     if(draft)mode="local";
@@ -504,7 +578,8 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
     turns().replaceChildren();
     turns().hidden=true;
     el("#rawLinks").replaceChildren();
-    el("#rawProgress").textContent="";
+    activity.stop();
+    el("#rawReady").textContent="";
     el("#rawPreparation").onchange=null;
     el("#rawPreparation").replaceChildren();
     box.classList.remove("hasAnswer","rawEditing");
@@ -538,7 +613,8 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
     else content().innerHTML=noFiles?emptyTask(page):`<div class="rawEmpty">${t("Select a file version to continue.","请选择文件版本。")}</div>`;
   }
   function fail(e){
-    if(!box.isConnected||e.name==="AbortError")return;
+    if(!box.isConnected)return;
+    if(e.name==="AbortError"){activity.stop();return;}
     if(e.code!=="clarify"){draft="";resetView();flow?.failed(e);}
     else if(flow&&el("[data-resolve]")){warn(label(e.code));return;}
     else if(!el("[data-resolve]")){
@@ -691,7 +767,7 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
     apply.onclick=()=>{
       if(apply.disabled)return;
       start("/prepare",json({ticket:s.ticket,duplicates:remove?(remove.checked?"remove":"keep"):null,
-        incomplete:exclude?.checked?"exclude":null}));
+        incomplete:exclude?.checked?"exclude":null}),undefined,q.total);
     };
     if(studio)el("#rawHint").textContent=t("Confirm the data choices before running.","请先确认数据处理方式。");
   }
@@ -703,7 +779,7 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
     const help=retry?importRecovery(reason):t("Check the current status before trying again.","请先查看最新进度，避免重复提交。");
     const area=el("#rawPreparation");
     show("");
-    el("#rawProgress").textContent="";
+    activity.stop();
     area.innerHTML=`<div class="importRecovery">
       <div id="importHelp" role="alert"><strong>${esc(message)}</strong><p>${esc(help)}</p></div>
       <button id="rawRetry" type="button" class="primary" aria-describedby="importHelp">${retry?
@@ -715,11 +791,14 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
       if(Date.now()>=until*1000){expire(n);return;}
       button.disabled=true;
       area.replaceChildren();
-      el("#rawProgress").textContent=retry?t("Restarting import…","正在重新导入…"):t("Checking status…","正在核对进度…");
+      const stage=retry?"retrying":"refreshing";
+      flow?.status(id,{stage});
+      activity.show({stage});
       if(retry){
         try{await request(path()+"/retry",json({}));}
         catch(e){
-          if(!current(n)||e.name==="AbortError")return;
+          if(!current(n))return;
+          if(e.name==="AbortError"){activity.stop();return;}
           // Another session may already have restarted this import.
           if(e.status!==409){
             if(e.status>=500||e instanceof TypeError)recovery(n,until,null);
@@ -736,7 +815,8 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
     let s;
     try{s=await request(path());}
     catch(e){
-      if(!current(n)||e.name==="AbortError")return;
+      if(!current(n))return;
+      if(e.name==="AbortError"){activity.stop();return;}
       if(knownUntil&&(e.status>=500||e instanceof TypeError)){
         if(Date.now()>=knownUntil*1000){expire(n);return;}
         recovery(n,knownUntil,null);
@@ -748,10 +828,10 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
     clearTimeout(timer);
     if(s.until*1000<=Date.now()){expire(n);return;}
     timer=setTimeout(()=>expire(n),s.until*1000-Date.now());
+    if(["choose","review","ready","failed"].includes(s.stage))activity.stop();
     flow?.status(id,s);
     if(s.stage==="choose"||s.stage==="review"){
       show("");
-      el("#rawProgress").textContent="";
       if(s.stage==="choose")chooseSheets(s);
       else confirmRows(s);
       if(!studio)content().innerHTML=`<div class="rawSummary">${s.stage==="choose"?
@@ -761,7 +841,7 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
       const h=await request(path()+"/history"+(turn?"?turn="+encodeURIComponent(turn):""));
       if(!current(n))return;
       if(Date.now()>=s.until*1000){expire(n);return;}
-      el("#rawProgress").textContent=t("Ready · ","已就绪 · ")+s.rows+t(" rows"," 行");
+      el("#rawReady").textContent=t("Ready · ","已就绪 · ")+s.rows+t(" rows"," 行");
       show("");
       el("#rawPreparation").innerHTML=qualitySummary(s,label,page==="checks");
       if(page==="library"){
@@ -939,7 +1019,6 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
         }
       };
     }else if(s.stage==="failed"){
-      el("#rawProgress").textContent="";
       if(importRecovery(s.reason)){
         if(studio)el("#rawHint").textContent=t("Your question stays here when you retry.","重试时将保留当前问题。");
         recovery(n,s.until,s.reason);
@@ -948,24 +1027,30 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
         show(importFailure(s));
       }
     }else{
-      const status=importProgress(s),progress=el("#rawProgress");
-      if(progress.textContent!==status)progress.textContent=status;
+      activity.show(s,reviewTotal);
       if(studio)el("#rawHint").textContent=t("Checking your data. You can write your question now.","正在检查数据，可同时填写问题。");
       show("");
       setTimeout(()=>poll(n,undefined,s.until).catch(e=>{if(current(n))fail(e);}),1200);
     }
   }
-  async function start(url,opts,turn){
+  async function start(url,opts,turn,total){
+    reviewTotal=total;
     const n=++serial;
     opening=turn||null;
     box.dataset.empty="false";
     resetView();
     if(studio)question(false,true);
-    show(t("Reading…","读取中…"));
+    if(opts){
+      show("");
+      const stage=url==="/select"?"selecting":url==="/prepare"?"applying":"uploading";
+      flow?.status(id,{stage});
+      activity.show({stage},null,opts.body?.name);
+    }else show(t("Reading…","读取中…"));
     try{
       if(opts)await request(path()+url,opts);
       let until;
       if(opts&&current(n)){
+        activity.show({stage:"refreshing"});
         const data=await request("");
         if(!current(n))return;
         list(data);
