@@ -96,6 +96,9 @@ def provision(profile, bootstrap):
                 from backend.local_tables import weekly_mail, weekly_monitor
                 weekly_monitor.provision(conn)
                 weekly_mail.provision(conn)
+                if getattr(profile, "origin", None) in ("http://127.0.0.1:18856", "http://127.0.0.1:18857"):
+                    from backend.local_tables import enterprise_vault
+                    enterprise_vault.provision(conn)
                 from backend.auth import signup
                 signup.provision(conn)
             if profile_port(profile.root) in (8836,8846):

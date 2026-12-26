@@ -44,3 +44,18 @@ class WorkerMemoryTests(TestCase):
                 native.return_value.return_value = sample
                 with self.assertRaisesRegex(ParseFailure, reason):
                     parse_file(b"a\nvalue\n", spec, ParseSettings(enabled=True))
+
+    def test_supervised_preview_keeps_native_limit_and_falls_back_on_missing_sample(self):
+        from backend.worker_memory import preview_sample
+        with patch("backend.worker_memory.sys.platform", "darwin"), \
+                patch("backend.worker_memory._darwin_sampler") as native, \
+                patch("backend.worker_memory.worker_sample") as fallback:
+            child = SimpleNamespace(pid=345)
+            for value in (0, 65536, 512*1024+1):
+                native.return_value.return_value = value
+                self.assertEqual(preview_sample(child), value)
+            fallback.assert_not_called()
+            native.return_value.return_value = None
+            fallback.return_value = None
+            self.assertIsNone(preview_sample(child))
+            fallback.assert_called_once_with(child, 2)

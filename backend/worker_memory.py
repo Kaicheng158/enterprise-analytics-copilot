@@ -46,3 +46,15 @@ def worker_sample(child, timeout):
             return _darwin_sampler()(child.pid)
         except (AttributeError, ImportError, OSError):
             return None
+
+
+def preview_sample(child):
+    """Sample the supervised reader without spawning ps on each macOS timer tick."""
+    if sys.platform == "darwin":
+        try:
+            measured = _darwin_sampler()(child.pid)
+        except (OSError, AttributeError, ImportError):
+            measured = None
+        if measured is not None:
+            return measured
+    return worker_sample(child, 2)

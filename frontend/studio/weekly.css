@@ -310,3 +310,40 @@
   #weekly .wmComparison .wkNumbers>div strong {text-align:right;font-size:18px}
   #weekly .wmComparison .wkNumbers>div span {grid-column:1/-1}
 }
+
+#analysisModes .labLaunch {color:#34567e}
+#analysisModes .labLaunch:hover {background:#e4edf9}
+dialog.operatingLab {width:min(930px,95vw);max-height:91dvh;overflow:auto;padding:0;color:#1b324e;background:#fff;border:1px solid #dce5ef;border-radius:17px;box-shadow:0 20px 75px #15304b27;font-size:14px;line-height:1.55}
+.operatingLab::backdrop {background:#10273c55}
+.operatingLab header,.operatingLab .labLine {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.operatingLab header {padding:20px 28px;background:linear-gradient(110deg,#eef5ff,#fff6ee);border-bottom:1px solid #e3eaf2}
+.operatingLab h2 {font:500 28px Georgia,serif;margin:2px 0 0}
+.operatingLab header small {letter-spacing:.11em;font-size:11px}
+.operatingLab h3,.operatingLab h4 {margin:20px 0 6px}
+.operatingLab .labBody {padding:20px 28px 28px}
+.operatingLab button,.operatingLab select,.operatingLab input {border:1px solid #d1dfed;border-radius:8px;background:white;color:#254462;font:inherit;font-size:13px;padding:8px 12px;min-height:38px;min-width:0;max-width:100%}
+.operatingLab header button {font-size:23px;padding:0 11px}
+.operatingLab button {cursor:pointer}
+.operatingLab button:hover {border-color:#688db5}
+.operatingLab .labForm {display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;align-items:end;gap:10px;margin:16px 0}
+.operatingLab .labForm label {display:grid;gap:6px;color:#4b637d;font-size:13px}
+.operatingLab .labForm button,.operatingLab .labSave {background:#213f5d;color:white;border-color:#213f5d}
+.operatingLab .labCards {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:20px}
+.operatingLab .labCard {display:grid;gap:5px;align-content:start;background:#f4f8fe;padding:16px;border:1px solid #e5edf6;border-radius:12px;overflow-wrap:anywhere}
+.operatingLab .labCard:first-child {background:linear-gradient(140deg,#fff6ee,#f7f9fd)}
+.operatingLab .labCard:first-child strong,.operatingLab .labClear {color:#98522f}
+.operatingLab .labCard strong {font-size:24px;font-weight:600;font-variant-numeric:tabular-nums}
+.operatingLab .labLine {margin:12px 0}
+.operatingLab span,.operatingLab p,.operatingLab small {font-size:13px;color:#536b85}
+.operatingLab details {border-top:1px solid #e1e9f3;padding:10px 0}
+.operatingLab summary {font-weight:550;color:#335b86;cursor:pointer}
+.operatingLab .labScroll {overflow:auto;margin:10px 0}
+.operatingLab table {min-width:100%;border-collapse:collapse;white-space:nowrap;font-size:13px;font-variant-numeric:tabular-nums}
+.operatingLab :is(th,td) {padding:8px 10px;text-align:left;border-bottom:1px solid #edf1f6}
+.operatingLab th {background:#f4f7fb}
+@media(max-width:760px){
+  #analysisModes .labLaunch {grid-column:1/-1}
+  .operatingLab .labForm {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .operatingLab .labCards {grid-template-columns:1fr}
+  .operatingLab header,.operatingLab .labBody {padding:15px}
+}

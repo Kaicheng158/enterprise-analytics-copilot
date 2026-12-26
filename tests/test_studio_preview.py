@@ -263,7 +263,7 @@ class DatabaseContractTests(TestCase):
                     preview.database(self.profile)
 
     def test_import_database_requires_exact_loopback_origin_and_fixed_port(self):
-        for port in (18849, 18854, 18855, 8846, 18850, 18856):
+        for port in (18849, 18854, 18855, 8846, 18850, 18856, 18857, 18858):
             origin = f"http://127.0.0.1:{port}"
             with self.subTest(port=port), patch.multiple(preview.sync, PORT=port, ORIGIN=origin):
                 with self.assertRaises(AssertionError):

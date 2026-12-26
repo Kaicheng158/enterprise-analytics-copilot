@@ -377,3 +377,16 @@ analytics-agent-env/bin/python -B -m scripts.verify_stage_zero --full
 | 尚未验证 | 本环境无法使用 Docker 套接字，未启动一次性 PostgreSQL。独立浏览器启动失败，未在运行中的工作台替换资源或操作账号。接口使用合成身份及真实隔离子进程，未替代浏览器、真实数据库、独立盲测和发布检查 |
 
 按 [verify_stage_zero.py](../scripts/verify_stage_zero.py) 的排序和摘要方法，Studio 31 份顶层资源 `2f4593f9e2f1bdc37166b28e469ff3e55ffb4c5d3b54c39833e0b4b9ef47d48d`，local_tables 40 份模块 `3edd2de49c78a9b20ecebce3e2a1b01f0f5ee679e3ff63812a89c5fdeb8f014b`，14 份迁移 `73ddd568ecdb8d091ba508d58074550f7a687538fc31eaeb31c1e547d45c5d52`。仅为开发检查点摘要，其他依赖与配置须结合提交及环境另验。
+
+### 2026-12-27 · ST-DECIDE 独立合成复验
+
+- **先定预期。** [公开开发题](../tests/test_product_independent.py)另造 CSV 和 XLSX，各 72 行。2022–2023 年每月 17 日各商品一行，折扣为零，材料成本按件计。SeaGlass 每月 17 件，每年 3 月多 5 件，售价 8、成本 11，累计 418 件、推算利润 −1,254。Zinc 为 216 件、利润 2,592，Tartan 为 144 件、利润 1,008。三对价格比较中两对低价商品销量更高，反例是单价 10 的 Tartan 销量低于单价 24 的 Zinc。两年总销量峰值均在 3 月，每次 37 件。单年不足以判断季节性，汇总关系不能证明降价会带动销量。
+- **范围与判定。** 只看 2023 年后追问「它亏钱吗？」或「Is it profitable?」，原先仍比较三款共 36 行，英文还报出 Zinc 利润 1,296。修后仅重算 SeaGlass 的 12 行，利润 −627。并列时要求澄清，未匹配的商品 Quartz 停在 `live_filter`。销量最低商品的亏损筛查由全店 1/3 改为该组 0/1，畅销组为 1/1。折扣后销售额第一为 Zinc 的 5,184，原先误排折扣率 0%。排除销量目标后只比较利润，同时要求销量和利润最高时无共同赢家。另核整行成本、单次订单费、重复费用、退款和缺成本的停算边界，保留可算销量。
+- **同题复跑。** 在独立 Python 进程内用 `git show` 读取 `9920d49` 的 `decision.py`、`decision_scope.py` 和 `product_inquiry.py`，保持修后测试文件不变。3 个测试方法共记录 32 个子例断言失败、6 个子例报错，两种格式各 19 个。修后失败和报错均为 0。下列 8 个专项合计 103/103，不与子例数或全量回归相加。
+- **限制。** 本轮专项在隔离环境离线执行，Studio 规划使用模拟请求。未调用付费模型、使用真实客户数据或上线。开发题已见，不能替代未见语义评测、独立财务验收或真人对照。VAL-02 仍为 0/18。
+
+```sh
+python -B -m unittest tests.test_product_independent tests.test_product_inquiry \
+  tests.test_demand_probe tests.test_ranking_integrity tests.test_pricing_contract \
+  tests.test_decision_evidence tests.test_studio_live tests.test_studio_decisions
+```

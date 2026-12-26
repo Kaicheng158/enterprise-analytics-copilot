@@ -667,6 +667,8 @@ def create_local_product_facade_app(
             if local_tables and examples:
                 encoded = ".".join(base64.b64encode(data).decode("ascii") for data in examples)
                 html = html.replace("</head>", f'<meta name="weekly-examples" content="{encoded}"></head>')
+                if getattr(app.state, "enterprise_demo", False):
+                    html = html.replace("</head>", '<meta name="enterprise-demo" content="synthetic"></head>')
                 if getattr(app.state, "weekly_monitor", False):
                     html = html.replace("</head>", '<meta name="weekly-monitor" content="project">'
                                         '<meta name="weekly-mail" content="preview"></head>')

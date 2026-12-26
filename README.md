@@ -1,5 +1,7 @@
 # Enterprise Analytics Copilot
 
+**[经营诊断与口径演练](docs/operating-workshop.md)**　用项目 Python 执行 `python -B -m scripts.studio_preview --enterprise-preview --serve`，打开 [本机工作台](http://127.0.0.1:18856/studio/)。新建合成账号与项目，在分析工作台试算退款归属、复购周期与库龄，核对变更的周次、原行和历史。这个入口只使用内置合成资料与模拟审批，保留自由分析和经营周检。邮件留在本机，无模型费。
+
 **产品定位 · 面向不同规模企业的 AI 自主经营分析与决策支持平台。** 小企业借助主动诊断弥补分析资源不足，中型企业统一指标口径、持续监控并减少重复工作，大企业的分析师、业务团队和管理层按权限开展大规模跨部门分析与决策复盘。
 
 [五项产品战略](docs/product-vision-v2.md) · [路线图](docs/product-roadmap-v2.md) · [任务与估点](docs/product-backlog.md) · [产品管理](docs/product-management.md) · [首轮对照](docs/uat-operations.md) · [企业规模与权限验收](docs/uat-enterprise.md)

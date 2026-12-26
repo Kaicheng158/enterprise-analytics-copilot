@@ -1,0 +1,2 @@
+# Optional synthetic SCL-02 verification only. Studio does not import DuckDB.
+duckdb==1.4.4

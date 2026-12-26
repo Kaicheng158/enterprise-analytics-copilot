@@ -1,4 +1,6 @@
 import json
+import os
+import stat
 import unittest
 from decimal import Decimal
 from pathlib import Path
@@ -65,9 +67,24 @@ class ToolCallingLiveEvidenceTests(unittest.TestCase):
             for directory in [EVAL / "live-001", EVAL / "live-002", EVAL / "live-003"]
             for path in sorted(directory.glob("*.json"))
         )
-        key = dotenv_values(ROOT / ".env").get("DEEPSEEK_API_KEY")
+        # Isolated checkouts deliberately contain no credential files. Only
+        # this offline assertion may read the owner-selected reference checkout.
+        # Never copy a secret or put it in a runner argument, log or environment.
+        config = ROOT / ".env"
+        reference = os.environ.get("EAC_EVIDENCE_REFERENCE_ROOT")
+        if not config.exists() and reference:
+            original = Path(reference)
+            self.assertTrue(original.is_absolute())
+            config = original / ".env"
+            info = config.lstat()
+            self.assertTrue(stat.S_ISREG(info.st_mode) and info.st_uid == os.getuid())
+            self.assertEqual(info.st_mode & 0o077, 0)
+            for evidence in [EVAL / "live-regression-summary.json", *EVAL.glob("live-00[123]/*.json")]:
+                self.assertTrue(evidence.read_bytes() == (original / evidence.relative_to(ROOT)).read_bytes(),
+                                "Reference evidence mismatch")
+        key = dotenv_values(config).get("DEEPSEEK_API_KEY")
         self.assertTrue(key)
-        self.assertNotIn(key, combined)
+        self.assertFalse(key in combined, "Configured credential found in evidence")
         lowered = combined.lower()
         self.assertNotIn("authorization: bearer", lowered)
         self.assertNotIn("deepseek_api_key", lowered)

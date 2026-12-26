@@ -2,6 +2,7 @@
 import {esc,t} from "./views.js";
 import {glyph as g} from "./orbit.js";
 import {reportMenu,review,hasBrief,briefText} from "./report-reading.js";
+import {mountLab} from "./enterprise.js";
 import {mountWeekly} from "./weekly.js";
 import {label} from "./table-labels.js";
 import {openPreview} from "./source-preview.js";
@@ -77,7 +78,7 @@ export function workbench(box,request,memory){
     return title(id)+(same.length>1?" · "+id.slice(0,8):"");
   };
   const canPreview=!!document.querySelector('meta[name="studio-projects"]');
-  let closePreview,weekly;
+  let closePreview,weekly,closeLab;
   const previewButton=()=>`<button id="previewData" type="button" aria-haspopup="dialog" class="border">${g("eye",17)}${t("Preview data","预览数据")}</button>`;
   function preview(id,ready=false,cleaned=false){
     const valid=()=>active()&&!box.hidden&&current===id&&versions.has(id)&&alive(versions.get(id));
@@ -400,10 +401,14 @@ export function workbench(box,request,memory){
   return {
     bind(c){
       control=c;box.classList.add("workbench");
-      if(canPreview)weekly=mountWeekly(box,request,()=>active()&&!box.hidden&&view==="analyze"&&!waiting);
+      if(canPreview){
+        const available=()=>active()&&!box.hidden&&view==="analyze"&&!waiting;
+        weekly=mountWeekly(box,request,available);
+        closeLab=mountLab(box,request,available);
+      }
     },
     go(key){
-      if(key!=="foldStudio")weekly?.reset();
+      if(key!=="foldStudio"){closeLab?.();weekly?.reset();}
       if(key==="foldStudio"){
         const parent=nav.querySelector(".studioParent");
         if(parent){
@@ -424,7 +429,7 @@ export function workbench(box,request,memory){
     },
     busyNow:()=>waiting,
     busy(flag){
-      if(flag)weekly?.reset();
+      if(flag){closeLab?.();weekly?.reset();}
       weekly?.busy(flag);
       waiting=flag;create.disabled=flag;
       byId("project").disabled=flag;
@@ -445,7 +450,7 @@ export function workbench(box,request,memory){
       armExpiry();paint();
     },
     reset(){
-      weekly?.reset();
+      closeLab?.();weekly?.reset();
       closePreview?.();closePreview=null;
       node("#previewData")?.remove();
       if(waiting)this.busy(false);
@@ -497,6 +502,6 @@ export function workbench(box,request,memory){
       }
     },
     expired(){answers.delete(current);memory.save(current,"");memory.files.delete(current);memory.turn="";memory.revision="";paint();},
-    dispose(){control?.dispose?.();weekly?.dispose();closePreview?.();closePreview=null;++loading;++reading;clearTimeout(expiry);}
+    dispose(){closeLab?.();control?.dispose?.();weekly?.dispose();closePreview?.();closePreview=null;++loading;++reading;clearTimeout(expiry);}
   };
 }

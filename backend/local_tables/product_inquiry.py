@@ -6,17 +6,18 @@ from .live_evidence import DEMAND, METRICS, amount, ordered, winners
 from .ranking import limits_for
 from .reader import check
 
-PRICE = re.compile(r"越便宜|越贵|价格(?:越|和|与|对|有|呢)|低价.{0,8}(?:销量|卖)|(?<!最)便宜.{0,10}(?:销量|卖)|价[格钱].{0,8}销量|"
-                   r"销量.{0,8}价格|\b(?:cheaper|lower prices?|less expensive|price[s]? (?:and|affect|relat\w*|matter|impact|vs))\b", re.I)
+PRICE = re.compile(r"越便宜|越贵|价格(?:越|和|与|对|有|呢)|低价.{0,8}(?:销量|卖)|(?<!最)便宜.{0,10}(?:销量|卖)|价[格钱](?!最).{0,8}销量|"
+                   r"销量.{0,8}价格(?!最)|\b(?:cheaper|lower prices?|less expensive|(?<!lowest )(?<!highest )prices? (?:and|affect|relat\w*|matter|impact|vs))\b", re.I)
 SEASON = re.compile(r"季节|淡旺季|旺季|月份.{0,6}(?:有关|关系|影响)|\bseason(?:s|al|ality|ally)?\b", re.I)
-LOSS = re.compile(r"亏钱|亏损|赔钱|负利润|利润为负|\b(?:loss(?:es)?|unprofitable|lose money|los(?:ing|es) money|negative profits?)\b", re.I)
+LOSS = re.compile(r"亏钱|亏损|赔钱|负利润|利润为负|\b(?:loss(?:es)?|unprofitable|not profitable|lose money|los(?:ing|es) money|negative profits?)\b", re.I)
 DEMAND_WORD = re.compile(r"人气|受欢迎|畅销|热销|热卖|销量|卖[的得]?(?:最好|最多)|销售量|"
                          r"\b(?:popular\w*|best[- ]?sellers?|best[- ]selling|demand|units(?: sold)?|quantity|sales volume|sell(?:s)? (?:the )?(?:best|most))\b", re.I)
 # Associate an extreme with the adjacent metric. A global "lowest" cannot
 # change the direction of a different objective in the same sentence.
 _NOUN = {
-    "units": r"销量|销售量|销售数量|售出件数|\b(?:sales volume|units(?: sold)?|quantity|demand)\b",
-    "profit": r"利润(?!率)|盈利|\bprofits?\b(?!\s+margin)",
+    "units": r"销量|销售量|销售数量|售出件数|\b(?:sales volume|volume|units(?: sold)?|quantity|demand)\b",
+    "real_price": r"成交价|价格|\b(?:weighted selling price|selling price|price)\b",
+    "profit": r"利润(?!率)|盈利|最赚钱|(?<=most )profitable|(?<=least )profitable|\bprofits?\b(?!\s+margin)",
     "margin_pct": r"利润率|毛利率|\b(?:profit )?margin\b",
     "sales": r"销售额|营收|\b(?:revenue|gmv|sales(?! volume))\b",
 }
@@ -25,7 +26,7 @@ _DOWN = re.compile(r"最低|最少|最小|lowest|least|fewest|smallest|minimum",
 
 
 _NEGATED = re.compile(
-    rf"(?:而不是|不要(?:按|看|用|考虑)?|不看|忽略|不用|不考虑|不按|\b(?:not|instead of|ignore)(?: the)?)"
+    rf"(?:而不是|(?<!是)不是(?=.{{0,16}}而是)|不要(?:按|看|用|考虑)?|不看|忽略|不用|不考虑|不按|\b(?:not|instead of|rather than|ignore)(?: the)?)"
     rf"\s*(?:{_EXTREME})?\s*(?:的)?(?:{'|'.join(_NOUN.values())})\s*(?:{_EXTREME}|排名)?", re.I)
 
 
@@ -48,10 +49,20 @@ def extrema(text):
                 check(metric not in goals or goals[metric] == direction, "live_ambiguous")
                 goals[metric] = direction
                 spans.append((hit.start(), metric))
-    if re.search(r"最受欢迎|最畅销|卖[的得]?最多|\bmost popular\b", text, re.I):
-        check(goals.get("units", "high") == "high", "live_ambiguous")
-        if "units" not in goals:
-            return {"units": "high", **goals}
+    # Preserve the spoken objective order, including a superlative expressed
+    # as a verb rather than a separate direction and metric.
+    for metric, direction, pattern in (
+        ("units", "high", r"最受欢迎|最畅销|卖[的得]?最(?:多|好)|"
+                          r"\b(?:most popular|sells? (?:the )?(?:best|most)|best[- ]selling|best[- ]?seller)\b"),
+        ("units", "low", r"卖[的得]?最少|\bsells? (?:the )?fewest\b"),
+        ("profit", "high", r"最赚钱"),
+        ("real_price", "low", r"最便宜|\bcheapest\b"),
+        ("real_price", "high", r"最贵|\bmost expensive\b"),
+    ):
+        if hit := re.search(pattern, text, re.I):
+            check(goals.get(metric, direction) == direction, "live_ambiguous")
+            goals[metric] = direction
+            spans.append((hit.start(), metric))
     return {key: goals[key] for _, key in sorted(spans)}
 
 
@@ -81,7 +92,7 @@ def joint(report, goals):
             (f"同时满足条件的商品为 {same}。" if same else "没有商品同时满足全部条件。") + "，".join(zh) + "。"]
 
 
-def loss_check(report, *, explicit, leader_only):
+def loss_check(report, *, explicit, direction):
     """Screen sold items independently of the displayed top rank. No invented threshold."""
     panels = {p["metric"]: p for p in report["panels"] if p["by"] == "item"}
     volume = next((panels[k] for k in DEMAND if k in panels), None)
@@ -89,24 +100,32 @@ def loss_check(report, *, explicit, leader_only):
             or any(report["issues"].get(k) for k in ("price_gap", "cost_gap", "volume_gap"))):
         return (["Loss check withheld. Verify prices, costs, quantities and comparable dates for all items.",
                  "亏损筛查证据不足。请补齐并核对所有商品的成交价、成本、销量及可比日期。"] if explicit else None)
-    qty = ordered(volume)
+    qty = ordered(volume, direction == "low")
     profit = {r[0]: r for r in panels["profit"]["rows"]}
-    if any(r[2] != profit[r[0]][2] for r in qty):
+    if any(r[0] not in profit or r[2] != profit[r[0]][2] for r in qty):
         return ["Profit and units cover different records. Reconcile them first.", "利润与销量覆盖的记录不一致，请先对账。"]
-    if leader_only:
+    if direction:
         top = set(winners(qty))
         qty = [r for r in qty if r[0] in top]
     sold = [r for r in qty if Decimal(r[1]) > 0]
     if not sold:
         return ["No positive unit totals to check.", "没有正销量商品可供筛查。"] if explicit else None
     losses = [r for r in sold if Decimal(profit[r[0]][1]) < 0]
-    en = ("Among demand leaders" if leader_only else "Across all products with sales, ranked by units")
-    zh = ("在销量最高的商品中" if leader_only else "按销量从高到低核查全部正销量商品")
-    if not losses:
-        return ([f"{en}, none of {len(sold)} had negative estimated profit.",
-                 f"{zh}，{len(sold)} 款中未发现推算利润为负的商品。"] if explicit else None)
+    en, zh = "Across all products with sales, ranked by units", "按销量从高到低核查全部正销量商品"
+    if direction:
+        en, zh = (("Among products with the lowest sales volume", "在销量最低的商品中") if direction == "low"
+                  else ("Among demand leaders", "在销量最高的商品中"))
     examples = ", ".join(f"{name} ({units} / {amount('profit', profit[name][1], report['currency'])})"
-                         for name, units, *_ in losses[:3])
+                         for name, units, *_ in (losses or sold)[:3])
+    if not losses:
+        if not explicit:
+            return None
+        line = [f"{en}, none of {len(sold)} had negative estimated profit.",
+                f"{zh}，{len(sold)} 款中未发现推算利润为负的商品。"]
+        if direction:
+            line[0] += f" Units / estimated profit · {examples}."
+            line[1] += f"销量 / 推算利润分别为 {examples}。"
+        return line
     explanation = ["", ""]
     if "sales" in panels and "cost" in panels:
         name = losses[0][0]
@@ -129,8 +148,8 @@ def investigate(report, data, goals, *, price, season, loss, proactive):
     if len(goals) > 1:
         notes.append(joint(comparable, goals))
     if loss or proactive:
-        risk = loss_check(comparable, explicit=loss,
-                          leader_only=loss and any(goals.get(k) == "high" for k in DEMAND))
+        direction = next((goals[k] for k in DEMAND if k in goals), None) if loss else None
+        risk = loss_check(comparable, explicit=loss, direction=direction)
         if risk:
             notes.append(risk)
     if price or season:

@@ -10,7 +10,7 @@ import sys
 import time
 from zipfile import ZipFile
 
-from backend.worker_memory import worker_sample
+from backend.worker_memory import preview_sample
 from .reader import (
     MAX_BYTES, MAX_COLS, MAX_ROWS, Stop, catalog, cells, check, shared_strings, tables,
 )
@@ -132,7 +132,7 @@ def isolated_result(module, path, options, bound, timeout):
                         if time.monotonic() - start >= timeout:
                             raise Stop("resource") from None
                         if sys.platform == "darwin" and child.poll() is None:
-                            rss = worker_sample(child, 2)
+                            rss = preview_sample(child)
                             if child.poll() is None and (rss is None or not 0 < int(rss) <= 512 * 1024):
                                 raise Stop("resource") from None
             finally:

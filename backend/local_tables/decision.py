@@ -4,7 +4,7 @@ import re
 from . import product_inquiry as inquiry
 from .decision_scope import bind, describe, UNBOUND
 from .live_evidence import DEMAND, catalog, check_scope, execute
-from .ranking import COST_METRICS, check_basis, cost_blocker, oversized_items
+from .ranking import COST_METRICS, check_basis, cost_blocker, limits_for, oversized_items
 from .reader import Stop, check
 
 TIME = {"month", "quarter", "year"}
@@ -23,7 +23,7 @@ CRITERIA = (
     ("real_price", r"加权成交价|成交价|实际售价|最便宜|最贵|价格(?=最高|最低)|"
                    r"\b(?:weighted selling price|selling price|cheapest|most expensive|(?:highest|lowest) price)\b"),
     ("list_price", r"标价|原价|\blist price\b"),
-    ("discount_pct", r"折扣率?|打折幅度|\b(?:effective )?discount(?: rate)?\b"),
+    ("discount_pct", r"折扣(?!后(?:的)?(?:销售额|成交额|营收|收入))率?|打折幅度|\b(?:effective )?discount(?: rate)?\b"),
     ("unit_cost", r"单位成本|每件成本|单件成本|\b(?:unit cost|cost per unit)\b"),
     ("profit", r"利润|盈利|赚(?:钱|得最多|的最多)|\b(?:profit(?:ability|able|s)?|earnings)\b"),
     ("sales", r"销售额|营收|收入|成交额|\b(?:revenue|gmv|turnover|sales (?:amount|value))\b"),
@@ -182,6 +182,12 @@ def reconcile(result, text, proposal, prior, rules, changed, remaining, *, local
         known.append(demand)
     if len(goals) > 1:
         metric = next(iter(goals))
+    elif (loss and not goals and rules.get("item", [])[:1] == ["include"] and "profit" in available
+          and not limits_for(result, "item")
+          and not any(result["issues"].get(k) for k in ("price_gap", "cost_gap", "volume_gap"))):
+        # A question about one identified product needs its amount first,
+        # not a sales leaderboard. Retain the same evidence holds as the loss check.
+        metric = "profit"
     elif requests_demand and (loss or not known):
         metric = demand
     elif POPULAR.search(remaining) and not known:

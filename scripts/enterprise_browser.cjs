@@ -1,0 +1,181 @@
+// Same isolated Chrome pipe as monthly_brief_browser.cjs. The Python gate owns
+// the temporary folder, loopback instance, synthetic file and PG17 lifetime.
+const {spawn}=require("node:child_process"), path=require("node:path");
+const {randomBytes}=require("node:crypto"), fs=require("node:fs");
+const folder=process.argv[2], width=Number(process.argv[3]), origin="http://127.0.0.1:18857";
+if(![390,1320].includes(width)||!path.basename(folder).startsWith("eac-enterprise-ui-")||
+   fs.existsSync(path.join(folder,"fresh")))throw Error("isolated profile required");
+const chrome=spawn(process.env.EAC_CHROME||"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",[
+  "--headless=new","--disable-background-networking","--disable-component-update","--disable-default-apps",
+  "--disable-sync","--no-first-run","--no-default-browser-check","--disable-extensions","--no-proxy-server",
+  "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1","--user-data-dir="+path.join(folder,"fresh"),
+  "--remote-debugging-pipe","about:blank"
+],{stdio:["ignore","ignore","ignore","pipe","pipe"]});
+const pending=new Map(), delay=ms=>new Promise(r=>setTimeout(r,ms));
+let id=0, stash="", sid, stage="chrome", issue="", localQuestions=0, done=false;
+function send(method,params={}){
+  const key=++id;
+  const p=new Promise(resolve=>pending.set(key,resolve));
+  chrome.stdio[3].write(JSON.stringify({id:key,sessionId:sid,method,params})+"\0");
+  return p.then(m=>{if(m.error)throw Error("driver");return m.result});
+}
+function frame(m){
+  if(pending.has(m.id)){pending.get(m.id)(m);pending.delete(m.id);return;}
+  if(m.method==="Runtime.exceptionThrown")issue="script";
+  if(m.method!=="Fetch.requestPaused")return;
+  const {requestId,request}=m.params, url=new URL(request.url);
+  if(url.origin!==origin||/\/(?:brevo|send|mail|issue|deliver)(?:\/|$)/.test(url.pathname))issue="external";
+  if(url.pathname.endsWith("/ask")){
+    if(!request.postData||JSON.parse(request.postData).live)issue="mode";
+    localQuestions++;
+  }
+  const proceed=issue?send("Fetch.failRequest",{requestId,errorReason:"BlockedByClient"}):
+                      send("Fetch.continueRequest",{requestId});
+  proceed.catch(()=>{issue="request"});
+}
+chrome.stdio[4].setEncoding("utf8");
+chrome.stdio[4].on("data",buf=>{
+  stash+=buf;
+  while(stash.includes("\0")){
+    const n=stash.indexOf("\0");frame(JSON.parse(stash.slice(0,n)));stash=stash.slice(n+1);
+  }
+});
+async function dom(fn,...args){
+  const expression="("+fn.toString()+")(..."+JSON.stringify(args)+")";
+  const m=await send("Runtime.evaluate",{expression,returnByValue:true,awaitPromise:true});
+  if(m.exceptionDetails)throw Error("dom");
+  return m.result.value;
+}
+async function wait(name,fn,...args){
+  stage=name;
+  for(let i=0;i<180;i++){
+    if(issue)throw Error("unsafe");
+    if(await dom(fn,...args))return;
+    await delay(100);
+  }
+  throw Error("timeout");
+}
+async function click(selector){
+  await wait(selector,s=>{
+    const e=document.querySelector(s);
+    if(!e?.offsetWidth||e.disabled||e.closest("[inert]")||document.body.classList.contains("loading"))return false;
+    e.scrollIntoView({block:"center",behavior:"instant"});
+    e.click();return true;
+  },selector);
+}
+async function fill(selector,value){
+  await wait(selector,(s,v)=>{
+    const e=document.querySelector(s);
+    if(!e?.offsetWidth||e.disabled||e.closest("[inert]"))return false;
+    e.value=v;
+    e.dispatchEvent(new Event("input",{bubbles:true}));
+    e.dispatchEvent(new Event("change",{bubbles:true}));
+    return e.value===v;
+  },selector,value);
+}
+async function check(name,fn,...args){
+  stage=name;
+  if(issue||!await dom(fn,...args))throw Error("assertion");
+}
+async function layout(){
+  await check("layout",w=>{
+    const d=document.querySelector("dialog.operatingLab[open]"),root=document.documentElement;
+    return innerWidth===w&&root.scrollWidth<=w&&d.scrollWidth<=d.clientWidth&&
+      [...d.querySelectorAll(".labForm select,.labForm input,.labForm button,.labSave,.labCard")].every(e=>{
+        const r=e.getBoundingClientRect();return r.width>0&&r.left>=0&&r.right<=w;
+      });
+  },width);
+}
+async function run(){
+  const {targetId}=await send("Target.createTarget",{url:"about:blank"});
+  sid=(await send("Target.attachToTarget",{targetId,flatten:true})).sessionId;
+  for(const k of ["Runtime","Page","DOM","Fetch"])await send(k+".enable");
+  await send("Emulation.setDeviceMetricsOverride",{width,height:width===390?844:870,mobile:width===390,deviceScaleFactor:1});
+  await send("Page.addScriptToEvaluateOnNewDocument",{source:
+    "if(location.origin==="+JSON.stringify(origin)+") localStorage.setItem('analytics-ui-locale-v41',"+
+    JSON.stringify(width===390?"zh-CN":"en")+")"});
+  await send("Page.navigate",{url:origin+"/studio/#register"});
+  const pwd=randomBytes(18).toString("hex")+"Az9!";
+  await fill("#demo-name","Synthetic Analyst");
+  await fill("#demo-email",randomBytes(12).toString("hex")+"@example.com");
+  await click("#demo-send-code");
+  await wait("local inbox",()=>{
+    const code=document.querySelector("#demo-preview-code")?.textContent;
+    const field=document.querySelector("#demo-code");
+    if(!field||!/^\d{6}$/.test(code))return false;
+    field.value=code;
+    field.dispatchEvent(new Event("input",{bubbles:true}));
+    return true;
+  });
+  await fill("#demo-password",pwd);await fill("#demo-confirm",pwd);
+  await click(".auth-pane>.wide");await click('[data-action="create"]');
+  await fill("#name","Synthetic operating check");await click("#save");
+  const draft="Which product sold the most units?";
+  await fill("#rawQuestion",draft);
+  await click("#analysisModes .labLaunch");
+  const product=".labOutcome>details:first-of-type", submit=".labForm button";
+  await click(product+">summary");
+  await check("settlement",s=>{
+    const rows=document.querySelectorAll(s+" tbody tr");
+    return rows.length===3&&rows[0].cells[1].innerText==="Cloud Tote"&&
+      rows[0].cells[6].innerText==="$80.00"&&rows[2].cells[6].innerText==="-$100.00";
+  },product);
+  await layout();
+  await click(submit);await click(".labSave");
+  await wait("v1",()=>document.querySelector(".labLine b")?.innerText==="V1");
+  await fill('[name="cost"]',"unit");await click(submit);
+  await wait("unit",()=>!!document.querySelector(".labOutcome:not([hidden]) [role=alert]")?.offsetWidth);
+  await check("unit blocked",()=>!document.querySelector(".labSave"));
+  await fill('[name="cost"]',"line");await fill('[name="refund"]',"order");
+  await click(submit);
+  await wait("preview",()=>!!document.querySelector(".labSave")?.offsetWidth);
+  await check("restatement",()=>{
+    const card=document.querySelector(".labOutcome .labCard");
+    const rows=document.querySelectorAll(".labOutcome>.labScroll tbody tr");
+    return card.innerText.includes("Cloud Tote")&&card.innerText.includes("2026-03-09")&&
+      card.querySelector("strong").innerText==="-$20.00"&&rows.length===2&&
+      rows[0].cells[2].innerText==="$80.00"&&rows[0].cells[3].innerText==="-$20.00"&&
+      /4 (flags|项提示)/.test(document.querySelector(".labOutcome").innerText);
+  });
+  await click(".labOutcome>details:last-of-type>summary");
+  await check("source",()=>document.querySelector(".labOutcome>details:last-of-type").innerText.includes("12000"));
+  await layout();await click(".labSave");
+  await wait("v2",()=>document.querySelector(".labLine b")?.innerText==="V2");
+  await click("dialog.operatingLab header button");
+  await check("draft",q=>document.querySelector("#rawQuestion").value===q,draft);
+  await click("#modeWeekly");await wait("weekly",()=>document.querySelector("#weekly")?.open);
+  await click("#modeAnalyze");await click(".labLaunch");
+  await wait("reopen",()=>document.querySelector(".labLine b")?.innerText==="V2");
+  await click(".labData>details:last-of-type>summary");
+  await click(".labData>details:last-of-type>details:first-of-type>summary");
+  await check("history",()=>{
+    const rows=document.querySelectorAll(".labData>details");
+    return rows.length===2&&rows[0].querySelector("summary").innerText.startsWith("V2")&&
+      rows[1].querySelector("summary").innerText.startsWith("V1")&&
+      rows[1].querySelector("tbody tr").cells[6].innerText==="$80.00"&&
+      document.querySelector(".labOutcome .labCard strong").innerText==="-$20.00";
+  });
+  await layout();await click("dialog.operatingLab header button");
+  await check("weekly draft",q=>document.querySelector("#rawQuestion").value===q,draft);
+  const {root}=await send("DOM.getDocument");
+  const {nodeId}=await send("DOM.querySelector",{nodeId:root.nodeId,selector:"#rawFile"});
+  await send("DOM.setFileInputFiles",{nodeId,files:[path.join(folder,"prices.csv")]});
+  await wait("csv",()=>!!document.querySelector("#rawAsk")?.offsetWidth);
+  await check("local",()=>!document.querySelector("#rawMode"));
+  await fill("#rawQuestion",draft);await click("#rawAsk");
+  await wait("answer",()=>document.querySelector("#rawReport")?.innerText.includes("SeaGlass")&&
+    document.querySelector("#rawReport").innerText.includes("17.00"));
+  if(issue||localQuestions!==1)throw Error("boundary");
+}
+function finish(code){
+  if(done)return;
+  done=true;
+  process.exitCode=code?1:0;
+  console.log(JSON.stringify(code?{stage,code:issue||code}:{width,active:2,exposures:4,localQuestions}));
+  if(chrome.exitCode===null&&chrome.signalCode===null)chrome.kill();
+}
+const watchdog=setTimeout(()=>finish("watchdog"),135000);
+chrome.once("error",()=>finish("launch"));
+chrome.once("close",()=>{clearTimeout(watchdog);finish("closed");});
+chrome.stdio[3].on("error",()=>finish("pipe"));
+run().then(()=>finish()).catch(e=>finish(["assertion","dom","timeout","driver"].includes(e.message)?e.message:"test"));

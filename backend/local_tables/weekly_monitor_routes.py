@@ -18,6 +18,15 @@ def mount_monitor(app, base, profile, authorize, writer, session, csrf):
     if not weekly_store.disposable(profile.root):
         return
     monitor.install(app, profile)
+    if getattr(profile, "origin", None) in ("http://127.0.0.1:18856", "http://127.0.0.1:18857"):
+        from . import enterprise_demo
+        app.state.enterprise_demo = True
+
+        @app.post(base + "/enterprise/{op}", include_in_schema=False)
+        async def lab(project_id: UUID, op: str, request: Request, token: str | None = session,
+                      header: str | None = csrf):
+            return await perform(enterprise_demo.access, project_id, op, request, token, header)
+
 
     @app.post(base + "/weekly-monitor/{op}", include_in_schema=False)
     async def endpoint(project_id: UUID, op: str, request: Request, token: str | None = session,

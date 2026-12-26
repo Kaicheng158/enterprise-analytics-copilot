@@ -2,6 +2,7 @@
 import re
 import unicodedata
 
+from . import product_inquiry
 from .live_evidence import check_scope, ordered, winners
 from .ranking import candidate_panels
 from .reader import Stop, check
@@ -19,7 +20,9 @@ DROP = re.compile(r"(?:排除|剔除|去掉|除去|不考虑|不含|不包括|\b
 TOP = re.compile(r"(?:排除|剔除|去掉|不考虑)(?:上轮|上次|之前的|刚才的)?(?:第一名|第一位|冠军|排名第一的商品|销量第一(?:名|的商品|的产品)|它)|"
                  r"\b(?:exclude|excluding|without|remove) (?:the )?(?:(?:current|previous) )?(?:leader|winner|top product|it)\b", re.I)
 SINGULAR = re.compile(
-    r"它的|这款(?:产品|商品)?的|该(?:产品|商品)的|这款(?:产品|商品)?(?:有|卖|赚|亏)|"
+    r"它的|这款(?:产品|商品)?的|该(?:产品|商品)的|"
+    r"(?:它|这款(?:产品|商品)?|该(?:产品|商品))(?=(?:还|也|会|是否|真的|在)*(?:有|能|赚|亏|卖|盈利|利润|销量|收入|销售))|"
+    r"\bit(?=\s+(?:(?:still|also|really)\s+)?(?:profit|unprofit|los|earn|sell|sold|mak|generat|cost|worth))|"
     r"\b(?:its|this product'?s|that product'?s|the winner'?s|the leader'?s)\b", re.I)
 # Catch unresolved portions of compound filters after removing only verified spans.
 UNBOUND = re.compile(
@@ -40,6 +43,14 @@ _EXTRA = re.compile(r"^[\s，,、]*(?:或|和|与|以及|还有|并且|且|and\b
                     r"(?!\s*(?:why\b|what\b|which\b|how\b|(?:focus on|prioriti[sz]e)\b|排除|只看|改为|为什么|哪|按|优先))", re.I)
 _UNKNOWN_REGION = re.compile(r"\bin\s+(?!(?:this|that|the|our|terms|all|each|every|total|general|comparison|particular|order|sales|demand|profit|units|turnover|revenue|volume|price|cost|profitability|quantity|value|future|next)\b)[a-z][\w-]*"
                              r"|在[\u4e00-\u9fff]{1,8}(?:地区|市场|区域)", re.I)
+
+
+# After grounded subjects have been consumed, a remaining explicitly named
+# product is unresolved. Never turn a missing subject into a global ranking.
+_UNKNOWN_ITEM = re.compile(
+    r"\b(?:is|does|did|was|for|of|about|on|from|only|except|exclude|without|excluding)\s+(?:the\s+)?(?:product|item|sku)\s+"
+    r"(?!(?:in|with|by|for|at|and|or|sales|price|profit|margin|cost|demand|revenue|volume|quantity|performance)\b)"
+    r"[\w'\x22-]+", re.I)
 
 
 def _leader(prior):
@@ -111,19 +122,24 @@ def bind(result, question, prior):
         rules[dim] = ["exclude", name]
         text = text[:target.start()] + " " + text[target.end():]
         changed = True
-    if SINGULAR.search(text):
-        dim, name = _leader(prior)
-        check(dim == "item" and (dim not in rules or rules[dim] == ["include", name]), "live_ambiguous")
-        rules[dim] = ["include", name]
+    if pronoun := SINGULAR.search(text):
+        # "Which product sold the most units? Is it losing money?" refers to
+        # the explicit rank in this question, even when another turn precedes it.
+        local_rank = (product_inquiry.LOSS.search(text[pronoun.end():])
+                      and product_inquiry.extrema(text[:pronoun.start()]).keys() == {"units"})
+        if not local_rank:
+            dim, name = _leader(prior)
+            check(dim == "item" and (dim not in rules or rules[dim] == ["include", name]), "live_ambiguous")
+            rules[dim] = ["include", name]
+            changed = True
         text = SINGULAR.sub(" ", text)
-        changed = True
     matched = set()
     labels = {(p["by"], row[0]) for p in candidate_panels(result) if p["by"] in ("item", "group", "category")
               for row in p["rows"] if row[0] and row[0] != "∅"}
     # Never interpret an ambiguous field binding or a guessed name from a prompt.
     by_name = {}
     for dim, name in labels:
-        by_name.setdefault(name.casefold(), set()).add(dim)
+        by_name.setdefault(name.casefold(), set()).add((dim, name))
     for dim, name in sorted(labels, key=lambda x: -len(x[1])):
         if name.isascii():
             pattern = r"(?<![A-Za-z0-9_])" + re.escape(name) + r"(?![A-Za-z0-9_])"
@@ -154,7 +170,7 @@ def bind(result, question, prior):
         changed = True
     check(not re.search(r"(?:产品|商品|单品)\s*[a-zA-Z0-9]|(?:^|[\s，,])[a-zA-Z0-9]+(?:的)?(?:商品|产品|单品)", text),
           "live_filter")
-    check(not _UNKNOWN_REGION.search(text), "live_filter")
+    check(not _UNKNOWN_REGION.search(text) and not _UNKNOWN_ITEM.search(text), "live_filter")
     if changed or prior:
         check(not UNBOUND.search(text), "live_filter")
         try:
