@@ -1,5 +1,5 @@
 // Presentation of already authorized history. No provider calls, browser storage or data joins.
-import {recommend,geometry} from "./chart-policy.js";
+import {recommend,geometry,itemRanking,rankingScope} from "./chart-policy.js";
 import {esc,t} from "./views.js";
 import {focusRange,readable} from "./report-reading.js";
 import {glyph} from "./orbit.js";
@@ -33,12 +33,12 @@ function title({p,step}){
   const text=t(metric+" by "+by.toLowerCase(),by+" · "+metric);
   return [step,text,p.series&&label(p.series)+" · "+p.label].filter(Boolean).join(" · ");
 }
-function scope({report:r,p}){
+function scope({report:r,p},limit){
   const {group,months,base,target}=r.context||{};
   const range=xs=>xs.length>1?xs[0]+" – "+xs.at(-1):xs[0];
   const filter=r.scope?(r.scope.op==="exclude"?t("Excluded","排除"):t("Only","仅统计"))+" "+r.scope.group:group;
   const period=base?.length&&target?.length?range(base)+" → "+range(target):months?.length&&range(months);
-  const partial=p.rows.length<p.groups?p.rows.length+"/"+p.groups+t(" groups"," 组"):"";
+  const partial=rankingScope(p,limit)||(p.rows.length<p.groups?p.rows.length+"/"+p.groups+t(" groups"," 组"):"");
   const limits=(r.ranking_limits||[]).map(pair=>t(...pair));
   return [focusRange(r)||filter,period,partial,...limits].filter(Boolean).join(" · ");
 }
@@ -63,6 +63,7 @@ export function exportRows(reply) {
 }
 
 const paint=["#5482b7","#8eb4dc","#efaf86","#a9abd8","#68aaa1","#d38ea3"];
+const previewSize=6;
 const color=(v,i)=>v<0?"#ba6258":paint[i%paint.length];
 const magnitude=x=>x<0n?-x:x;
 const percent=(v,total)=>Number(v*1000000n/(total||1n))/10000;
@@ -82,23 +83,24 @@ function quickValue(p,x){
   const short=readable(x);
   return /^≈/.test(short)?short:display(p,x);
 }
-function headline(chart,order){
-  const {p,observed,points,total,share}=chart;
+function headline(chart){
+  const {p,observed,points,total,share,low}=chart;
   const recent=["month","quarter","year","future"].includes(p.by);
-  const low=order==="low"||p.change==="down"||/^(mae_|wape_)/.test(p.metric);
   const peak=observed.reduce((best,a)=>(low?a.x<best.x:a.x>best.x)?a:best);
   const key=recent?observed.at(-1):peak;
   const ties=recent?[]:observed.filter(a=>a.x===key.x);
-  const only=points.length===1,tied=ties.length>1;
+  const count=itemRanking(p)?.ties??ties.length;
+  const only=points.length===1,tied=count>1;
   const caption=only?label(p.by):recent?t("Last available","最后一期有值"):
     low?t("Lowest shown","所示最低值"):t("Highest shown","所示最高值");
-  const names=tied?ties.map(a=>a.name).join(" · "):key.name;
+  const names=count>ties.length?count+t(" products tied"," 款商品并列"):tied?ties.map(a=>a.name).join(" · "):key.name;
   const bottom=share&&!tied?`<svg width="60" height="60" viewBox="0 0 68 68" aria-hidden="true">
       <circle cx="34" cy="34" r="26" stroke="#e0eaf6" fill="none" stroke-width="9"/>
       <circle cx="34" cy="34" r="26" stroke="#5685bc" fill="none" stroke-width="9" pathLength="100"
         stroke-dasharray="${percent(key.x,total)} 100" transform="rotate(-90 34 34)"/></svg>
       <span><b>${fraction(key.x,total)}</b><small>${t("of ","占总计 ")}${esc(quickValue(p,p.value))}</small></span>`:
-    tied?ties.length+t(" tied groups"," 组并列"):`N · ${esc(format(key.n))}`;
+    count>ties.length?t(`Showing ${ties.length} of ${count} tied products`,`展示并列的 ${count} 款中的 ${ties.length} 款`):
+    tied?count+t(" tied groups"," 组并列"):`N · ${esc(format(key.n))}`;
   return `<section class="cvLead"><small class="cvKicker">${esc(caption)}</small>
     <b title="${esc(names)}">${esc(names)}</b>
     <div><strong title="${esc(display(p,key.raw))}">${esc(quickValue(p,key.raw))}</strong><span>${esc(measure(p))}</span></div>
@@ -107,7 +109,7 @@ function headline(chart,order){
 
 function bars(chart,interactive=false){
   const {points,max,signed,p}=chart;
-  const shown=interactive?points.length:6;
+  const shown=interactive?points.length:previewSize;
   const tag=interactive?"button":"span";
   const rows=points.slice(0,shown).map(({name,x,raw,i},rank)=>{
     const size=x===null?0:percent(magnitude(x),max)/(signed?2:1);
@@ -118,7 +120,7 @@ function bars(chart,interactive=false){
       <span class="cvTrack" aria-hidden="true"><span style="left:${left}%;width:${size}%;background-color:${color(x,rank)}"></span></span>
       <b title="${esc(display(p,raw))}">${esc(quickValue(p,raw))}</b></${tag}>`;
   }).join("");
-  const note=points.length>shown?shown+"/"+points.length+t(" shown"," 已展示"):"";
+  const note=points.length>shown&&!itemRanking(p)?shown+"/"+points.length+t(" shown"," 已展示"):"";
   const caption=[note,signed?t("Zero at center","中线为零"):"",interactive?t("Select a bar to see its values in the table.","点击柱形条查看对应的表格数据。"):""].filter(Boolean).join(" · ");
   return `<span class="cvBars${signed?" cvSigned":""}${interactive&&points.length>8?" cvLong":""}">${rows}${caption?`<small>${caption}</small>`:""}</span>`;
 }
@@ -167,10 +169,10 @@ function setMode(button){
   for(const b of button.parentElement.children)b.setAttribute("aria-pressed",String(b===button));
   return button.dataset.cvMode;
 }
-function caption(item){
+function caption(item,limit){
   const u=units(item);
   const count=item.p.rows.length+t(" groups"," 组");
-  return [u===t("count","数量")||item.p.rate?"":u,scope(item)||count].filter(Boolean).join(" · ");
+  return [u===t("count","数量")||item.p.rate?"":u,scope(item,limit)||count].filter(Boolean).join(" · ");
 }
 
 function trend(chart,interactive){
@@ -260,7 +262,7 @@ export function mountVisuals(host,reply,panelIndex=0,question=""){
     for(const b of picks)b.setAttribute("aria-pressed",String(Number(b.dataset.cvPick)===index));
     const more=index>0&&item.report.topic==="comparison"&&items[0].report===item.report?
       '<span class="cvSecondary">'+t("Supporting measure","辅助指标")+' · '+t("Finding based on ","结论依据为")+esc(measure(items[0].p))+'</span>':"";
-    body.innerHTML=headline(chart,chart.low?"low":"")+'<section class="cvPlot" data-chart-kind="'+chart.kind+'">'+
+    body.innerHTML=headline(chart)+'<section class="cvPlot" data-chart-kind="'+chart.kind+'">'+
       '<div class="cvLine"><div>'+more+'<h3>'+esc(title(item))+'</h3><small>'+esc(caption(item))+'</small></div>'+
       toggle(["chart","table"],"chart")+'</div><div class="cvPlotArea">'+render(chart,chart.kind,true)+'</div>'+
       '<div class="cvTypeRow">'+typePicker(chart)+'<small>'+esc(chart.reason)+'</small></div></section>';
@@ -333,7 +335,7 @@ function card({entry,item,index,panel}){
     <div class="cvLine"><span class="cvKicker">${t("Report ","报告 ")+esc(reportNo)}</span>${control}</div>
     <button type="button" class="cvOpen" title="${t("Open report","打开报告")}" data-cv-entry="${index}" data-cv-panel="${panel}">
       <b>${item?esc(title(item)):unavailable()}</b>
-      <small>${esc([entry.source,item&&caption(item)].filter(Boolean).join(" · "))}</small>
+      <small>${esc([entry.source,item&&caption(item,previewSize)].filter(Boolean).join(" · "))}</small>
       <span class="cvPreview">${chart?render(chart,chart.kind):""}</span>
       <span class="cvFooter"><span class="cvClip">${esc(entry.q)}</span>${glyph("arrow",17)}</span>
     </button></article>`;

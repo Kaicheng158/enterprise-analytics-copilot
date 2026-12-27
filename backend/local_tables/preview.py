@@ -17,6 +17,9 @@ from .reader import (
 
 PAGE_ROWS = 50
 MAX_PAGE_BYTES = 4 * 1024**2
+# Internal scope replay can rebuild the same private aggregate as a full
+# import. Never use these bounds for a user-addressable preview or export.
+MAX_REPLAY_BYTES = 8 * 1024**2
 # Never expose a parser exception, sheet value or OS error on the error channel.
 _ERRORS = {2: "preview_format", 3: "changed", 4: "preview_size", 6: "export_size"}
 
@@ -64,13 +67,19 @@ def _grid(path, part, offset, limit, column):
 
 
 def build_page(path, digest, until, selected, sheet, offset=0, limit=PAGE_ROWS, column=0,
-               preparation=None, export=None, restrictions=None):
+               preparation=None, export=None, restrictions=None, verify_only=False):
     check(0 <= offset < MAX_ROWS + 64 and 1 <= limit <= PAGE_ROWS
           and 0 <= column < MAX_COLS, "selection")
     check(not path.is_symlink() and path.is_file() and path.stat().st_size <= MAX_BYTES, "changed")
     original = path.stat()
     with path.open("rb") as source:
         check(hashlib.file_digest(source, "sha256").hexdigest() == digest, "changed")
+    if verify_only:
+        # A cached private replay still requires the original immutable bytes.
+        check(restrictions is not None and preparation is not None and not export, "selection")
+        latest = path.stat()
+        check(original.st_ino == latest.st_ino and original.st_ctime_ns == latest.st_ctime_ns, "changed")
+        return True
     sheets = catalog(path)
     if sheet is None and export is None:
         sheet = selected[0] if selected else 0
@@ -107,14 +116,18 @@ def isolated_page(path, **options):
         from .clean_view import MAX_EXPORT_BYTES
 
         bound, timeout = MAX_EXPORT_BYTES, 240
+    elif options.get("restrictions") is not None:
+        bound, timeout = MAX_REPLAY_BYTES, 240
     return isolated_result("backend.local_tables.preview", path, options, bound, timeout)
 
 
 def isolated_result(module, path, options, bound, timeout):
-    """Run only allowlisted internal readers with identical process and memory controls."""
+    """Run allowlisted readers with bounded output, memory and wall time."""
     check(module in ("backend.local_tables.preview", "backend.local_tables.weekly",
                      "backend.local_tables.operating_import"), "resource")
     cmd = [sys.executable, "-B", "-m", module, str(path)]
+    replay = module == "backend.local_tables.preview" and options.get("restrictions") is not None
+    memory_mib = 768 if replay else 512
     start = time.monotonic()
     try:
         with subprocess.Popen(
@@ -134,7 +147,7 @@ def isolated_result(module, path, options, bound, timeout):
                             raise Stop("resource") from None
                         if sys.platform == "darwin" and child.poll() is None:
                             rss = preview_sample(child)
-                            if child.poll() is None and (rss is None or not 0 < int(rss) <= 512 * 1024):
+                            if child.poll() is None and (rss is None or not 0 < int(rss) <= memory_mib * 1024):
                                 raise Stop("resource") from None
             finally:
                 if child.poll() is None:
@@ -149,17 +162,19 @@ def isolated_result(module, path, options, bound, timeout):
 
 if __name__ == "__main__":
     options = json.load(sys.stdin)
-    cpu, wall = (200, 240) if options.get("export") else (55, 60)
+    replay = options.get("restrictions") is not None
+    cpu, wall = (200, 240) if options.get("export") or replay else (55, 60)
     resource.setrlimit(resource.RLIMIT_CPU, (cpu, cpu))
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     if sys.platform != "darwin":
-        resource.setrlimit(resource.RLIMIT_AS, (512 * 1024**2, 512 * 1024**2))
+        memory = (768 if replay else 512) * 1024**2
+        resource.setrlimit(resource.RLIMIT_AS, (memory, memory))
     signal.alarm(wall)
     try:
         result = build_page(Path(sys.argv[1]), **options)
         if not options.get("export"):
             result = json.dumps(result, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode()
-            if len(result) > MAX_PAGE_BYTES:
+            if len(result) > (MAX_REPLAY_BYTES if replay else MAX_PAGE_BYTES):
                 sys.exit(4)
         sys.stdout.buffer.write(result)
     except MemoryError:

@@ -4,7 +4,7 @@ import unicodedata
 
 from . import product_inquiry
 from .live_evidence import check_scope, ordered, winners
-from .ranking import candidate_panels
+from .ranking import candidate_panels, oversized_items
 from .reader import Stop, check
 
 PERIOD = re.compile(
@@ -51,6 +51,12 @@ _UNKNOWN_ITEM = re.compile(
     r"\b(?:is|does|did|was|for|of|about|on|from|only|except|exclude|without|excluding)\s+(?:the\s+)?(?:product|item|sku)\s+"
     r"(?!(?:in|with|by|for|at|and|or|sales|price|profit|margin|cost|demand|revenue|volume|quantity|performance)\b)"
     r"[\w'\x22-]+", re.I)
+
+
+def _fold(text):
+    # Python's Unicode IGNORECASE also matches dotted/dotless I to ASCII i.
+    # This is only a cheap negative check. The original regex owns boundaries.
+    return text.replace("İ", "i").replace("ı", "i").casefold()
 
 
 def _leader(prior):
@@ -144,7 +150,10 @@ def bind(result, question, prior):
     by_name = {}
     for dim, name in labels:
         by_name.setdefault(name.casefold(), set()).add((dim, name))
+    folded = _fold(text)
     for dim, name in sorted(labels, key=lambda x: -len(x[1])):
+        if _fold(name) not in folded:
+            continue
         if name.isascii():
             pattern = r"(?<![A-Za-z0-9_])" + re.escape(name) + r"(?![A-Za-z0-9_])"
         else:
@@ -171,6 +180,7 @@ def bind(result, question, prior):
         matched.add(dim)
         rules[dim] = ["exclude" if excluded else "include", name]
         text = before[:(excluded or included).start()] + " " + text[part.end():]
+        folded = _fold(text)
         changed = True
     check(not re.search(r"(?:产品|商品|单品)\s*[a-zA-Z0-9]|(?:^|[\s，,])[a-zA-Z0-9]+(?:的)?(?:商品|产品|单品)", text),
           "live_filter")
@@ -199,13 +209,29 @@ def describe(rules):
     return [" · ".join(en), " · ".join(zh)] if en else None
 
 
+def restore_items(original, rebuilt):
+    """Upgrade only in memory. The signed import remains the source of truth."""
+    check(all(original[k] == rebuilt[k] for k in ("rows", "sources", "links", "currency", "issues")), "changed")
+    check(not oversized_items(rebuilt), "changed")
+    # New metrics can be present, but every previously published value and
+    # group must still be reproducible, including ties beyond the tenth row.
+    panels = {(p["by"], p["metric"]): p for p in candidate_panels(rebuilt)}
+    for old in candidate_panels(original):
+        full = panels.get((old["by"], old["metric"]))
+        check(full and full["groups"] == old["groups"] and full["value"] == old["value"]
+              and full["rows"][:len(old["rows"])] == old["rows"], "changed")
+    return dict(original, **rebuilt)
+
+
 def recalculate(path, indexes, preparation, filters):
     """Called in the isolated file worker only. Never approximate via global totals."""
     from .engine import analyze, day
     from .quality import filtered
 
     sources = {s["index"]: s for s in preparation["sources"]}
-    check(filters and set(filters) <= {"period", "group", "item", "category"}, "selection")
+    # An empty *internal* scope replays the original authorized selection
+    # including the committed cleaning decisions, never all workbook sheets.
+    check(isinstance(filters, dict) and set(filters) <= {"period", "group", "item", "category"}, "selection")
     check(set(sources) == set(indexes), "changed")
 
     def select(rows, index):

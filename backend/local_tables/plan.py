@@ -5,7 +5,7 @@ from .outlook import annual
 from .facets import request as facet_request
 from .investigation import compile_scope, investigate
 from .reader import Stop, check
-from .ranking import candidate_panels, check_basis, complete_metrics, limits_for
+from .ranking import bound_report, candidate_panels, check_basis, complete_metrics, limits_for
 
 TOPICS = {
     "forecast": (
@@ -103,6 +103,7 @@ def followup(text, previous):
 def answer(result, question, previous=None):
     check_basis(result, question)
     report = _answer(complete_metrics(result), question, previous)
+    report = bound_report(report, orders={})
     item = any(p["by"] == "item" or p.get("series") == "item" for p in report["panels"])
     limits = limits_for(result, "item" if item else None)
     return dict(report, ranking_limits=limits) if limits else report

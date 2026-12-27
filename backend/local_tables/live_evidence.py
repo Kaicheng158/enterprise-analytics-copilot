@@ -5,7 +5,7 @@ import re
 
 from .reader import check
 from .region_scope import SIGNAL
-from .ranking import COST_METRICS, MAX_ITEM_GROUPS, candidate_panels, check_basis, cost_blocker, limits_for
+from .ranking import COST_METRICS, bound_report, candidate_panels, check_basis, cost_blocker, limits_for
 
 # Never derive the outbound vocabulary from uploaded names, labels or cell values.
 METRICS = {
@@ -54,6 +54,8 @@ def check_scope(result, text):
     # the provider proposes an all-data calculation. Other tools own filters.
     check(not (RESTRICT.search(text) or SIGNAL.search(text.casefold())), "live_scope")
     seen = set()
+    folded = text.casefold()
+    simple_case = not re.search("[İı]", text)
     for p in candidate_panels(result):
         if p["by"] not in DIMENSIONS[:6]:
             continue
@@ -63,6 +65,8 @@ def check_scope(result, text):
                 continue
             seen.add(label)
             if len(label) > 1 and label.isascii():
+                if simple_case and label.casefold() not in folded:
+                    continue
                 found = re.search(r"(?<!\w)" + re.escape(label) + r"(?!\w)", text, re.I)
             elif len(label) > 1:
                 found = label in text
@@ -86,7 +90,7 @@ def winners(rows):
 
 
 def _names(labels):
-    """Keep large ties readable. The underlying panel contains every name."""
+    """Count all tied names before reducing the displayed list."""
     return ", ".join(labels[:3]) + (f" (+{len(labels)-3})" if len(labels) > 3 else "")
 
 
@@ -235,6 +239,9 @@ def _decision(selected, metric, ranking, low, currency, issues):
     en, zh = METRICS[metric]
     if selected[metric]["by"] in ("carrier", "mode") and _SERVICE.get(metric) == low:
         return _service_check(selected, metric, choice, currency, issues)
+    if metric in ("net", "gross") and not low and "profit" not in selected:
+        return [f"Check costs and reversals for {choice} before expanding. Transaction amounts alone cannot verify profit.",
+                f"请先核对 {choice} 的成本和冲销记录。仅凭交易金额无法判断盈利，暂缓扩大投入。"]
     if metric not in (*DEMAND, "profit", "margin_pct", "sales") or low:
         return ["This ranking alone cannot determine investment priority. Confirm the target and acceptable cost.",
                 "单项排名不足以确定投入优先级。请确认目标和可接受的成本。"]
@@ -277,7 +284,7 @@ def _decision(selected, metric, ranking, low, currency, issues):
             "正式投入前，建议在同等曝光下对比两者的复购与单件盈利。"]
 
 
-def execute(result, text, plan, *, scope_checked=False, scope=None):
+def execute(result, text, plan, *, scope_checked=False, scope=None, full_evidence=False):
     check_basis(result, text)
     if scope_checked is not True:
         check_scope(result, text)
@@ -288,8 +295,8 @@ def execute(result, text, plan, *, scope_checked=False, scope=None):
             panels.pop(key, None)
         check(metric not in COST_METRICS, issue)
     panel = panels.get(metric)
-    if panel and by == "item":
-        check(panel["groups"] <= MAX_ITEM_GROUPS, "live_groups")
+    if panel and by == "item" and panel["groups"] > 40:
+        check(panel["groups"] == len(panel["rows"]), "live_groups")
     check(usable(panel), "live_fields")
     keys = {r[0] for r in panel["rows"]}
     low = plan["order"] == "low"
@@ -331,6 +338,9 @@ def execute(result, text, plan, *, scope_checked=False, scope=None):
             lead[1] += f"比 {next_best} {'低' if low else '高'} {diff}。"
         notes.append(lead)
         if metric in DEMAND:
+            if metric == "units" and "gross" in panels and "net" in panels:
+                notes.append(["Units count positive-quantity sales with positive amounts, excluding reversals and free lines.",
+                              "销量按数量与金额均为正的销售行统计，不计入冲销和零金额行。"])
             notes.append(["Units measure observed demand. They do not establish how many buyers prefer an item.",
                           "这里用销量衡量已观察到的需求。仅凭销量无法判断有多少人偏爱该商品。"])
         if plan["drivers"] and not tie:
@@ -362,6 +372,7 @@ def execute(result, text, plan, *, scope_checked=False, scope=None):
         if plan["decision"]:
             notes.append(["Defer investment until the scope and evidence above can be verified.",
                           "请先按上述范围和证据缺口复核，暂缓投入决策。"])
-    return dict(topic="comparison", context={"topic": "comparison"}, insights=notes,
+    report = dict(topic="comparison", context={"topic": "comparison"}, insights=notes,
                 ranking_limits=limits, panels=list(selected.values()),
                 **{k: result[k] for k in ("currency", "sources", "rows", "links", "issues")})
+    return report if full_evidence else bound_report(report, orders={metric: plan["order"]})

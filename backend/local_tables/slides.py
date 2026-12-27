@@ -108,7 +108,8 @@ def page(entry, revision, index, total):
         rows.sort(key=lambda x: D(x[1]), reverse=report["focus"]["order"] == "high")
     if p["by"] == "method":
         rows.sort(key=lambda x: D(x[1]) if p["metric"].startswith(("mae_", "wape_")) else -D(x[1]))
-    selected = rows[:6] if len(rows) <= 6 else [*rows[:3], *rows[-3:]]
+    rank = p.get("ranking")
+    selected = rows[:6] if rank or len(rows) <= 6 else [*rows[:3], *rows[-3:]]
     peak = max([abs(D(x[1])) for x in selected] + [D(".01")])
     box("", 0, 0, 1280, 720, 1, "000000", "F4F7FB")
     box("", 0, 0, 1280, 9, 1, "000000", "2259CE")
@@ -166,7 +167,11 @@ def page(entry, revision, index, total):
             )
         box(row[1], 1010, y, 216, 46, 15, "152D53")
     note = f"Showing {len(selected)} of {p['groups']} groups · one chart of {len(panels)}"
-    if len(rows) > 6:
+    if rank:
+        note += " · " + ("lowest first" if rank["order"] == "low" else "highest first")
+        if rank["ties"] > 1:
+            note += f" · {rank['ties']} tied for first"
+    elif len(rows) > 6:
         note += " · first and last three values"
     if scope := report.get("scope"):
         note += f" · {scope['op']} {scope['group']} · {scope['rows']} rows"

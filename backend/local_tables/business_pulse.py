@@ -5,7 +5,7 @@ import re
 
 from .decision_scope import describe, UNBOUND
 from .live_evidence import METRICS, amount, check_scope, usable
-from .ranking import candidate_panels, check_basis, cost_blocker, limits_for, oversized_items
+from .ranking import bound_report, candidate_panels, check_basis, cost_blocker, limits_for, oversized_items
 from .reader import Stop, check
 
 OPEN = re.compile(
@@ -234,9 +234,10 @@ def review(result, text, prior, rescope, *, proposal=None, prepared=None):
     focus = dict(by="item", metric=metric, order="high" if up else "low", followup=bool(prior),
                  local=not online, pulse=recent["mode"] if recent else "gap", subject=subject, scope=scope,
                  weekly=weekly, paired=bool(daily_check), can_exclude=subject and "item" not in filters and panels[0]["groups"] > 1)
-    return dict(topic="comparison", focus=focus, context=dict(topic="comparison", filters=filters, decision=False),
+    report = dict(topic="comparison", focus=focus, context=dict(topic="comparison", filters=filters, decision=False),
                 insights=notes, inquiry=notes[:2], ranking_limits=limits, panels=panels,
                 **{k: source[k] for k in ("currency", "sources", "rows", "links", "issues")})
+    return bound_report(report, orders={p["metric"]: focus["order"] for p in panels} if recent else {})
 
 
 def _weekday_check(panel, recent, up):

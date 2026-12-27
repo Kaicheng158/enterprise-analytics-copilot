@@ -1,10 +1,10 @@
 """Bounded checks against the same authorized aggregates as the demand ranking."""
 
 from decimal import Decimal, InvalidOperation, localcontext
-from itertools import combinations
+from itertools import groupby
 import re
 
-from .ranking import MAX_ITEM_GROUPS, candidate_panels
+from .ranking import candidate_panels
 
 
 def _number(value):
@@ -17,10 +17,10 @@ def _number(value):
     return n if n.is_finite() and n >= 0 else None
 
 
-def _points(panel, limit):
+def _points(panel, limit=None):
     """Require unique, complete labels. A display slice is not a sample."""
     rows = panel.get("rows", []) if panel else []
-    if not rows or len(rows) > limit or len(rows) != panel.get("groups"):
+    if not rows or (limit is not None and len(rows) > limit) or len(rows) != panel.get("groups"):
         return {}
     values = {}
     for row in rows:
@@ -33,6 +33,47 @@ def _points(panel, limit):
     return values
 
 
+def _pair_counts(items, prices):
+    """Exact pair counts in O(n log n), without materializing n(n-1)/2 pairs.
+
+    Query the Fenwick tree before inserting a whole equal-price block so
+    equal prices are counted exactly once, independent of unit ties.
+    """
+    ranks = {q: i for i, q in enumerate(sorted({v[0] for v in items.values()}), 1)}
+    tree = [0] * (len(ranks) + 1)
+
+    def prefix(i):
+        total = 0
+        while i:
+            total += tree[i]
+            i -= i & -i
+        return total
+
+    ordered = sorted(prices, key=lambda k: (prices[k][0], k))
+    more = less = equal_units = equal_price = seen = 0
+    cheapest_lower = example = None
+    for _, names in groupby(ordered, key=lambda k: prices[k][0]):
+        block = list(names)
+        equal_price += len(block) * (len(block)-1) // 2
+        for name in block:
+            i = ranks[items[name][0]]
+            below, through = prefix(i-1), prefix(i)
+            more += seen - through
+            less += below
+            equal_units += through - below
+            if below and example is None:
+                example = cheapest_lower, name
+        for name in block:
+            if cheapest_lower is None or items[name][0] < items[cheapest_lower][0]:
+                cheapest_lower = name
+            i = ranks[items[name][0]]
+            while i < len(tree):
+                tree[i] += 1
+                i += i & -i
+        seen += len(block)
+    return more, less, equal_units, equal_price, example
+
+
 def _price(items, panel, issues):
     if any(not q for q, _ in items.values()):
         return ("A product has zero units. No weighted selling price can be verified for it.",
@@ -40,7 +81,7 @@ def _price(items, panel, issues):
     if len(items) < 2:
         return ("Compare at least two products with verified units.",
                 "请提供至少两个商品的有效销量。"), None
-    prices = _points(panel, MAX_ITEM_GROUPS)
+    prices = _points(panel)
     if issues.get("price_gap") or prices.keys() != items.keys():
         return ("Verify weighted selling prices for every product, including discounts. List prices cannot substitute.",
                 "请核对每个商品的折后加权成交价，不能用标价代替。"), None
@@ -51,21 +92,7 @@ def _price(items, panel, issues):
                     "请核对每个商品的销量是否大于零，以及同批成交价的加权件数是否与销量一致。"), None
 
     # Compare the displayed weighted prices so users can reproduce ties exactly.
-    ordered = sorted(prices, key=lambda k: (prices[k][0], k))
-    more = less = equal_units = equal_price = 0
-    example = None
-    for cheaper, dearer in combinations(ordered, 2):
-        a, b = items[cheaper][0], items[dearer][0]
-        if prices[cheaper][0] == prices[dearer][0]:
-            equal_price += 1
-        elif a > b:
-            more += 1
-        elif a < b:
-            less += 1
-            if example is None:
-                example = cheaper, dearer
-        else:
-            equal_units += 1
+    more, less, equal_units, equal_price, example = _pair_counts(items, prices)
     if not more + less + equal_units:
         return ("All weighted selling prices are equal at the displayed precision. Compare different price points.",
                 "按显示精度，所有商品的加权成交价均为同价，无法判断价格关系。"), panel
@@ -132,7 +159,7 @@ def probe(result, metric, *, price: bool, season: bool):
     if not price and not season:
         return [], []
     available = {(p["by"], p["metric"]): p for p in candidate_panels(result)}
-    items = _points(available.get(("item", metric)), MAX_ITEM_GROUPS)
+    items = _points(available.get(("item", metric)))
     reason = None
     if (result.get("preparation") or {}).get("excluded"):
         reason = ("Some rows were excluded. Verify the removed records and reimport before comparing.",

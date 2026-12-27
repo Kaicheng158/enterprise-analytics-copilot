@@ -7,7 +7,9 @@ from calendar import monthrange
 from collections import defaultdict
 from decimal import localcontext
 
-from .ranking import MAX_ITEM_GROUPS
+# Separately limit the sparse daily change matrix, not the number of SKUs
+# eligible for ordinary catalog ranking.
+MAX_RECENT_CELLS = 62000
 
 
 class Recent:
@@ -15,13 +17,14 @@ class Recent:
         self.latest = 0
         self.groups = set()
         self.days = defaultdict(dict)
+        self.cells = 0
         self.blocked = False
 
     def add(self, day, item, sales, units=None, profit=None):
         if self.blocked:
             return
         self.groups.add(item)
-        if not item or item == "∅" or len(self.groups) > MAX_ITEM_GROUPS:
+        if not item or item == "∅":
             self.blocked = True
             self.days.clear()
             return
@@ -32,9 +35,15 @@ class Recent:
             self.latest = month
             for old in list(self.days):
                 if old.year * 12 + old.month < month - 1:
+                    self.cells -= len(self.days[old])
                     del self.days[old]
         bucket = self.days[day]
         if item not in bucket:
+            self.cells += 1
+            if self.cells > MAX_RECENT_CELLS:
+                self.blocked = True
+                self.days.clear()
+                return
             bucket[item] = [1, sales, units, profit]
             return
         cell = bucket[item]

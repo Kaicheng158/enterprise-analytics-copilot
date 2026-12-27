@@ -346,18 +346,17 @@ class RankingIntegrity(TestCase):
                         self.assertEqual(report["panels"][0]["groups"], n)
                         self.assertEqual(len(report["panels"][0]["rows"]), n)
 
-    def test_oversized_product_comparison_stops_before_budget_or_transport(self):
+    def test_incomplete_legacy_product_comparison_stops_before_budget_or_transport(self):
         from tests.test_studio_live import StudioLiveTests
 
         fixture = StudioLiveTests()
         fixture.setUp()
         self.addCleanup(fixture.doCleanups)
-        # The pricing file also has 201 *tied* list prices. That exceeds
-        # the ordinary import tie cap before a plan can be requested.
-        with self.assertRaisesRegex(Stop, "groups"):
-            self.build(products(201))
+        # The formerly rejected case is independently asserted below. Model a
+        # legacy import with no private complement and no authorized replay.
         fixture.result = self.build([row[:3] + [row[2] * 10] for row in products(201)],
                                     header=["Date", "Product", "Quantity", "Sales"])
+        fixture.result.pop("item_tail")
         before = fixture.service.status()
         with self.assertRaisesRegex(Stop, "live_groups"):
             fixture.ask()
@@ -365,6 +364,29 @@ class RankingIntegrity(TestCase):
         self.assertEqual(fixture.calls, [])
         with self.assertRaisesRegex(Stop, "live_groups"):
             compare(fixture.result)
+
+    def test_wide_prices_keep_ties_and_bottom_rank_outside_the_preview(self):
+        for ext in ("csv", "xlsx"):
+            for tied in (True, False):
+                with self.subTest(ext=ext, tied=tied):
+                    data = self.build(products(201, tied), ext=ext)
+                    for order in ("low", "high"):
+                        report = compare(data, order=order)
+                        p = report["panels"][0]
+                        self.assertEqual(p["ranking"], dict(total=201, shown=10, ties=201 if tied else 1, order=order))
+                        self.assertEqual(len(p["rows"]), 10)
+                        self.assertNotIn("item_tail", json.dumps(report))
+                        self.assertEqual(Decimal(p["value"]), 201 * (1000 if tied else 900))
+                        if tied:
+                            self.assertIn("并列", words(report, 1))
+                            self.assertIn("no unique leader", words(report))
+                            self.assertIn("201 tied for first", slide(report))
+                            self.assertNotIn("试点", words(report, 1))
+                        else:
+                            self.assertEqual(p["rows"][0][0], "P200" if order == "low" else "P0")
+                            self.assertIn("P200" if order == "low" else "P0", slide(report))
+                            if order == "high":
+                                self.assertIn("estimated profit is -2000.00", words(report))
 
     def test_large_ties_keep_every_candidate_without_a_single_winner(self):
         for ext in ("csv", "xlsx"):

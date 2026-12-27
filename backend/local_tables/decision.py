@@ -4,15 +4,16 @@ import re
 from . import product_inquiry as inquiry
 from .decision_scope import bind, describe, UNBOUND
 from .live_evidence import DEMAND, catalog, check_scope, execute
-from .ranking import COST_METRICS, check_basis, cost_blocker, limits_for, oversized_items
+from .ranking import COST_METRICS, bound_report, check_basis, cost_blocker, limits_for, oversized_items
 from .reader import Stop, check
 
 TIME = {"month", "quarter", "year"}
 WHY = re.compile(r"为什么|为何|原因|因素|解释|依据|证据|怎么得出|\b(?:why|drivers?|explain\w*|reason\w*|evidence|behind|caus\w*)\b", re.I)
 ACTION = re.compile(r"优先|建议|投入|投放|主推|主打|选哪款|重点发展|加大投入|旗舰|开发|值得|策略|推荐|决策|怎么选|"
+                    r"继续(?:卖|售卖|销售)|\b(?:keep selling|continue (?:selling|to sell))\b|"
                     r"\b(?:recommend\w*|invest\w*|prioriti[sz]\w*|priority|flagship|develop\w*|focus|should|strategy)\b", re.I)
 LOW = re.compile(r"最低|最少|最差|垫底|最小|最便宜|\b(?:lowest|fewest|least|smallest|minimum|worst|cheapest)\b", re.I)
-HIGH = re.compile(r"最高|最多|最强|最大|第一名|最佳|最贵|\b(?:highest|most|maximum|largest|best)\b", re.I)
+HIGH = re.compile(r"最高|最多|最强|最大|第一名|最佳|最好|最贵|\b(?:highest|most|maximum|largest|best)\b", re.I)
 REFERENCE = re.compile(r"上次|刚才|之前的|前面那|上轮|这个结果|同样条件|上一个|它们|这两款|那个|第一款|第二款|"
                        r"\b(?:same criteria|the previous|the prior|those two|these two|that result|that one|it instead|them)\b", re.I)
 AMBIGUOUS = re.compile(r"另一个|换一个|其他指标|这两个|这两款|另[外一]款|第二款|前两名|第二名|哪个更好|"
@@ -26,6 +27,9 @@ CRITERIA = (
     ("discount_pct", r"折扣(?!后(?:的)?(?:销售额|成交额|营收|收入))率?|打折幅度|\b(?:effective )?discount(?: rate)?\b"),
     ("unit_cost", r"单位成本|每件成本|单件成本|\b(?:unit cost|cost per unit)\b"),
     ("profit", r"利润|盈利|赚(?:钱|得最多|的最多)|\b(?:profit(?:ability|able|s)?|earnings)\b"),
+    ("financial", inquiry.FINANCIAL),
+    ("net", inquiry.NET),
+    ("gross", inquiry.GROSS),
     ("sales", r"销售额|营收|收入|成交额|\b(?:revenue|gmv|turnover|sales (?:amount|value))\b"),
     ("units", r"销量|销售量|销售数量|卖得最多|卖出件数|\b(?:units(?: sold)?|quantity|sales volume|volume)\b"),
     ("score", r"评分|\b(?:rating|ratings|review score)\b"),
@@ -42,6 +46,8 @@ DIMS = {"item": r"商品|产品|单品|哪款|\b(?:products?|items?|sku)\b",
 POPULAR = re.compile(r"受欢迎|人气|畅销|热销|\bpopular\w*\b", re.I)
 DIRECTION = re.compile(r"走势|趋势|变化趋势|按[年月季]|\b(?:trend|monthly|quarterly|yearly|over time)\b", re.I)
 UNSUPPORTED = re.compile(r"复购率|留存率|满意度|市场份额|广告回报|客户终身价值|"
+                         r"收益率|回报率|投资(?:收益|回报)|净收益|每件收益|单件收益|"
+                         r"\b(?:roi|return on (?:investment|capital|assets)|rate of return|net earnings)\b|"
                          r"\b(?:retention rate|repeat purchase rate|market share|customer satisfaction|lifetime value|roas)\b", re.I)
 
 
@@ -83,6 +89,13 @@ def standalone(text):
         raise Stop("live_context")
 
 
+def missing_profit(measures, known):
+    """Only product sales data can produce this specific recovery hint."""
+    return ("profit" not in measures and ("sales" in measures or "net" in measures)
+            and bool(known) and (known[0] in ("profit", "margin_pct")
+                                 or ("financial" in known and "profit" in known)))
+
+
 def prepare(result, text, prior, rescope, *, local=False):
     """Bind relative requests before spending, and fresh comparisons after routing."""
     check_basis(result, text)
@@ -109,9 +122,11 @@ def prepare(result, text, prior, rescope, *, local=False):
             # File preparation precedes any follow-up filter. Retain the original
             # denominator even when the narrowed rows happen to be complete.
             scoped = dict(scoped, preparation=result["preparation"])
+    known = criteria(remaining)
     if issue := cost_blocker(scoped):
-        known = criteria(remaining)
         check(not known or known[0] not in COST_METRICS, issue)
+    elif not (prior or {}).get("focus", {}).get("pulse") and missing_profit(catalog(scoped).get("item", ()), known):
+        raise Stop("incomplete_cost")
     if oversized_items(scoped) and not DIRECTION.search(remaining):
         dims = [k for k, pattern in DIMS.items() if re.search(pattern, remaining, re.I)]
         previous_item = prior and prior_plan(prior, local=local)["by"] == "item"
@@ -161,6 +176,24 @@ def reconcile(result, text, proposal, prior, rules, changed, remaining, *, local
     demand = next((k for k in DEMAND if k in available), None)
     item = by == "item"
     goals = inquiry.extrema(remaining) if item else {}
+    # Resolve only the broad question. Explicit profit cannot be substituted
+    # by a revenue proxy, nor can gross sales silently replace net amounts.
+    basis = None
+    broad = "financial" in known
+    if broad:
+        check(item and not re.search(r"还是|或者|\bor\b", remaining, re.I), "live_ambiguous")
+        basis = next((m for m in ("profit", "net", "sales") if m in available
+                      and not (m == "profit" and cost_blocker(result))), None)
+        check(basis, "live_metric")
+    elif (item and "sales" in known and "sales" not in available and {"net", "gross"} <= set(available)
+          and not re.search(r"gmv|退款|退货|refund", remaining, re.I)):
+        basis = "net"
+    if basis:
+        objective = "financial" if broad else "sales"
+        known = list(dict.fromkeys(basis if k == objective else k for k in known))
+        if objective in goals:
+            check(basis not in goals or goals[basis] == goals[objective], "live_ambiguous")
+            goals = {basis if k == objective else k: v for k, v in goals.items()}
     price = item and bool(inquiry.PRICE.search(remaining))
     season = item and bool(inquiry.SEASON.search(remaining))
     loss = item and bool(inquiry.LOSS.search(remaining))
@@ -199,7 +232,7 @@ def reconcile(result, text, proposal, prior, rules, changed, remaining, *, local
     elif known:
         # An explicit change of objective wins over secondary cross-checks.
         metric = proposal["metric"] if explicit and proposal["metric"] in known and not action else known[0]
-    elif previous and (not explicit or (not dims and (why or changed) and task != "refine")
+    elif previous and (not explicit or (not dims and changed and (not action or task != "refine"))
                        or (why and not action and not dims)):
         metric = previous["metric"]
     elif explicit:
@@ -209,6 +242,9 @@ def reconcile(result, text, proposal, prior, rules, changed, remaining, *, local
     if metric == "units" and metric not in available:
         metric = demand
     check(metric in available, "live_metric")
+    financial = broad and metric == basis
+    if item and previous and not known and metric == previous["metric"]:
+        financial = prior["context"].get("financial", False)
     if prior and not known and task == "scope" and not changed:
         check(why or LOW.search(remaining) or HIGH.search(remaining) or trend, "live_ambiguous")
     order = "low" if LOW.search(remaining) else "high" if HIGH.search(remaining) else (
@@ -220,6 +256,8 @@ def reconcile(result, text, proposal, prior, rules, changed, remaining, *, local
     checks = list(dict.fromkeys([*goals, *known, *proposal["checks"]]))
     if item and (loss or price or season or action or why or proposal["decision"]):
         checks = list(dict.fromkeys([*goals, *(m for m in (demand, "profit") if m in available), *checks]))
+    if financial or (item and metric in ("net", "gross")):
+        checks = [*(m for m in ("sales", "net", "gross", "returns", "cost") if m in available), *checks]
     if loss:
         checks.extend(["sales", "cost"])
     checks = [m for m in checks if m != metric and not (m in DEMAND and metric in DEMAND)]
@@ -234,7 +272,8 @@ def reconcile(result, text, proposal, prior, rules, changed, remaining, *, local
         # A diagnostic predicate is not an instruction to promote the leader.
         plan.update(decision=False, drivers=False)
     scope = describe(rules)
-    report = execute(result, text, plan, scope_checked=bool(prior or changed or rules), scope=scope)
+    report = execute(result, text, plan, scope_checked=bool(prior or changed or rules), scope=scope,
+                     full_evidence=True)
     prep = result.get("preparation") or {}
     if prep.get("excluded"):
         q = prep["quality"]
@@ -246,11 +285,13 @@ def reconcile(result, text, proposal, prior, rules, changed, remaining, *, local
     if local:
         report["focus"]["local"] = True
     if item:
+        if financial:
+            report["context"]["financial"] = True
         if price or season or loss or len(goals) > 1:
             report["context"]["inquiry"] = dict(goals=goals, price=price, season=season, loss=loss)
         inquiry.investigate(report, result, goals, price=price, season=season, loss=loss,
                             proactive=plan["decision"] or task == "overview")
-    return report
+    return bound_report(report, orders={**goals, metric: order} if item else {})
 
 
 # Local Studio supports a narrow decision family. Other questions retain the

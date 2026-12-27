@@ -1,4 +1,5 @@
 import {esc,t} from "./views.js";
+import {itemRanking,rankingScope} from "./chart-policy.js";
 import {costAssumptions,focusDescription,focusRange,followupIdeas,localComparison,reading,reportSource} from "./report-reading.js";
 import {names} from "./shell.js";
 import {analysisAccess} from "./model-access.js";
@@ -18,6 +19,7 @@ function sourceFields(fields){
   return Object.entries(fields).map(([key,index])=>esc(pricingField(key)||key)+" ["+(index+1)+"]").join(" · ");
 }
 function panel(p,currency){
+  const rank=itemRanking(p);
   const points=p.rows.filter(a=>a[1]!==null);
   const abs=Math.max(...points.map(a=>Math.abs(Number(a[1]))),.01);
   const {integers}=exact(points.map(a=>a[1]));
@@ -38,14 +40,14 @@ function panel(p,currency){
     const {scale,integers:[a,b]}=exact([start[1],end[1]]);
     const delta=b-a;
     detail=`${esc(start[0])} → ${esc(end[0])} · Δ ${delta>0?"+":""}${numberText(delta,scale)}`;
-  }else if(points.length>1&&!["method","population"].includes(p.by)){
+  }else if(!rank&&points.length>1&&!["method","population"].includes(p.by)){
     detail=t("Highest shown","所示最高值")+" · "+leaders;
   }
   return `<article class="card raw-panel" data-metric="${p.metric}" data-by="${p.by}">
     <h3>${label(p.metric)} · ${label(p.by)}${p.series?" · "+label(p.series)+" "+esc(p.label):""}</h3>
     ${p.series?`<p>${p.shown}/${p.population} ${t("groups · ranked by total, ties retained. Dashes mean no observations.","组 · 按合计排序，保留并列。横线表示无观测。")}</p>`:""}
-    <strong>${detail}</strong><p>${p.rate?"% · "+t("Basis","基数")+" ":""}${unit(p.metric,currency)} · ${p.rows.length}/${p.groups}
-    ${p.groups>p.rows.length?t("Top 10 including ties · all rows aggregated","前十含并列 · 所有行参与计算"):""}</p>
+    <strong>${detail}</strong><p>${p.rate?"% · "+t("Basis","基数")+" ":""}${unit(p.metric,currency)} · ${rank?esc(rankingScope(p)):p.rows.length+"/"+p.groups}
+    ${!rank&&p.groups>p.rows.length?t("Only some groups are shown","仅展示部分分组"):""}</p>
     <div class="tableWrap"><table><thead><tr><th>${label(p.by)}</th><th>${t("Zero at center","中线为零")}</th><th>${t("Value","数值")}</th><th>N</th><th>${t("Basis","计算依据")}</th></tr></thead><tbody>${rows}</tbody></table></div></article>`;
 }
 function numberText(x,scale){
@@ -111,6 +113,11 @@ function explain(r){
     orders:t("Positive lines use customer + reference where the customer field exists. Incomplete keys are excluded from baskets. No assumed link to refunds.","有客户列时按客户与单号联合汇总正向销售，键不全的行不计入订单分布。不推断退款对应的原单。")
   };
   if(r.topic==="business"){
+    // Different metric windows may contain different products. Their intersection
+    // is not the population for a cross-check or an investment recommendation.
+    if(r.panels.some(p=>p.by==="item"&&p.rows.length<p.groups))
+      return t("Each measure shows part of its own ranking. Check the same products across measures before deciding.",
+        "各指标分别展示部分排名。请先核对同一商品的各项指标，再做决策。");
     const priorities=r.panels.filter(p=>["profit","sales","score","units"].includes(p.metric));
     const leaders=priorities.map(p=>{
       const peak=p.rows[0][1];
@@ -157,7 +164,7 @@ function highlights(r){
   const picks=preferred.map(m=>r.panels.find(p=>p.metric===m&&!p.series)).filter(Boolean);
   for(const p of picks.length?picks:r.panels){
     const pts=p.rows.filter(row=>row[1]!==null);
-    if(!pts.length||seen.has(p.metric)||p.by==="method")continue;
+    if(!pts.length||seen.has(p.metric)||p.by==="method"||itemRanking(p))continue;
     const name=label(p.metric)+" · "+(p.series?p.label+" · ":"")+label(p.by);
     const u=unit(p.metric,r.currency);
     if(["month","quarter","year","future"].includes(p.by)&&pts.length>1){
@@ -236,14 +243,15 @@ function brief(r,compact=false){
 export function report(r,compact=false){
   const source=reportSource(r),local=localComparison(r);
   const range=source?focusRange(r):"";
+  const ranked=itemRanking(r.panels?.[0]);
   // In the workbench, the evidence drawer starts closed. Keep the planner
   // visible beside the scope, including when reading a signed older report.
   const context=source&&(compact||local||r.focus?.followup||range)?`<p class="reportFocus">${esc([
     compact?(local?t("Local analysis","本机分析"):source):"",
     r.focus?.followup?t("Follow-up","追问结果"):compact?"":t("Scope","分析范围"),
-    r.focus||range?focusDescription(r):""
+    r.focus||range||ranked?focusDescription(r):""
   ].filter(Boolean).join(" · "))}</p>`:"";
-  const header=source?`<p class="rawProvider">${source}${local?"":range?" · "+esc(range):r.insights?.length?t(" · Full dataset"," · 全部已导入数据"):""}</p>`:"";
+  const header=source?`<p class="rawProvider">${source}${local?"":range?" · "+esc(range):r.insights?.length&&!ranked&&!r.ranking_limits?.length?t(" · Full dataset"," · 全部已导入数据"):""}</p>`:"";
   const insights=source&&r.insights?.length?`<div class="rawInsights">${r.insights.map(([en,cn])=>`<p>${esc(t(en,cn))}</p>`).join("")}</div>`:"";
   if(r.topic==="brief"){
     if(!compact)return header+insights+brief(r);
@@ -405,6 +413,7 @@ function questionField(ready,briefs,hybrid){
       <small id="rawLength">0 / ${limit}</small>
     </div>
     <div id="rawSuggestions" hidden></div>
+    <small id="rawWait" role="status"></small>
     <div class="rawFormEnd">
       <small id="rawHint" role="status">${!ready?t("Add a file to run.","添加文件后即可分析。"):briefs?
         t("Up to 12 goals, 240 characters each. Specify any scope changes.","最多 12 项，每项 240 字。请明确说明范围变化。"):
@@ -489,6 +498,17 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
   const content=()=>el("#rawContent"), turns=()=>el("#rawTurns");
   const warn=s=>{el("#rawWarning").textContent=s;};
   const show=s=>{warn("");el("#rawInfo").textContent=s;};
+  // One pending ask, one status notice. No polling, retry or guessed progress.
+  async function askOnce(n,payload){
+    const wait=el("#rawWait");
+    const notice=setTimeout(()=>{
+      if(current(n)&&wait.isConnected)wait.textContent=t(
+        "Still waiting for results. Large tables may need to be recalculated locally. No need to submit again.",
+        "正在等待分析结果。大表可能需要在本机重新计算，无需重复提交。");
+    },15000);
+    try{return await request(path()+"/ask",json(payload));}
+    finally{clearTimeout(notice);wait.textContent="";}
+  }
   box.dataset.page=page;
   box.innerHTML=rawLayout(page,flow);
   const activity=importActivity(el);
@@ -1009,7 +1029,7 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
           ask.textContent=t("DeepSeek planning…","DeepSeek 正在规划…");
         }
         try{
-          const result=await request(path()+"/ask",json(payload));
+          const result=await askOnce(n,payload);
           if(!current(n))return;
           if(Date.now()>=result.until*1000){expire(n);return;}
           if(live){

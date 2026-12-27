@@ -4,7 +4,7 @@ from collections import defaultdict
 from decimal import Decimal as D
 
 from .reader import check
-from .ranking import MAX_ITEM_GROUPS
+from .ranking import INLINE_ITEMS
 
 
 class Series:
@@ -31,14 +31,20 @@ class Series:
             winners = [g for i, g in enumerate(order) if i < 10 or totals[g] == totals[order[9]]]
             # Permit broad item ties without increasing the maximum number
             # of timeline cells (40 groups × 240 periods) per metric.
-            check(len(winners) <= (MAX_ITEM_GROUPS if key[0] == "item" else 40), "groups")
+            if key[0] == "item" and len(winners) > INLINE_ITEMS:
+                # No arbitrary subset of tied trajectories. The independently
+                # computed aggregate comparison remains available.
+                continue
+            check(key[0] == "item" or len(winners) <= 40, "groups")
             selected[key] = winners
         for (dim, metric, group, period), pt in self.points.items():
             axes[dim, metric].add(period)
-            if group in selected[dim, metric]:
+            if group in selected.get((dim, metric), ()):
                 timelines[dim, metric, group][period] = pt
         for (dim, metric), items in selected.items():
             axis = sorted(axes[dim, metric])
+            if dim == "item" and len(axis) * len(items) > 40 * 240:
+                continue
             check(len(axis) <= 240 and len(axis) * len(items) <= 40 * 240, "groups")
             for item in items:
                 rows = []

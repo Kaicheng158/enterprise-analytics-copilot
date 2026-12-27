@@ -123,6 +123,38 @@ test("Exhaustion and failures neither resubmit nor clear the question",async t=>
   }
 });
 
+for(const lang of ["en","zh-CN"]){
+  test("A slow ask keeps the privacy note and shows one waiting notice without retrying · "+lang,async t=>{
+    let notify;
+    t.mock.method(globalThis,"setTimeout",(action,ms)=>{
+      if(ms===15000)notify=action;
+      return 0;
+    });
+    for(const failed of [true,false]){
+      await setup(live);
+      document.documentElement.lang=lang;
+      const hint=nodes.rawHint.textContent;
+      const deferred=Promise.withResolvers();
+      reply=deferred.promise;
+      const pending=submit();
+      assert.equal(nodes.rawWait.textContent,"");
+      notify();
+      assert.match(nodes.rawWait.textContent,lang==="en"?/recalculated locally.*submit again/:/本机重新计算.*无需重复提交/);
+      assert.equal(nodes.rawHint.textContent,hint);
+      assert.equal(nodes.rawAsk.disabled,true);
+      await submit();
+      assert.equal(calls.length,1);
+      if(failed)deferred.reject({status:422,code:"live_groups"});
+      else deferred.resolve(result);
+      await pending;
+      assert.equal(nodes.rawWait.textContent,"");
+      assert.equal(nodes.rawQuestion.value,failed?draft:"");
+      assert.equal(nodes.rawAsk.disabled,false);
+      assert.equal(calls.length,1);
+    }
+  });
+}
+
 test("Hybrid submissions bind the payer and the server version. Spent platform allowance never blocks BYOK",async t=>{
   t.mock.method(globalThis,"setTimeout",()=>0);
   const access={mode:"platform",version:"1".repeat(64),status:"ready",remaining:5};

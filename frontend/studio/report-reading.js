@@ -3,6 +3,7 @@
 import {esc,t} from "./views.js";
 import {glyph} from "./orbit.js";
 import {label} from "./table-labels.js";
+import {itemRanking,rankingScope} from "./chart-policy.js";
 
 // Keep exact decimal strings in the table, downloadable rows and source evidence.
 // Use integer arithmetic so presentation rounding never changes a comparison.
@@ -53,15 +54,18 @@ export function reportSource(r){
 export function focusDescription(r){
   const focus=r.focus||r.panels?.[0];
   if(!focus)return "";
+  const panel=r.panels?.find(p=>p.metric===focus.metric&&p.by===focus.by);
+  const rank=itemRanking(panel);
   if(focus.pulse){
     const mode=focus.pulse==="gap"?t("Imported totals","导入合计"):
       focus.pulse==="snapshot"?t("Two observations","两次观测"):t("7 days vs prior 7","最近 7 天与之前 7 天");
-    return [label(focus.by),label(focus.metric),mode,focusRange(r)].filter(Boolean).join(" · ");
+    return [label(focus.by),label(focus.metric),mode,focusRange(r),rankingScope(panel)].filter(Boolean).join(" · ");
   }
   const direction=["month","quarter","year"].includes(focus.by)?t("Trend","趋势"):
-    r.panels?.find(p=>p.metric===focus.metric&&p.by===focus.by)?.groups===1?"":
+    panel?.groups===1||rank?"":
     focus.order==="low"?t("Lowest","最低"):focus.order==="high"?t("Highest","最高"):"";
-  return [label(focus.by),label(focus.metric),direction,focusRange(r)||t("Full dataset","全部已导入数据")]
+  const range=focusRange(r)||(rank||r.ranking_limits?.length?"":t("Full dataset","全部已导入数据"));
+  return [label(focus.by),label(focus.metric),direction,range,rankingScope(panel)]
     .filter(Boolean).join(" · ");
 }
 

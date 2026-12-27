@@ -1,12 +1,15 @@
 """Local evidence boundaries shared by the Studio and specialist routes."""
 
+from decimal import Decimal
 import re
 import unicodedata
 
 from .reader import check
 
-# Bound full product comparisons and all-tied evidence independently of display size.
-MAX_ITEM_GROUPS = 200
+# Existing small reports retain every candidate. This threshold only governs
+# rendering, never membership in the population or eligibility for planning.
+INLINE_ITEMS = 200
+PREVIEW_ROWS = 10
 COST_METRICS = {"cost", "unit_cost", "profit", "margin_pct"}
 
 
@@ -52,7 +55,34 @@ def check_basis(result, text):
 
 
 def oversized_items(result):
-    return any(p["by"] == "item" and p.get("groups", 0) > MAX_ITEM_GROUPS for p in result["panels"])
+    """Detect a legacy or incomplete preview, not a large complete catalog."""
+    tails = result.get("item_tail", {})
+    return any(p["by"] == "item" and p.get("groups", 0) > 40 and p["groups"] >
+               len(p["rows"]) + len(tails.get(p.get("metric"), ())) for p in result["panels"])
+
+
+def bound_panel(panel, order="high", *, presorted=False):
+    """Window only a *completed* comparison. Totals and first-rank ties stay global."""
+    total = panel.get("groups", 0)
+    if panel.get("by") != "item" or total <= INLINE_ITEMS or "ranking" in panel:
+        return panel
+    rows = panel["rows"]
+    check(len(rows) == total, "live_groups")
+    # Missing denominators are not zero. Keep them last in either direction.
+    valid = [r for r in rows if r[1] is not None]
+    if not presorted:
+        valid.sort(key=lambda r: Decimal(r[1]), reverse=order == "high")
+    top = valid[:PREVIEW_ROWS]
+    best = Decimal(top[0][1]) if top else None
+    ties = sum(Decimal(r[1]) == best for r in valid)
+    if len(top) < PREVIEW_ROWS:
+        top.extend([r for r in rows if r[1] is None][:PREVIEW_ROWS-len(top)])
+    return dict(panel, rows=top, ranking=dict(total=total, shown=len(top), ties=ties, order=order))
+
+
+def bound_report(report, *, orders):
+    """Call after cross-metric, loss, decision and change checks, before signing."""
+    return dict(report, panels=[bound_panel(p, orders.get(p["metric"], "high")) for p in report["panels"]])
 
 
 def candidate_panels(result):
@@ -60,7 +90,10 @@ def candidate_panels(result):
     tails = result.get("item_tail", {})
     for panel in result["panels"]:
         tail = tails.get(panel.get("metric")) if panel["by"] == "item" else None
-        yield dict(panel, rows=panel["rows"] + tail) if tail else panel
+        if tail:
+            panel = dict(panel, rows=panel["rows"] + tail)
+            panel.pop("ranking", None)
+        yield panel
 
 
 def cost_blocker(result):

@@ -12,6 +12,11 @@ SEASON = re.compile(r"季节|淡旺季|旺季|月份.{0,6}(?:有关|关系|影�
 LOSS = re.compile(r"亏钱|亏损|赔钱|负利润|利润为负|\b(?:loss(?:es)?|unprofitable|not profitable|lose money|los(?:ing|es) money|negative profits?)\b", re.I)
 DEMAND_WORD = re.compile(r"人气|受欢迎|畅销|热销|热卖|销量|卖[的得]?(?:最好|最多)|销售量|"
                          r"\b(?:popular\w*|best[- ]?sellers?|best[- ]selling|demand|units(?: sold)?|quantity|sales volume|sell(?:s)? (?:the )?(?:best|most))\b", re.I)
+# A financial objective can be screened against transaction amounts when
+# profitability is unknown. Keep it distinct from merchandise returns and ROI.
+FINANCIAL = r"收益(?!率)|回报(?!率)|\b(?:financial returns?|best return(?! rate)|brings? in (?:the )?most money)\b"
+NET = r"净(?:交易额|销售额|成交额|营收|收入|额)|\bnet (?:sales|revenue|amount|turnover|transaction (?:amount|value))\b"
+GROSS = r"正向销售额|正向交易额|\b(?:gross|positive) (?:sales|revenue|transaction (?:amount|value))\b"
 # Associate an extreme with the adjacent metric. A global "lowest" cannot
 # change the direction of a different objective in the same sentence.
 _NOUN = {
@@ -19,7 +24,10 @@ _NOUN = {
     "real_price": r"成交价|价格|\b(?:weighted selling price|selling price|price)\b",
     "profit": r"利润(?!率)|盈利|最赚钱|(?<=most )profitable|(?<=least )profitable|\bprofits?\b(?!\s+margin)",
     "margin_pct": r"利润率|毛利率|\b(?:profit )?margin\b",
-    "sales": r"销售额|营收|\b(?:revenue|gmv|sales(?! volume))\b",
+    "financial": FINANCIAL,
+    "net": NET,
+    "gross": GROSS,
+    "sales": r"(?<!净)(?<!正向)销售额|(?<!净)营收|(?<!net )(?<!gross )(?<!positive )\b(?:revenue|gmv|sales(?! volume))\b",
 }
 _EXTREME = r"最高|最大|最多|最低|最少|最小|第一名?|\b(?:highest|lowest|most|least|fewest|largest|smallest|minimum|maximum)\b"
 _DOWN = re.compile(r"最低|最少|最小|lowest|least|fewest|smallest|minimum", re.I)
@@ -141,9 +149,45 @@ def loss_check(report, *, explicit, direction):
             f"{zh}，{len(sold)} 款中有 {len(losses)} 款推算亏损。销量 / 推算利润分别为 {examples}。{explanation[1]}补货前先核对单件成本和折扣。"]
 
 
+def _financial_check(report):
+    """Give the basis and a review candidate, never invent an unobserved profit."""
+    panels = {p["metric"]: p for p in report["panels"] if p["by"] == "item"}
+    metric = report["focus"]["metric"]
+    low = report["focus"]["order"] == "low"
+    if metric == "profit":
+        basis = ["Ranked by estimated profit after recorded costs.", "收益按扣除已记录成本后的推算利润比较。"]
+        if "sales" in panels and panels["sales"]["groups"] > 1:
+            sales = ordered(panels["sales"])
+            names = _labels(winners(sales))
+            value = amount("sales", sales[0][1], report["currency"])
+            basis[0] += f" Highest sales · {names} ({value})."
+            basis[1] += f"销售额最高为 {names}（{value}）。"
+        return basis
+    basis = (["Net transaction amount equals positive sales less reversals.", "净交易额为正向销售额减去冲销额。"]
+             if metric == "net" else ["Using recorded sales.", "按已记录的销售额筛选。"])
+    rows = ordered(panels[metric], low)
+    if metric == "net" and "gross" in panels and len(rows) > 1:
+        sales = ordered(panels["gross"])
+        names = _labels(winners(sales))
+        value = amount("gross", sales[0][1], report["currency"])
+        basis[0] += f" Highest positive sales · {names} ({value})."
+        basis[1] += f"正向销售额最高为 {names}（{value}）。"
+    if not report["context"].get("financial"):
+        return basis
+    if not low and len(rows) > 1 and Decimal(rows[0][1]) > 0 and len(winners(rows)) == 1:
+        name = rows[0][0]
+        basis[0] += f" Treat {name} as a candidate for review only."
+        basis[1] += f"{name} 仅列为当前范围内的复核候选。"
+    basis[0] += " Profit is unverified. Supply and check product and fulfilment costs before deciding what to keep selling."
+    basis[1] += "目前无法确认利润。请补齐并核对采购和履约成本，再判断是否继续销售。"
+    return basis
+
+
 def investigate(report, data, goals, *, price, season, loss, proactive):
     """Keep the primary panel intact. Expose a separate result for each requested check."""
     notes = []
+    if report["context"].get("financial") or report["focus"]["metric"] == "net":
+        notes.append(_financial_check(report))
     comparable = dict(report, ranking_limits=limits_for(data, "item"))
     if len(goals) > 1:
         notes.append(joint(comparable, goals))

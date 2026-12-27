@@ -1,5 +1,6 @@
 """Local-only, session or dedicated workspace staging. An opt-in aggregate journal is limited to disposable demos."""
 
+from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext, suppress
 import fcntl
@@ -27,7 +28,7 @@ from backend.planning.table_scope import OFFLINE
 from .brief import MAX_TEXT, investigate_brief
 from .clean_export import EXPORT_TYPES
 from .preview import PAGE_ROWS, isolated_page
-from .ranking import check_basis
+from .ranking import check_basis, oversized_items
 from .reader import MAX_BYTES, MAX_COLS, MAX_ROWS, MAX_SHEETS, Stop
 from .worker import BASIS, write
 from .requirements import history_view, needs_review
@@ -174,6 +175,16 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
     from .weekly_followup import mount_followup
 
     preview_slot = threading.BoundedSemaphore(1)
+    # Private, immutable worker replies for a whole-file comparison and a
+    # follow-up. Keep at most two per Studio (16 MiB), never on disk. This
+    # cache is guarded like the report and cannot extend the original lease.
+    replays = OrderedDict()
+
+    def discard_replays(uid=None):
+        now = time.time()
+        for key in list(replays):
+            if key[0] == uid or key[1] <= now:
+                del replays[key]
 
     def authorize_weekly(project, token, header, write_access):
         return authorize(project, token, header, write_access, weekly=True)
@@ -193,6 +204,7 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
 
     def sweep():
         # Logical expiry is synchronous. Physical removal waits for the child lock.
+        discard_replays()
         for folder in root.iterdir():
             if folder in busy or folder.is_symlink() or not re.fullmatch("[a-f0-9]{32}", folder.name):
                 continue
@@ -380,7 +392,18 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
 
         with guard:
             before = snapshot()
-        meta, _, selected, plan = before
+            meta, checksum, selected, plan = before
+            key = cached = None
+            if page.get("restrictions") is not None:
+                discard_replays()
+                key = (uid, meta["until"], meta["owner"], meta["digest"], checksum,
+                       json.dumps(page["restrictions"], sort_keys=True))
+                cached = replays.get(key)
+                if cached is not None:
+                    # A new filter should replace the prior filter, not the
+                    # full catalog reused to bind each branch.
+                    replays.move_to_end(key)
+                    page["verify_only"] = True
         path = folder / ("input." + meta["format"])
         # Share the resource limit across previews and exports. Leave the revision
         # lock free for expiry, revocation and deletion during the worker scan.
@@ -394,6 +417,14 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
             with guard:
                 if snapshot() != before:
                     raise HTTPException(409, "changed")
+                if cached is not None:
+                    if payload != b"true":
+                        raise HTTPException(409, "changed")
+                    payload = cached
+                elif key is not None:
+                    if len(replays) >= 2:
+                        replays.popitem(last=False)
+                    replays[key] = payload
         except Stop as exc:
             errors = {"preview_format": 422, "changed": 409, "preview_size": 413, "export_size": 413}
             if str(exc) in errors:
@@ -551,6 +582,7 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
         with guard:
             meta = owned(folder, authorize(project_id, token, header, True))
             write(folder / "meta", dict(meta, until=0))
+            discard_replays(uid)
             sweep()
             return dict(pending=folder.exists())
 
@@ -701,6 +733,13 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
 
         try:
             check_basis(result, body.text)
+            if meta.get("prepare") and oversized_items(result):
+                # Older imports only saved the first ten products. Restoring
+                # the missing candidates must not change the report checksum
+                # that authenticates existing history, branches and decks.
+                from .decision_scope import restore_items
+
+                result = restore_items(result, rescope({}))
             binding = signature(uid, meta, state, dict(
                 scope="table-scope-v1", parent=body.previous, source=meta["digest"], until=meta["until"]
             ))
@@ -717,6 +756,8 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
                                        prior_report=parent["report"] if body.previous else None,
                                        root_report=root_report, rescope=rescope)
         except Stop as exc:
+            if str(exc) == "changed":
+                raise HTTPException(409, "changed") from None
             if str(exc) in ("incomplete_cost", "refund_basis", "order_grain", "order_fee_basis", "charge_basis"):
                 raise HTTPException(422, str(exc)) from None
             if str(exc) == "live_busy" or (body.live and str(exc) == "site_quota"):

@@ -8,6 +8,32 @@ const ranking=/排名|排行|最高|最低|最多|最少|\b(?:rank\w*|top|lowest
 const magnitude=x=>x<0n?-x:x;
 const additive=new Set(["sales","units","observed_units","profit","gross","net","returns","cost","delivery","storage","inbound","duty","surcharge"]);
 
+// A ranked window is a display slice of a server-side comparison. Never infer
+// the population, ranking direction or number tied from the visible rows.
+export function itemRanking(p){
+  const rank=p?.ranking;
+  if(!rank||p.by!=="item"||!["high","low"].includes(rank.order)||
+    ![rank.total,rank.shown,rank.ties].every(Number.isSafeInteger)||
+    rank.total!==p.groups||rank.shown!==p.rows?.length||rank.shown<1||rank.shown>=rank.total||
+    rank.ties<0||rank.ties>rank.total)return null;
+  return rank;
+}
+
+export function rankingScope(p,limit=Infinity){
+  const rank=itemRanking(p);
+  if(!rank)return "";
+  const {total,order,ties}=rank,shown=Math.min(rank.shown,limit);
+  // The server pads a short result with nulls. These are unranked, never zero.
+  const observed=p.rows.filter(row=>row[1]!=null).length;
+  const low=order==="low";
+  const scope=observed<rank.shown?
+    t(`${total} products in scope · ${observed} with values · Showing ${shown}`,
+      `范围内共 ${total} 款商品 · ${observed} 款有数值 · 展示 ${shown} 款`):
+    t(`Compared all ${total} products in scope · Showing ${low?"bottom":"top"} ${shown}`,
+      `已比较范围内全部 ${total} 款商品 · 展示${low?"后":"前"} ${shown} 款`);
+  return scope+(ties>1?t(` · ${ties} tied for ${low?"lowest":"highest"}`,` · ${ties} 款并列${low?"最低":"最高"}`):"");
+}
+
 // Coordinates use bounded ratios only. Calendar spacing is measured in the
 // reported period units. An absent period must break the line.
 function period(by,key){
@@ -34,7 +60,8 @@ export function recommend(p,question="",order="",labelFor=(_,key)=>key){
   const complete=points.length===p.groups&&new Set(points.map(a=>a.name)).size===points.length;
   const dated=time&&complete&&points.every(a=>a.slot!==null)&&
     new Set(points.map(a=>a.slot)).size===points.length;
-  const low=order==="low"||p.change==="down"||/^(mae_|wape_)/.test(p.metric);
+  const rank=itemRanking(p);
+  const low=rank?rank.order==="low":order==="low"||p.change==="down"||/^(mae_|wape_)/.test(p.metric);
   if(dated)points.sort((a,b)=>a.slot-b.slot);
   else if(!time&&p.by!=="band"){
     points.sort((a,b)=>a.x===b.x?a.i-b.i:a.x===null?1:b.x===null?-1:(a.x<b.x)===low?-1:1);
@@ -55,6 +82,7 @@ export function recommend(p,question="",order="",labelFor=(_,key)=>key){
       t("Periods are spaced in calendar order.","按日历间隔展示各期变化。"):
     kind==="share"?t("These groups add up to the verified total.","各组数值相加与总计一致。"):
     time?t("The available periods do not support a continuous trend.","现有时间记录不足以绘制可靠趋势。"):
+    shareRequested&&rank?t("Only part of the ranking is shown. Bars compare values.","图表只展示部分商品，条形表示数值。"):
     shareRequested&&!share?t("A valid total for shares could not be verified.","无法核实占比所需的合计，改用条形图。"):
     signed?t("Values extend from zero in both directions.","从零点向两侧比较正负值。"):
     low?t("Compare groups from the smallest value.","从最低值开始比较各组。"):

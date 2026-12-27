@@ -10,7 +10,7 @@ import re
 import unicodedata
 
 from backend.datasets.column_roles import POLICY, evidence
-from .ranking import MAX_ITEM_GROUPS
+from .ranking import INLINE_ITEMS, PREVIEW_ROWS, bound_panel
 from .series import Series
 from .recent_observations import Recent
 from .facets import Facets, ROLES
@@ -334,7 +334,7 @@ class Cube:
                 data.sort()
                 check(len(data) <= 240, "groups")
             else:
-                data.sort(key=lambda r: (r[1] is None, -D(r[1] or 0), r[0]))
+                data.sort(key=lambda r: (r[1] is None, D(r[1] or 0).copy_negate(), r[0]))
             total = sum(c[0] for c in groups.values())
             ratio = next(iter(groups.values()))[1] is not None
             denom = sum(c[1] for c in groups.values()) if ratio else None
@@ -357,19 +357,23 @@ class Cube:
                 # Preserve the ordinary top-ten display contract, including ties.
                 # Keep its complement privately so comparisons can rank *every*
                 # item, in either direction, even across disjoint metric leaders.
-                shown = next((i for i in range(10, count) if data[i][1] != data[9][1]), count)
-                check(shown <= 200, "groups")
-                if item_tail is not None and dimension == "item" and shown < count <= MAX_ITEM_GROUPS:
+                if dimension == "item" and count > INLINE_ITEMS:
+                    shown = PREVIEW_ROWS
+                else:
+                    shown = next((i for i in range(10, count) if data[i][1] != data[9][1]), count)
+                    check(shown <= 200, "groups")
+                if item_tail is not None and dimension == "item" and shown < count:
                     item_tail[measure] = data[shown:]
-                data = data[:shown]
+                if dimension != "item" or count <= INLINE_ITEMS:
+                    data = data[:shown]
             out.append(
-                dict(
+                bound_panel(dict(
                     metric=measure,
                     by=dimension,
                     rows=data,
                     groups=count,
                     value=render(total / denom if denom else None if ratio else total),
-                )
+                ), presorted=True)
             )
         return out
 
@@ -658,6 +662,9 @@ class Analysis:
                 put("returns", dim, loss)
                 put("net", dim, x)
                 put("return_pct", dim, loss * 100, sale)
+                # Positive purchases only. A reversal is neither a sale nor
+                # a negative number of units shipped to the customer.
+                put("units", dim, q if q > 0 and sale else D(0))
             if r.get("client"):
                 balance = self.client_balance[r["client"]]
                 balance[0] += sale
