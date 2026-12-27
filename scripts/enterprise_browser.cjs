@@ -3,6 +3,7 @@
 const {spawn}=require("node:child_process"), path=require("node:path");
 const {randomBytes}=require("node:crypto"), fs=require("node:fs");
 const folder=process.argv[2], width=Number(process.argv[3]), origin="http://127.0.0.1:18857";
+const simulated=process.argv[4]==="--simulated-planner";
 if(![390,1320].includes(width)||!path.basename(folder).startsWith("eac-enterprise-ui-")||
    fs.existsSync(path.join(folder,"fresh")))throw Error("isolated profile required");
 const chrome=spawn(process.env.EAC_CHROME||"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",[
@@ -26,7 +27,10 @@ function frame(m){
   const {requestId,request}=m.params, url=new URL(request.url);
   if(url.origin!==origin||/\/(?:brevo|send|mail|issue|deliver)(?:\/|$)/.test(url.pathname))issue="external";
   if(url.pathname.endsWith("/ask")){
-    if(!request.postData||JSON.parse(request.postData).live)issue="mode";
+    const body=JSON.parse(request.postData||"{}");
+    if(!request.postData||(simulated?
+        (body.live!==true||body.funding!=="platform"||!!body.previous!==!!localQuestions||localQuestions>=5):
+        !!body.live))issue="mode";
     localQuestions++;
   }
   const proceed=issue?send("Fetch.failRequest",{requestId,errorReason:"BlockedByClient"}):
@@ -86,6 +90,39 @@ async function layout(){
       });
   },width);
 }
+async function loadWorkbook(){
+  await wait("page",()=>!!document.querySelector("#rawFile"));
+  const {root}=await send("DOM.getDocument");
+  const {nodeId}=await send("DOM.querySelector",{nodeId:root.nodeId,selector:"#rawFile"});
+  await send("DOM.setFileInputFiles",{nodeId,files:[path.join(folder,"operating-trial.xlsx")]});
+  await wait("offer",()=>document.querySelectorAll("#sheetPicker input").length===5);
+  return nodeId;
+}
+async function investigation(){
+  await loadWorkbook();
+  await click('#sheetPicker input[value="0"]');
+  await click("#readTables");
+  await wait("pricing",()=>!!document.querySelector("#rawAsk")?.offsetWidth&&
+    document.querySelector("#rawMode")?.value==="deepseek");
+  const questions=JSON.parse(fs.readFileSync(path.join(folder,"questions.json"),"utf8"));
+  for(let i=0;i<5;i++){
+    if(i)await click("#rawFollow");
+    await fill("#rawQuestion",questions[i]);
+    await check("active model",()=>document.querySelector("#rawMode")?.value==="deepseek"&&
+      document.querySelector("#rawAsk").innerText.includes("DeepSeek"));
+    await click("#rawAsk");
+    await wait("answer "+i,(i,v)=>{
+      const focus=document.querySelector("#rawReport .reportFocus");
+      const report=document.querySelector("#rawReport");
+      return !!focus?.offsetWidth&&focus.innerText.includes("DeepSeek")&&
+        report.textContent.includes(v)&&document.querySelector("#rawAsk").disabled===(i===4)&&
+        document.querySelector("#rawMode").selectedOptions[0].textContent.includes(String(4-i)+"/5");
+    },i,["595","750","490","210","210"][i]);
+    await check("follow-up "+i,i=>i===0||/Follow-up|追问结果/.test(document.querySelector("#rawReport .reportFocus").innerText),i);
+    if(i===4)await check("14 rows",()=>document.querySelector("#showSource").innerText.includes("14"));
+  }
+  if(issue||localQuestions!==5)throw Error("boundary");
+}
 async function run(){
   const {targetId}=await send("Target.createTarget",{url:"about:blank"});
   sid=(await send("Target.attachToTarget",{targetId,flatten:true})).sessionId;
@@ -110,6 +147,7 @@ async function run(){
   await fill("#demo-password",pwd);await fill("#demo-confirm",pwd);
   await click(".auth-pane>.wide");await click('[data-action="create"]');
   await fill("#name","Synthetic operating check");await click("#save");
+  if(simulated)return investigation();
   const draft="Which product sold the most units?";
   await fill("#rawQuestion",draft);
   await click("#analysisModes .labLaunch");
@@ -157,10 +195,7 @@ async function run(){
   });
   await layout();await click("dialog.operatingLab header button");
   await check("weekly draft",q=>document.querySelector("#rawQuestion").value===q,draft);
-  const {root}=await send("DOM.getDocument");
-  const {nodeId}=await send("DOM.querySelector",{nodeId:root.nodeId,selector:"#rawFile"});
-  await send("DOM.setFileInputFiles",{nodeId,files:[path.join(folder,"operating-trial.xlsx")]});
-  await wait("offer",()=>document.querySelectorAll("#sheetPicker input").length===5);
+  const nodeId=await loadWorkbook();
   await click(".labLaunch");
   await wait("file options",()=>document.querySelectorAll(".opSheet input:checked").length===4);
   await check("no auto-run",()=>!document.querySelector(".opResult .labCard"));
@@ -203,7 +238,8 @@ function finish(code){
   if(done)return;
   done=true;
   process.exitCode=code?1:0;
-  console.log(JSON.stringify(code?{stage,code:issue||code}:{width,active:2,exposures:4,localQuestions,fileChecks:4}));
+  const output=simulated?{width,simulated:localQuestions}:{width,active:2,exposures:4,localQuestions,fileChecks:4};
+  console.log(JSON.stringify(code?{stage,code:issue||code}:output));
   if(chrome.exitCode===null&&chrome.signalCode===null)chrome.kill();
 }
 const watchdog=setTimeout(()=>finish("watchdog"),135000);

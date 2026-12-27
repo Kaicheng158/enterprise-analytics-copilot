@@ -51,8 +51,10 @@ def prior_plan(report, *, local=False):
     if local:
         check(plan.get("local") is True and not proof and plan.get("by") == "item", "live_context")
     else:
+        task = proof.get("plan", {}).get("task")
+        change = task in ("pulse", "stability") and plan.get("pulse") in ("gap", "fortnight", "snapshot")
         check(not plan.get("local") and proof.get("provider") == "deepseek"
-              and proof.get("plan", {}).get("task") in ("compare", "trend", "scope", "refine", "overview"),
+              and (change or task in ("compare", "trend", "scope", "refine", "overview")),
               "live_context")
     check(report.get("topic") == "comparison"
           and report.get("panels") and plan.get("metric") == report["panels"][0]["metric"]

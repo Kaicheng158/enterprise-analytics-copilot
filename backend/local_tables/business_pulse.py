@@ -1,4 +1,4 @@
-"""Evidence-led recent business review for signed, local Studio turns only."""
+"""Bounded business review. The signed parent must use the same planning mode."""
 
 from decimal import Decimal as D, localcontext, ROUND_HALF_UP
 import re
@@ -41,13 +41,16 @@ LIMIT = re.compile(r"毛利|成本价|客单价|每单|获客|门店|渠道|客�
                    r"today|yesterday|weekends?|weekdays?|yoy|mom|seasonality|top\s*\d+)\b", re.I)
 
 
+def static_rank(text):
+    rank = re.search(r"最高|最低|最畅销|最赚钱|最受欢迎|卖得最[多好]|\b(?:highest|lowest|most (?:profitable|popular)|best seller)\b",
+                     text, re.I)
+    return bool(rank and not (DOWN.search(text) or UP.search(text)))
+
+
 def request(text, prior):
     """Only consume a named diagnostic or a verified follow-up on that branch."""
     previous = (prior or {}).get("focus") or {}
-    # Explicit static rankings switch back to ordinary comparisons.
-    rank = re.search(r"最高|最低|最畅销|最赚钱|最受欢迎|卖得最[多好]|\b(?:highest|lowest|most popular|best seller)\b",
-                     text, re.I)
-    if rank and not (DOWN.search(text) or UP.search(text)):
+    if static_rank(text):
         return False
     return bool(OPEN.search(text) or previous.get("pulse"))
 
@@ -121,22 +124,34 @@ def _gap(source, metric):
     return [panel], [note, tip]
 
 
-def review(result, text, prior, rescope):
-    from .decision import prepare, criteria, DIMS, UNSUPPORTED, _UNSUPPORTED_DECISION
+def normalized(text):
+    """Consume only the two supported recent windows. Keep all other restrictions."""
+    if DAY_CHECK.fullmatch(text.strip(" ?？。.！!")):
+        return "为什么？"
+    return CURRENT.sub("", RECENT.sub(" ", text))
+
+
+def review(result, text, prior, rescope, *, proposal=None, prepared=None):
+    from .decision import prepare, criteria, DIMS, UNSUPPORTED, _UNSUPPORTED_DECISION, _SPECIALIST, POPULAR, WHY, DIRECTION
     from .model_access import guard_question
 
     guard_question(text)
     check_basis(result, text)
     check(len(text) <= 240, "live_limit")
     check(not re.search(r"[\n;；]|^\s*\d+[.、)]", text), "live_ambiguous")
-    daily = DAY_CHECK.fullmatch(text.strip(" ?？。.！!")) is not None
+    online = proposal is not None
+    task = proposal["task"] if online else None
+    if online:
+        check(task in ("pulse", "refine", "stability"), "live_plan")
+        check(not static_rank(text) and not DIRECTION.search(text), "live_ambiguous")
+        check(not _SPECIALIST.search(text) and not POPULAR.search(text), "live_metric")
+    daily = task == "stability" or DAY_CHECK.fullmatch(text.strip(" ?？。.！!")) is not None
     if daily:
         check(prior and prior.get("focus", {}).get("subject") is True, "live_ambiguous")
         check(prior["focus"].get("pulse") == "fortnight", "live_filter")
-        text = "为什么？"
     weekly = bool(RECENT.search(text))
-    bound = CURRENT.sub("", RECENT.sub(" ", text))
-    source, filters, changed, remaining = prepare(result, bound, prior, rescope, local=True)
+    bound = normalized(text)
+    source, filters, changed, remaining = prepared or prepare(result, bound, prior, rescope, local=not online)
     check(not oversized_items(source), "live_groups")
     check_scope(source, remaining)
     check(not UNBOUND.search(remaining) and not LIMIT.search(remaining), "live_filter")
@@ -145,13 +160,25 @@ def review(result, text, prior, rescope):
     known = criteria(remaining)
     if not known and re.search(r"\bsales\b|营业额", remaining, re.I):
         known = ["sales"]
-    check(OPEN.search(remaining) or FOLLOW.search(remaining) or known or changed, "live_ambiguous")
+    check(task == "pulse" or daily or OPEN.search(remaining) or FOLLOW.search(remaining) or known or changed
+          or (task == "refine" and proposal["metric"] != "none"), "live_ambiguous")
     check(set(known) <= {"units", "profit", "sales"}, "live_metric")
     prev = (prior or {}).get("focus") or {}
     revisit = bool(prev.get("pulse"))
-    metric = known[0] if known else prev["metric"] if revisit else "sales"
+    selected = proposal["metric"] if online and proposal["metric"] != "none" else None
+    if daily:
+        check(not changed and not weekly and not known and not selected, "live_ambiguous")
+    if selected and known:
+        check(selected == known[0], "live_metric")
+    # A request for evidence or a scope-only edit must not silently replace
+    # the parent objective with a model default.
+    if online and revisit and not known and (changed or WHY.search(remaining)):
+        check(not selected or selected == prev["metric"], "live_metric")
+        check(task != "pulse" or proposal["order"] == prev["order"], "live_ambiguous")
+    metric = known[0] if known else selected or (prev["metric"] if revisit else "sales")
     check(metric in {"sales", "units", "profit"}, "live_metric")
-    up = bool(UP.search(remaining)) or bool(revisit and prev["order"] == "high" and not DOWN.search(remaining))
+    direction = proposal["order"] if task == "pulse" else prev.get("order") if revisit else None
+    up = bool(UP.search(remaining)) or bool(direction == "high" and not DOWN.search(remaining))
     check(not (UP.search(remaining) and DOWN.search(remaining)), "live_ambiguous")
     if metric == "profit" or "profit" in known:
         if issue := cost_blocker(source):
@@ -205,7 +232,7 @@ def review(result, text, prior, rescope):
                 notes.append(_verify(panels[0]))
     notes.extend(limits)
     focus = dict(by="item", metric=metric, order="high" if up else "low", followup=bool(prior),
-                 local=True, pulse=recent["mode"] if recent else "gap", subject=subject, scope=scope,
+                 local=not online, pulse=recent["mode"] if recent else "gap", subject=subject, scope=scope,
                  weekly=weekly, paired=bool(daily_check), can_exclude=subject and "item" not in filters and panels[0]["groups"] > 1)
     return dict(topic="comparison", focus=focus, context=dict(topic="comparison", filters=filters, decision=False),
                 insights=notes, inquiry=notes[:2], ranking_limits=limits, panels=panels,

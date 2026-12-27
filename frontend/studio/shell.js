@@ -178,7 +178,9 @@ export function settingsPage(tab,p,recovery,raw,hybrid=false,workbench=false,mai
     privacy:(recovery?pref(t("Account recovery","账户恢复"),t("Manage a one-time recovery code.","管理一次性恢复码。"),
       btn("recovery",t("Recovery code","恢复码"),"border")):"")+
       pref(t("Storage & access","存储与访问"),t("Review the workspace and data retention controls.","查看工作区与数据保留设置。"),`<a href="/">${t("Workspace & retention","工作区与保留区")} ↗</a>`)+
-      pref(t("Local processing","本机处理"),raw?t("Uploaded tables are readable for one hour.","上传的原表可读取一小时。"):t("This workspace is for synthetic data only.","当前环境仅使用合成数据。"),g("shield",21))
+      pref(t("Local processing","本机处理"),raw?t("Uploaded tables are readable for one hour.","上传的原表可读取一小时。"):t("This workspace is for synthetic data only.","当前环境仅使用合成数据。"),g("shield",21))+
+      (hybrid?pref("DeepSeek",t("Only the question you submit and available analysis options go to DeepSeek. Keep sensitive details out of questions. Choose Local tools for offline analysis.",
+        "仅向 DeepSeek 发送本次提交的问题和可用分析选项。请勿在问题里填写敏感信息。需要离线分析时可选择「本地工具」。"),btn("prefs",t("Model & API","模型与 API"),"border","model")):"")
   }[tab];
   return `<div class="between"><h1>${t("Settings","设置")}</h1>${btn("close",g("close",20),"dismiss","",t("Close settings","关闭设置"))}</div>
     <div class="sheetTabs">${items.map(([id,ic,n])=>btn("prefs",g(ic,16)+n,id===tab?"active":"",id)).join("")}</div>

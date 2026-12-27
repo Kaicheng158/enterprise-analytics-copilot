@@ -1,5 +1,7 @@
 # Enterprise Analytics Copilot
 
+**[固定工作台的 DeepSeek 调查](docs/studio-deepseek-practice.md)**　已绑定平台试用的本机账号可在[自由分析](http://127.0.0.1:18854/studio/#login)导入合成工作簿，单选 Pricing，查看剩余次数后主动选择「用 DeepSeek 分析」。只发送本轮问题和标准化能力。工具在本机核对原表、复算和接续上下文。普通启动仍为本机模式。
+
 **[同一份 Excel 的五项本地演练](docs/connected-diagnosis.md)**　固定工作台启动后，下载[合成工作簿](http://127.0.0.1:18854/studio/operating-trial.xlsx)，在自由分析上传一次。先打开「经营诊断与口径」检查原表，再单选 Pricing 调查变化，追问「是偶发还是持续的？」或「如果优先考虑利润呢？」。另可用本机演示数据设置[周报与行动复盘](docs/weekly-loop-next.md)。[限权百万行汇总](docs/scale-next.md)为独立工程验证。
 
 **固定体验账号**　推荐用项目 Python 运行 `python -B -m scripts.studio_practice --serve`，打开[本机固定登录页](http://127.0.0.1:18854/studio/#login)。首次使用虚构邮箱注册，以后登录即可。独立保存账号和项目，原文件仍按原期限清理。固定版与旧一次性商品预览共用端口，启动时只选一种。详见[固定与临时入口](docs/operating-workshop.md#固定与临时入口)。

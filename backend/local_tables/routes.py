@@ -133,8 +133,9 @@ def process(folder):
 def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=None, hybrid=None):
     from backend.product_facade.studio_profile import durable_tables
 
+    from .model_access import public_report
     if hybrid is not None:
-        from .model_access import guard_question, public_report
+        from .model_access import guard_question
         if live is not None or planner is not None:
             raise ValueError("Only one Studio planning mode can be active")
     durable = durable_tables(profile.root)
@@ -577,7 +578,7 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
                 )
             )
             owned(folder, authorize(project_id, token))
-            if hybrid is not None:
+            if hybrid is not None or ((reply or {}).get("planning") or {}).get("provider") == "deepseek":
                 reply = public_report(reply)
             return dict(turns=[[k, v["text"]] for k, v in turns.items()], reply=reply)
 

@@ -587,3 +587,119 @@ test("An unknown total and an interrupted poll never leave a misleading progress
   assert.equal(nodes.importAnnouncement.textContent,"");
   assert.match(nodes.rawPreparation.innerHTML,/Check status/);
 });
+
+test("Hybrid Studio requires a current payer binding, including on a practice login",async t=>{
+  t.mock.method(globalThis,"setTimeout",()=>0);
+  for(const status of [undefined,live,{...hybrid,version:"bad"},{...hybrid,remaining:6},{...hybrid,mode:"byok"}]){
+    await setup(status,{hybrid:true});
+    assert.equal(nodes.rawMode.value,"deepseek");
+    assert.ok(nodes.rawAsk.disabled);
+    assert.match(nodes.rawHint.textContent,/Model & API/);
+    await submit();
+    assert.equal(calls.length,0);
+    choose("local");
+    reply=localComparison("a".repeat(64));
+    await submit("Compare locally");
+    assert.deepEqual(calls,[{text:"Compare locally",previous:null}]);
+  }
+});
+
+test("Unattributed replies never replace a DeepSeek request with a local result",async t=>{
+  t.mock.method(globalThis,"setTimeout",()=>0);
+  await setup(hybrid,{hybrid:true});
+  reply=localComparison("a".repeat(64));
+  await submit();
+  assert.equal(calls.length,1);
+  assert.equal(nodes.rawQuestion.value,draft);
+  assert.match(nodes.rawWarning.textContent,/DeepSeek/);
+  assert.ok(!nodes.rawReport.innerHTML);
+});
+
+for(const locale of ["en","zh-CN"]){
+  test("DeepSeek investigation keeps its scope local across multiple turns · "+locale,async t=>{
+    t.mock.method(globalThis,"setTimeout",()=>0);
+    const parent="a".repeat(64),next="b".repeat(64),zh=locale==="zh-CN";
+    await setup(hybrid,{hybrid:true});
+    document.documentElement.lang=locale;
+    choose("deepseek");
+    assert.match(nodes.rawHint.textContent,zh?/原表和历史留在本机/:/Files and history stay local/);
+    const focus={...demand,metric:"sales",order:"low",pulse:"fortnight",scope:["<scope>","<范围>"],
+      local:false,paired:true,can_exclude:true};
+    reply=comparison(parent,focus);
+    await submit("How is business doing?");
+    nodes.rawFollow.onclick();
+    assert.equal(nodes.rawFocus.hidden,false);
+    assert.match(nodes.rawHint.textContent,zh?/本机衔接上文/:/context local/);
+    assert.doesNotMatch(nodes.rawSuggestions.innerHTML,/private-item|scope|范围/);
+    nodes.rawIdea0.onclick();
+    const q=zh?"是偶发还是持续的？":"Was it just one day?";
+    assert.equal(nodes.rawQuestion.value,q);
+    assert.equal(calls.length,1);
+    reply=comparison(next,{...focus,followup:true});
+    await submit(q);
+    assert.deepEqual(calls[1],{text:q,previous:parent,live:true,funding:"platform",access_version:hybrid.version});
+    choose("local");
+    assert.match(nodes.rawHint.textContent,zh?/独立分析/:/start a new analysis/);
+    reply=localComparison("c".repeat(64));
+    await submit("Fresh comparison");
+    assert.deepEqual(calls[2],{text:"Fresh comparison",previous:null});
+  });
+}
+
+test("Hybrid draft recovery keeps private input local and requires an explicit valid mode",async t=>{
+  t.mock.method(globalThis,"setTimeout",()=>0);
+  await setup(hybrid,{hybrid:true,revision:"r1",input:"private draft"});
+  assert.equal(nodes.rawMode.value,"local");
+  assert.match(nodes.rawHint.textContent,/clears the draft/);
+  choose("deepseek");
+  assert.equal(nodes.rawQuestion.value,"");
+  assert.equal(calls.length,0);
+  choose("");
+  await submit();
+  assert.equal(calls.length,0);
+  choose("deepseek");
+  reply=comparison("a".repeat(64));
+  await submit("Fresh question");
+  assert.deepEqual(calls,[{text:"Fresh question",previous:null,live:true,funding:"platform",access_version:hybrid.version}]);
+});
+
+test("Reopening a local brief, forecast or ordinary report keeps follow-ups local",async t=>{
+  t.mock.method(globalThis,"setTimeout",()=>0);
+  const parent="a".repeat(64);
+  for(const data of [{topic:"brief",sections:[]},{topic:"forecast"},{topic:"item"}]){
+    const local={...common,...data,turn:parent};
+    await setup(hybrid,{hybrid:true,revision:"r1",turn:parent},{turns:[[parent,"Local question"]],reply:local});
+    assert.equal(nodes.rawMode.value,"local",data.topic);
+    nodes.rawFollow.onclick();
+    assert.equal(calls.length,0);
+    reply={...local,turn:"b".repeat(64)};
+    await submit("More detail");
+    assert.deepEqual(calls,[{text:"More detail",previous:parent}]);
+  }
+});
+
+test("Reopening a DeepSeek comparison resets a previous local choice only without a draft",async t=>{
+  t.mock.method(globalThis,"setTimeout",()=>0);
+  const parent="a".repeat(64),other="b".repeat(64);
+  const history={turns:[[parent,"Live question"],[other,"Local question"]],reply:{...common,turn:other}};
+  await setup(hybrid,{hybrid:true,revision:"r1",turn:other},history);
+  choose("local");
+  history.reply=comparison(parent);
+  nodes.rawTurns.onchange({target:{value:parent}});
+  await flush();
+  assert.equal(nodes.rawMode.value,"deepseek");
+  assert.equal(nodes.rawFocus.hidden,false);
+  assert.equal(calls.length,0);
+  reply=comparison("c".repeat(64));
+  await submit("Why?");
+  assert.deepEqual(calls,[{text:"Why?",previous:parent,live:true,funding:"platform",access_version:hybrid.version}]);
+
+  await setup(hybrid,{hybrid:true,revision:"r1",turn:parent,input:"sensitive draft"},history);
+  assert.equal(nodes.rawMode.value,"local");
+  assert.equal(nodes.rawQuestion.value,"sensitive draft");
+  assert.equal(nodes.rawFocus.hidden,true);
+  choose("deepseek");
+  assert.equal(nodes.rawQuestion.value,"");
+  assert.equal(nodes.rawFocus.hidden,false);
+  assert.equal(calls.length,0);
+});

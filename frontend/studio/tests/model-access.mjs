@@ -14,6 +14,10 @@ test("Model access is opt-in and localized, without key previews",()=>{
     document.documentElement.lang=lang;
     const zh=lang==="zh-CN";
     assert.doesNotMatch(settingsPage("general",preferences(),true,true),/data-i="model"|modelAccess/);
+    const privacy=settingsPage("privacy",preferences(),true,true,true,true,true);
+    assert.match(privacy,/DeepSeek/);
+    assert.match(privacy,zh?/敏感信息/:/sensitive details/);
+    assert.doesNotMatch(settingsPage("privacy",preferences(),true,true),/DeepSeek/);
     const page=settingsPage("model",preferences(),true,true,true);
     assert.match(page,/data-i="model"/);
     assert.match(page,zh?/模型与 API/:/Model & API/);
@@ -55,6 +59,15 @@ function panel(){
     querySelector(id){return this.nodes.get(id);}
   };
 }
+
+test("Reopening settings refreshes only validated availability and never makes a write",async()=>{
+  const host=panel(),updates=[];
+  for(const reply of [{...platform,key:testKey},{...platform,version:"bad"}]){
+    await bindModelAccess(host,{read:()=>reply,refreshed:value=>updates.push(value),
+      write:()=>assert.fail("Unexpected write"),updated:()=>assert.fail("Unexpected switch")});
+  }
+  assert.deepEqual(updates,[platform]);
+});
 
 test("Save clears the field immediately, blocks repeats and removes without sending a key",async()=>{
   const host=panel(),updates=[],writes=[];

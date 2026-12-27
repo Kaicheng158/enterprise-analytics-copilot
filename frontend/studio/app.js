@@ -372,7 +372,7 @@ function render(){
       };
       desk=workbench(box,request,memory);
       bindTables(box,request,{
-        page:"studio",revision,turn:input?memory.parent(revision):memory.turn,input,flow:desk,
+        page:"studio",revision,turn:input?memory.parent(revision):memory.turn,input,flow:desk,hybrid,
         onRevision(id){
           if(g!==generation||!box.isConnected)return;
           if(id!==memory.revision)memory.turn="";
@@ -464,12 +464,13 @@ function showPrefs(tab){
       await sameUser(g);
       return reply;
     };
+    const syncModel=detail=>{
+      if(g===generation)$("localTables")?.dispatchEvent(new CustomEvent("studio-model-updated",{detail}));
+    };
     bindModelAccess($("modelAccess"),{
       read:()=>request(),
       write:body=>request({...post(body),redirect:"error"}),
-      updated:detail=>{
-        if(g===generation)$("localTables")?.dispatchEvent(new CustomEvent("studio-model-updated",{detail}));
-      }
+      refreshed:syncModel,updated:syncModel
     });
   }
 }

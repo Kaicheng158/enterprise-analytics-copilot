@@ -3,6 +3,7 @@ import test from "node:test";
 import {briefText,focusDescription,followupIdeas,reading} from "../report-reading.js";
 import {exportRows} from "../collections.js";
 import {recommend} from "../chart-policy.js";
+import {report as renderReport} from "../tables.js";
 
 for(const lang of ["en","zh-CN"]){
   test("Reconciled changes retain signed inputs, basis and safe next questions · "+lang,()=>{
@@ -27,6 +28,12 @@ for(const lang of ["en","zh-CN"]){
     assert.deepEqual(rows[1].slice(-3),["Δ","1400.00","525.00"]);
     assert.equal(recommend(report.panels[0]).kind,"bars");
     assert.ok(followupIdeas(report).includes(zh?"排除它":"Exclude it"));
+    const remote={...report,focus:{...report.focus,local:false},sources:[],links:0,
+      planning:{provider:"deepseek",specialist:false}};
+    const [front]=renderReport(remote,true).split('<section id="sourceEvidence" hidden>');
+    assert.match(front,zh?/DeepSeek 规划 · 本机计算/:/Planned by DeepSeek · Calculated locally/);
+    assert.ok(front.includes(scope)&&front.indexOf("DeepSeek")<front.indexOf("reportReading"));
+    assert.doesNotMatch(front,/No model call|未调用模型/);
     report.focus.can_exclude=false;
     assert.ok(!followupIdeas(report).includes(zh?"排除它":"Exclude it"));
     report.focus.pulse="gap";

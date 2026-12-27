@@ -170,7 +170,7 @@ def initialize(root):
     return profile
 
 
-def application(profile, *, local_tables=False, registration=None):
+def application(profile, *, local_tables=False, registration=None, practice_deepseek=False):
     from backend.auth.settings import LocalAuthSettings
     from backend.authorization import ProjectAuthorizationSettings
     from backend.local_product_facade_app import create_local_product_facade_app
@@ -191,7 +191,7 @@ def application(profile, *, local_tables=False, registration=None):
         dataset_settings=ProductDatasetSettings(enabled=True, storage_root=str(profile.storage),
                                                 idempotency_secret=SecretStr(profile.signing)),
         connection_factory=profile.connections, studio_profile=profile, local_tables=local_tables,
-        registration=registration,
+        registration=registration, practice_deepseek=practice_deepseek,
         retention_enabled=True, brief_enabled=True, region_enabled=True, studio_enabled=True,
     )
 

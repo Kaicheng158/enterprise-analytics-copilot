@@ -156,9 +156,15 @@ def create_local_product_facade_app(
     studio_enabled: bool = False,
     studio_profile=None,
     registration=None,
+    practice_deepseek: bool = False,
     local_tables: bool = False,
     connection_factory=None,
 ) -> FastAPI:
+    if practice_deepseek:
+        from backend.product_facade.studio_profile import PRACTICE_HOME
+        if (practice_deepseek is not True or not local_tables or not studio_enabled or not studio_profile
+                or studio_profile.root != PRACTICE_HOME or getattr(registration, "channel", None) != "local"):
+            raise ValueError("DeepSeek practice requires the dedicated loopback profile")
     facade_settings = validate_product_facade_settings(
         product_settings or load_product_facade_settings()
     )
@@ -639,7 +645,11 @@ def create_local_product_facade_app(
             if studio_profile is None or not (durable_tables(studio_profile.root) or profile_port(studio_profile.root) == 8836):
                 raise ValueError("Dedicated local profiles required")
             from backend.local_tables.model_access import configured_access, mount_model_access
-            hybrid = configured_access(studio_profile)
+            if practice_deepseek:
+                from backend.local_tables.practice_access import load_access
+                hybrid = load_access(studio_profile)
+            else:
+                hybrid = configured_access(studio_profile)
             live = None
             if hybrid is not None:
                 mount_model_access(app, hybrid, local_auth_settings.cookie_name,

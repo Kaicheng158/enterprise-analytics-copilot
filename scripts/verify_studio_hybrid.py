@@ -1,5 +1,6 @@
 """Exercise hybrid Studio against a fresh loopback database and a mock provider."""
 
+from contextlib import contextmanager
 from decimal import Decimal
 from http.client import HTTPConnection
 import io
@@ -13,19 +14,23 @@ from uuid import uuid4
 
 import uvicorn
 
-from backend.local_tables import live_studio, model_access
+from backend.local_tables import engine, live_studio, model_access
+from backend.local_tables.operating_fixture import workbook
 from backend.local_tables.hybrid_budget import create
 from backend.local_tables.live_evidence import catalog
 from scripts.local_tables import isolated, state
 from scripts.verify_tables import LocalSession, project
 from tests.test_studio_live import PLAN, fixture
 
+PORT = 18859
+ORIGIN = f"http://127.0.0.1:{PORT}"
 ACCESS = "/product-api/v2/model-access"
 DEMAND = "Which product leads demand and why?"
 QUESTIONS = [DEMAND, "只看2025年", "如果利润优先呢？", "为什么？", "排除第一名"]
+PULSE = ["最近生意怎么样，哪些商品拖累了业绩？我该先处理什么？", "Was it just one day?", "如果优先考虑利润呢？", "排除它"]
 
 
-def prepared(client, title, source, version):
+def prepared(client, title, source, version, *, indexes=(0, 1), rows=144):
     pid = project(client, title)
     path = "/product-api/v2/projects/" + pid + "/tables/" + str(uuid4())
     client.call(path + "/upload/xlsx?prepare=true", source.read_bytes(),
@@ -37,7 +42,7 @@ def prepared(client, title, source, version):
         stage = state["stage"]
         if stage == "choose":
             assert not selected
-            client.call(path + "/select", dict(indexes=[0, 1]))
+            client.call(path + "/select", dict(indexes=list(indexes)))
             selected = True
         if stage == "ready":
             break
@@ -45,7 +50,7 @@ def prepared(client, title, source, version):
         sleep(.15)
     else:
         raise TimeoutError("synthetic upload")
-    assert state["rows"] == 144 and state["live"]["version"] == version
+    assert state["rows"] == rows and state["live"]["version"] == version
     return path
 
 
@@ -53,7 +58,7 @@ def verify(p, sent, access, dummy):
     # Caller exclusively owns this disposable profile and injects its fake opener.
     assert __debug__ and isinstance(sent, list)
     assert p.root.parent == Path(gettempdir()).resolve() and p.root.name.startswith("eac-studio-p1-")
-    assert p.origin == LocalSession.origin == "http://127.0.0.1:8836"
+    assert p.origin == LocalSession.origin == ORIGIN and LocalSession.port == PORT
     source = p.root / "trial.xlsx"
     assert source.is_file() and not source.is_symlink()
     base = len(sent)
@@ -122,7 +127,7 @@ def verify(p, sent, access, dummy):
     assert set(history["reply"]["planning"]) == {"provider", "model", "specialist"}
     assert a.call(ACCESS)["platform"] == {"status": "live_quota", "remaining": 0}
     assert b.call(ACCESS) == vb and len(sent) == base + 5
-    print("8836 mock only: two-session isolation, CSRF, privacy, replay and daily 5/6 passed", flush=True)
+    print(f"{PORT} mock only: two-session isolation, CSRF, privacy, replay and daily 5/6 passed", flush=True)
 
     # Continue only after an explicit personal-key edit. Signing out must evict it.
     version = a.call(ACCESS)["version"]
@@ -133,7 +138,7 @@ def verify(p, sent, access, dummy):
     assert sent == ["platform"] * 5 + ["personal"]
     assert all(dummy not in str(x) for x in (own, reply, a.call(path + "/history")))
     assert dummy.encode() not in access.path.read_bytes()
-    connection = HTTPConnection("127.0.0.1", 8836, timeout=5)
+    connection = HTTPConnection("127.0.0.1", PORT, timeout=5)
     try:
         connection.request("POST", "/auth-api/logout", b"", headers={
             "Origin": p.origin, "Cookie": a.cookie, "X-CSRF-Token": a.csrf})
@@ -206,11 +211,86 @@ def verify(p, sent, access, dummy):
     print("Signed follow-ups, same-file isolation, replay, branch filters and history passed")
 
 
+def verify_pulse(source, sent):
+    # A different synthetic principal and the same Pricing sheet as in the UI.
+    owner, other = [LocalSession("qa-" + uuid4().hex[:15] + "@example.com") for _ in range(2)]
+    baseline = len(sent)
+    start = owner.call(ACCESS)
+    assert start["platform"] == {"status": "ready", "remaining": 5}
+    path = prepared(owner, "Synthetic operating review", source, start["version"], indexes=[0], rows=28)
+    request = dict(live=True, funding="platform", access_version=start["version"])
+    cases = [
+        ("sales", 28, -595, {"A": -875, "B": 280}),
+        ("sales", 28, -595, {"A": -875, "B": 280}),
+        ("profit", 28, -490, {"A": -700, "B": 210}),
+        ("profit", 14, 210, {"B": 210}),
+    ]
+    reports = []
+    for i, (text, (metric, rows, total, values)) in enumerate(zip(PULSE, cases, strict=True)):
+        body = dict(request, text=text, previous=reports[-1]["turn"] if reports else None)
+        report = owner.call(path + "/ask", body)
+        assert report["planning"] == {"provider": "deepseek", "model": "deepseek-flash", "specialist": False}
+        assert report["context"] == {} and report["rows"] == rows
+        focus = report["focus"]
+        assert focus["pulse"] == "fortnight" and focus["local"] is False
+        assert focus["metric"] == metric and focus["followup"] is bool(i)
+        panel = report["panels"][0]
+        assert panel["metric"] == metric and panel["by"] == "item" and Decimal(panel["value"]) == total
+        assert {k: Decimal(v) for k, v, *_ in panel["rows"]} == values
+        if i == 0:
+            assert focus["paired"] and {p["metric"] for p in report["panels"]} >= {"sales", "units", "profit"}
+        if i == 1:
+            assert "-750.00" in report["insights"][0][0] and "7 组下降" in report["insights"][0][1]
+        assert report["live"]["remaining"] == 4 - i
+        assert owner.call(path + "/ask", body) == report
+        assert sent[baseline:] == ["platform"] * (i + 1)
+        assert owner.call(ACCESS)["platform"]["remaining"] == 4 - i
+        reports.append(report)
+
+    for report in reports:
+        saved = owner.call(path + "/history?turn=" + report["turn"])
+        assert saved["turns"] == [[r["turn"], text] for r, text in zip(reports, PULSE, strict=True)]
+        assert saved["reply"] == {k: v for k, v in report.items() if k != "live"}
+    parent = reports[0]["turn"]
+    other.call(path + "/history?turn=" + parent, expected=(404,))
+    other.call(path + "/ask", dict(request, text=PULSE[1], previous=parent,
+                                  access_version=other.call(ACCESS)["version"]), expected=(404,))
+    mixed = owner.call(path + "/ask", dict(text=PULSE[1], previous=parent, live=False), expected=(422,))
+    assert mixed["detail"] == "live_context"
+    local = owner.call(path + "/ask", dict(text=PULSE[0], previous=None, live=False))
+    assert local["focus"]["local"] is True and "planning" not in local
+    denied = owner.call(path + "/ask", dict(request, text=PULSE[1], previous=local["turn"]), expected=(422,))
+    assert denied["detail"] == "live_context"
+    assert sent[baseline:] == ["platform"] * 4 and owner.call(ACCESS)["platform"]["remaining"] == 1
+    print("Mock DeepSeek: uploaded Pricing, paired days, profit, exclusion, signed history and isolation passed")
+
+
+@contextmanager
+def disposable():
+    # Preserve the temporary profile type and its lifetime checks. Only this
+    # test process uses another web origin, never the old listener on 8836.
+    free = state.free
+    free(PORT)
+
+    def origin(profile):
+        state.require(profile.root.parent == Path(gettempdir()).resolve()
+                      and profile.root.name.startswith("eac-studio-p1-")
+                      and state.profile_port(profile.root) == 8836)
+        return ORIGIN
+
+    with (patch.object(state, "free", lambda n: free(PORT if n == 8836 else n)),
+          patch.object(state.StudioProfile, "origin", property(origin)),
+          patch.multiple(LocalSession, port=PORT, origin=ORIGIN),
+          patch.dict("os.environ", EAC_STUDIO_HYBRID="0", EAC_STUDIO_LIVE="0"),
+          isolated() as p, state.exclusive(p.root)):
+        yield p
+
+
 def main():
     if not __debug__:
         raise RuntimeError("Checks must be enabled")
-    with isolated() as p, state.exclusive(p.root):
-        assert p.origin == LocalSession.origin == "http://127.0.0.1:8836"
+    with disposable() as p:
+        assert p.origin == LocalSession.origin == ORIGIN and LocalSession.port == PORT
         path = p.root / "qa" / "usage.sqlite"
         create(path, p.root, expires=int(time()) + 3600, daily=20, total=50)
         host = "sk-" + uuid4().hex
@@ -218,6 +298,9 @@ def main():
         settings = live_studio.DeepSeekPlannerSettings(enabled=True, api_key=host)
         access = model_access.ModelAccess(p, settings, path)
         capabilities = catalog(fixture(p.root / "trial.xlsx"))
+        operating = p.root / "operating-trial.xlsx"
+        operating.write_bytes(workbook())
+        pulse_catalog = catalog(engine.analyze(operating, [0], lambda *_: None))
         sent = []
 
         class RecordingOpener:
@@ -231,13 +314,24 @@ def main():
                 system, user = data["messages"]
                 assert system == dict(role="system", content=live_studio.PROMPT)
                 assert user["role"] == "user" and set(user) == {"role", "content"}
-                question = (DEMAND + " " + str(len(sent) + 1) if len(sent) < 6
-                            else QUESTIONS[len(sent) - 6])
-                assert json.loads(user["content"]) == dict(question=question, catalog=capabilities)
-                plan = PLAN
-                if question in QUESTIONS[1:]:
-                    plan = dict(task="refine", by="none", metric="profit" if question == QUESTIONS[2] else "none",
-                                order="high", drivers=question == QUESTIONS[3], decision=False, checks=[])
+                pulse_index = len(sent) - 6 - len(QUESTIONS)
+                if pulse_index >= 0:
+                    question = PULSE[pulse_index]
+                    assert json.loads(user["content"]) == dict(question=question, catalog=pulse_catalog)
+                    if pulse_index == 0:
+                        plan = dict(task="pulse", by="item", metric="sales", order="low", drivers=True,
+                                    decision=True, checks=["profit", "units"])
+                    else:
+                        plan = dict(task="refine", by="none", metric="profit" if pulse_index == 2 else "none",
+                                    order="high", drivers=pulse_index == 1, decision=pulse_index == 2, checks=[])
+                else:
+                    question = (DEMAND + " " + str(len(sent) + 1) if len(sent) < 6
+                                else QUESTIONS[len(sent) - 6])
+                    assert json.loads(user["content"]) == dict(question=question, catalog=capabilities)
+                    plan = PLAN
+                    if question in QUESTIONS[1:]:
+                        plan = dict(task="refine", by="none", metric="profit" if question == QUESTIONS[2] else "none",
+                                    order="high", drivers=question == QUESTIONS[3], decision=False, checks=[])
                 for private in (key, host, "trial.xlsx", "@example.com", "UnitsPerOrder"):
                     assert private.encode() not in request.data
                 sent.append(identities[auth])
@@ -249,7 +343,7 @@ def main():
         with (patch.object(live_studio, "build_opener", return_value=RecordingOpener()),
               patch.object(model_access, "configured_access", return_value=access)):
             app = state.application(p, local_tables=True)
-            server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=8836,
+            server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=PORT,
                 proxy_headers=False, access_log=False, log_level="error"))
             worker = Thread(target=server.run, daemon=True)
             worker.start()
@@ -260,6 +354,7 @@ def main():
                     sleep(.05)
                 assert server.started and worker.is_alive()
                 verify(p, sent, access, key)
+                verify_pulse(operating, sent)
             finally:
                 server.should_exit = True
                 worker.join(15)

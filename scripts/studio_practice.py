@@ -1,4 +1,4 @@
-"""Separate, durable local rehearsal. No model, external email or auto-start."""
+"""Durable loopback rehearsal. DeepSeek requires an explicit, pre-authorized opt-in."""
 import argparse
 import os
 
@@ -17,12 +17,13 @@ def prepare():
     return StudioProfile.load(PRACTICE_HOME)
 
 
-def application(profile):
+def application(profile, *, deepseek=False):
     require(profile.root == PRACTICE_HOME and profile.origin == f"http://{HOST}:{PRACTICE_PORT}")
     require(profile == StudioProfile.load(PRACTICE_HOME))
     with profile.connections() as conn:
         require(conn.info.server_version // 10000 == 17)
-    app = state.application(profile, local_tables=True, registration=Registration(profile))
+    app = state.application(profile, local_tables=True, registration=Registration(profile),
+                            practice_deepseek=deepseek)
     app.state.weekly_examples = sample_files()
     require(getattr(app.state, "enterprise_demo", False))
     return app
@@ -31,18 +32,19 @@ def application(profile):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--serve", action="store_true", required=True)
-    parser.parse_args()
+    parser.add_argument("--deepseek", action="store_true", help="Use the existing account-bound local allowance")
+    args = parser.parse_args()
     os.umask(0o077)
     os.environ["EAC_STUDIO_HYBRID"] = os.environ["EAC_STUDIO_LIVE"] = "0"
     probe.check()
     state.free(PRACTICE_PORT)
-    profile = prepare()
+    profile = StudioProfile.load(PRACTICE_HOME) if args.deepseek else prepare()
     with state.exclusive(profile.root):
         if state.check_container(profile) == "exited":
             state.docker("start", profile.container)
         require(state.check_container(profile) == "running")
         state.wait_database(profile)
-        app = application(profile)
+        app = application(profile, deepseek=args.deepseek)
         print("Local practice", profile.origin+"/studio/", flush=True)
         uvicorn.run(app, host=HOST, port=PRACTICE_PORT, access_log=False, proxy_headers=False, log_level="critical")
 

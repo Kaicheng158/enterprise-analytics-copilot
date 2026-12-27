@@ -1,5 +1,7 @@
 # Studio P0 · Follow-up analysis and decision evidence
 
+**2026-12-27 · [固定工作台五轮验证](studio-deepseek-practice.md)**　v3 将经营变动、同星期敏感性和目标切换纳入约束计划。用户从变动切回静态排行时须按总量重算，语义冲突时停止。
+
 **2026-12-27 · ST-DECIDE**　参见[经营变化与同星期核对](inquiry-expansion.md)。先验证可比范围和覆盖，再复算商品变化及主要分项。保留原有静态排名、历史分支与指标缺口提示。仅本机合成复验。
 
 ## 2026-12-27 · 商品调查与追问

@@ -223,6 +223,8 @@
   margin-top:28px;
 }
 #localTables #rawHint {flex:1 1 160px}
+#localTables .draftNotice {display:block;margin:0 0 10px;color:#476a91;font-size:13px}
+#localTables #rawForm:has(#rawMode) .draftNotice {display:none}
 #localTables .rawFormEnd .primary {min-height:44px; padding-inline:23px; margin-left:auto}
 #localTables .rawFormEnd .primary:disabled {opacity:.48; cursor:default}
 #localTables :is(.rawSheets,.rawSummary,.rawEmpty,.rawChecks) {padding:22px; align-self:stretch}

@@ -11,11 +11,25 @@ const states={
   live_busy:["Busy","处理中"]
 };
 
+const validVersion=value=>typeof value==="string"&&/^[a-f0-9]{64}$/.test(value);
+const validPlatform=value=>typeof value?.status==="string"&&Object.hasOwn(states,value.status)&&Number.isInteger(value.remaining)&&
+  value.remaining>=0&&value.remaining<=5;
+
+// The legacy single-account selector has no payer. On a hybrid page an absent
+// or invalid session binding must block a model request, even after a refresh.
+export function analysisAccess(info){
+  if(validVersion(info?.version)){
+    const {mode,version,status,remaining}=info;
+    if((mode==="platform"&&validPlatform(info))||
+       (mode==="byok"&&status==="ready"&&remaining===null))return {mode,version,status,remaining};
+  }
+  return {status:"live_off",remaining:0};
+}
+
 // Only these public fields can reach the view or the analysis workspace.
 export function publicAccess({mode,platform,has_key,expires_at,version}){
   if(!["platform","byok"].includes(mode)||has_key!==(mode==="byok")||
-    typeof version!=="string"||!/^[a-f0-9]{64}$/.test(version)||!Object.hasOwn(states,platform.status)||
-    !Number.isInteger(platform.remaining)||platform.remaining<0||platform.remaining>5||
+    !validVersion(version)||!validPlatform(platform)||
     (has_key?!(Number.isFinite(expires_at)&&expires_at>0):expires_at!==null))throw Error("Invalid model status");
   return {mode,platform:{remaining:platform.remaining,status:platform.status},has_key,expires_at,version};
 }
@@ -28,8 +42,8 @@ export function accessPanel({platform,has_key,expires_at}){
     document.documentElement.lang==="zh-CN"?"zh-CN":"en-AU",{hour:"2-digit",minute:"2-digit"}):"";
   return `<div class="prefRow">
     <div><strong>${t("Analysis model","分析模型")}</strong>
-    <small>${t("DeepSeek gets your question and available analysis options. Tables and history stay on this Mac.",
-      "DeepSeek 会收到本次问题和可用分析选项。原表和历史记录留在本机。")}</small></div>
+    <small>${t("Only questions you submit in DeepSeek mode and available analysis options go to the model. Files, history and calculations stay on this Mac.",
+      "选择 DeepSeek 并提交后，模型只接收本次问题和可用分析选项。原表、历史和计算均留在本机。")}</small></div>
     <span class="modelName">DeepSeek Flash</span></div>
     <div class="prefRow">
     <div><div class="row wrap"><strong>${t("Platform allowance","平台免费额度")}</strong>${has_key?"":active}</div>
@@ -64,7 +78,7 @@ function failure(code){
   }
 }
 
-export async function bindModelAccess(host,{read,write,updated}){
+export async function bindModelAccess(host,{read,write,updated,refreshed}){
   const current=()=>host.isConnected;
   function paint(info,message=""){
     host.innerHTML=accessPanel(info);
@@ -109,7 +123,10 @@ export async function bindModelAccess(host,{read,write,updated}){
   }
   try{
     const info=publicAccess(await read());
-    if(current())paint(info);
+    if(current()){
+      paint(info);
+      refreshed?.(info);
+    }
   }catch{
     if(current())host.textContent=t("Unable to load model access. Reopen this tab to try again.","无法读取模型设置，请重新打开此标签页。");
   }
