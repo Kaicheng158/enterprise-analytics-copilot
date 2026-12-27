@@ -41,7 +41,7 @@ def version_of(opts):
 
 
 def mount_journal(app, base, profile, authorize, writer, session, csrf, slot):
-    if not store.disposable(profile.root):
+    if not store.rehearsal(profile.root):
         return
     path = base + "/weekly-journal/{op}"
 
@@ -49,7 +49,7 @@ def mount_journal(app, base, profile, authorize, writer, session, csrf, slot):
     @app.post(path + "/{fmt}", include_in_schema=False)
     async def endpoint(project_id: UUID, op: str, request: Request, fmt: str | None = None,
                        token: str | None = session, header: str | None = csrf):
-        if (not getattr(app.state, "weekly_examples", None) or not store.disposable(profile.root)
+        if (not getattr(app.state, "weekly_examples", None) or not store.rehearsal(profile.root)
                 or request.url.query):
             raise HTTPException(404, "weekly_unavailable")
         owner = authorize(project_id, token, header, True)

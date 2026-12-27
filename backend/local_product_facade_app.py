@@ -635,8 +635,8 @@ def create_local_product_facade_app(
             from backend.local_tables.routes import mount
             from backend.local_tables.scope_journal import offline_planner
             from backend.local_tables.live_studio import configured
-            from backend.product_facade.studio_profile import profile_port
-            if studio_profile is None or profile_port(studio_profile.root) not in (8836, 8846):
+            from backend.product_facade.studio_profile import PRACTICE_HOME, durable_tables, profile_port
+            if studio_profile is None or not (durable_tables(studio_profile.root) or profile_port(studio_profile.root) == 8836):
                 raise ValueError("Dedicated local profiles required")
             from backend.local_tables.model_access import configured_access, mount_model_access
             hybrid = configured_access(studio_profile)
@@ -655,14 +655,16 @@ def create_local_product_facade_app(
             mount_projects(app, local_dataset_service, local_auth_settings.cookie_name,
                            read_principal, write_principal)
             studio_shell = studio_shell.replace("</head>", '<meta name="studio-projects"></head>')
-            mode = "persistent" if profile_port(studio_profile.root) == 8846 else "temporary"
+            if studio_profile.root == PRACTICE_HOME:
+                studio_shell = studio_shell.replace("</head>", '<meta name="studio-practice"></head>')
+            mode = "persistent" if durable_tables(studio_profile.root) else "temporary"
             studio_shell = studio_shell.replace("</head>", f'<meta name="local-tables" content="{mode}"></head>')
 
         @app.get("/studio/", include_in_schema=False)
         @app.get("/studio/index.html", include_in_schema=False)
         def studio_document():
             html = studio_shell
-            # The disposable preview alone supplies two public CSVs, never uploads.
+            # The rehearsal profiles supply two public CSVs, never uploads.
             examples = getattr(app.state, "weekly_examples", None)
             if local_tables and examples:
                 encoded = ".".join(base64.b64encode(data).decode("ascii") for data in examples)

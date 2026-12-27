@@ -2,7 +2,7 @@
 
 ## 2026-12-27 · 商品调查与追问
 
-工程开发用例，基线为 `8b16c8a`。在已见合成数据上验证原始问题、计算和追问，独立评测另行执行。原有通用分析、上传与周检继续保留。新版隔离入口用项目 Python 运行 `python -B -m scripts.studio_preview --decision-preview --serve`。在本机 18854 注册虚构账号，从本地测试收件箱读取验证码。在「分析工作台 → 自由分析」导入 `tests.test_studio_live.fixture` 生成的两张明细表。
+工程开发用例，基线为 `8b16c8a`。在已见合成数据上验证原始问题、计算和追问，独立评测另行执行。原有通用分析、上传与周检继续保留。新版隔离入口用项目 Python 运行 `python -B -m scripts.studio_practice --serve`。在本机 18854 注册虚构账号，从本地测试收件箱读取验证码。在「分析工作台 → 自由分析」导入 `tests.test_studio_live.fixture` 生成的两张明细表。
 
 | 问法或操作 | 必须可复算的结果 |
 | --- | --- |

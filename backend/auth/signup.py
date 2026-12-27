@@ -34,7 +34,7 @@ class VerifiedSignup(RegisterRequest):
 
 
 def provision(conn):
-    # Only disposable Studio. No address, code, password, or provider secret in either table.
+    # Only local rehearsals. No address, code, password, or provider secret in either table.
     conn.execute("""CREATE TABLE product_auth.signup_challenges (
         target text PRIMARY KEY, challenge text NOT NULL, proof text NOT NULL,
         issued bigint NOT NULL, failures smallint NOT NULL, blocked_until bigint NOT NULL)""")
@@ -50,9 +50,9 @@ def _fail(reason):
 
 class Registration:
     def __init__(self, profile, provider=None):
-        from backend.local_tables.weekly_store import disposable
-        if not disposable(profile.root):
-            raise ValueError("Disposable registration only")
+        from backend.local_tables.weekly_store import disposable, rehearsal
+        if not rehearsal(profile.root) or (provider is not None and not disposable(profile.root)):
+            raise ValueError("Practice registration requires a local inbox")
         self.profile = profile
         self.provider = provider
         self.channel = "local" if provider is None else "brevo"

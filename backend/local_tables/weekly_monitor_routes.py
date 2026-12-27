@@ -15,10 +15,10 @@ from .weekly_journal_routes import payload
 
 
 def mount_monitor(app, base, profile, authorize, writer, session, csrf):
-    if not weekly_store.disposable(profile.root):
+    if not weekly_store.rehearsal(profile.root):
         return
     monitor.install(app, profile)
-    if getattr(profile, "origin", None) in ("http://127.0.0.1:18856", "http://127.0.0.1:18857"):
+    if weekly_store.operating_lab(profile):
         from . import enterprise_demo
         app.state.enterprise_demo = True
 
@@ -40,7 +40,7 @@ def mount_monitor(app, base, profile, authorize, writer, session, csrf):
 
     async def perform(action, project_id, op, request, token, header):
         if (not getattr(app.state, "weekly_examples", None) or request.url.query
-                or not weekly_store.disposable(profile.root)):
+                or not weekly_store.rehearsal(profile.root)):
             raise HTTPException(404, "weekly_unavailable")
         owner = authorize(project_id, token, header, True)
         with boundary():

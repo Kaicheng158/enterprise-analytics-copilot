@@ -32,3 +32,14 @@ test('bounds use code points and preserve international addresses',()=>{
   }
   for (const bad of ['','a@b','x@y..z']) assert.equal(credentials(false,bad,secret).body,undefined);
 });
+
+test('only the practice login expands the reserved example domain',()=>{
+  const short='synthetic@example';
+  const login=(name,practice)=>credentials(false,name,secret,null,null,practice);
+  assert.equal(login(short,true).body.account,email);
+  assert.equal(login(' synthetic@EXAMPLE ',true).body.account.toLowerCase(),email);
+  assert.equal(login(email,true).body.account,email);
+  assert.equal(login(short,false).errors.email,'email');
+  assert.equal(login('synthetic@other',true).errors.email,'email');
+  assert.equal(credentials(true,short,secret,'Analyst',secret,true).errors.email,'email');
+});

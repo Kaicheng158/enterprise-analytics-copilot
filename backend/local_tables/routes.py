@@ -131,13 +131,13 @@ def process(folder):
 
 
 def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=None, hybrid=None):
-    from backend.product_facade.studio_profile import profile_port
+    from backend.product_facade.studio_profile import durable_tables
 
     if hybrid is not None:
         from .model_access import guard_question, public_report
         if live is not None or planner is not None:
             raise ValueError("Only one Studio planning mode can be active")
-    durable = profile_port(profile.root) == 8846
+    durable = durable_tables(profile.root)
     root = profile.root / "tables"
     root.mkdir(mode=0o700, exist_ok=True)
     if root.is_symlink() or root.stat().st_mode & 0o077:

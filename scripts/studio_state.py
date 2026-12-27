@@ -17,7 +17,7 @@ import psycopg
 from psycopg import sql
 
 from backend.product_facade.studio_profile import (
-    HOME, TABLE_HOME, HOST, ROLE, StudioProfile, private, profile_port, require,
+    HOME, TABLE_HOME, PRACTICE_HOME, HOST, ROLE, StudioProfile, private, profile_port, require,
 )
 from scripts.migrate import ROOT, apply_migrations, migration_files
 
@@ -92,16 +92,16 @@ def provision(profile, bootstrap):
             create_studio_table(conn)
             from backend.local_tables import weekly_store
             weekly_store.provision(conn, profile.root)
-            if weekly_store.disposable(profile.root):
+            if weekly_store.rehearsal(profile.root):
                 from backend.local_tables import weekly_mail, weekly_monitor
                 weekly_monitor.provision(conn)
                 weekly_mail.provision(conn)
-                if getattr(profile, "origin", None) in ("http://127.0.0.1:18856", "http://127.0.0.1:18857"):
+                if weekly_store.operating_lab(profile):
                     from backend.local_tables import enterprise_vault
                     enterprise_vault.provision(conn)
                 from backend.auth import signup
                 signup.provision(conn)
-            if profile_port(profile.root) in (8836,8846):
+            if profile.root == PRACTICE_HOME or profile_port(profile.root) in (8836, 8846):
                 from backend.local_tables.scope_journal import provision as provision_scope
                 provision_scope(conn)
             conn.execute("CREATE TABLE product_facade.studio_instance(binding text PRIMARY KEY)")
@@ -116,13 +116,13 @@ def provision(profile, bootstrap):
                 conn.execute(sql.SQL("GRANT USAGE ON ALL SEQUENCES IN SCHEMA {} TO {}")
                              .format(sql.Identifier(schema), sql.Identifier(ROLE)))
             conn.execute("REVOKE INSERT, UPDATE, DELETE ON product_facade.studio_instance FROM studio_runtime")
-            if profile_port(profile.root) in (8836,8846):
+            if profile.root == PRACTICE_HOME or profile_port(profile.root) in (8836, 8846):
                 conn.execute("GRANT USAGE ON SCHEMA table_scope TO studio_runtime")
                 conn.execute("GRANT SELECT, INSERT, UPDATE (state,response,checksum) ON table_scope.insight_mock_calls "
                              "TO studio_runtime")
             conn.execute("GRANT USAGE ON SCHEMA app_migrations TO studio_runtime")
             conn.execute("GRANT SELECT ON app_migrations.applied TO studio_runtime")
-            if weekly_store.disposable(profile.root):
+            if weekly_store.rehearsal(profile.root):
                 from backend.local_tables import weekly_feed
                 weekly_feed.provision(conn)
 
@@ -134,7 +134,7 @@ def initialize(root):
     image, = [line.split()[1] for line in (ROOT/"compose.yaml").read_text().splitlines()
               if line.strip().startswith("image: pgvector/pgvector:") and "@sha256:" in line]
     docker("image", "inspect", "--format", "{{.Id}}", image)
-    if root in (HOME, TABLE_HOME):
+    if root in (HOME, TABLE_HOME, PRACTICE_HOME):
         root.mkdir(mode=0o700)
     private(root, True)
     require(not any(root.iterdir()))

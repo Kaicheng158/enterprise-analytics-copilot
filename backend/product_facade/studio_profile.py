@@ -17,6 +17,8 @@ import psycopg
 
 HOME = Path.home() / "Library/Application Support/EAC-Studio-UAT"
 TABLE_HOME = HOME.with_name("EAC-Studio-Tables")
+PRACTICE_HOME = HOME.with_name("EAC-Studio-Practice")
+PRACTICE_PORT = 18854
 HOST = "127.0.0.1"
 ROLE = "studio_runtime"
 
@@ -44,6 +46,8 @@ def private(path, directory=False):
 
 
 def profile_port(path):
+    if path == PRACTICE_HOME:
+        return PRACTICE_PORT
     if path == TABLE_HOME or (
         path.parent == Path(gettempdir()).resolve()
         and re.fullmatch(r"eac-studio-tables-[a-z0-9_]{8,32}", path.name)
@@ -54,6 +58,10 @@ def profile_port(path):
     require(path.parent == Path(gettempdir()).resolve()
             and re.fullmatch(r"eac-studio-p1-[a-z0-9_]{8,32}", path.name))
     return 8836
+
+
+def durable_tables(root):
+    return profile_port(root) in (8846, PRACTICE_PORT)
 
 
 @dataclass(frozen=True, repr=False)

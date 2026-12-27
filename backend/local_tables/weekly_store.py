@@ -1,4 +1,4 @@
-"""One signed, time-limited journal per project, exclusively in disposable Studio."""
+"""One signed, time-limited journal per project, only in local rehearsals."""
 
 from copy import deepcopy
 from hashlib import sha256
@@ -14,7 +14,7 @@ from psycopg.types.json import Jsonb
 
 from backend.auth.store import PostgresAuthStore
 from backend.authorization.service import _project_write_lock_key
-from backend.product_facade.studio_profile import profile_port
+from backend.product_facade.studio_profile import PRACTICE_HOME, PRACTICE_PORT, profile_port
 
 TTL = 28 * 86400
 EMPTY = ("", 0, None)
@@ -25,8 +25,19 @@ def disposable(root):
             and root.name.startswith("eac-studio-tables-") and profile_port(root) == 8846)
 
 
+def rehearsal(root):
+    return root == PRACTICE_HOME or disposable(root)
+
+
+def operating_lab(profile):
+    origin = getattr(profile, "origin", None)
+    if profile.root == PRACTICE_HOME:
+        return origin == f"http://127.0.0.1:{PRACTICE_PORT}"
+    return disposable(profile.root) and origin in ("http://127.0.0.1:18856", "http://127.0.0.1:18857")
+
+
 def provision(conn, root):
-    if disposable(root):
+    if rehearsal(root):
         conn.execute("""
             CREATE TABLE product_facade.weekly_journal (
                 project_id uuid PRIMARY KEY, owner_user_id uuid NOT NULL,
@@ -109,7 +120,7 @@ def transact(profile, user, project_id, expected, change, *, binding, csrf):
     change receives a copy and must do local document operations only. No
     source parsing, network calls or user interaction while holding locks.
     """
-    if not disposable(profile.root):
+    if not rehearsal(profile.root):
         raise HTTPException(403, "weekly_changed")
     ids = (project_id, user.user_id)
     try:

@@ -103,8 +103,7 @@ def simulate(secret, now, binding, version, data, op, params, *, epoch=""):
 def access(profile, user, project_id, binding, csrf, op, params, *, registration=None):
     from . import enterprise_vault as vault
 
-    if not weekly_store.disposable(profile.root) or profile.origin not in (
-            "http://127.0.0.1:18856", "http://127.0.0.1:18857"):
+    if not weekly_store.operating_lab(profile):
         raise HTTPException(404, "enterprise_unavailable")
     ids = (project_id, user.user_id)
     secret = profile.signing.encode()

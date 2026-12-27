@@ -1,12 +1,14 @@
 # Enterprise Analytics Copilot
 
+**固定体验账号**　推荐用项目 Python 运行 `python -B -m scripts.studio_practice --serve`，打开[本机固定登录页](http://127.0.0.1:18854/studio/#login)。首次使用虚构邮箱注册，以后登录即可。独立保存账号和项目，原文件仍按原期限清理。固定版与旧一次性商品预览共用端口，启动时只选一种。详见[固定与临时入口](docs/operating-workshop.md#固定与临时入口)。
+
 **[经营诊断与口径演练](docs/operating-workshop.md)**　用项目 Python 执行 `python -B -m scripts.studio_preview --enterprise-preview --serve`，打开 [本机工作台](http://127.0.0.1:18856/studio/)。新建合成账号与项目，在分析工作台试算退款归属、复购周期与库龄，核对变更的周次、原行和历史。这个入口只使用内置合成资料与模拟审批，保留自由分析和经营周检。邮件留在本机，无模型费。
 
 **产品定位 · 面向不同规模企业的 AI 自主经营分析与决策支持平台。** 小企业借助主动诊断弥补分析资源不足，中型企业统一指标口径、持续监控并减少重复工作，大企业的分析师、业务团队和管理层按权限开展大规模跨部门分析与决策复盘。
 
 [五项产品战略](docs/product-vision-v2.md) · [路线图](docs/product-roadmap-v2.md) · [任务与估点](docs/product-backlog.md) · [产品管理](docs/product-management.md) · [首轮对照](docs/uat-operations.md) · [企业规模与权限验收](docs/uat-enterprise.md)
 
-**[本机商品调查](docs/studio-decisions.md)**　用项目 Python 运行 `python -B -m scripts.studio_preview --decision-preview --serve`，打开 http://127.0.0.1:18854/studio/ 。使用虚构邮箱和页面上的本地验证码注册。在「自由分析」上传合成明细，问“哪个产品最受欢迎？越便宜卖得越好吗？和季节有关吗？”。点击「继续探索」缩小年份，再问“如果优先看利润呢？”和“为什么？”。此入口不调用模型，不外发邮件。
+**[本机商品调查](docs/studio-decisions.md)**　用项目 Python 运行 `python -B -m scripts.studio_practice --serve`，打开 http://127.0.0.1:18854/studio/ 。使用虚构邮箱和页面上的本地验证码注册。在「自由分析」上传合成明细，问“哪个产品最受欢迎？越便宜卖得越好吗？和季节有关吗？”。点击「继续探索」缩小年份，再问“如果优先看利润呢？”和“为什么？”。此入口不调用模型，不外发邮件。
 
 **大表导入与恢复**　[合成验证](docs/studio-import.md#large-imports)覆盖 50 万行 XLSX 的检查、确认排除、汇总和清洗后预览。选好文件就能看到导入阶段和本轮用时，同时可以起草问题。首次检查显示已读行数，确认清洗后有可靠总数才显示进度条。状态暂时不明时点“查看进度”，确认中断后可在原版本有效期内“按原文件重试”。试用独立登录版可运行 `analytics-agent-env/bin/python -B -m scripts.studio_preview --import-preview --serve`，使用空闲回环端口 18849、新临时账号与合成数据。请勿把 64 MiB 的上传上限当成所有文件均能完成计算的保证。
 

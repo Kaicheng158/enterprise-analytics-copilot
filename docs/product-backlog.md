@@ -1,5 +1,7 @@
 # Product Backlog · 产品待办与验收
 
+**固定体验入口 · MON-06 / ST-DECIDE。** [注册一次后重登](operating-workshop.md#固定与临时入口)已通过本地固定库验证，复用原故事。保持原始注册校验、短期上传保留与临时库隔离。真实邮箱补验及外发权限另计。
+
 **2026-12-27 开发范围。** [工作台与业务复验](operating-workshop.md)沿用原 ID、依赖和估点。GOV-01 的临时授权和 GOV-08 的单文档恢复属于本地预研，原审批和签收条件保持。ST-DECIDE 的独立合成用例不替代语义盲测。
 
 2026-12-19 · [风险、责任与退出条件](round-two-review.md) · [EN-01 / EV-01 接口盘点与验证草案](investigation-trial-draft.md)。以真人反馈和独立判断决定后续范围。

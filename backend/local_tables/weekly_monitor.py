@@ -234,7 +234,7 @@ def _store(conn, profile, ids, scope, new, old):
 
 
 def _transact(profile, ids, op, params, *, user=None, csrf=None, binding=None, clock=None):
-    if not weekly_store.disposable(profile.root):
+    if not weekly_store.rehearsal(profile.root):
         raise HTTPException(404, "weekly_unavailable")
     job = op == "tick"
     with profile.connections() as conn, conn.transaction():
@@ -295,7 +295,7 @@ def access(profile, user, project_id, binding, csrf, op, params, *, registration
 
 def tick(profile, now=None, *, registration=None):
     """Latest closed period only. Concurrent dispatchers must recheck under lock."""
-    if not weekly_store.disposable(profile.root):
+    if not weekly_store.rehearsal(profile.root):
         return 0
     when = int(time.time()) if now is None else now
     with profile.connections() as conn:
@@ -330,7 +330,7 @@ def install(app, profile):
 
     def startup():
         nonlocal worker
-        if getattr(app.state, "weekly_examples", None) and weekly_store.disposable(profile.root):
+        if getattr(app.state, "weekly_examples", None) and weekly_store.rehearsal(profile.root):
             app.state.weekly_monitor = True
             stop.clear()
             worker = threading.Thread(target=loop, name="weekly-monitor", daemon=True)

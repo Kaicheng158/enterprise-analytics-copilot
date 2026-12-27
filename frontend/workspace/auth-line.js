@@ -5,9 +5,11 @@ function validEmail(email) {
 }
 
 // Only the API's strict request fields cross the browser boundary.
-export function credentials(join, account, password, username, confirmation) {
+export function credentials(join, account, password, username, confirmation, practice=false) {
   const errors = {};
-  const email = account.trim();
+  // The short reserved domain is only a sign-in convenience in the local practice profile.
+  const typed = account.trim();
+  const email = practice && !join && /^[^@\s]{1,64}@example$/i.test(typed) ? typed+".com" : typed;
   if (join && !username.normalize('NFKC').trim()) errors.name = 'name';
   else if (join && Array.from(username.trim()).length > 80) errors.name = 'nameLength';
   if (!validEmail(email)) errors.email = 'email';
@@ -248,7 +250,8 @@ export function signIn(main, {join, locale, t, announce, go, snapshot, enterWork
     input.setAttribute('aria-invalid',String(Boolean(message)&&!ok));
   }
   const username=join && field('name',copy('Username','用户名'),copy('Your username','你的用户名'),'nickname');
-  const emailHint=join && verification==='local'?'analyst@example.com':'you@gmail.com';
+  const practice=!!document.querySelector?.('meta[name="studio-practice"]');
+  const emailHint=practice || (join && verification==='local')?'analyst@example.com':'you@gmail.com';
   const account=field('email',copy('Email','邮箱'),emailHint,'username');
   const check=join && verification ? emailCheck({
     account, verification, registrationCode, copy, feedback, t, errors,
@@ -290,7 +293,7 @@ export function signIn(main, {join, locale, t, announce, go, snapshot, enterWork
     event.preventDefault();
     if (submit.disabled || !form.isConnected) return;
     error.textContent='';
-    const result=credentials(join,account.value,password.value,username?.value,confirmation?.value);
+    const result=credentials(join,account.value,password.value,username?.value,confirmation?.value,practice);
     if (result.errors) {
       for (const [key,code] of Object.entries(result.errors)) feedback(key,errors[code]);
       fields[Object.keys(result.errors)[0]].input.focus();

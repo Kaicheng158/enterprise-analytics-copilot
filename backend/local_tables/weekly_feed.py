@@ -115,7 +115,7 @@ def fetch(profile, end):
     if type(end) is not date or end.weekday() != 6 or end.year < 1901:
         raise FeedError("incomplete")
     try:
-        if not weekly_store.disposable(profile.root):
+        if not weekly_store.rehearsal(profile.root):
             raise FeedError("unavailable")
         with profile.connections() as conn, conn.transaction():
             conn.execute("SET TRANSACTION READ ONLY")

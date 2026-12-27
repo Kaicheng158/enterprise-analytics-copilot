@@ -384,7 +384,7 @@ def _phase(profile, ids, claim=None, clock=None, *, registration=None):
 
 
 def dispatch(profile, ids, clock=None, *, registration=None):
-    if not weekly_store.disposable(profile.root):
+    if not weekly_store.rehearsal(profile.root):
         return
     for _ in range(MAX_QUEUE):
         claim = _phase(profile, ids, clock=clock, registration=registration)
@@ -394,7 +394,7 @@ def dispatch(profile, ids, clock=None, *, registration=None):
 
 
 def tick(profile, now=None, *, registration=None):
-    if not weekly_store.disposable(profile.root):
+    if not weekly_store.rehearsal(profile.root):
         return
     when = int(time.time()) if now is None else now
     with profile.connections() as conn:
@@ -459,7 +459,7 @@ def _access(profile, user, ids, binding, csrf, op, params, registration):
 
 
 def access(profile, user, project, binding, csrf, op, params, *, registration=None):
-    if not weekly_store.disposable(profile.root):
+    if not weekly_store.rehearsal(profile.root):
         raise HTTPException(404, "weekly_unavailable")
     validate(op, params)
     ids = (project, user.user_id)
