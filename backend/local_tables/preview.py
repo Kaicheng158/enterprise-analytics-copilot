@@ -111,8 +111,9 @@ def isolated_page(path, **options):
 
 
 def isolated_result(module, path, options, bound, timeout):
-    """Run only the two internal readers with identical process and memory controls."""
-    check(module in ("backend.local_tables.preview", "backend.local_tables.weekly"), "resource")
+    """Run only allowlisted internal readers with identical process and memory controls."""
+    check(module in ("backend.local_tables.preview", "backend.local_tables.weekly",
+                     "backend.local_tables.operating_import"), "resource")
     cmd = [sys.executable, "-B", "-m", module, str(path)]
     start = time.monotonic()
     try:

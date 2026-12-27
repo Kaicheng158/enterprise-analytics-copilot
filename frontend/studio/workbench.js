@@ -78,7 +78,7 @@ export function workbench(box,request,memory){
     return title(id)+(same.length>1?" · "+id.slice(0,8):"");
   };
   const canPreview=!!document.querySelector('meta[name="studio-projects"]');
-  let closePreview,weekly,closeLab;
+  let closePreview,weekly,closeLab,latestFile;
   const previewButton=()=>`<button id="previewData" type="button" aria-haspopup="dialog" class="border">${g("eye",17)}${t("Preview data","预览数据")}</button>`;
   function preview(id,ready=false,cleaned=false){
     const valid=()=>active()&&!box.hidden&&current===id&&versions.has(id)&&alive(versions.get(id));
@@ -404,7 +404,14 @@ export function workbench(box,request,memory){
       if(canPreview){
         const available=()=>active()&&!box.hidden&&view==="analyze"&&!waiting;
         weekly=mountWeekly(box,request,available);
-        closeLab=mountLab(box,request,available);
+        closeLab=mountLab(box,request,available,()=>{
+          const id=current;
+          if(!id||!versions.has(id)||!alive(versions.get(id)))return null;
+          const weeklyFile=latestFile?.id===id?latestFile.file:null;
+          return {id,title:source(id),weekly:weeklyFile?()=>{
+            if(available()&&id===current&&versions.has(id)&&alive(versions.get(id)))weekly.openFile(weeklyFile);
+          }:null};
+        });
       }
     },
     go(key){
@@ -436,12 +443,14 @@ export function workbench(box,request,memory){
       if(node("#rawQuestion"))node("#rawQuestion").readOnly=flag;
       for(const e of box.querySelectorAll("#rawJobs,#rawFile,#rawDelete,#rawReset,#reuseQuestion"))e.disabled=flag;
     },
-    upload(id,name){
+    upload(id,name,file){
+      latestFile=file&&file.size<=2*1024**2?{id,file}:null;
       memory.files.set(id,name);
       if(!current)memory.save("","");
       current=id;
     },
     list({jobs,ids},id){
+      if(latestFile&&!ids.includes(latestFile.id))latestFile=null;
       memory.prune(ids);
       versions.clear();answers.clear();outdated.clear();
       for(const job of jobs)if(alive(job))versions.set(job[1],job);
@@ -501,7 +510,7 @@ export function workbench(box,request,memory){
         answers.delete(current);memory.save(current,"");paint();
       }
     },
-    expired(){answers.delete(current);memory.save(current,"");memory.files.delete(current);memory.turn="";memory.revision="";paint();},
-    dispose(){closeLab?.();control?.dispose?.();weekly?.dispose();closePreview?.();closePreview=null;++loading;++reading;clearTimeout(expiry);}
+    expired(){latestFile=null;closeLab?.();answers.delete(current);memory.save(current,"");memory.files.delete(current);memory.turn="";memory.revision="";paint();},
+    dispose(){latestFile=null;closeLab?.();control?.dispose?.();weekly?.dispose();closePreview?.();closePreview=null;++loading;++reading;clearTimeout(expiry);}
   };
 }

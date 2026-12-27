@@ -347,3 +347,13 @@ dialog.operatingLab {width:min(930px,95vw);max-height:91dvh;overflow:auto;paddin
   .operatingLab .labCards {grid-template-columns:1fr}
   .operatingLab header,.operatingLab .labBody {padding:15px}
 }
+
+
+#weekly .wmTask {
+  border:1px solid var(--raw-line);border-radius:10px;background:#f8faff;
+  padding:12px 14px;margin:10px 0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums
+}
+#weekly .wmTask strong {font-size:13px;color:var(--raw-blue)}
+#weekly .wmTask p {margin:4px 0}
+#weekly .wmTask :is(select,.border) {margin:4px 8px 2px 0;padding:7px 10px}
+#weekly .wmTask select {max-width:100%;background:white;color:inherit;border:1px solid var(--raw-line);border-radius:7px}

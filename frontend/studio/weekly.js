@@ -578,7 +578,21 @@ export function mountWeekly(box,request,active){
     else {clear();display(false);}
   };
   window.addEventListener("pagehide",reset);
-  return {reset,busy(flag){modes.hidden=flag;},dispose(){
+  // A deliberate hand-off from the current project. Never replace an existing
+  // check, a saved review draft or a pending request behind the user's back.
+  function openFile(file){
+    if(!file||!active()||!area.isConnected||pending||journal?.busy())return false;
+    area.open=true;display(true);
+    if(view.innerHTML||area.querySelector("#wkJournal")?.open||journal?.guard()){
+      alert.textContent=t("Your current weekly work is still here. Save any edits, then clear the check before opening another file.",
+        "已保留当前周检，请先保存修改并清空本次检查，再打开其他文件。");
+      alert.scrollIntoView?.({block:"nearest"});
+      return false;
+    }
+    choose(file);
+    return true;
+  }
+  return {reset,openFile,busy(flag){modes.hidden=flag;},dispose(){
     if(monitor){
       window.clearInterval(interval);
       document.removeEventListener("visibilitychange",refreshMonitor);

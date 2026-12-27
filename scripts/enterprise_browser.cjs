@@ -159,19 +159,51 @@ async function run(){
   await check("weekly draft",q=>document.querySelector("#rawQuestion").value===q,draft);
   const {root}=await send("DOM.getDocument");
   const {nodeId}=await send("DOM.querySelector",{nodeId:root.nodeId,selector:"#rawFile"});
+  await send("DOM.setFileInputFiles",{nodeId,files:[path.join(folder,"operating-trial.xlsx")]});
+  await wait("offer",()=>document.querySelectorAll("#sheetPicker input").length===5);
+  await click(".labLaunch");
+  await wait("file options",()=>document.querySelectorAll(".opSheet input:checked").length===4);
+  await check("no auto-run",()=>!document.querySelector(".opResult .labCard"));
+  await layout();
+  await fill("#opForm [name=basis]","gross");
+  await click("#opForm [name=confirmed]");
+  await click("#opForm button");
+  await wait("priorities",()=>document.querySelectorAll(".opResult .labCard").length===3);
+  await check("loss and exposure",()=>[...document.querySelectorAll(".opResult .labCard strong")].map(n=>n.innerText).join("|")==="-210.00|320.00|250.00");
+  await layout();
+  await click(".opRaw>summary");await click(".opRaw details>summary");
+  await check("original",()=>document.querySelector(".opRaw details table tbody").rows.length===28);
+  await fill("#opForm [name=age]","100");
+  await check("reconfirm",()=>!document.querySelector("#opForm [name=confirmed]").checked&&!document.querySelector(".opResult .labCard"));
+  await click("#opForm [name=confirmed]");
+  await click("#opForm button");
+  await click(".opDelta summary");
+  await check("rule delta",()=>document.querySelector(".opDelta tbody").rows.length===1&&
+    document.querySelector(".opDelta tbody tr").cells[0].innerText==="L1"&&document.querySelector(".opResult").innerText.includes("4 → 3"));
+  await layout();
+  await click(".opWeekly");
+  await wait("handoff",()=>document.querySelector("#weekly")?.open&&document.querySelector("#weeklyInfo")?.innerText.includes("operating-trial"));
+  await click("#modeAnalyze");
+  await click('#sheetPicker input[value="0"]');
+  await click("#readTables");
+  await wait("pricing",()=>!!document.querySelector("#rawAsk")?.offsetWidth);
+  await fill("#rawQuestion",width===390?"最近生意怎么样，哪些商品拖累了业绩？":"How is business doing?");
+  await click("#rawAsk");
+  await wait("recent",()=>document.querySelector("#rawReport")?.innerText.includes("595")&&document.querySelector("#rawReport")?.innerText.includes("875"));
+  await check("paired dates",()=>/7 组同星期|7 matched weekdays/.test(document.querySelector("#rawReport").textContent));
   await send("DOM.setFileInputFiles",{nodeId,files:[path.join(folder,"prices.csv")]});
   await wait("csv",()=>!!document.querySelector("#rawAsk")?.offsetWidth);
   await check("local",()=>!document.querySelector("#rawMode"));
   await fill("#rawQuestion",draft);await click("#rawAsk");
   await wait("answer",()=>document.querySelector("#rawReport")?.innerText.includes("SeaGlass")&&
     document.querySelector("#rawReport").innerText.includes("17.00"));
-  if(issue||localQuestions!==1)throw Error("boundary");
+  if(issue||localQuestions!==2)throw Error("boundary");
 }
 function finish(code){
   if(done)return;
   done=true;
   process.exitCode=code?1:0;
-  console.log(JSON.stringify(code?{stage,code:issue||code}:{width,active:2,exposures:4,localQuestions}));
+  console.log(JSON.stringify(code?{stage,code:issue||code}:{width,active:2,exposures:4,localQuestions,fileChecks:4}));
   if(chrome.exitCode===null&&chrome.signalCode===null)chrome.kill();
 }
 const watchdog=setTimeout(()=>finish("watchdog"),135000);

@@ -97,6 +97,27 @@ def verify_export(client, path, reports):
                 assert labels[labels.index(product) + 1] == value
 
 
+def verify_changes(owner, other):
+    from backend.local_tables.operating_fixture import workbook
+
+    pid = sync.project(owner, "Synthetic comparison of two weeks")
+    path = f"/product-api/v2/projects/{pid}/tables/{uuid4()}"
+    owner.call(path+"/upload/xlsx?prepare=true", workbook(), headers={"Content-Type": "application/octet-stream"})
+    sync.ready(owner, path, "choose")
+    owner.call(path+"/select", dict(indexes=[0]))
+    assert sync.ready(owner, path)["rows"] == 28
+    inquiry = owner.call(path+"/ask", dict(text="最近生意怎么样，哪些商品拖累了业绩？我该先处理什么？"))
+    assert inquiry["focus"]["pulse"] == "fortnight"
+    assert values(inquiry["panels"][0]) == {"A": -875, "B": 280}
+    profit = owner.call(path+"/ask", dict(text="Prioritize profit", previous=inquiry["turn"]))
+    assert profit["panels"][0]["metric"] == "profit" and values(profit["panels"][0]) == {"A": -700, "B": 210}
+    branch = owner.call(path+"/ask", dict(text="排除它", previous=inquiry["turn"]))
+    assert values(branch["panels"][0]) == {"B": 280} and branch["rows"] == 14
+    assert owner.call(path+"/history?turn="+inquiry["turn"])["reply"] == inquiry
+    other.call(path+"/history?turn="+inquiry["turn"], expected=(404,))
+    print("PASS paired change, profit switch, fresh exclusion and isolated history", flush=True)
+
+
 def exercise(profile):
     book = profile.root / "products.xlsx"
     fixture(book)
@@ -141,6 +162,7 @@ def exercise(profile):
         invalid = ("0" if key[0] != "0" else "1") + key[1:]
         assert owner.call(path + "/ask", dict(follow, previous=invalid), expected=(409,))["detail"] == "changed"
         assert owner.call(path + "/history") == dict(turns=history, reply=reports[-1])
+        verify_changes(owner, other)
         preview.logout(other)
         preview.logout(owner)
         print("PASS account isolation, identical bytes and invalid turn rejection", flush=True)

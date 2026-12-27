@@ -272,6 +272,11 @@ def local_report(result, text, prior=None, rescope=None):
     probe = any(p.search(text) for p in (inquiry.PRICE, inquiry.SEASON, inquiry.LOSS))
     demand = inquiry.DEMAND_WORD.search(text)
     intent = probe or demand or action_or_rank(text)
+    from . import business_pulse
+    if (business_pulse.request(text, prior) and not _SPECIALIST.search(text)
+            and not any(re.search(p, text, re.I) for k, p in DIMS.items() if k != "item")
+            and "item" in catalog(result)):
+        return business_pulse.review(result, text, prior, rescope)
     if prior is None:
         if not (overview or (product and (intent or criteria(text))) or (probe and demand)):
             return None

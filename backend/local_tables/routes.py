@@ -332,6 +332,24 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
                 raise HTTPException(409, "changed")
         return dict(data, until=meta["until"], briefs=True)
 
+    from .operating_routes import mount_import_check
+
+    def raw_snapshot(uid, owner):
+        # Generic analysis may not understand a stock or accounts ledger. This
+        # reader independently validates the raw file, never a partial aggregate.
+        folder = root / uid.hex
+        with guard:
+            meta = owned(folder, owner)
+            if (folder in busy or status(folder)["stage"] not in ("choose", "review", "ready", "failed")
+                    or meta["format"] not in ("csv", "xlsx")):
+                raise HTTPException(409, "preview_busy")
+            path = folder / ("input." + meta["format"])
+            if path.is_symlink() or not path.is_file():
+                raise HTTPException(404)
+            return path, meta
+
+    mount_import_check(app, base, profile, authorize, session, csrf, raw_snapshot, preview_slot)
+
     def source_output(project_id, uid, token, sheet, *, cleaned, export=None, **page):
         folder = root / uid.hex
 

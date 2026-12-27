@@ -21,7 +21,7 @@ import psycopg
 from psycopg.types.json import Jsonb
 
 from backend.authorization.service import _project_write_lock_key
-from . import weekly_feed as feed, weekly_mail, weekly_store
+from . import weekly_feed as feed, weekly_actions, weekly_mail, weekly_store
 from .weekly import RULE, ZONES
 from .weekly_routes import sign
 
@@ -60,9 +60,11 @@ def validate(op, params):
     if op == "load":
         _require(params == {})
         return
-    _require(op in ("save", "run", "pause", "resume", "disconnect", "read"))
+    _require(op in ("save", "run", "pause", "resume", "disconnect", "read", *weekly_actions.OPS))
     v = params.get("version")
     _require(type(v) is str and (op == "save" and not v or re.fullmatch("[a-f0-9]{32}", v)))
+    if op in weekly_actions.OPS:
+        return weekly_actions.validate(op, params)
     if op == "save":
         _require(set(params) == {"version", "mode", "time", "zone", "alerts", "confirmed"})
         _require(params["mode"] in MODES and params["zone"] in ZONES and params["confirmed"] is True
@@ -114,7 +116,7 @@ def _run(doc, now, source):
         _message(doc, "reminder", key, now)
         return
     try:
-        report = source(end)
+        report = source(end).copy()
         if report["end"] != key or report["start"] != (end - timedelta(days=13)).isoformat():
             raise feed.FeedError("stale")
         if report["rule"] != RULE or report["currency"] != "AUD":
@@ -123,6 +125,7 @@ def _run(doc, now, source):
         code = str(exc)
         doc["lastIssue"] = code if code in ISSUES else "unavailable"
         _message(doc, doc["lastIssue"], key, now)
+        weekly_actions.review(doc, key, {}, now, _message)
         return
     reports = doc["reports"]
     prior = reports[0] if reports else None
@@ -130,6 +133,8 @@ def _run(doc, now, source):
         doc["lastIssue"] = "stale"
         _message(doc, "stale", key, now)
         return
+    weekly_actions.check_baselines(doc, report)
+    weekly_actions.review(doc, key, report.pop("reviewEvidence", {}), now, _message)
     doc["lastIssue"] = None
     doc["lastRead"] = now
     # A repeated read never duplicates the weekly report. Retain a changed
@@ -161,6 +166,9 @@ def change(old, op, params, now, source):
             doc = empty()
         doc.update({k: params[k] for k in ("mode", "time", "zone", "alerts")})
         doc.update(status="active", enabled=True, expires=old["expires"] if old else now+TTL)
+    elif op in weekly_actions.OPS:
+        weekly_actions.change(doc, op, params, now, next_monday)
+        return doc
     elif op == "read":
         for item in doc["messages"]:
             item["read"] = True
@@ -266,7 +274,11 @@ def _transact(profile, ids, op, params, *, user=None, csrf=None, binding=None, c
             _require(params["version"] == (old["version"] if old else ""), 409)
         # Only the fixed bounded demo query runs while the grant is locked.
         # A second connection has a restricted source role and read-only access.
-        new = change(old, op, params, now, lambda end: feed.fetch(profile, end))
+        def source(end):
+            tracked = weekly_actions.due(old or {}, end.isoformat())
+            return feed.fetch(profile, end, tracked=tracked) if tracked else feed.fetch(profile, end)
+
+        new = change(old, op, params, now, source)
         if not job and not conn.execute("SELECT clock_timestamp()<%s", (deadline,)).fetchone()[0]:
             raise HTTPException(403, "weekly_changed")
         if old and int(time.time()) >= old["expires"]:
@@ -283,6 +295,8 @@ def access(profile, user, project_id, binding, csrf, op, params, *, registration
     try:
         ids = (project_id, user.user_id)
         result = _transact(profile, ids, op, params, user=user, csrf=csrf, binding=binding)
+        if op in weekly_actions.OPS and not result["version"]:
+            raise HTTPException(410, "weekly_expired")
         if op == "run":
             try:
                 weekly_mail.dispatch(profile, ids, registration=registration)

@@ -1,5 +1,7 @@
 # Studio P0 · Follow-up analysis and decision evidence
 
+**2026-12-27 · ST-DECIDE**　参见[经营变化与同星期核对](inquiry-expansion.md)。先验证可比范围和覆盖，再复算商品变化及主要分项。保留原有静态排名、历史分支与指标缺口提示。仅本机合成复验。
+
 ## 2026-12-27 · 商品调查与追问
 
 工程开发用例，基线为 `8b16c8a`。在已见合成数据上验证原始问题、计算和追问，独立评测另行执行。原有通用分析、上传与周检继续保留。新版隔离入口用项目 Python 运行 `python -B -m scripts.studio_practice --serve`。在本机 18854 注册虚构账号，从本地测试收件箱读取验证码。在「分析工作台 → 自由分析」导入 `tests.test_studio_live.fixture` 生成的两张明细表。

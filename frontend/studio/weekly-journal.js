@@ -227,7 +227,10 @@ export function mountJournal(root,request,valid,weeklyError,example,onBusy=()=>{
     root.innerHTML=`<summary>${state?.baseline?t("Saved weekly review","已保存的跨周复盘"):source?
       t("Save this baseline for next week","保存基准，下周接续"):t("Continue a saved week","接续已保存的经营周")}</summary>
       <div class="wjStart">
-        <small>${t("Synthetic data only · One baseline per project · 28 days or until this demo stops",
+        <small>${document.querySelector?.('meta[name="studio-practice"]')?
+          t("Synthetic data only · One baseline per project · Saved locally for up to 28 days",
+            "仅限合成演练 · 每项目一份基准 · 本机最多保留 28 天"):
+          t("Synthetic data only · One baseline per project · 28 days or until this demo stops",
           "仅限合成演练 · 每项目一份基准 · 最多保存 28 天，演练结束即清除")}</small>
         <button type="button" class="border" id="wjLoad">${t("Load saved work","载入已存记录")}</button>
       </div>

@@ -138,8 +138,9 @@ def _numeric_columns(header):
     return numeric_columns(fields)
 
 
-def _sheet(target, header, rows):
-    numeric = _numeric_columns(header)
+def _sheet(target, header, rows, *, numeric=None):
+    if numeric is None:
+        numeric = _numeric_columns(header)
     target.write((
         f'<worksheet xmlns="{_MAIN}"><sheetViews><sheetView workbookViewId="0">'
         '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>'
@@ -190,7 +191,7 @@ def _relationships(parts):
     return f'<Relationships xmlns="{_NS}package/2006/relationships">{links}</Relationships>'
 
 
-def _xlsx(stream, sheets):
+def _xlsx(stream, sheets, *, numeric_by_sheet=None):
     from xml.sax.saxutils import quoteattr
 
     with ZipFile(stream, "w", ZIP_DEFLATED, compresslevel=3) as archive:
@@ -202,7 +203,7 @@ def _xlsx(stream, sheets):
             entries.append(f'<sheet name={title} sheetId="{i}" r:id="rId{i}"/>')
             links.append(("worksheet", path))
             with archive.open("xl/" + path, "w") as target:
-                _sheet(target, header, rows)
+                _sheet(target, header, rows, numeric=numeric_by_sheet[i-1] if numeric_by_sheet else None)
         check(entries, "selection")
         links.append(("styles", "styles.xml"))
         archive.writestr("xl/styles.xml", _STYLES)

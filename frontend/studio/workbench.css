@@ -379,3 +379,31 @@ body:has(#sourcePreview[open]) {overflow:hidden}
   color:#365c85;line-height:1.45;border-radius:8px;text-align:left;white-space:normal
 }
 #localTables #rawSuggestions button:hover {background:#e6f0fc;border-color:#a8c4e6}
+
+/* The current-file check stays inside the existing project dialog. */
+.operatingLab .opBar,.operatingLab .opPick,.operatingLab .opSwitch {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.operatingLab .opBar {justify-content:space-between;margin-bottom:18px}
+.operatingLab .opBar a,.operatingLab .opHelp,.operatingLab .opNotice,.operatingLab .opNotes {font-size:13px;color:#496686}
+.operatingLab .opBar a {text-underline-offset:4px}
+.operatingLab .opSwitch {padding:4px;border-radius:10px;background:#edf3fa;gap:3px}
+.operatingLab .opSwitch button {border:0;background:transparent;font-weight:550;min-height:32px;padding:6px 12px}
+.operatingLab .opSwitch button:disabled {opacity:.55;cursor:default}
+.operatingLab .opSwitch [aria-pressed=true] {background:white;color:#1b4168;box-shadow:0 1px 4px #23446620}
+.operatingLab .opSources {display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));align-items:start}
+.operatingLab .opSheet {padding:12px 14px;border-radius:11px;border:1px solid #dae6f1;background:#f7faff;min-width:0}
+.operatingLab .opSheet:has(input:disabled) {background:white;color:#536b85}
+.operatingLab .opSheet details {padding:8px 0 0;margin-top:8px;font-size:13px}
+.operatingLab .opSheet small {display:block;margin-top:6px}
+.operatingLab .opPick {overflow-wrap:anywhere;cursor:pointer;font-size:13px}
+.operatingLab .opPick span {margin-left:auto;color:#526d8a}
+.operatingLab .opPick input {min-height:0;width:16px;height:16px;accent-color:#335a86}
+.operatingLab .opMapping,.operatingLab .opSettings {display:grid;gap:10px;margin:12px 0;grid-template-columns:repeat(auto-fit,minmax(min(100%,135px),1fr))}
+.operatingLab .opSettings {margin:20px 0 10px}
+.operatingLab :is(.opMapping,.opSettings) label:not([hidden]) {display:grid;gap:4px;font-size:13px;color:#476282;min-width:0}
+.operatingLab .opResult:not(:empty) {border-top:1px solid #dce6f0;margin-top:20px;padding-top:18px;scroll-margin-top:12px}
+.operatingLab .opResult:focus {outline:none}
+.operatingLab .opGaps {padding:12px 12px 12px 28px;background:#fff5ed;color:#814321;border-radius:10px}
+.operatingLab .opWeekly,.operatingLab #opForm button {margin-top:14px}
+.operatingLab .opRaw .labScroll {max-height:360px;overflow:auto}
+.operatingLab .opRaw th {position:sticky;top:0}
+.operatingLab .labLine b {overflow-wrap:anywhere;min-width:0}

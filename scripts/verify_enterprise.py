@@ -54,6 +54,38 @@ def recovery(profile, pid, read, expected):
     return ids, binding, now, backup
 
 
+def check_upload(owner, peer, other, root):
+    from backend.local_tables.clean_export import EXPORT_TYPES
+    source = owner.download("/studio/operating-trial.xlsx", EXPORT_TYPES["xlsx"])
+    path = root + "/tables/" + str(uuid4())
+    owner.call(path+"/upload/xlsx?prepare=true", source, headers={"Content-Type":"application/octet-stream"})
+    sync.ready(owner,path,"choose")
+    inspect = path+"/operating/inspect"
+    run = path+"/operating/check"
+    other.call(inspect,{},expected=(404,))
+    owner.call(inspect,{},expected=(403,),headers={"X-CSRF-Token":""})
+    info = owner.call(inspect,{})
+    chosen = {o["kind"]:dict(sheet=o["sheet"],mapping={k:v[0] for k,v in o["columns"].items()})
+              for o in info["options"] if not o["missing"]}
+    assert len(chosen)==4
+    choices = dict(through="2026-01-18",currency="AUD",basis="gross",age=60,cycle=30,confirmed=True,chosen=chosen)
+    body = dict(ticket=info["ticket"],choices=choices)
+    peer.call(run,body,expected=(409,))
+    other.call(run,body,expected=(404,))
+    owner.call(run,dict(body,choices=dict(choices,confirmed=False)),expected=(422,))
+    response = owner.call(run,body)
+    assert response["report"]["total"]==4
+    assert response["report"]["findings"]==[["loss","B",21000,"2026-01-12"],["stale","C · L1",32000,95],["overdue","I1",25000,21]]
+    assert response["evidence"]["products"]["rows"][-1][0]==29
+    assert "Pricing" not in str(response["evidence"])
+    owner.call(path+"/select", dict(indexes=[0]))
+    assert sync.ready(owner,path)["rows"]==28
+    assert owner.call(run,body)["report"]==response["report"]
+    owner.call(path+"/delete",{})
+    owner.call(run,body,expected=(404,))
+    print("PASS workbook download, current project, 4 modules, recheck, CSRF, second session and delete")
+
+
 def exercise(profile):
     preview.database(profile)
     print(verify_pg(profile))
@@ -67,6 +99,7 @@ def exercise(profile):
         other = sync.Browser(uuid4().hex+"@example.com")
         pid = sync.project(owner, "Synthetic business")
         root = "/product-api/v2/projects/" + pid
+        check_upload(owner, peer, other, root)
         api = root + "/tables/enterprise/"
 
         def read(**kw):

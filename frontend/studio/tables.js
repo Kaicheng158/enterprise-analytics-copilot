@@ -1136,7 +1136,7 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
     }
     if(id)draft="";
     id=crypto.randomUUID();
-    flow?.upload(id,f.name);
+    flow?.upload(id,f.name,f);
     if(draft)flow?.save(id,draft,null);
     el("#rawJobs").selectedIndex=-1;
     el("#rawDelete").disabled=true;

@@ -1,5 +1,5 @@
 """Bounded operating checks. Amounts are integer AUD cents, dates UTC, inclusive close.
-Only the built-in reconciled scenario is wired to the disposable Studio.
+The imported-file adapter supplies its own closing date and reconciled amounts.
 """
 
 from collections import defaultdict
@@ -125,8 +125,8 @@ def contributions(source, options):
     return rows
 
 
-def customers(source, options):
-    close = day(END)
+def customers(source, options, *, end=END):
+    close = day(end)
     window = options["cycle"]
     recent = {}
     seen = set()
@@ -147,12 +147,12 @@ def customers(source, options):
                 dict(customer=k, last=None, days=None, state="unknown") for k in sorted(seen - recent.keys())]
 
 
-def stock(source, options):
+def stock(source, options, *, end=END):
     out = []
     for lot in unique(source["lots"]).values():
-        check(day(lot["asof"]) == day(END))
+        check(day(lot["asof"]) == day(end))
         units, shipped = amount(lot["onhand"]), amount(lot["shipped"])
-        age = (day(END) - day(lot["received"])).days if lot.get("received") else None
+        age = (day(end) - day(lot["received"])).days if lot.get("received") else None
         check(age is None or age >= 0)
         state = ("empty" if not units else "unknown" if age is None else
                  "new" if age < options["age"] else "moving" if shipped else "stale")
@@ -165,11 +165,11 @@ def stock(source, options):
     return out
 
 
-def balances(source):
+def balances(source, *, end=END):
     bills = unique(source["invoices"])
     used = defaultdict(int)
     for row in unique(source["allocations"]).values():
-        if day(row["day"]) > day(END):
+        if day(row["day"]) > day(end):
             continue
         check(row["kind"] in ("credit", "receipt") and row["invoice"] in bills)
         used[row["invoice"]] += amount(row["amount"])
@@ -177,7 +177,7 @@ def balances(source):
     for k, bill in bills.items():
         balance = amount(bill["amount"]) - used[k]
         check(balance >= 0 and type(bill["disputed"]) is bool)
-        days = (day(END) - day(bill["due"])).days if bill.get("due") else None
+        days = (day(end) - day(bill["due"])).days if bill.get("due") else None
         state = ("paid" if not balance else "dispute" if bill["disputed"] else
                  "unknown" if days is None else "overdue" if days > 0 else "pending")
         out.append(dict(id=k, balance=balance, days=days, state=state))
@@ -199,9 +199,13 @@ def run(source, options):
             result[name] = []
         if not result[name] or any(r.get("state") == "unknown" for r in result[name]):
             missing.append(name)
+    return prioritize(result, missing)
+
+
+def prioritize(result, missing):
     findings = []
     for p in result["products"]:
-        if p["leader"] and p["contribution"] < 0:
+        if p["leader"] and p["contribution"] is not None and p["contribution"] < 0:
             findings.append(("loss", p["sku"], -p["contribution"], p["week"]))
     for group, flag, ref, money in (("invoices", "overdue", "id", "balance"),
                                     ("stock", "stale", "sku", "tied"),

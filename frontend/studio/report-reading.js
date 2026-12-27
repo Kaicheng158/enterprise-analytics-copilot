@@ -53,6 +53,11 @@ export function reportSource(r){
 export function focusDescription(r){
   const focus=r.focus||r.panels?.[0];
   if(!focus)return "";
+  if(focus.pulse){
+    const mode=focus.pulse==="gap"?t("Imported totals","导入合计"):
+      focus.pulse==="snapshot"?t("Two observations","两次观测"):t("7 days vs prior 7","最近 7 天与之前 7 天");
+    return [label(focus.by),label(focus.metric),mode,focusRange(r)].filter(Boolean).join(" · ");
+  }
   const direction=["month","quarter","year"].includes(focus.by)?t("Trend","趋势"):
     r.panels?.find(p=>p.metric===focus.metric&&p.by===focus.by)?.groups===1?"":
     focus.order==="low"?t("Lowest","最低"):focus.order==="high"?t("Highest","最高"):"";
@@ -65,6 +70,16 @@ export function followupIdeas(r){
   const basis=r.focus||r.panels?.[0];
   if(!basis||["month","quarter","year"].includes(basis.by))return [];
   const available=new Set(r.panels.filter(p=>p.by===basis.by).map(p=>p.metric));
+  if(basis.pulse){
+    if(basis.pulse==="gap")return [];
+    const ideas=[basis.order==="low"?t("Which products drove the increase?","哪些商品拉动了增长？"):
+      t("Which products are dragging us down?","哪些商品拖累了业绩？")];
+    if(basis.paired)ideas.unshift(t("Was it just one day?","是偶发还是持续的？"));
+    if(basis.can_exclude)ideas.push(t("Exclude it","排除它"));
+    if(basis.metric!=="sales")ideas.push(t("Prioritize revenue","优先看销售额"));
+    if(basis.metric!=="profit"&&available.has("profit"))ideas.push(t("Prioritize profit","优先看利润"));
+    return ideas;
+  }
   const ideas=[t("Why?","为什么？")];
   if(basis.metric!=="profit"&&available.has("profit")){
     ideas.push(t("What if we prioritize profit?","如果优先考虑利润呢？"));
@@ -78,6 +93,13 @@ export function followupIdeas(r){
 // Group only the server's known product checks. Unknown notes retain their
 // original wording and position among the limits.
 function checkTitle([en]){
+  if(en.startsWith("Weekday check · "))return t("Weekday check","同星期复核");
+  if(en.startsWith("Recheck · "))return t("Recheck","复核");
+  if(en.startsWith("Trade-off · "))return t("Trade-off","目标冲突");
+  if(en.startsWith("Sales bridge · "))return t("Sales bridge","量价拆解");
+  if(en.startsWith("Margin check · "))return t("Margin check","利润核算");
+  if(en.startsWith("Reconciliation · "))return t("Reconciliation","变动核对");
+  if(en.startsWith("Cross-check · "))return t("Cross-check","同步核对");
   if(en.startsWith("Price · "))return t("Price","价格关系");
   if(en.startsWith("Seasonality · "))return t("Seasonality","季节性");
   if(/^(Among demand leaders,|Across all products with sales,|Loss check withheld\.|Profit and units cover |No positive unit totals to check\.)/.test(en))
@@ -86,7 +108,7 @@ function checkTitle([en]){
     return t("Combined criteria","综合条件");
   return "";
 }
-const isAdvice=pair=>!checkTitle(pair)&&/^(Defer investment |For |Shortlist |This ranking alone |No positive |There is no unique leader)/.test(pair[0]);
+const isAdvice=pair=>!checkTitle(pair)&&/^(Next check · |Defer investment |For |Shortlist |This ranking alone |No positive |There is no unique leader)/.test(pair[0]);
 export function hasBrief(r){
   return r?.topic==="comparison"&&!!reportSource(r)&&r.insights?.length>0&&!!r.panels?.length;
 }

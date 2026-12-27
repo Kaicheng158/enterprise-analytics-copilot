@@ -33,7 +33,9 @@ def main():
     ):
         print(key, len(paths), fingerprint(paths), flush=True)
     python = [sys.executable, "-B", "-m"]
-    tests = ["tests.test_operating", "tests.test_enterprise_policy", "tests.test_enterprise_vault",
+    tests = ["tests.test_operating_import", "tests.test_import_adversity", "tests.test_business_pulse",
+             "tests.test_governed_summary", "tests.test_weekly_actions", "tests.test_studio_practice",
+             "tests.test_operating", "tests.test_enterprise_policy", "tests.test_enterprise_vault",
              "tests.test_columnar", "tests.test_product_independent", "tests.test_product_inquiry", "tests.test_demand_probe", "tests.test_studio_decisions",
              "tests.test_studio_live", "tests.test_pricing_contract", "tests.test_ranking_integrity", "tests.test_weekly",
              "tests.test_local_auth", "tests.test_brevo_delivery",
@@ -76,6 +78,8 @@ def main():
             failed.append("Disposable weekly journal, login and restart")
         elif subprocess.run([*python, "scripts.verify_weekly_monitor"], cwd=ROOT).returncode:
             failed.append("Scheduled weekly reports, inbox and permission controls")
+        elif subprocess.run([*python, "scripts.verify_weekly_actions"], cwd=ROOT).returncode:
+            failed.append("Weekly actions, review and revocation")
         elif subprocess.run([*python, "scripts.verify_weekly_mail"], cwd=ROOT).returncode:
             failed.append("Verified preview mail, notifications and retry")
         elif subprocess.run([*python, "scripts.verify_registration"], cwd=ROOT).returncode:

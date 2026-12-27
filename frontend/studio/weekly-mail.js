@@ -148,7 +148,9 @@ function removal(s){
     "停止此项目的邮件，删除邮箱绑定、偏好和测试邮件？周一计划会保留。");
   return `<div class="between wrap mailBottom">
     <small>${s.expires?t("Expires by ","最晚到期 ")+when(s.expires)+" · ":""}
-      ${registered?t("This preview clears project settings when it stops.","预览停止时清除项目设置。"):t("Cleared when this preview stops.","预览结束后清除。")}</small>
+      ${document.querySelector?.('meta[name="studio-practice"]')?
+        t("Local test inbox only. Settings keep their original expiry.","仅使用本机测试收件箱，设置按原期限保留。"):
+        registered?t("This preview clears project settings when it stops.","预览停止时清除项目设置。"):t("Cleared when this preview stops.","预览结束后清除。")}</small>
     ${action("Disconnect",registered?t("Reset notifications","重置通知"):t("Remove address","解除绑定"),"mailDanger")}
   </div>
   <div id="mailConfirm" hidden>

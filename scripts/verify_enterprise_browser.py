@@ -25,6 +25,8 @@ def exercise(profile):
         for width in (1320, 390):
             with TemporaryDirectory(prefix="eac-enterprise-ui-") as tmp:
                 folder = Path(tmp).resolve()
+                from backend.local_tables.operating_fixture import workbook
+                (folder / "operating-trial.xlsx").write_bytes(workbook())
                 (folder / "prices.csv").write_text(
                     "Date,Product,Quantity,ListPrice,Discount,MaterialCost\n"
                     "2026-03-11,SeaGlass,17,8,0,11\n2026-03-11,Zinc,9,24,0,12\n", encoding="utf-8")
@@ -37,9 +39,9 @@ def exercise(profile):
                 if result.returncode:
                     print("FAIL browser", width, frame.get("stage"), frame.get("code"), flush=True)
                     raise AssertionError("Browser rehearsal failed")
-                assert frame == {"width": width, "active": 2, "exposures": 4, "localQuestions": 1}
+                assert frame == {"width": width, "active": 2, "exposures": 4, "localQuestions": 2, "fileChecks": 4}
                 print("PASS browser", width, "registration, new project, refund attribution +80/-20,",
-                      "unit save blocked, V1/V2, source evidence, weekly switch, draft and local CSV", flush=True)
+                      "unit save blocked, V1/V2, file check, weekly handoff, investigation, draft and local CSV", flush=True)
 
 
 def main():

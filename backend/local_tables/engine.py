@@ -12,6 +12,7 @@ import unicodedata
 from backend.datasets.column_roles import POLICY, evidence
 from .ranking import MAX_ITEM_GROUPS
 from .series import Series
+from .recent_observations import Recent
 from .facets import Facets, ROLES
 from .reader import ExcelDate, MAX_COLS, MAX_ROWS, Stop, check, tables
 
@@ -429,6 +430,7 @@ class Analysis:
         self.cube = Cube()
         self.cells = {}
         self.series = Series()
+        self.recent = Recent()
         self.facets = Facets(self.cube)
         self.initialize()
 
@@ -605,6 +607,7 @@ class Analysis:
                 n, sales, outlay = annual.get(month, (0, 0, 0))
                 annual[month] = (n + q, sales + revenue, outlay + cost)
                 self.series.add("item", item, month, "profit", profit)
+            self.recent.add(d, item, revenue, q, profit if expenses else None)
             self.observe(labels, sales=revenue,
                          **({"profit": profit} if expenses and not self.incomplete_costs else {}))
             for dim in ("month", "year", "item"):
@@ -623,6 +626,8 @@ class Analysis:
             return
         if "amount" in r:
             x = num("amount")
+            if "date" in r and "item" in r:
+                self.recent.add(d, item, x, num("units") if "units" in r else None)
             self.observe(labels, sales=x)
             self.series.add("segment", r.get("segment"), labels.get("month"), "sales", x)
             self.series.add("mix", group, r.get("category"), "sales", x)
@@ -779,6 +784,7 @@ class Analysis:
                 else None
             ),
             item_dates_aligned=aligned,
+            recent=self.recent.finish(),
             sources=self.sources,
             item_tail=item_tail,
             issues=self.issues,

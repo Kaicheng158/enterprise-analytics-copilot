@@ -60,6 +60,10 @@ def _leader(prior):
     inquiry = prior["context"].get("inquiry", {})
     check(not inquiry.get("loss") and len(inquiry.get("goals", {})) < 2, "live_ambiguous")
     first = prior["panels"][0]
+    if focus.get("pulse"):
+        # A descending or ascending display is not a resolved problem when
+        # this report has a gap, a tie or no matching change.
+        check(focus.get("subject") is True, "live_ambiguous")
     ranked = ordered(first, focus["order"] == "low")
     names = winners(ranked)
     check(len(names) == 1, "live_ambiguous")
@@ -234,5 +238,5 @@ def recalculate(path, indexes, preparation, filters):
 
     blocked = any("expense_unallocated" in s["fields"] for s in sources.values())
     scoped = analyze(path, indexes, lambda *_: None, row_filter=select, withhold_order_fees=blocked)
-    keep = ("rows", "links", "currency", "issues", "sources", "panels", "item_tail", "item_dates_aligned")
+    keep = ("rows", "links", "currency", "issues", "sources", "panels", "item_tail", "item_dates_aligned", "recent")
     return {key: scoped[key] for key in keep if key in scoped}

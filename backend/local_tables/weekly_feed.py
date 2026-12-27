@@ -74,7 +74,7 @@ _TOTALS = """
 """
 
 
-def _report(rows, end):
+def _report(rows, end, *, tracked=()):
     if not rows or all(r[2] < end for r in rows):
         raise FeedError("stale")
     groups = {}
@@ -105,12 +105,22 @@ def _report(rows, end):
             findings.append(dict(product=name, kind=kind, impact=weekly.display(impact),
                                  units=current["units"], contribution=weekly.display(current["contribution"])))
     findings.sort(key=lambda f: (-weekly.cents(f["impact"]), f["product"]))
-    return dict(start=(end - timedelta(days=13)).isoformat(), end=end.isoformat(),
+    result = dict(start=(end - timedelta(days=13)).isoformat(), end=end.isoformat(),
                 rule=weekly.RULE, currency="AUD", prior=totals(False), current=totals(True),
                 findings=findings[:3])
+    if tracked:
+        # Selected products may leave the top three. Reuse this same verified
+        # query, never infer from the absence of a finding or read a second time.
+        def point(name, current):
+            w = groups[name, current]
+            return dict(units=w["units"], contribution=weekly.display(w["contribution"]))
+
+        result["reviewEvidence"] = {name: (point(name, False), point(name, True))
+                                     for name in PRODUCTS if name in tracked}
+    return result
 
 
-def fetch(profile, end):
+def fetch(profile, end, *, tracked=()):
     """Read the two complete weeks ending on the caller's authorized local Sunday."""
     if type(end) is not date or end.weekday() != 6 or end.year < 1901:
         raise FeedError("incomplete")
@@ -126,4 +136,4 @@ def fetch(profile, end):
                                           end, 2 * len(PRODUCTS) + 1)).fetchall()
     except (psycopg.Error, ValueError, OSError):
         raise FeedError("unavailable") from None
-    return _report(rows, end)
+    return _report(rows, end, tracked=tracked)

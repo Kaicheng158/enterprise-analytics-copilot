@@ -213,6 +213,8 @@ def _events(doc, old, new, now):
     added = {m["kind"]: m for m in new["messages"] if m["id"] not in prior}
     combine = "report" in added and "risk" in added and doc["reports"] and doc["alerts"]
     for kind, message in added.items():
+        if kind == "review":  # Action reviews are strictly in-app, even for verified recipients.
+            continue
         if not doc[KINDS[kind]] or kind == "risk" and combine:
             continue
         enqueue(doc, kind, now, event=message["id"], alert=combine and kind == "report")
@@ -220,7 +222,7 @@ def _events(doc, old, new, now):
 
 def on_schedule(conn, profile, ids, scope, old, new, now, op):
     """Called inside the transaction that generates/deduplicates inbox events."""
-    if not old or op == "read":
+    if not old or op not in ("pause", "disconnect", "save", "run", "tick"):
         return
     doc = _read(conn, profile, ids, scope, now)
     if not doc or not doc["verified"]:

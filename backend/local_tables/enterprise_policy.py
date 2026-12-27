@@ -137,12 +137,15 @@ class Policy:
             _check(type(grant) is Grant and self._active(grant))
             del self._grants[grant.scope, grant.person, grant.role]
 
-    def _log(self, actor, scope, op, allowed, evidence):
+    def _log(self, actor, scope, op, allowed, evidence, *, outcome=None):
         valid = type(actor) is Grant
         event = dict(at=self._now, op=op if type(op) is str and op in _KNOWN else "unknown",
                      allowed=allowed, actor=self._sign("person", actor.person if valid else None),
                      scope=self._sign("scope", asdict(scope) if type(scope) is Scope else None),
                      grant=actor.version if valid else None, previous=self._head)
+        if outcome is not None:
+            _check(outcome in ("ok", "denied", "budget", "cancelled", "timeout", "unavailable"))
+            event["outcome"] = outcome
         if allowed:
             event.update(evidence)
         self._head = event["signature"] = self._sign("audit", event)
@@ -170,14 +173,17 @@ class Policy:
             return False
         return hmac.compare_digest(previous, head)
 
+    def _authorize(self, actor, scope, op):
+        _check(type(actor) is Grant and type(scope) is Scope and type(op) is str)
+        _check(actor.scope == scope and op in _OPERATIONS.get(actor.role, ()) and self._active(actor))
+
     @contextmanager
     def _operation(self, actor, scope, op):
         with self._lock:
             evidence = {}
             ok = False
             try:
-                _check(type(actor) is Grant and type(scope) is Scope and type(op) is str)
-                _check(actor.scope == scope and op in _OPERATIONS.get(actor.role, ()) and self._active(actor))
+                self._authorize(actor, scope, op)
                 yield evidence
                 _check(self._active(actor))
                 ok = True
@@ -271,6 +277,20 @@ class Policy:
             log.update(version=active["version"], rule_ref=record["signature"])
             return active["rules"]
 
+    @staticmethod
+    def _projection(actor, op, fields):
+        summary = op in ("diagnose", "report", "alert")
+        _check(summary or op in ("finance_read", "drill", "export"))
+        columns = _SUMMARY if summary else (_FINANCE if op == "finance_read" else _DETAIL)
+        if actor.columns is not None:
+            columns = tuple(key for key in columns if key in actor.columns)
+        if fields is not None:
+            _check(type(fields) in (tuple, list) and all(type(x) is str for x in fields))
+            _check(len(set(fields)) == len(fields) and set(fields) <= set(columns))
+            columns = tuple(fields)
+        _check(columns and ("currency" in columns or not any(k in columns for k in _FINANCE[4:])))
+        return summary, columns
+
     def read(self, actor, scope, op, rows, *, fields=None):
         """Project pre-authorized synthetic rows. No user-supplied filters or SQL.
 
@@ -280,16 +300,7 @@ class Policy:
         alert delivery. Exported records here are JSON values, not CSV cells.
         """
         with self._operation(actor, scope, op) as log:
-            summary = op in ("diagnose", "report", "alert")
-            _check(summary or op in ("finance_read", "drill", "export"))
-            columns = _SUMMARY if summary else (_FINANCE if op == "finance_read" else _DETAIL)
-            if actor.columns is not None:
-                columns = tuple(key for key in columns if key in actor.columns)
-            if fields is not None:
-                _check(type(fields) in (tuple, list) and all(type(x) is str for x in fields))
-                _check(len(set(fields)) == len(fields) and set(fields) <= set(columns))
-                columns = tuple(fields)
-            _check(columns and ("currency" in columns or not any(k in columns for k in _FINANCE[4:])))
+            summary, columns = self._projection(actor, op, fields)
             labels = asdict(scope)
             selected = []
             seen = set()

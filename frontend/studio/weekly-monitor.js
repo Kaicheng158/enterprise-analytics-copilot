@@ -47,9 +47,12 @@ export function monitorForm(s){
         ${t("Notify me when a new risk appears or clears.","发现新风险或风险解除时通知我。")}</label>
     </div>
     ${existing?`<p class="wkCaution" id="wmSwitch" hidden>${t(
-      "Changing the source or time zone starts a new series and deletes existing automatic reports and inbox messages. Upload reminders stop database access.",
-      "切换数据来源或时区会重置计划，删除已有自动周报和站内消息。改用上传提醒后将停止读取数据库。")}</p>`:""}
-    <p>${withMail()?t("The schedule and results last up to 28 days or until this preview stops.",
+      "Changing the source or time zone starts a new series and deletes existing automatic reports, decisions and inbox messages. Upload reminders stop database access.",
+      "切换数据来源或时区会重置计划，删除已有自动周报、决策和站内消息。改用上传提醒后将停止读取数据库。")}</p>`:""}
+    <p>${document.querySelector?.('meta[name="studio-practice"]')?
+      t("Saved locally for up to 28 days. Keep Studio running for automatic checks.",
+        "本机最多保存 28 天，自动检查需要工作台服务持续运行。"):
+      withMail()?t("The schedule and results last up to 28 days or until this preview stops.",
       "计划与结果最多保留 28 天，预览停止后清除。"):t("Studio inbox only. The schedule and results last up to 28 days or until this preview stops.",
       "仅发送站内消息。计划与结果最多保留 28 天，预览停止后清除。")}</p>
     <div class="between wrap">
@@ -75,8 +78,68 @@ function metric(key,label,r){
     <strong>${esc(r.current[key])}</strong><span>${t("Prior","上周")} ${esc(r.prior[key])} · ${delta}</span></div>`;
 }
 
-export function monitorReport(r){
-  const finding=f=>{
+const factors={
+  unknown:["Unknown","暂不清楚"],promotion:["Promotion","促销"],price:["Price change","价格调整"],
+  supply:["Stock availability","供货变化"],returns:["Refunds","退款"]
+};
+const reviewStatus={
+  pending:["Awaiting next week","等待下一周"],observed:["Observed change","观察到的变化"],
+  insufficient:["Incomplete week · retry after the source updates","本周数据不足，更新后请重试"],
+  missed:["Review week missed · no comparison","复盘周已错过，停止比较"],
+  changed:["Figures revised · comparison withdrawn","数据已修订，暂停比较"]
+};
+
+function trackOption(r,f,i,state){
+  if(!state||!state.enabled||issue(state)||state.mode!=="postgres")return "";
+  if(state.actions?.some(x=>x.product===f.product&&x.end===r.end)){
+    return `<small>${t("Added to decision review below","已加入下方决策复盘")}</small>`;
+  }
+  if(!state.nextAt)return `<small>${t("Schedule expires before another review.","计划将在下次复盘前到期。")}</small>`;
+  return `<details><summary>${t("Review next Monday","下周一复盘")} · ${esc(shift(r.end,8))}</summary>
+    <p>${t("Save this plan and its baseline until the schedule expires. Compare the next week’s units and contribution in Studio only. Execution is recorded separately.",
+      "保存核查计划和基准至计划到期。下周仅在站内对比销量和贡献额，实际执行需另行登记。")}</p>
+    ${button("Track"+i,t("Save and track","保存并追踪"),"border")}
+  </details>`;
+}
+
+function reviewList(s){
+  if(!s.actions?.length)return "";
+  const latest=s.reports[0];
+  const cards=s.actions.map((x,i)=>{
+    const done=x.execution,observed=x.status==="observed"&&x.observed&&x.delta!=null;
+    const editable=s.enabled&&!issue(s)&&!done&&x.status==="pending"&&latest?.end===x.end;
+    const plan=x.baseline.kind==="risk"?t("Check refunds and costs","核对退款与成本"):t("Check stock and demand","核对库存与需求");
+    return `<article class="wmTask">
+      <div class="between wrap"><b>${esc(x.product)} · ${plan}</b>
+        <strong>${t(...reviewStatus[x.status])}</strong></div>
+      <small>${t("Baseline week ended","基准周截至")} ${esc(x.end)} · ${t("Review","复盘日")} ${esc(shift(x.reviewEnd,1))} · ${esc(s.zone)}</small>
+      <p>${t("Contribution","贡献额")} ${esc(x.currency)} ${esc(x.baseline.contribution)}${observed?
+        " → "+esc(x.observed.contribution)+" ("+esc(x.delta)+")":""} · ${t("Units","销量")} ${esc(x.baseline.units)}${observed?" → "+esc(x.observed.units):""}</p>
+      <p>${done?t("Reported complete","自报已执行")+" · "+timeAt(done.at,s.zone)+" · "+t("Other factor","其他影响")+" · "+t(...factors[done.factor]):
+        t("Plan saved · no execution recorded","已保存计划，尚未登记执行")}</p>
+      ${editable?`<details><summary>${t("Record execution","登记执行")}</summary>
+        <label>${t("Another possible influence","可能同时存在的其他影响")}
+          <select id="wmFactor${i}">${Object.entries(factors).map(([k,v])=>`<option value="${k}">${t(...v)}</option>`).join("")}</select>
+        </label>
+        ${button("Execute"+i,t("I completed this check","我已完成这项核查"),"border")}
+      </details>`:""}
+      <details><summary>${t("Remove tracking","移除追踪")}</summary>
+        <p>${t("Remove this plan, execution and review. The weekly report stays.","删除这项计划、执行与复盘记录，保留原周报。")}</p>
+        ${button("Forget"+i,t("Confirm removal","确认移除"),"border wmDanger")}
+      </details>
+    </article>`;
+  });
+  return `<section id="wmActions" tabindex="-1">
+    <h3>${t("Decision review","决策复盘")} · ${s.actions.length}</h3>
+    <small>${t("Changes alone do not establish cause. Check pricing, promotions and supply.",
+      "前后变化不能证明行动效果，请同时核对定价、促销和供货。")}</small>
+    ${cards.slice(0,3).join("")}
+    ${cards.length>3?`<details><summary>${t("Older decisions","更早的决策")}</summary>${cards.slice(3).join("")}</details>`:""}
+  </section>`;
+}
+
+export function monitorReport(r,state=null){
+  const finding=(f,i)=>{
     const risk=f.kind==="risk";
     return `<article class="wkFinding ${risk?"wkRisk":"wkOpportunity"}">
       <div class="between wrap"><b>${t(risk?"Risk":"Opportunity",risk?"风险":"机会")} · ${esc(f.product)}</b>
@@ -84,6 +147,7 @@ export function monitorReport(r){
       <p>${t("Units","销量")} ${esc(f.units)} · ${t("Contribution","贡献额")} ${esc(f.contribution)} · ${risk?
         t("Check refunds and unit costs before reordering.","补货前先核对退款和单位成本。"):
         t("Check stock and demand before expanding.","增加备货前先核对库存和需求。")}</p>
+      ${trackOption(r,f,i,state)}
     </article>`;
   };
   return `<div class="wmComparison">
@@ -106,6 +170,7 @@ export function monitorReport(r){
 }
 
 const notices={
+  review:["A decision is due for review. Check the results and any missing data.","决策复盘已到期，请查看结果并核对缺失数据。"],
   reminder:["Time to upload your latest spreadsheet","请上传最新经营数据"],
   report:["Your weekly report is ready","经营周报已生成"],
   risk:["New risk detected. Review the flagged products.","发现新风险，请核对相关商品。"],
@@ -143,11 +208,12 @@ export function monitorOverview(s){
     ${r?`<section id="wmReport">
       <div class="between wrap"><h3>${t("Weekly report","经营周报")}</h3>
         <small>${t("Generated","生成于")} ${timeAt(r.at,s.zone)}</small></div>
-      ${monitorReport(r)}
+      ${monitorReport(r,s)}
       ${s.reports.slice(1).map((older,i)=>`<details id="wmOlder${i}">
         <summary>${t("Earlier report","历史周报")} · ${esc(older.end)} · ${timeAt(older.at,s.zone)}</summary>
         ${monitorReport(older)}</details>`).join("")}
     </section>`:""}
+    ${reviewList(s)}
     ${inbox(s)}
     <div class="between wrap wmFooter">
       <small>${pg?t("Last successful read ","上次成功读取 ")+timeAt(s.lastRead,s.zone)+" · ":""}
@@ -155,8 +221,8 @@ export function monitorOverview(s){
       ${button("Disconnect",t("Remove schedule","移除计划"),"wmDanger")}
     </div>
     <div id="wmConfirmRevoke" hidden>
-      <p>${t("Remove this schedule, revoke its access and permanently delete its automatic reports and inbox messages?",
-        "移除本计划、撤销其读取授权并永久删除自动周报和站内消息？")}</p>
+      <p>${t("Remove this schedule, revoke its access and permanently delete its automatic reports, tracked decisions and inbox messages?",
+        "移除本计划、撤销其读取授权并永久删除自动周报、追踪决策和站内消息？")}</p>
       ${button("Keep",t("Keep schedule","保留计划"))}
       ${button("Revoke",t("Remove and delete","确认移除并删除"),"border wmDanger")}
     </div>`;
@@ -173,6 +239,9 @@ function summary(s){
 }
 
 const actions={
+  track:["Plan saved. Record execution only after completing the check.","计划已保存，完成核查后再登记执行。"],
+  execute:["Execution recorded. Check back after the review week closes.","已记录执行，复盘周结束后可查看变化。"],
+  forget:["Tracking removed. The report is unchanged.","追踪已移除，原周报保留。"],
   save:["Schedule enabled.","计划已启用。"],
   read:["Inbox marked as read.","站内消息已读。"],
   pause:["Paused. No further scheduled reads or reminders.","已暂停定时读取和提醒。"],
@@ -251,6 +320,13 @@ export function mountMonitor(root,request,active,onUnread){
     if(state.status==="off")return form();
     body.innerHTML=monitorOverview(state);
     for(const op of ["Run","Pause","Resume","Read"])bind(op,()=>send(op.toLowerCase()));
+    const current=state.reports[0];
+    current?.findings.forEach(({product},i)=>bind("Track"+i,()=>
+      send("track",{product,end:current.end,confirmed:true})));
+    state.actions?.forEach(({product,end},i)=>{
+      bind("Execute"+i,()=>send("execute",{product,end,confirmed:true,factor:get("Factor"+i).value}));
+      bind("Forget"+i,()=>send("forget",{product,end,confirmed:true}));
+    });
     bind("Edit",()=>{form();get("Time").focus();});
     const confirm=get("ConfirmRevoke");
     bind("Disconnect",()=>{
@@ -303,6 +379,7 @@ export function mountMonitor(root,request,active,onUnread){
       }
       state=next;
       show();toggle.innerHTML=summary(state);onUnread(unread(state));expiry();
+      if(op==="track"||op==="execute")get("Actions")?.focus();
       if(op==="run"){
         const failed=issue(next);
         notice.textContent=failed?"":next.version===old.version?t("Already up to date.","已是最新。"):
@@ -312,7 +389,12 @@ export function mountMonitor(root,request,active,onUnread){
       if(!live()||task.signal.aborted)return;
       if([401,403,404,410].includes(e.status)){
         forget();
-        alert(t("Reopen the project and check access.","请重新打开项目并核对访问权限。"));
+        alert(e.status===410?t("Schedule expired. Reload before setting up a new one.","计划已过期，请重新载入后再设置。"):
+          t("Reopen the project and check access.","请重新打开项目并核对访问权限。"));
+      }else if(e.status===409&&["track","execute","forget"].includes(op)){
+        stale=true;
+        alert(t("Check the latest report and refresh. A new decision needs a full review week before expiry.",
+          "请刷新并核对最新周报。新增追踪需要在授权到期前留足一个完整复盘周。"));
       }else if(e.status===409)conflict();
       else{
         if(!load||old)stale=true;
