@@ -176,6 +176,8 @@ def reconcile(result, text, proposal, prior, rules, changed, remaining, *, local
         by = next((d for d in ("item", "category", "group", "month") if d in capabilities), None)
     available = capabilities.get(by, ())
     check(available, "live_metric")
+    if task == "refine" and not local:
+        check(proposal["by"] in ("none", by) and set(proposal["checks"]) <= set(available), "live_plan")
     demand = next((k for k in DEMAND if k in available), None)
     item = by == "item"
     goals = inquiry.extrema(remaining) if item else {}
@@ -318,6 +320,23 @@ _UNSUPPORTED_DECISION = re.compile(r"排名前|前[两几\d]+|至少\d|不低于
                                    r"流失|毛利润|净利润|净利率|利润增速|增幅|增长率|相关系数|弹性|显著性|"
                                    r"\b(?:net profit|gross profit|churn|elasticity|correlation coefficient|"
                                    r"significance|growth|top \d+|at least \d+)\b", re.I)
+
+
+def local_review(result, text, prior, rescope):
+    """Explicit one-way handoff from a server-verified product comparison.
+
+    Keep the original signed turn intact. Only the local comparison path may
+    inherit these filters. No provider, specialist dispatcher or plan replay.
+    """
+    focus = prior_plan(prior)
+    check(focus.get("by") == "item" and not focus.get("pulse") and prior.get("focus")
+          and isinstance(prior.get("context"), dict), "live_context")
+    branch = dict(prior, focus=dict(focus, local=True))
+    branch.pop("planning")
+    report = local_report(result, text.strip(), branch, rescope)
+    check(report and report["focus"].get("local") and "planning" not in report
+          and not report["focus"].get("pulse") and report["focus"].get("by") == "item", "live_context")
+    return report
 
 
 def local_report(result, text, prior=None, rescope=None):

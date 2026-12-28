@@ -85,6 +85,7 @@ const terms={
  live_off:["DeepSeek is unavailable in this workspace.","当前工作区未启用 DeepSeek。"],
  live_quota:["No DeepSeek calls left. Open Analysis history for saved results.","DeepSeek 次数已用完。可在「分析记录」查看已保存的结果。"],
  live_limit:["Shorten the question to fit the DeepSeek request limit.","问题超出 DeepSeek 请求上限，请精简后再提交。"],
+ local_unverified:["The local result could not be verified. Your draft is still here. Check the saved report before trying again.","未能核验本机分析结果，已保留草稿。请先查看已保存的报告再决定是否重试。"],
  live_plan:["The DeepSeek plan could not be verified. No automatic retry.","无法核验 DeepSeek 的分析方案，系统不会自动重试。"],
  live_scope:["I couldn’t verify the requested scope. Specify the group or time range, or choose Local tools.","暂时无法核对范围。请明确分组或时间范围，也可以改用本地工具。"],
  live_context:["Open the relevant report and choose Explore further, or write the full question here.","请打开对应报告，选择「继续探索」，或在这里写出完整问题。"],

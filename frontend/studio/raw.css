@@ -332,6 +332,15 @@
 #localTables .rawQuestionBox:has(#rawMode) textarea {grid-column:1/-1}
 #localTables #rawMode {justify-self:start;margin:4px 0 10px 14px;padding:5px 7px;font-size:12.5px;background:#f4f8ff;color:#315780}
 #localTables #rawForm:has(#rawMode) .rawFormEnd {margin-top:16px}
+#localTables .localReview:has(#rawLocalReview:not([hidden])) {
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;
+  margin-top:12px;padding:12px 14px;border-radius:12px;background:#f0f6fc
+}
+#localTables .localReview [hidden] {display:none}
+#localTables #localReviewHint {flex:1 1 245px;color:#385779}
+#localTables #rawLocalReview {background:#214566;color:white;padding:9px 14px;min-height:40px;font-weight:550}
+#localTables #rawLocalReview:disabled {opacity:.55}
+#localTables #rawLocalReview:hover:not(:disabled) {background:#315f90}
 #localTables .rawProvider {color:var(--raw-blue);font-size:13px;font-weight:550;margin:0 0 10px}
 #localTables .rawInsights {max-width:82ch}
 #localTables .rawInsights p {margin:8px 0}

@@ -842,3 +842,95 @@ for(const lang of ["en","zh-CN"])test("Risk ideas rely on a verified transaction
   await submit(risk);
   assert.equal(nodes.rawSuggestions.innerHTML.includes(risk),false);
 });
+
+const localClick=()=>nodes.rawForm.onsubmit({preventDefault(){},submitter:nodes.rawLocalReview});
+for(const locale of ["en","zh-CN"]){
+  test("An invalid plan offers a separate, explicit local continuation of the signed item · "+locale,async t=>{
+    t.mock.method(globalThis,"setTimeout",()=>0);
+    await setup(hybrid,{hybrid:true});
+    document.documentElement.lang=locale;
+    const parent="4".repeat(64),next="5".repeat(64);
+    reply=comparison(parent);
+    await submit();
+    assert.equal(nodes.rawLocalReview.hidden,true);
+    error={code:"live_plan",status:422};
+    const q=locale==="en"?"What about its risks?":"它有哪些风险？";
+    await submit(q);
+    assert.equal(nodes.rawQuestion.value,q);
+    assert.equal(nodes.rawMode.value,"deepseek");
+    assert.equal(nodes.rawLocalReview.hidden,false);
+    assert.match(nodes.rawLocalReview.textContent,locale==="en"?/Continue locally.*no quota/i:/在本机继续.*不扣次数/);
+    assert.equal(calls.length,2);
+    error=null;
+    const pending=Promise.withResolvers();
+    reply=pending.promise;
+    const task=localClick();
+    await localClick();
+    assert.equal(calls.length,3);
+    assert.deepEqual(calls[2],{text:q,previous:parent,local_review:true});
+    assert.equal(nodes.askActivity.hidden,false);
+    assert.equal(nodes.rawLocalReview.disabled,true);
+    pending.resolve(localComparison(next));
+    await task;
+    assert.equal(nodes.rawMode.value,"local");
+    assert.equal(nodes.rawLocalReview.hidden,true);
+    assert.match(nodes.rawReport.innerHTML,locale==="en"?/Local analysis/:/本机分析/);
+    assert.equal(nodes.rawQuestion.value,"");
+    await submit("Why?");
+    assert.deepEqual(calls[3],{text:"Why?",previous:next});
+  });
+}
+
+test("Quota recovery never sends on Enter or on a mode change and keeps the question on errors",async t=>{
+  t.mock.method(globalThis,"setTimeout",()=>0);
+  for(const status of ["site_quota","live_quota","ready"]){
+    const parent="c".repeat(64);
+    await setup({...hybrid,remaining:0,status},{revision:"r1",turn:parent},
+      {turns:[[parent,"Item"]],reply:comparison(parent)});
+    assert.equal(nodes.rawLocalReview.hidden,false);
+    await submit("Then what?");
+    assert.equal(calls.length,0);
+    error={status:422,code:"live_ambiguous"};
+    await localClick();
+    assert.deepEqual(calls,[{text:"Then what?",previous:parent,local_review:true}]);
+    assert.equal(nodes.rawQuestion.value,"Then what?");
+    assert.equal(nodes.rawMode.value,"deepseek");
+    assert.equal(nodes.rawLocalReview.disabled,false);
+    error=null;
+    reply=comparison("d".repeat(64));
+    await localClick();
+    assert.match(nodes.rawWarning.textContent,/local result/i);
+    assert.equal(nodes.rawQuestion.value,"Then what?");
+    assert.equal(nodes.rawMode.value,"deepseek");
+    choose("local");
+    assert.equal(nodes.rawLocalReview.hidden,true);
+    reply=common;
+    await submit("New local");
+    assert.deepEqual(calls.at(-1),{text:"New local",previous:null});
+  }
+});
+
+test("A local review cannot cross files, reset, stale editors, specialist reports or pulses",async t=>{
+  t.mock.method(globalThis,"setTimeout",()=>0);
+  const parent="7".repeat(64),item=comparison(parent),access={...hybrid,status:"live_quota",remaining:0};
+  const open=r=>setup(access,{revision:"r1",turn:parent},{turns:[[parent,"Item"]],reply:r});
+  for(const r of [comparison(parent,{...demand,by:"group"}),comparison(parent,{...demand,pulse:"gap"}),
+      {...item,planning:{provider:"deepseek",specialist:true}},localComparison(parent)]){
+    await open(r);
+    assert.equal(nodes.rawLocalReview.hidden,true);
+    nodes.rawQuestion.value="New?";
+    await localClick();
+    assert.equal(calls.length,0);
+  }
+  await open(item);
+  nodes.rawReset.onclick();
+  assert.equal(nodes.rawLocalReview.hidden,true);
+  await open(item);
+  const old=nodes.rawForm.onsubmit,submitter=nodes.rawLocalReview;
+  nodes.rawJobs.onchange({target:{value:"r2"}});
+  await flush();
+  assert.equal(nodes.rawLocalReview.hidden,true);
+  nodes.rawQuestion.value="Later?";
+  await old({preventDefault(){},submitter});
+  assert.equal(calls.length,0);
+});

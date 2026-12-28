@@ -210,6 +210,18 @@ def verify(p, sent, access, dummy):
     assert sent[base + 6:] == ["platform"] * 5 and b.call(ACCESS) == vb
     print("Signed follow-ups, same-file isolation, replay, branch filters and history passed")
 
+    # Explicit local continuation on an exhausted account. Carry only the
+    # signed branch. Recover the 2025 date filter, then drop C.
+    local_body = dict(local_review=True, previous=reports[1]["turn"], text="排除它以后，改为销量优先")
+    assert c.call(ask, dict(local_body, live=True), expected=(422,))["detail"] == "live_context"
+    review = c.call(ask, local_body)
+    assert review["focus"]["local"] and "planning" not in review and review["rows"] == 48
+    assert review["panels"][0]["rows"][0][:2] == ["B", "240.00"]
+    assert c.call(ask, local_body) == review
+    assert c.call(ACCESS)["platform"]["remaining"] == 0 and len(sent) == base + 11
+    assert c.call(branch + "/history?turn=" + reports[1]["turn"])["reply"]["rows"] == 72
+    print("Explicit quota-free local review, original parent and filtered rows passed")
+
 
 def verify_pulse(source, sent):
     # A different synthetic principal and the same Pricing sheet as in the UI.

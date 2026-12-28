@@ -53,6 +53,7 @@ class Snapshot(BaseModel):
 
 class Question(BaseModel):
     live: bool = False
+    local_review: bool = False
     funding: Literal["platform", "byok"] | None = None
     access_version: str | None = Field(default=None, pattern="^[a-f0-9]{64}$")
     model_config = ConfigDict(extra="forbid", strict=True)
@@ -711,10 +712,12 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
                 guard_question(body.text)
             if (not body.live or hybrid is None) and (body.funding or body.access_version):
                 raise HTTPException(409, "live_changed")
+            if body.local_review and (body.live or not body.previous or hybrid is None):
+                raise HTTPException(422, "live_context")
             state, result = evidence(folder, meta)
             history = folder / "turns"
             turns = load(history) if history.is_file() else {}
-            if body.live:
+            if body.live or body.local_review:
                 if body.previous is not None and hybrid is None:
                     raise HTTPException(422, "live_scope")
                 if len(turns) >= 128:
@@ -729,7 +732,7 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
                 if body.live and (local_parent or parent["report"].get("topic") != "comparison"):
                     raise HTTPException(422, "live_context")
                 # The legacy independent calculator cannot inherit scoped comparisons.
-                if not body.live and not local_parent and parent["report"].get("topic") == "comparison":
+                if not (body.live or body.local_review or local_parent) and parent["report"].get("topic") == "comparison":
                     raise HTTPException(422, "live_context")
                 previous = parent["context"]
                 if needs_review(previous):
@@ -757,7 +760,7 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
                 if fresh != meta or evidence(folder, fresh)[0]["checksum"] != state["checksum"]:
                     raise HTTPException(409, "changed")
 
-                if parent is not None and (body.live or local_parent):
+                if parent is not None and (body.live or body.local_review or local_parent):
                     saved = load(history) if history.is_file() else {}
                     if saved.get(body.previous) != parent or signature(uid, meta, state, parent) != body.previous:
                         raise HTTPException(409, "changed")
@@ -789,7 +792,10 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
             binding = signature(uid, meta, state, dict(
                 scope="table-scope-v1", parent=body.previous, source=meta["digest"], until=meta["until"]
             ))
-            if body.live and hybrid is not None:
+            if body.local_review:
+                from .decision import local_review
+                report = local_review(result, body.text, parent["report"], rescope)
+            elif body.live and hybrid is not None:
                 principal = writer(token, header)
                 report = hybrid.ask(principal, body.access_version, body.funding,
                                     result, body.text, binding, confirm_revision,

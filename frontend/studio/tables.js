@@ -544,7 +544,7 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
     start("",null,answer);
   }});
 
-  let activeModel=null;
+  let activeModel=null,unplannedTurn=null;
   box.addEventListener?.("studio-model-updated",event=>{
     if(!activeModel||!box.isConnected)return;
     const info=event.detail;
@@ -559,6 +559,13 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
   // Only the local Studio endpoint receives the signed turn reference.
   const anchor=status=>status?.mode&&liveParent&&comparison?.turn===previous?previous:null;
   const localParent=()=>localComparison(comparison)&&comparison.turn===previous;
+  function canReview(status){
+    const focus=comparison?.focus;
+    if(!usesDeepSeek()||!anchor(status)||focus?.by!=="item"||focus.pulse||
+       !/^[a-f0-9]{64}$/.test(previous)||!(comparison.until*1000>Date.now()))return false;
+    return status.status==="live_quota"||status.status==="site_quota"||
+      (status.status==="ready"&&(status.remaining===0||unplannedTurn===previous));
+  }
   function showIdeas(){
     const area=el("#rawSuggestions");
     if(area)area.hidden=!area.innerHTML||!!el("#rawQuestion").value;
@@ -581,7 +588,8 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
     area.innerHTML=ideas.map((idea,i)=>`<button type="button" id="rawIdea${i}">${esc(idea)}</button>`).join("");
     ideas.forEach((idea,i)=>{
       el("#rawIdea"+i).onclick=()=>{
-        if(field.readOnly||field.value||parent!==comparison||usesDeepSeek()!==live||el("#rawAsk")?.disabled||flow?.busyNow())return;
+        if(field.readOnly||field.value||parent!==comparison||usesDeepSeek()!==live||flow?.busyNow()||
+           (el("#rawAsk")?.disabled&&el("#rawLocalReview")?.disabled!==false))return;
         field.value=idea;
         field.oninput();
         field.focus();
@@ -603,6 +611,12 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
     const canResume=!!anchor(status),continuing=live?canResume:localParent();
     renderFollowup(continuing);
     const blocked=status.status!=="ready"?status.status:!personal&&remaining<=0?"live_quota":"";
+    const review=el("#rawLocalReview");
+    if(review){
+      review.disabled=review.hidden=!canReview(status);
+      review.textContent=t("Continue locally · No quota used","在本机继续 · 不扣次数");
+      el("#localReviewHint").hidden=review.hidden;
+    }
     ask.disabled=live&&!!blocked;
     ask.textContent=live?t("Run with DeepSeek","用 DeepSeek 分析"):follow?t("Follow up","继续追问"):t("Run analysis","开始分析");
     el("#rawHint").textContent=live?(blocked?label(blocked):t(
@@ -635,6 +649,7 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
     flow?.reset();
     box.dataset.followup="false";
     activeModel=null;
+    unplannedTurn=null;
     comparison=null;
     liveParent=false;
     previous=null;
@@ -708,6 +723,7 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
   function display(n,q,r){
     if(!current(n))return;
     if(Date.now()>=r.until*1000){expire(n);return;}
+    unplannedTurn=null;
     previous=r.turn;
     liveParent=r.planning?.provider==="deepseek"&&!r.planning.specialist&&r.planning.plan?.task!=="local";
     comparison=localComparison(r)||(liveParent&&r.topic==="comparison")?r:null;
@@ -958,6 +974,12 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
           activeModel=s;
           el("#rawForm").insertAdjacentHTML("beforeend",
             `<button type="button" class="link" id="rawModelSettings">${t("Model & API settings","模型与 API 设置")} ↗</button>`);
+          el("#rawForm").insertAdjacentHTML("beforeend",
+            `<div class="localReview">
+              <small id="localReviewHint" hidden>${t("Keep this comparison and its filters. This follow-up and subsequent questions run locally.",
+                "沿用这份报告和筛选条件。本次及后续追问都在本机分析。")}</small>
+              <button type="submit" id="rawLocalReview" aria-describedby="localReviewHint" hidden disabled></button>
+            </div>`);
           el("#rawModelSettings").onclick=()=>document.dispatchEvent(new Event("studio-model-settings"));
         }
         select.value=mode;
@@ -1019,8 +1041,14 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
       const form=el("#rawForm");
       form.onsubmit=async e=>{
         e.preventDefault();
-        const q=el("#rawQuestion").value.trim(),ask=el("#rawAsk");
-        if(!q||ask.disabled||flow?.busyNow())return;
+        if(!current(n)||flow?.busyNow())return;
+        if(Date.now()>=s.until*1000){expire(n);return;}
+        const q=el("#rawQuestion").value.trim(),ask=el("#rawAsk"),review=el("#rawLocalReview");
+        // Only an explicit click (or its scope confirmation) can bridge a signed
+        // DeepSeek item comparison to a local branch. The selector never does.
+        const confirming=e.submitter&&e.submitter===el("#scopeContinue");
+        const localReview=!!(review&&(e.submitter===review||(confirming&&e.submitter.dataset.localReview==="true")));
+        if(!q||(localReview?(review.disabled||!canReview(s.live)):ask.disabled))return;
         if(bound&&!["local","deepseek"].includes(el("#rawMode")?.value)){
           warn(label("live_changed"));
           return;
@@ -1031,27 +1059,35 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
           return;
         }
         const warning=scopeWarning(s,q);
-        if(warning&&(!e.submitter||e.submitter!==el("#scopeContinue"))){
+        if(warning&&!confirming){
           el("#scopeReview")?.remove();
           form.insertAdjacentHTML("beforeend",warning);
           el("#scopeCancel").onclick=()=>{
             el("#scopeReview").remove();
             el("#rawQuestion").focus();
           };
+          el("#scopeContinue").dataset.localReview=String(localReview);
+          if(localReview)el("#scopeContinue").textContent=t("Continue locally with this scope","按此范围在本机继续");
           el("#scopeContinue").type="submit";
           el("#scopeContinue").focus();
           return;
         }
         el("#scopeReview")?.remove();
-        const live=usesDeepSeek(),select=el("#rawMode");
-        const payload=live?{text:q,previous:anchor(s.live),live:true}:{text:q,previous:liveParent?null:previous};
+        const live=usesDeepSeek()&&!localReview,select=el("#rawMode");
+        const payload=localReview?{text:q,previous:anchor(s.live),local_review:true}:
+          live?{text:q,previous:anchor(s.live),live:true}:{text:q,previous:liveParent?null:previous};
         if(live&&s.live?.mode){
           payload.funding=s.live.mode;
           payload.access_version=s.live.version;
         }
         ask.disabled=true;
+        if(review)review.disabled=true;
         flow?.busy(true);
         if(select)select.disabled=true;
+        if(localReview){
+          el("#rawQuestion").readOnly=true;
+          review.textContent=t("Checking locally…","正在本机核对…");
+        }
         if(live){
           el("#rawQuestion").readOnly=true;
           ask.textContent=t("DeepSeek · Waiting…","DeepSeek · 等待中…");
@@ -1063,6 +1099,15 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
           if(live){
             if(result.planning?.provider!=="deepseek")throw Object.assign(Error(),{code:"live_plan"});
             s.live=bound?analysisAccess(result.live):result.live||{status:"live_off",remaining:0};
+          }
+          if(localReview){
+            if(!localComparison(result)||result.focus.by!=="item"||result.focus.pulse||
+               Object.hasOwn(result,"planning")||result.revision!==comparison.revision||
+               !/^[a-f0-9]{64}$/.test(result.turn)||result.turn===previous||!(result.until*1000>Date.now())){
+              warn(label("local_unverified"));
+              return;
+            }
+            mode=select.value="local";
           }
           addTurn(result.turn,q);
           display(n,q,result);
@@ -1080,6 +1125,10 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
             return;
           }
           if(([401,403,404,409].includes(e.status)&&e.code!=="live_changed")||e.code==="changed"){fail(e);return;}
+          if(localReview){
+            warn(label(e.code||"local_unverified"));
+            return;
+          }
           if(!live){
             if((localParent()||String(e.code).startsWith("live_"))&&[422,429].includes(e.status))warn(label(e.code||"error"));
             else if(!flow||e.code==="clarify")fail(e);
@@ -1088,6 +1137,7 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
           }
           // Read current availability only. Never retry a paid request or erase the draft.
           const code=String(e.code||"live_review");
+          unplannedTurn=code==="live_plan"?previous:null;
           warn(label(code));
           s.live={status:"live_review",remaining:0};
           try{
@@ -1097,7 +1147,7 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
         }finally{
           if(current(n)){
             flow?.busy(false);
-            if(live&&el("#rawQuestion"))el("#rawQuestion").readOnly=false;
+            if((live||localReview)&&el("#rawQuestion"))el("#rawQuestion").readOnly=false;
             if(select){select.disabled=false;updateMode(s.live);}
             else ask.disabled=false;
           }
