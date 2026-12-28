@@ -410,7 +410,7 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
                 raise HTTPException(404)
             return path, meta
 
-    mount_import_check(app, base, profile, authorize, session, csrf, raw_snapshot, preview_slot)
+    mount_import_check(app, base, profile, authorize, session, csrf, raw_snapshot, preview_slot, writer)
 
     def source_output(project_id, uid, token, sheet, *, cleaned, export=None, **page):
         folder = root / uid.hex

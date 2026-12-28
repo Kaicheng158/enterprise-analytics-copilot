@@ -4,6 +4,7 @@ import asyncio
 import json
 import re
 import time
+from threading import BoundedSemaphore
 from uuid import UUID
 
 from fastapi import HTTPException, Request
@@ -44,6 +45,10 @@ def mount_journal(app, base, profile, authorize, writer, session, csrf, slot):
     if not store.rehearsal(profile.root):
         return
     path = base + "/weekly-journal/{op}"
+    # A large replay can occupy the preview worker for minutes. Give journal
+    # commands a separate, bounded lane so another session can still withdraw
+    # consent. Each write is fenced by the journal version under the DB lock.
+    commands = BoundedSemaphore(1)
 
     @app.post(path, include_in_schema=False)
     @app.post(path + "/{fmt}", include_in_schema=False)
@@ -68,10 +73,12 @@ def mount_journal(app, base, profile, authorize, writer, session, csrf, slot):
             opts = weekly.options(request, "evidence")
             until = opts["until"]
             check(time.time() < until, "expired")
+            # Snapshot before accepting the upload. A concurrent erase must
+            # invalidate this request, not make it look like a new baseline.
+            version = (await access())[0]
             data = await weekly.read_body(request)
             source = await weekly.report(profile, owner, token, data, fmt, "evidence", opts, until)
             new = journal.start(source, row_key(source["sourceSHA256"]), int(time.time()))
-            version, _, doc = await access()
 
             def insert(current):
                 check(time.time() < until, "expired")
@@ -123,8 +130,9 @@ def mount_journal(app, base, profile, authorize, writer, session, csrf, slot):
                   and opts["confirmed"] is True, "confirm")
             return await access(version, lambda current: None if op == "erase" else dict(current, records=[]))
 
-        with weekly.weekly_slot(slot):
-            if op in {"save", "next"}:
+        uses_worker = op in {"save", "next"}
+        with weekly.weekly_slot(slot if uses_worker else commands):
+            if uses_worker:
                 check(fmt in ("csv", "xlsx"), "confirm")
                 result = await (save() if op == "save" else followup())
             else:

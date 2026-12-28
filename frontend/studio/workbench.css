@@ -462,3 +462,30 @@ dialog.operatingLab.opConfig {width:min(710px,95vw)}
   .operatingLab .opTotals tbody tr td:last-child {padding-bottom:7px}
   .operatingLab .opTotals td:not(:first-child) span {display:inline;font-size:12px;font-weight:400;text-align:left}
 }
+
+/* Holdout reviews use the original project-file controls and consent on each write. */
+#weekly .wkRollingHint {display:block;color:#4a6685;margin-top:12px;font-size:13px;line-height:1.55}
+#weekly #wkJournal .wjCaution,.operatingLab .wjCaution {color:#884926;background:#fff6ed;padding:9px 12px;border-radius:8px}
+.operatingLab .opRolling {margin:12px 0;color:#476282;font-size:13px}
+.operatingLab .opCommit {display:grid;gap:12px;justify-items:start;padding:16px;border:1px solid #dce6f0;border-radius:12px;background:#f5f9ff}
+.operatingLab .opCommit strong {color:#203b5a}
+.operatingLab .opCommit .opPick {align-items:start;flex-wrap:nowrap;line-height:1.5}
+.operatingLab .opCommit .opPick input {flex:none;margin:2px 0}
+.operatingLab .opCommit .opNotice {margin:0}
+.operatingLab .opJournalLink {display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;
+  margin:14px 0;font-size:13px;color:#215f5a;line-height:1.55}
+.operatingLab .opJournalReport .wkGrid {overflow:auto;max-width:100%;border-radius:9px;border:1px solid #dce6f0}
+.operatingLab .opJournalReport .wkGrid table {margin:0;width:100%;font-variant-numeric:tabular-nums;white-space:nowrap}
+.operatingLab .opJournalReport .wkGrid :is(td,th):not(:first-child) {text-align:right}
+@media(max-width:560px){
+  .operatingLab .opCommit .labSave {width:100%}
+  .operatingLab .opCommit {padding:12px}
+}
+
+.operatingLab #opHistory:not([hidden]) {display:flex;flex-direction:column;gap:3px;align-items:start;
+  padding:11px 14px;width:100%;line-height:1.5;white-space:normal;text-align:left;background:#f6f9fd;
+  color:#325981;border:1px solid #d8e5f2;margin:4px 0 10px;border-radius:10px}
+.operatingLab #opHistory span {font-weight:400;font-size:13px}
+.operatingLab #opHistory:is(:hover,[aria-pressed="true"]) {background:#e9f3ff;border-color:#6992bd}
+.operatingLab #opHistory[aria-pressed="true"] strong::before {content:"✓ ";color:#206660}
+.operatingLab #opForm #opHistory[hidden] {display:none}

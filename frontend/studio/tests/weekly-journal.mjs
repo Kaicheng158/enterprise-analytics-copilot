@@ -1,6 +1,6 @@
 import test,{beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {journalView,journalRequest,mountJournal} from "../weekly-journal.js";
+import {journalView,journalRequest,mountJournal,rollingReport} from "../weekly-journal.js";
 
 beforeEach(()=>{globalThis.document={documentElement:{lang:"en"}};});
 const scope={rule:"weekly-v4",zone:"Asia/Shanghai",currency:"CNY",basis:"gross"};
@@ -204,4 +204,58 @@ test("Reimporting a superseded version explains why the current report did not c
   await submit("#wjNext");
   assert.deepEqual(calls,["/weekly-journal/load","/weekly-journal/next/csv"]);
   assert.match(node("#wjMessage").textContent,/earlier revision 1.*not applied.*Revision 2 is still current/);
+});
+
+function rollingData(tx){
+  const week={week:"2026-01-05",through:"2026-01-11",days:7,items:4500,qty:12345,net:9876543,contribution:789};
+  const w2={...week,week:"2026-01-12",through:"2026-01-18",net:300,contribution:-100};
+  const w3={...week,week:"2026-01-19",through:"2026-01-25",net:400,contribution:null};
+  const baseline={...scope,rule:"rolling-v1",zone:"UTC",transactions:tx,metric:tx?"net":"contribution",
+    start:week.week,end:w2.through,asOf:"2026-01-19T00:00",revision:"old",items:[{product,weeks:[null,w2]}],
+    findings:[{product,kind:"watch"}],weeks:[week,w2],comparable:true,gaps:[],gapCount:0};
+  const report={nextStart:w3.week,nextEnd:w3.through,week:w3,revision:"third1",comparable:false,reasons:["coverage","products"],
+    items:[{product,weeks:[w2,w3],delta:"never expose"}],gaps:[["products","<G5>","missing"]],gapCount:1};
+  return {...example(),baseline,reports:[report]};
+}
+
+for(const lang of ["en","zh-CN"]){
+  test("Transactions preserve observed net amounts while withholding profit and ineligible changes · "+lang,()=>{
+    document.documentElement.lang=lang;
+    const data=rollingData(true),r=data.reports[0];
+    r.gaps.push(["products","","transaction_cost"]);r.gapCount++;
+    const html=journalView(data);
+    assert.match(html,/98,765.43/);
+    assert.match(html,/Net amount|净交易额/);assert.match(html,/Not comparable|暂不可比/);
+    assert.match(html,/No verified costs|缺少已核实成本/);
+    assert.doesNotMatch(html,/never expose|7\.89|-1\.00|Contribution|贡献额|<G5>|<A &|undefined|NaN|id="wjNext"/);
+    assert.match(html,/&lt;G5&gt;/);
+    for(const id of ["wjRecord","wjProject","wjForget","wjErase"])assert.ok(html.includes('id="'+id+'"'));
+  });
+  test("Daily contribution retains zeroes, unavailable amounts, actual deltas and previous versions · "+lang,()=>{
+    document.documentElement.lang=lang;
+    const data=rollingData(false),r=data.reports[0],last={...r.week,contribution:0};
+    const before=rollingReport(data.baseline,r);
+    assert.match(before,/—/);assert.doesNotMatch(before,/never expose/);
+    data.reports.push({...r,revision:"third2",comparable:true,reasons:[],week:last,
+      items:[{product,weeks:[data.baseline.weeks[1],last],delta:"1.00"}],gaps:[],gapCount:0});
+    const html=journalView(data);
+    for(const text of ["third1","third2","7.89","-1.00",">0.00<",">1.00<","&lt;G5&gt;"])assert.ok(html.includes(text));
+    assert.match(html,/Previous review|历史复盘/);
+    assert.match(html,/does not prove|不能证明/);
+    assert.doesNotMatch(html,/never expose/);
+  });
+}
+
+test("Reopening from a project dialog rechecks access and cannot discard decision edits",async t=>{
+  const {journal,root,calls,fields}=panel();
+  t.after(()=>journal.reset());
+  root.scrollIntoView=()=>{};
+  assert.equal(journal.accept(example(),"Saved."),true);
+  await journal.reveal();
+  assert.deepEqual(calls,["/weekly-journal/load"]);
+  fields.reason.value="local draft";
+  assert.equal(journal.accept(example(),"Saved."),false);
+  await journal.reveal();
+  assert.equal(fields.reason.value,"local draft");
+  assert.deepEqual(calls,["/weekly-journal/load"]);
 });

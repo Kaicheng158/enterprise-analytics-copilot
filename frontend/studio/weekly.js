@@ -316,6 +316,8 @@ function start(withJournal,withMonitor,diagnostics){
           <button type="button" id="wkCheck" aria-haspopup="dialog" class="primary" hidden>${t("Analyze now","立即分析")}${glyph("right",15)}</button>
         </div>
       </div>
+      ${withJournal?`<small class="wkRollingHint">${t("Use the project file for large tables. Save two weeks, then review week three here or in a new file.",
+        "大表请从这里上传。保存两周基准后，可用同一文件或新上传的文件复盘第三周。")}</small>`:""}
       <p id="wkFileError" role="alert"></p>
     </section>
     <div class="wkSamples">
@@ -335,9 +337,10 @@ function start(withJournal,withMonitor,diagnostics){
     <summary hidden>${title}</summary>
     <div class="wkBody">
       ${heading}
+      ${withJournal&&diagnostics?'<details id="wkJournal"></details>':""}
       ${withMonitor?'<div id="wkMonitor"></div>':""}
       ${diagnostics?`<details id="wkCompare">
-        <summary>${glyph("layers",16)}${t("Two-week comparison","两周对比")}<small>${t("Daily sales · Review actions in week three","每日销售明细 · 第三周复盘行动效果")}</small>${glyph("down",15)}</summary>`:""}
+        <summary>${glyph("layers",16)}${t("Two-week comparison","两周对比")}<small>${t("Small daily tables · including previous comparisons","小表按日明细 · 兼容以往对比记录")}</small>${glyph("down",15)}</summary>`:""}
       <div class="wkSource">
         ${diagnostics?"":fortnight()}
         <div class="wkIntro">
@@ -371,7 +374,7 @@ function start(withJournal,withMonitor,diagnostics){
       <small class="wkPrivacy">${glyph("shield",15)}${t("Column matching runs locally. Your workbook is never sent to a cloud model.","在本机识别字段并计算，工作簿不会发送给云端模型。")}</small>
       ${diagnostics?"</details>":""}
       <details id="wkReminder"></details>
-      ${withJournal?'<details id="wkJournal"></details>':""}
+      ${withJournal&&!diagnostics?'<details id="wkJournal"></details>':""}
       <div id="weeklyView"></div>
     </div>
   </details>`;
@@ -386,7 +389,24 @@ export function mountWeekly(box,request,active){
   const picker=get("File"),view=get("View"),alert=get("Alert"),status=get("Status");
   const modes=box.querySelector("#analysisModes"),analyze=box.querySelector("#modeAnalyze"),weekly=box.querySelector("#modeWeekly");
   mountReminder(area.querySelector("#wkReminder"));
-  const cancelNext=watchNext(area,(file,signal)=>weeklyRequest(request,file,"inspect",{},signal),weeklyError);
+  let uploadProject;
+  function offerProject(host,file,continuation=false){
+    if(!uploadProject||!host)return;
+    host.textContent=continuation?t("This small-table review uses the original daily format. Large files need a project-file baseline.",
+      "这份小表复盘需沿用原每日明细格式。大表请从上方项目文件开始，另建两周基准。"):
+      t("This file needs the project importer for large tables. ","请用项目大表入口处理该文件。");
+    const move=document.createElement("button");
+    move.type="button";move.className="link";
+    move.textContent=continuation?t("Go to project file","前往项目文件"):t("Use this file in the project","转到项目并使用此文件");
+    move.onclick=()=>{
+      if(!valid())return;
+      const target=area.querySelector(".wkDiagnostics");
+      target.scrollIntoView({block:"center"});
+      if(!continuation)uploadProject(file);
+    };
+    host.append(move);
+  }
+  const cancelNext=watchNext(area,(file,signal)=>weeklyRequest(request,file,"inspect",{},signal),weeklyError,diagnostics?offerProject:null);
   let pending,expiry,exampleButton,restoreImport;
   // Hiding a mode preserves this project's in-memory draft, but never pauses
   // the authorization clock. A real close still discards the weekly source.
@@ -505,6 +525,7 @@ export function mountWeekly(box,request,active){
         if(consent)consent.checked=false;
         alert.scrollIntoView({block:"nearest"});
       }
+      if(error.code==="weekly_limit"&&op!=="evidence")offerProject(alert,file,op==="followup");
     }finally{
       if(pending===controller){
         pending=null;switching(false);view.ariaBusy="false";
@@ -599,6 +620,11 @@ export function mountWeekly(box,request,active){
   function choose(file){
     if(!file||pending||journal?.busy()||!valid())return;
     if(journal?.guard()){picker.value="";return;}
+    if(uploadProject&&file.size>2*1024*1024){
+      picker.value="";
+      offerProject(alert,file);
+      return;
+    }
     clear();
     run(file,"inspect",{},scope=>inspect(file,scope));
   }
@@ -657,7 +683,7 @@ export function mountWeekly(box,request,active){
     return !view.innerHTML||confirm(t("Uploading a new file will clear the current two-week comparison. Continue?",
       "上传新文件会清除本次两周对比，是否继续？"));
   }
-  return {reset,openFile,canUpload,importProgress,busy(flag){modes.hidden=flag;},dispose(){
+  return {reset,openFile,canUpload,importProgress,journal,useProject(handler){uploadProject=handler;},busy(flag){modes.hidden=flag;},dispose(){
     if(monitor){
       window.clearInterval(interval);
       document.removeEventListener("visibilitychange",refreshMonitor);

@@ -88,7 +88,8 @@ async function api(g,path,init,skipDenied=false,media=null) {
   if(skipDenied && [404,409].includes(res.status)) return null;
   if(!res.ok || !body){
     const code=typeof body?.detail==="string"?body.detail:body?.detail?.code;
-    throw Object.assign(new Error("Unavailable"),{code,status:res.status});
+    const issue=code==="operating_issue"?{cell:body.detail.cell,reason:body.detail.reason}:{};
+    throw Object.assign(new Error("Unavailable"),{code,status:res.status},issue);
   }
   return body;
 }

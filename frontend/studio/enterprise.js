@@ -132,6 +132,7 @@ export function mountLab(box,request,available,getCurrent=()=>null,weekly,contro
     if(!file||!visible()||modal||!weekly.canUpload())return;
     error.textContent=control.upload(file,true)||"";
   }
+  weekly.useProject(changeFile);
   upload.onchange=()=>{
     const file=upload.files[0];upload.value="";
     changeFile(file);
@@ -152,6 +153,7 @@ export function mountLab(box,request,available,getCurrent=()=>null,weekly,contro
     if(!visible()||modal)return;
     const current=getCurrent(),openSettings=launcher===settings,example=launcher===sample;
     if(launcher===check&&!current){refresh();return;}
+    if(launcher===check&&weekly.journal?.guard())return;
     const title=openSettings?t("Analysis settings","分析设置"):example?t("Example analysis","示例演练"):t("Weekly analysis","每周分析");
     modal=document.createElement("dialog");modal.className="operatingLab "+(openSettings?"opConfig":"opDiagnosis");
     modal.setAttribute("aria-labelledby","labHeading");
@@ -185,7 +187,7 @@ export function mountLab(box,request,available,getCurrent=()=>null,weekly,contro
     const data=dialog.querySelector(".labData"),status=dialog.querySelector('[role="status"]');
     if(!example){
       disposeFile=openSettings?mountSettings(data,request,close):
-        mountFileCheck(data,current,request,(r,opts,changes)=>resultHTML(r,changes,false,opts),table,close);
+        mountFileCheck(data,current,request,(r,opts,changes)=>resultHTML(r,changes,false,opts),table,close,weekly.journal);
       return;
     }
     async function run(op="read",payload={}){

@@ -1,5 +1,9 @@
 # Architecture
 
+### 2026-12-29 · [项目文件跨周授权](connected-diagnosis.md)
+
+operating_routes 的两次写入均验证当前授权、会话及文件摘要，隔离计算后由 rolling_journal 生成 rolling-v1，沿用 weekly_store 签名、并发写入版本和到期时间。不同来源可按角色重映射，连续七天、度量、币种、退款及记录粒度必须匹配。文件与周汇总各自到期。计算阻塞时可通过独立命令槽撤回，过期写入不能恢复数据。
+
 ### 2026-12-29 · [每周分析与业务口径](connected-diagnosis.md)
 
 固定工作台沿用同一上传版本。前端 weekly、workbench、enterprise 管理模式切换和版本有效期，operating-file 负责确认、加载默认值、周汇总和取证。后端 operating_routes 授权后用 operating-file-v2 票据把用户会话、项目版本、文件摘要与到期时间绑定。operating_import 再核验确认字段和列映射。operating_sales 在受限进程中按周和商品聚合，operating_detail 全量检查库存、发票和购买记录，最后截取预览。核算完成再验权。与模型账本、通用分析及保存基准的日志隔离。

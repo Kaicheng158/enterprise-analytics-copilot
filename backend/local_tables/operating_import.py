@@ -17,6 +17,7 @@ from .weekly_mapping import _key, _EXAMPLES
 
 CONTRACT = "operating-file-v2"
 MAX_OUTPUT = 4 * 1024**2
+ROLLING_OUTPUT = 68 * 1024**2  # Internal only, incl. 3M keyed 16-byte ID tokens in Base64.
 MAX_INPUT = MAX_BYTES
 ROLES = {
     "products": ("day", "sku", "qty", "sales", "refund", "cost", "currency", "id"),
@@ -225,13 +226,16 @@ def validate(chosen, options):
         yield kind, opt, mapping
 
 
-def calculate(path, choices, options):
+def calculate(path, choices, options, *, rolling=None):
     check(type(choices) is dict and set(choices)-{"period"}=={"through","currency","basis","age","cycle","confirmed","chosen"}
           and choices["confirmed"] is True and choices["basis"] in ("gross","net")
           and choices.get("period","pair") in ("pair","recent","single")
           and type(choices["currency"]) is str and re.fullmatch("[A-Z]{3}",choices["currency"]), "confirm")
     operating.rules(dict(operating.DEFAULT, age=choices["age"], cycle=choices["cycle"]))
     operating.day(choices["through"])
+    snapshot = {}
+    if rolling is not None:
+        check(type(choices["chosen"]) is dict and set(choices["chosen"]) == {"products"}, "confirm")
     result = {k:[] for k in ROLES}
     missing, gaps, evidence, summary = [], [], {}, {}
     total = gap_count = 0
@@ -242,7 +246,7 @@ def calculate(path, choices, options):
         evidence[kind] = part
         if kind == "products":
             check(not opt["transactions"] or choices["basis"] == "net", "confirm")
-            items, issues, stats = evaluate_sales(path, opt, mapping, choices, part)
+            items, issues, stats = evaluate_sales(path, opt, mapping, choices, part, rolling=rolling, snapshot=snapshot)
         else:
             items, issues, stats = evaluate_detail(path, kind, opt, mapping, choices, part)
         result[kind] = items
@@ -261,15 +265,19 @@ def calculate(path, choices, options):
         findings.sort(key=lambda f: (f[0] != "loss", -(f[2] or 0), f[1]))
         report["findings"] = findings[:3]
     report.update(summary=summary, total=total, state="review" if total else "incomplete" if missing else "clear")
-    return dict(report=report,gaps=gaps[:12],gapCount=gap_count,evidence=evidence,contract=CONTRACT)
+    outcome = dict(report=report,gaps=gaps[:12],gapCount=gap_count,evidence=evidence,contract=CONTRACT)
+    if snapshot:
+        outcome["rolling"] = snapshot
+    return outcome
 
 
-def read(path,digest,choices):
+def read(path,digest,choices, *, rolling=None):
+    check(rolling is None or choices is not None, "confirm")
     check(0 < path.stat().st_size <= MAX_INPUT,"limit")
     with path.open("rb") as stream:
         check(hashlib.file_digest(stream,"sha256").hexdigest()==digest,"changed")
     info = inspect(path, headers_only=choices is not None)
-    return info if choices is None else calculate(path,choices,info["options"])
+    return info if choices is None else calculate(path,choices,info["options"],rolling=rolling)
 
 
 if __name__=="__main__":
@@ -280,8 +288,11 @@ if __name__=="__main__":
     signal.alarm(960)
     try:
         answer = read(Path(sys.argv[1]),**json.load(sys.stdin))
-        payload = json.dumps(answer,ensure_ascii=False,separators=(",",":"),allow_nan=False).encode()
-        check(len(payload)<=MAX_OUTPUT,"limit")
+        # ASCII avoids widening the whole token index when a SKU contains
+        # non-ASCII text. Public responses retain their original output cap.
+        internal = "rolling" in answer
+        payload = json.dumps(answer,ensure_ascii=internal,separators=(",",":"),allow_nan=False).encode()
+        check(len(payload) <= (ROLLING_OUTPUT if internal else MAX_OUTPUT), "limit")
         sys.stdout.buffer.write(payload)
     except MemoryError:
         sys.exit(5)

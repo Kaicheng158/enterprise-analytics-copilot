@@ -117,6 +117,57 @@ def check_upload(owner, peer, other, root):
     print("PASS workbook download, current project, 4 modules, recheck, CSRF, second session and delete")
 
 
+def check_rolling(owner, peer, other, root, *, repeats=1):
+    """Exceed all three legacy limits, through real upload, owner and PG17 checks."""
+    from time import sleep
+    path = root + "/tables/" + str(uuid4())
+    journal = root + "/tables/weekly-journal/"
+    count = 4096
+    source = ("InvoiceDate,StockCode,Quantity,UnitPrice,RecordID\n" + "".join(
+        f"2026-01-{day:02d},SKU{i},{1 + (day >= 19)},1.25,private-{day}-{i}-{n}\n"
+        for day in range(5,26) for i in range(count) for n in range(repeats))).encode()
+    assert len(source) > 2*1024**2
+    owner.call(path+"/upload/csv", source, headers={"Content-Type":"application/octet-stream"})
+    until = perf_counter() + 60*repeats
+    # The separate free-analysis reader need not recognize these headers.
+    while owner.call(path)["stage"] not in ("ready", "failed", "choose", "review"):
+        assert perf_counter() < until
+        sleep(.1)
+    api = path + "/operating/"
+    ticket = owner.call(api+"inspect", {})["ticket"]
+    choices = dict(through="2026-01-18", currency="AUD", basis="net", age=60, cycle=30,
+                   period="recent", confirmed=True, chosen=dict(products=dict(
+                       sheet=0, mapping=dict(day=0, sku=1, qty=2, price=3, id=4))))
+    request = dict(ticket=ticket, choices=choices, consent=True, version="")
+    for invalid in (dict(consent=False), dict(watch=[]), dict(version=None)):
+        owner.call(api+"save", dict(request, **invalid), expected=(422,))
+    peer.call(api+"save", request, expected=(409,))
+    other.call(api+"save", request, expected=(404,))
+    owner.call(api+"save", request, expected=(403,), headers={"X-CSRF-Token":""})
+    assert peer.call(journal+"load", {})["baseline"] is None
+    saved = owner.call(api+"save", request)
+    assert peer.call(journal+"load", {}) == saved
+    assert saved["baseline"]["weeks"][1]["net"] == count*7*125*repeats
+    assert saved["baseline"]["weeks"][0]["items"] == count
+    assert saved["baseline"]["metric"] == "net"
+    assert not any(k in str(saved) for k in ("private-", "fingerprint", "'ids'", "evidence"))
+    owner.call(api+"save", request, expected=(409,))
+    updated = dict(request, version=saved["version"], choices=dict(choices,period="single",through="2026-01-25"))
+    other.call(api+"next", updated, expected=(404,))
+    review = owner.call(api+"next", updated)
+    assert review["expires"] == saved["expires"] and review["baseline"] == saved["baseline"]
+    assert review["reports"][0]["week"]["net"] == count*7*250*repeats
+    assert review["reports"][0]["items"][0]["delta"] == f"{8.75*repeats:.2f}"
+    owner.call(api+"next", updated, expected=(409,))
+    assert owner.call(api+"next", dict(updated, version=review["version"])) == review
+    owner.call(path+"/delete", {})
+    owner.call(api+"next", updated, expected=(404,))
+    assert peer.call(journal+"load", {}) == review
+    assert peer.call(journal+"erase", dict(version=review["version"],confirmed=True))["baseline"] is None
+    assert owner.call(journal+"load", {})["version"] == ""
+    print(f"PASS rolling PG17, {count*21*repeats} lines, 4096 SKUs, replay, private IDs, stale writer, erase")
+
+
 def exercise(profile):
     preview.database(profile)
     print(verify_pg(profile))
@@ -132,6 +183,7 @@ def exercise(profile):
         root = "/product-api/v2/projects/" + pid
         saved = check_preferences(owner, peer, other, root)
         check_upload(owner, peer, other, root)
+        check_rolling(owner, peer, other, root)
         api = root + "/tables/enterprise/"
 
         def read(**kw):

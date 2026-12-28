@@ -1,4 +1,6 @@
 import {esc,t} from "./views.js";
+import {journalRequest,rollingReport} from "./weekly-journal.js";
+import {shift} from "./weekly-review.js";
 
 const kinds=["products","stock","invoices","customers"];
 const fields=()=>({
@@ -121,24 +123,43 @@ function inference(options){
   return {through:through||"",currency:unique(options.map(o=>o.currency)),
     period:span<=7?"single":span===14&&new Date(through).getUTCDay()===0&&!daily?.transactions?"pair":"recent"};
 }
-export function matchForm(info){
+// No extra workbook copy or expanded rows are sent to the browser. The file
+// ticket selects the immutable original. Replaying history always holds out
+// the last seven days, so the decision week cannot see its own outcome.
+export function weeklyWindow(through,period){
+  const history=period==="history";
+  const end=history?shift(through,-7):through;
+  return {through:end,period:history?"recent":period,start:shift(end,period==="single"?-6:-13),
+    review:history?{through,period:"single",start:shift(end,1)}:null};
+}
+
+export function matchForm(info,saved){
   const valid=info.options.filter(o=>!o.missing.length);
   const solo=o=>valid.filter(v=>o.kind===v.kind).length===1;
   const picked=valid.filter(solo);
   const {through}=inference(picked);
   const rows=info.options.map((o,n)=>matches(o,n,solo(o))).join("");
+  const base=saved?.baseline;
+  const canSave=saved&&!base&&!saved.incompatible;
+  const history=canSave&&valid.some(o=>o.kind==="products"&&Date.parse(o.through)-Date.parse(o.from)>=20*86400000);
   return `<form id="opForm">
     <p>${t("Choose one sheet per check. Uses original records without Free analysis filters or exclusions.","每项选一张表。按原始记录核对，不沿用自由分析的筛选和排除。")}</p>
     <div class="opSources">${rows}</div>
     ${!valid.length?`<p role="alert">${t("No complete match. Check the first 20 rows for column names. Try Free analysis for pricing tables.","未找到完整匹配，请检查前 20 行的表头。只有价量表时，可用自由分析。")}</p>`:`
+    <div id="opSaved"></div>
     <div class="opSettings opRange">
       <label>${t("Through · UTC","截止日 · UTC")}<input name="through" type="date" required value="${esc(through)}"></label>
       <label data-setting="products">${t("Sales period","销售分析周期")}<select name="period">
         <option value="single">${t("Last 7 days","截至当日的 7 天")}</option>
         <option value="recent">${t("Compare two 7-day periods","近 14 天 · 按周对比")}</option>
         <option value="pair">${t("Two full calendar weeks","两个完整自然周 · 周一至周日")}</option>
+        ${history?`<option value="history">${t("Three weeks · review from one file","三周历史复盘 · 使用同一文件")}</option>`:""}
       </select></label>
     </div>
+    ${history?`<button type="button" id="opHistory" aria-pressed="false" hidden>
+      <strong>${t("Replay three weeks from this file","同文件三周复盘")}</strong>
+      <span>${t("Use 14 days as the baseline, then review the last 7 days. Confirm each save separately.",
+        "用前 14 天建立基准，再用最后 7 天复盘。每次保存都需确认。")}</span></button>`:""}
     <p class="opWindow"></p>
     <details class="opRules" open><summary>${t("Rules for this analysis","本次分析口径")}</summary>
       ${ruleFields()}
@@ -150,28 +171,47 @@ export function matchForm(info){
     <button class="labSave" type="submit">${t("Analyze now","立即分析")}</button>`}</form>`;
 }
 
-function bind(form,info,run,rules){
+function bind(form,info,run,rules,saved){
   const lists=[...form.querySelectorAll(".opSheet")],v=form.elements;
   if(!v.confirmed)return;
   const box=s=>s.querySelector("input"), opt=s=>info.options[Number(s.dataset.n)];
   const picked=()=>lists.filter(s=>box(s).checked).map(opt);
   let signed=false;
   const edited=new Set();
+  const base=saved?.baseline?.rule==="rolling-v1"?saved.baseline:null;
   apply(form,rules);
+  const shortcut=form.querySelector("#opHistory");
+  if(shortcut)shortcut.onclick=()=>{
+    v.period.value=v.period.value==="history"?"recent":"history";
+    v.period.dispatchEvent(new Event("change",{bubbles:true}));
+  };
   function span(){
+    shortcut?.setAttribute("aria-pressed",String(v.period.value==="history"));
     const line=form.querySelector(".opWindow");
     const end=Date.parse(v.through.value);
     if(!Number.isFinite(end)||v.period.disabled){line.textContent="";return;}
-    const start=new Date(end-(v.period.value==="single"?6:13)*86400000).toISOString().slice(0,10);
-    line.textContent=start+" – "+v.through.value+"  ·  "+(v.period.value==="pair"?t("Complete weeks required","须完整覆盖两个自然周"):
+    const range=weeklyWindow(v.through.value,v.period.value);
+    line.textContent=range.start+" – "+range.through+"  ·  "+(range.review?
+      t("Save these two weeks first. Then review ","先分析并保存这两周，再复盘 ")+range.review.start+" – "+range.review.through:
+      range.period==="pair"?t("Complete weeks required","须完整覆盖两个自然周"):
         t("Sales outside this window are excluded","仅统计区间内销售记录"));
   }
   function update(){
     const items=picked(),selected=items.map(o=>o.kind);
     const defaults=inference(items);
-    if(!edited.has("through"))v.through.value=defaults.through;
-    if(!edited.has("period"))v.period.value=defaults.period;
-    if(!edited.has("currency"))v.currency.value=defaults.currency||rules?.currency||"";
+    const sales=items.find(o=>o.kind==="products");
+    const review=base&&sales&&items.length===1;
+    const history=v.period.querySelector('[value="history"]');
+    if(history){
+      history.disabled=!sales||items.length!==1||!(Date.parse(sales.through)-Date.parse(sales.from)>=20*86400000);
+      if(history.disabled&&v.period.value==="history")edited.delete("period");
+      history.hidden=history.disabled;
+      shortcut.hidden=history.disabled;
+    }
+    if(!edited.has("through"))v.through.value=review?shift(base.end,7):defaults.through;
+    if(!edited.has("period"))v.period.value=review?"single":defaults.period;
+    if(!edited.has("currency"))v.currency.value=defaults.currency||(review?base.currency:rules?.currency)||"";
+    if(!edited.has("basis"))v.basis.value=(review?base.basis:rules?.basis)||"";
     signed=items.some(o=>o.transactions);
     for(const s of lists)for(const field of s.querySelectorAll("select"))field.disabled=!box(s).checked;
     for(const el of form.querySelectorAll("[data-setting]")){
@@ -208,8 +248,9 @@ function bind(form,info,run,rules){
       const o=opt(s),mapping=Object.fromEntries([...s.querySelectorAll("select")].map(f=>[f.dataset.key,Number(f.value)]));
       chosen[o.kind]={sheet:o.sheet,mapping};
     }
-    run({chosen,through:v.through.value,period:chosen.products?v.period.value:"pair",currency:v.currency.value,
-      basis:signed?"net":v.basis.value||"gross",age:+v.age.value,cycle:+v.cycle.value,confirmed:v.confirmed.checked});
+    const {through,period,review}=weeklyWindow(v.through.value,chosen.products?v.period.value:"pair");
+    run({chosen,through,period,currency:v.currency.value,
+      basis:signed?"net":v.basis.value||"gross",age:+v.age.value,cycle:+v.cycle.value,confirmed:v.confirmed.checked},review);
   };
 }
 export function weeklyTotals(data){
@@ -248,14 +289,134 @@ export function ruleDelta(previous,report){
   return changed;
 }
 
-export function mountFileCheck(host,current,request,render,table,close){
+export function rollingAction(state,choices,transactions){
+  if(!state||state.incompatible||!choices?.chosen?.products||choices.confirmed!==true)return null;
+  const base=state.baseline;
+  if(!base)return ["recent","pair"].includes(choices.period)?"save":null;
+  if(base.rule!=="rolling-v1"||choices.period!=="single"||choices.through!==shift(base.end,7))return null;
+  if(base.currency!==choices.currency||base.basis!==choices.basis||base.transactions!==!!transactions)return null;
+  return "next";
+}
+
+export function rollingForm(op,through,updating=false){
+  const save=op==="save",box=save?"opConsent":"opReviewConsent";
+  return `<div class="opCommit">
+    <strong>${save?t("Keep these two weeks as a baseline","保留两周基准"):updating?
+      t("Check revised week three","订正第三周"):t("Review week three","复盘第三周")} · ${shift(through,save?-13:-6)} – ${esc(through)}</strong>
+    <label class="opPick"><input type="checkbox" required id="${box}"><span>${save?
+      t("Save sales summaries, watchlist, row references and duplicate checks locally for up to 28 days. No raw rows. Access ends at expiry. Records are cleared on next access.",
+        "同意在本机保存销售汇总、跟踪商品、原行位置和查重标识，最多 28 天，不保存原始行。到期后无法读取，下次访问时清理。"):
+      t("I confirm the same scope, currency and sales rules. Save this week’s summary and row references. Keep earlier reviews. Access ends at the original expiry and records clear on next access.",
+        "我已核实范围、币种和销售口径一致，同意保存本周汇总和原行位置。保留此前复盘，按原期限到期后无法读取，下次访问时清理。")}</span></label>
+    <button type="button" class="labSave" id="${save?"opSave":"opReview"}" disabled>${save?t("Save baseline","保存基准"):t("Save and compare","保存并复盘")}</button>
+    <p class="opNotice" role="status"></p>
+  </div>`;
+}
+
+export async function writeRolling(request,id,ticket,state,choices,transactions,op,consent,signal){
+  signal.throwIfAborted();
+  if(consent!==true||!ticket||!["save","next"].includes(op)||rollingAction(state,choices,transactions)!==op||
+    (op==="next"&&(!state.version||!(state.expires*1000>Date.now()))))throw Object.assign(Error("Check scope"),{code:"weekly_changed"});
+  const result=await request("/"+id+"/operating/"+op,{
+    method:"POST",cache:"no-store",redirect:"error",signal,headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({ticket,choices,consent,version:op==="save"?"":state.version})
+  });
+  signal.throwIfAborted();
+  if(!result?.version||!(result.expires*1000>Date.now())||result.baseline?.rule!=="rolling-v1"||
+    !Array.isArray(result.records)||!Array.isArray(result.reports)||op==="next"&&!result.reports.length)
+    throw Object.assign(Error("Check saved work"),{code:"weekly_changed"});
+  return result;
+}
+
+export function saveError(e){
+  const notes={
+    duplicate:t("Check for duplicate row IDs within or across weeks. Saved results are unchanged.","请检查行号是否在周内重复或与其他周重叠，原记录未改。"),
+    coverage:t("Check the selected dates. The file must contain records for each week.","请核实所选日期，每周都应有记录。"),
+    period:t("Use the seven days immediately after the baseline.","请使用紧接基准结束日的 7 天。"),
+    early:t("Wait until this week ends before reviewing it.","待该周结束后再复盘。"),
+    rule:t("Check the original sales basis, currency and type of records.","请核对原基准的销售口径、币种与记录类型。"),
+    full:t("Version limit reached. Use a new project to preserve this history.","已达到版本上限，请用新项目接续以保留此处历史。"),
+    busy:t("Another check is running. Wait for it to finish, then retry.","正在执行其他检查，结束后再试。"),
+    expired:t("Access expired. Check the file and saved baseline again.","授权已过期，请重新核实项目文件和基准。")
+  };
+  if(e.code==="operating_issue"&&Object.hasOwn(hint(),e.reason)){
+    const cell=/^[A-Z]{0,2}[1-9][0-9]{0,6}$/.test(e.cell)?e.cell+" · ":"";
+    return cell+(notes[e.reason]||hint()[e.reason])+" "+t("Correct the file and upload again.","订正文件后重新上传。");
+  }
+  const code=e.code?.replace(/^(weekly_|preview_)/,"");
+  return Object.hasOwn(notes,code)?notes[code]:t("Save unconfirmed. Reopen the project file and check saved work before trying again.",
+     "保存结果未确认，请重新打开项目文件，核实已存记录后再试。");
+}
+
+export function mountFileCheck(host,current,request,render,table,close,journal){
   const {id,title,weekly}=current;
   const task=new AbortController();
-  let expire,last,info,timer;
+  let expire,last,info,timer,saved;
   host.innerHTML=`<div class="labLine"><b>${esc(title)}</b><span>${t("Original file","原始文件")}</span></div>
     <p class="opNotice" role="status"></p><div class="opMain"></div>`;
   const notice=host.querySelector(".opNotice"), main=host.querySelector(".opMain");
-  async function send(choices){
+  function savedLink(){
+    const node=main.querySelector("#opSaved");
+    if(!node||!saved?.baseline&&!saved?.incompatible)return;
+    const base=saved.baseline;
+    node.innerHTML=`<div class="opJournalLink"><span>${base?.rule==="rolling-v1"?
+      t("Baseline","基准")+" · "+esc(base.start)+" – "+esc(base.end)+" / "+t("Week three","第三周")+" · "+shift(base.end,1)+" – "+shift(base.end,7)+" · "+esc(base.currency):
+      t("This project has a separate daily comparison. Continue it under saved work.","此项目已有单独的每日明细对比，请在已存记录中接续。")}</span>
+      <button type="button" id="opOpenJournal">${t("Saved work & decisions","跨周记录与决策")}</button></div>`;
+    node.querySelector("button").onclick=()=>{close();journal.reveal();};
+  }
+  function offer(node,choices,transactions,review){
+    const op=rollingAction(saved,choices,transactions);
+    if(!op){
+      if(!saved.baseline&&!saved.incompatible)node.textContent=t("Choose two weeks to save a baseline.","选择两周对比后可保存基准。");
+      if(saved?.baseline?.rule==="rolling-v1")node.textContent=t("To review week three, choose the next 7 days with the same type of sales, currency and refund rules.",
+        "如要复盘第三周，请选择紧接基准的 7 天，并核对销售类型、币种与退款口径。");
+      return;
+    }
+    node.innerHTML=rollingForm(op,choices.through,saved.reports.length>0);
+    const checkbox=node.querySelector("input"),button=node.querySelector("button"),line=node.querySelector(".opNotice");
+    checkbox.onchange=()=>{button.disabled=!checkbox.checked;};
+    button.onclick=async()=>{
+      if(!checkbox.checked||button.disabled||main.inert||task.signal.aborted)return;
+      main.inert=true;button.disabled=true;
+      const started=Date.now();
+      const pending=()=>{line.textContent=(op==="save"?t("Checking and saving the baseline…","正在复核并保存基准…"):
+        t("Checking week three and comparing results…","正在核对第三周并比较结果…"))+" "+Math.floor((Date.now()-started)/1000)+"s";};
+      line.setAttribute("aria-busy","true");pending();timer=setInterval(pending,1000);
+      try{
+        const result=await writeRolling(request,id,info.ticket,saved,choices,transactions,op,checkbox.checked,task.signal);
+        if(!node.isConnected||task.signal.aborted)return;
+        const matched=result.matchedRevision;
+        const message=op==="save"?t("Two-week baseline saved.","已保存两周基准。"):
+          matched>0&&matched<result.reports.length?t("An earlier revision matched. Showing the latest saved review.","与历史版本一致，保留并展示最新复盘。"):
+          result.version===saved.version?t("Already saved. No duplicate added.","已保存过，未重复登记。"):t("Review saved.","复盘已保存。");
+        saved=result;
+        if(op==="next"&&node.classList.contains("opFollow"))node.closest(".opRolling").replaceChildren(node);
+        savedLink();
+        journal.accept(result,message);
+        node.innerHTML=`<div class="opJournalLink" role="status"><strong>${message}</strong>
+          <button type="button">${t("Decisions & history","决策与历史版本")}</button></div>
+          ${op==="next"?`<div class="opJournalReport">${rollingReport(result.baseline,result.reports.at(-1))}
+            <p>${t("Changes do not prove that an action caused the outcome.","前后变化不能证明由行动所致。")}</p></div>`:
+            review?'<div class="opFollow"></div>':`<p>${t("Return with the next project file for week three.","下次上传第三周的项目文件，即可复盘。")}</p>`}`;
+        node.querySelector("button").onclick=()=>{close();journal.reveal();};
+        if(op==="save"&&review)offer(node.querySelector(".opFollow"),{...choices,period:"single",through:review.through},transactions,null);
+        node.scrollIntoView({block:"nearest"});
+      }catch(e){
+        if(task.signal.aborted)return;
+        checkbox.checked=false;
+        line.textContent=saveError(e);
+        if([401,403,404,409,410].includes(e.status)&&e.code!=="preview_busy"||!e.status){
+          saved=null;
+          journal.reset();
+          main.replaceChildren();
+          notice.textContent=saveError(e);
+          notice.scrollIntoView({block:"nearest"});
+        }
+      }finally{clearInterval(timer);main.inert=false;line.removeAttribute("aria-busy");}
+    };
+  }
+  async function send(choices,review){
     const inspect=!choices;
     main.inert=true;notice.setAttribute("aria-busy","true");
     main.querySelector(".opResult")?.replaceChildren();
@@ -273,15 +434,22 @@ export function mountFileCheck(host,current,request,render,table,close){
       if(inspect){
         try{response.defaults=(await prefs(request,task.signal)).rules;}
         catch(e){if([401,403,404,410].includes(e.status))throw e;response.unavailable=true;}
+        if(journal&&response.options.some(o=>o.kind==="products"&&!o.missing.length)){
+          try{saved=await journalRequest(request,"load",{},task.signal);}
+          catch(e){if([401,403].includes(e.status))throw e;response.journalUnavailable=true;}
+        }
       }
       if(task.signal.aborted||!host.isConnected)return;
       if(response.until*1000<=Date.now()){close();return;}
-      clearTimeout(expire);expire=setTimeout(close,response.until*1000-Date.now());
+      clearTimeout(expire);
+      expire=setTimeout(close,Math.min(response.until,saved?.expires||Infinity)*1000-Date.now());
       notice.textContent="";
       if(inspect){
         info=response;
-        main.innerHTML=matchForm(info)+'<div class="opResult" tabindex="-1"></div>';
-        bind(main.querySelector("form"),info,send,info.defaults);
+        main.innerHTML=matchForm(info,saved)+'<div class="opResult" tabindex="-1"></div>';
+        bind(main.querySelector("form"),info,send,info.defaults,saved);
+        savedLink();
+        if(info.journalUnavailable)notice.textContent=t("Saved work unavailable. Reopen before saving a new comparison.","暂时无法核实已存记录，保存跨周分析前请重新打开。");
         if(info.unavailable)notice.textContent=t("Saved settings unavailable. Check these values manually.","项目口径暂不可用，请手动核实本次设置。");
       }else{
         const {report,gaps,evidence,gapCount}=response;
@@ -310,11 +478,14 @@ export function mountFileCheck(host,current,request,render,table,close){
           ${errors.length?`<ul class="opGaps">${errors.join("")}${gapCount>errors.length?`<li>${t("Total issues","共需核实")} · ${gapCount}</li>`:""}</ul>`:""}
           ${weeklyTotals(sales)}
           ${choices.chosen.products?`<p class="opNotes">${formula}</p>`:""}
+          ${saved&&sales?.weeks?.length?'<div class="opRolling"></div>':""}
           ${render(report,choices,changes)}
           <details class="opRaw"><summary>${t("Check original records","核对原始记录")}</summary>
           ${Object.keys(evidence).map(sources).join("")}</details>
           ${weekly&&sales?.weeks?.length===2&&!sales.transactions&&choices.period==="pair"&&sales.rows<=2000&&sales.weeks.every(w=>w.items<=100)?`<button type="button" class="opWeekly">${t("Compare two weeks with this file","用此文件做两周对比")}</button>`:""}`;
         last={scope,rules,report};
+        const rolling=result.querySelector(".opRolling");
+        if(rolling)offer(rolling,choices,sales.transactions,review);
         const next=result.querySelector(".opWeekly");
         if(next)next.onclick=()=>{close();weekly();};
         main.inert=false;
@@ -322,7 +493,11 @@ export function mountFileCheck(host,current,request,render,table,close){
       }
     }catch(e){
       if(task.signal.aborted)return;
-      if([401,403,404,409,410].includes(e.status)&&e.code!=="preview_busy")main.replaceChildren();
+      if([401,403,404,409,410].includes(e.status)&&e.code!=="preview_busy"){
+        saved=null;
+        journal?.reset();
+        main.replaceChildren();
+      }
       notice.textContent=e.status===413?t("Check file, row and column limits or split by complete periods.","请核实文件大小、行列及字段长度，或按完整周期拆分。"):
         e.code==="preview_busy"?t("Another check is running. Reopen after it finishes.","正在处理其他任务，请在完成后重新打开。"):
         t("Check the file version, column types and access, then reopen.","请核实文件有效期、字段类型及访问权限后重开。");

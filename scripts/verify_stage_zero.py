@@ -33,7 +33,8 @@ def main():
     ):
         print(key, len(paths), fingerprint(paths), flush=True)
     python = [sys.executable, "-B", "-m"]
-    tests = ["tests.test_operating_import", "tests.test_import_adversity",
+    tests = ["tests.test_weekly_journal_concurrency", "tests.test_rolling_journal", "tests.test_rolling_sales", "tests.test_rolling_routes",
+             "tests.test_operating_import", "tests.test_import_adversity",
              "tests.test_operating_sales", "tests.test_operating_detail", "tests.test_operating_preferences", "tests.test_business_pulse",
              "tests.test_governed_summary", "tests.test_weekly_actions", "tests.test_studio_practice",
              "tests.test_operating", "tests.test_enterprise_policy", "tests.test_enterprise_vault",

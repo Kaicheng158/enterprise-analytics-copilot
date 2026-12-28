@@ -3,10 +3,15 @@
 Only mapped cells are used. The index is private to a single short-lived worker.
 No SQL or identifiers come from the file. Limit presentation after aggregation.
 """
+import base64
+import binascii
 from contextlib import closing
 from datetime import datetime, timedelta
 from decimal import Decimal
 from functools import lru_cache
+import hashlib
+import hmac
+import json
 from math import ulp
 import re
 
@@ -90,6 +95,77 @@ def _record_values(row, mapping, formulas, number, marker, letters):
             check(not isinstance(raw, ExcelDate), "date_measure")
         fields[role] = raw.strip()
     return fields
+
+
+class _RollingIndex:
+    """One private, bounded ID index for the selected period and its predecessor.
+
+    Shared only with the server, never part of public choices or report.
+    Use 128-bit keyed tokens for duplicate detection. Keep raw IDs and source
+    values out of the baseline. A collision conservatively stops the check.
+    """
+    WIDTH = 16
+
+    def __init__(self, request, single, has_id, ids):
+        check(type(request) is dict and set(request) == {"key", "prior", "watch"}, "confirm")
+        key, prior, watch = request["key"], request["prior"], request["watch"]
+        check(type(key) is str and re.fullmatch("[a-f0-9A-F]{64}", key), "confirm")
+        check(type(watch) is list and len(watch) <= 60 and
+              all(operating.key(s) for s in watch) and len(set(watch)) == len(watch), "confirm")
+        check(type(prior) is str and bool(prior) == (has_id and single)
+              and len(prior) <= ((self.WIDTH * MAX_ROWS + 2)//3)*4, "confirm")
+        self.mac = hmac.new(bytes.fromhex(key), b"eac/rolling/record-id/v1\0", "sha256")
+        self.ids, self.tokens = ids, None if single else bytearray()
+        self.has_id, self.watch = has_id, watch
+        if prior:
+            # Load previous IDs in chunks divisible by both token width and
+            # Base64's 3-byte input blocks. Avoid a second full decoded copy.
+            block = 64 * 1024
+            for offset in range(0, len(prior), block):
+                chunk = prior[offset:offset+block]
+                try:
+                    data = base64.b64decode(chunk, validate=True)
+                except (binascii.Error, ValueError):
+                    raise Stop("confirm") from None
+                check(len(data) % self.WIDTH == 0 and
+                      (offset + block >= len(prior) or "=" not in chunk), "confirm")
+                for pos in range(0, len(data), self.WIDTH):
+                    check(not ids.repeated(data[pos:pos+self.WIDTH]), "confirm")
+
+    def repeated(self, record_id):
+        mac = self.mac.copy()
+        mac.update(record_id.encode())
+        token = mac.digest()[:self.WIDTH]
+        if self.tokens is not None:
+            self.tokens.extend(token)
+        return self.ids.repeated(token)
+
+    def snapshot(self, db, weeks, items, subtract, complete):
+        # Scan all grouped data by the (week, sku) primary key. Neither the
+        # coverage test nor the numeric fingerprint depends on the top list.
+        watch = self.watch or [item["sku"] for item in items if item["week"] == weeks[-1]["week"]][:3]
+        wanted = set(watch)
+        fingerprint = hashlib.sha256()
+        coverage, watched = [], []
+        for index, week in enumerate(weeks):
+            names = hashlib.sha256()
+            fingerprint.update(week["week"].encode())
+            for row in db.execute("""
+                    SELECT sku, mask, qty, positive, refund, cost, n
+                    FROM totals WHERE w=? ORDER BY sku""", (index,)):
+                sku, mask, qty, sales, refunds, cost, count = row
+                names.update(sku.encode() + b"\0")
+                fingerprint.update(json.dumps(row, ensure_ascii=False, separators=(",", ":")).encode())
+                if sku in wanted:
+                    net, contribution = _value(sales, refunds, cost, subtract)
+                    watched.append(dict(week=week["week"], sku=sku, qty=qty, sales=sales, refunds=refunds,
+                                        net=net, cost=cost, contribution=contribution,
+                                        days=mask.bit_count(), rowCount=count))
+            coverage.append(names.hexdigest())
+        return dict(ids=base64.b64encode(self.tokens).decode("ascii") if self.tokens else "",
+                    coverage=coverage, watched=watched, watch=watch, hasId=self.has_id,
+                    complete=complete and all(w["days"] == 7 for w in weeks),
+                    fingerprint=fingerprint.hexdigest())
 
 
 def _stream(db, path, opt, mapping, choices, start, end, marker, gaps, ids):
@@ -237,7 +313,7 @@ def _evidence(path, opt, mapping, items, cached):
     return [cached[n] for n in numbers]
 
 
-def evaluate_sales(path, opt, mapping, choices, part):
+def evaluate_sales(path, opt, mapping, choices, part, *, rolling=None, snapshot=None):
     period = choices.get("period","pair")
     tx = opt["transactions"]
     subtract = tx or choices["basis"] == "gross"
@@ -249,12 +325,16 @@ def evaluate_sales(path, opt, mapping, choices, part):
         weeks = 1 if period == "single" else 2
         start = end - timedelta(days=7 * weeks - 1)
         check(period != "pair" or start.weekday() == 0, "period")
-        with closing(_memory()) as db, closing(Fingerprints()) as ids:
+        with closing(_memory()) as db:
             db.execute("""CREATE TABLE totals (
                 w INTEGER, sku TEXT, mask INTEGER, qty INTEGER, positive INTEGER, refund INTEGER,
                 cost INTEGER, n INTEGER, refs TEXT, reversal INTEGER, worst INTEGER, sample INTEGER,
                 PRIMARY KEY (w,sku)) WITHOUT ROWID""")
-            rows, included, gap_count, cache, normalized = _stream(db,path,opt,mapping,choices,start,end,marker,gaps,ids)
+            # Release the duplicate index before encoding the private snapshot.
+            with closing(Fingerprints()) as ids:
+                index = _RollingIndex(rolling, weeks == 1, "id" in mapping, ids) if rolling is not None else None
+                rows, included, gap_count, cache, normalized = _stream(
+                    db, path, opt, mapping, choices, start, end, marker, gaps, index or ids)
             groups, = db.execute("SELECT count(*) FROM totals").fetchone()
             full = True
             if not tx:
@@ -270,10 +350,14 @@ def evaluate_sales(path, opt, mapping, choices, part):
                 items.extend(subset)
                 periods.append(stats)
                 total += flags
+            state = index.snapshot(db, periods, items, subtract, full) if index else None
+            del index  # Release the binary tokens before replaying selected evidence.
         if any(s["contribution"] is None for s in periods):
             gaps.append(["products","","transaction_cost" if tx else "missing"])
             gap_count += 1
         part.update(rows=_evidence(path,opt,mapping,items,cache), total=rows)
+        if state is not None:
+            snapshot.update(state)
         return items, gaps, dict(rows=rows, included=included, excluded=rows-included, groups=groups,
                                  transactions=tx, normalizedPrices=normalized, total=total, weeks=periods, missing=bool(gaps), gapCount=gap_count)
     except (ValueError, Stop, OverflowError, KeyError, TypeError) as exc:

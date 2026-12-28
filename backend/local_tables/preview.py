@@ -1,5 +1,6 @@
 """Read original cells or replay a prepared dataset outside the web process and the planner."""
 
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 from pathlib import Path
@@ -134,6 +135,32 @@ def isolated_page(path, **options):
     return isolated_result("backend.local_tables.preview", path, options, bound, timeout * _replay_units(path, options))
 
 
+def _communicate(child, request, start, timeout, memory_mib):
+    # A 3M-ID predecessor index can be 64 MB. Re-entering communicate()
+    # without input after a short timeout can leave a partially written pipe
+    # unreadable forever. Use a single writer/reader while the caller enforces
+    # the same memory and wall limits. No side files with private tokens.
+    with ThreadPoolExecutor(max_workers=1, thread_name_prefix="eac-pipe") as pool:
+        exchange = pool.submit(child.communicate, input=request)
+        try:
+            while True:
+                remaining = timeout - (time.monotonic() - start)
+                if remaining <= 0:
+                    raise Stop("resource")
+                try:
+                    payload, _ = exchange.result(timeout=min(0.25, remaining))
+                    return payload
+                except TimeoutError:
+                    if sys.platform == "darwin" and child.poll() is None:
+                        rss = preview_sample(child)
+                        if child.poll() is None and (rss is None or not 0 < int(rss) <= memory_mib * 1024):
+                            raise Stop("resource") from None
+        finally:
+            # Close the child end of both pipes *before* joining the thread.
+            if child.poll() is None:
+                child.kill()
+
+
 def isolated_result(module, path, options, bound, timeout):
     """Run allowlisted readers with bounded output, memory and wall time."""
     check(module in ("backend.local_tables.preview", "backend.local_tables.weekly",
@@ -148,23 +175,7 @@ def isolated_result(module, path, options, bound, timeout):
             env={"PATH": "/usr/bin:/bin", "PYTHONNOUSERSITE": "1", "PYTHONIOENCODING": "utf-8"},
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
         ) as child:
-            try:
-                request = json.dumps(options).encode()
-                while True:
-                    try:
-                        payload, _ = child.communicate(input=request, timeout=0.25)
-                        break
-                    except subprocess.TimeoutExpired:
-                        request = None
-                        if time.monotonic() - start >= timeout:
-                            raise Stop("resource") from None
-                        if sys.platform == "darwin" and child.poll() is None:
-                            rss = preview_sample(child)
-                            if child.poll() is None and (rss is None or not 0 < int(rss) <= memory_mib * 1024):
-                                raise Stop("resource") from None
-            finally:
-                if child.poll() is None:
-                    child.kill()
+            payload = _communicate(child, json.dumps(options).encode(), start, timeout, memory_mib)
     except (OSError, ValueError, subprocess.SubprocessError):
         raise Stop("resource") from None
     if child.returncode in _ERRORS:

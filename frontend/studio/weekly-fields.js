@@ -118,7 +118,7 @@ export function mapEditor(host,discovery,apply,previous=null,prefix="weeklyMap")
 // File identity keeps the choices private to that exact selection.
 const resolved=new WeakMap();
 export const mappingFor=file=>resolved.get(file);
-export function watchNext(area,inspect,explain){
+export function watchNext(area,inspect,explain,offerProject){
   const requests=new Map();
   function cancel(input){
     requests.get(input)?.abort();
@@ -168,6 +168,7 @@ export function watchNext(area,inspect,explain){
       if(current()){
         const message=explain(error,"followup");
         lock(message);host.textContent=message;
+        if(error.code==="weekly_limit")offerProject?.(host,file,true);
       }
     }finally{
       if(requests.get(input)===controller)requests.delete(input);

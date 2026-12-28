@@ -47,6 +47,14 @@ export async function journalRequest(request,op,data,signal,file=null){
   return result;
 }
 
+const rolling=b=>b?.rule==="rolling-v1";
+function recommendation(base,f){
+  if(!rolling(base))return advice(f);
+  if(base.transactions)return t("Check reversals and missing trading days before changing orders. Net amount is not profit.",
+    "先核对冲销与交易日覆盖，再调整订货。净交易额不能说明盈亏。");
+  return f.kind==="risk"?advice(f):t("Verify demand and line costs before changing stock.","先核对需求与整行成本，再决定是否调整库存。");
+}
+
 function decisionForm(base){
   if(!base.findings.length)return "";
   return `<details><summary>${t("Record or update a decision","登记或修改决策")}</summary>
@@ -63,7 +71,7 @@ function decisionForm(base){
       <div class="wkFields">
         ${field("reason",t("Reason","选择理由"),160,true)}
         ${field("plan",t("Revised plan","调整后的计划"),160)}
-        ${field("target",t("Target contribution (optional)","目标贡献额（可选）")+" · "+esc(base.currency),20)}
+        ${field("target",(base.transactions?t("Target net amount (optional)","目标净交易额（可选）"):t("Target contribution (optional)","目标贡献额（可选）"))+" · "+esc(base.currency),20)}
       </div>
       <div id="wjExecution" hidden>
         <small>${t("Only complete these fields for an action already taken. Include its reference and other influences.",
@@ -90,7 +98,7 @@ function history(entry,base,current){
     <strong>${esc(entry.product)} · ${t(...choices[entry.choice])} · ${esc(entry.owner)}</strong>
     <small>${esc(stamp(entry.recordedAt))}${entry.afterReport?t(" · Recorded after results"," · 结果出具后补录"):""}
       ${entry.late?t(" · Retroactive entry · no target verdict"," · 期后补录，不判断达标"):""}</small>
-    <p>${esc(advice(f))} ${esc(entry.plan||"")} · ${esc(entry.reason)}</p>
+    <p>${esc(recommendation(base,f))} ${esc(entry.plan||"")} · ${esc(entry.reason)}</p>
     ${entry.action?`<p>${esc(entry.date)} · ${esc(entry.action)} · ${t("Reference","凭据")} ${esc(entry.proof)} · ${t("Other influences","其他影响")} ${esc(entry.factors)}</p>`:""}
     <p>${t("Review due","复盘日")} ${esc(entry.reviewOn)} · ${t("Target","目标")} ${esc(entry.target||"—")} ${esc(base.currency)}
       ${current?" · "+t(...states[entry.status]):""}
@@ -119,6 +127,48 @@ function report(base,r,previous){
     </tbody></table></div>`;
 }
 
+// A project-file journal retains full-scope totals and a small watchlist.
+// A missing day or absent product must never be rendered as zero.
+function amount(cents){
+  if(!Number.isSafeInteger(cents))return "—";
+  const n=Math.abs(cents);
+  return (cents<0?"-":"")+Math.floor(n/100).toLocaleString("en-AU")+"."+String(n%100).padStart(2,"0");
+}
+function savedTable(headers,rows){
+  return `<div class="wkGrid" tabindex="0" role="region" aria-label="${esc(headers[0])}">
+    <table><thead><tr>${headers.map(h=>`<th scope="col">${esc(h)}</th>`).join("")}</tr></thead>
+    <tbody>${rows.map(([key,...cells])=>`<tr><th scope="row">${esc(key)}</th>${cells.map(v=>`<td>${esc(v??"—")}</td>`).join("")}</tr>`).join("")}</tbody></table>
+  </div>`;
+}
+
+export function rollingReport(base,review){
+  const scope=review||base,tx=base.transactions;
+  const net=tx?t("Net amount","净交易额"):t("Net sales","净销售额");
+  const metric=tx?net:t("Contribution","贡献额");
+  const weeks=review?[base.weeks[1],review.week]:base.weeks;
+  const headings=[t("Period","日期范围"),t("Days recorded","有记录天数"),t("Products","商品数"),
+    tx?t("Positive units","正向件数"):t("Units","销量"),net,...(tx?[]:[metric])];
+  const total=savedTable(headings,weeks.map(w=>[w.week+" – "+w.through,w.days,w.items,w.qty,amount(w.net),...(tx?[]:[amount(w.contribution)])]));
+  const list=scope.items.map(({product,weeks:[a,b],delta})=>[
+    product,amount(a?.[base.metric]),amount(b?.[base.metric]),...(review?[scope.comparable?delta:null]:[])
+  ]);
+  const reasons={coverage:t("Missing dates","日期覆盖不完整"),products:t("Product coverage changed","商品范围有变动"),
+    missing:t("Missing amounts","金额缺失"),
+    transaction_cost:t("No verified costs. Only the net amount is available.","缺少已核实成本，仅可核算净交易额。")};
+  const explain=code=>Object.hasOwn(reasons,code)?reasons[code]:t("Check source coverage and values","请核实数据范围与取值");
+  const gaps=scope.gaps||[];
+  return `${review?`<p>${esc(review.nextStart)} – ${esc(review.nextEnd)} · ${esc(review.revision)}</p>`:""}
+    ${total}
+    ${tx?`<small>${t("Net transaction amounts include reversals. Profit cannot be inferred.","净交易额已计入冲销，不能据此推断利润。")}</small>`:""}
+    ${scope.comparable?"":`<p class="wjCaution">${t("Not comparable","暂不可比")} · ${esc((scope.reasons||[]).map(explain).join(" / "))}
+      ${t("Check missing days and amounts. A dash means unknown.","请核实缺少的日期或金额，横线表示未知。")}</p>`}
+    ${gaps.length?`<details><summary>${t("Check source cells","需核实原表")} · ${scope.gapCount}</summary>
+      ${gaps.map(([,cell,code])=>`<p>${cell?esc(cell)+" · ":""}${esc(explain(code))}</p>`).join("")}</details>`:""}
+    ${list.length?`<p>${t("Week two watchlist · up to three products","第二周跟踪商品 · 最多三项")} · ${metric} · ${esc(base.currency)}</p>
+      ${savedTable([t("Product","商品"),...weeks.map(w=>w.week),...(review?[t("Change","变化")]:[])],list)}`:""}
+    ${review?"":base.findings.map(f=>`<p><strong>${esc(f.product)} · ${f.kind==="risk"?t("Check","待核实"):t("Watch","跟踪")}</strong> ${esc(recommendation(base,f))}</p>`).join("")}`;
+}
+
 function eraseForm(id,text){
   return `<form id="${id}" autocomplete="off">
     ${consent("confirmed",text)}
@@ -128,6 +178,8 @@ function eraseForm(id,text){
 
 export function journalView({baseline:b,expires,reports,records}){
   const last=reports.at(-1);
+  const project=rolling(b);
+  const show=(r,i)=>project?rollingReport(b,r):report(b,r,reports[i-1]);
   const latest=new Map(records.map(e=>[e.product,e]));
   const earlier=records.filter(e=>latest.get(e.product)!==e);
   const example=b.end==="2026-03-08"&&b.currency==="CNY"&&b.basis==="gross"&&b.zone==="Asia/Shanghai";
@@ -137,18 +189,21 @@ export function journalView({baseline:b,expires,reports,records}){
       ${b.basis==="gross"?t("Before refunds","销售额未扣退款"):t("After refunds","销售额已扣退款")}</p>
     <small>${t("Decision time","决策时点")} ${esc(b.asOf)} · ${t("Expires by (device time)","最迟到期（设备时间）")} ${esc(stamp(expires))}</small>
     <details ${last?"":"open"}><summary>${t("Baseline report","基准周报")}</summary>
-      ${brief(b.items,b.currency)}
-      ${b.findings.map(f=>`<p><strong>${esc(f.product)} · ${f.kind==="risk"?t("Risk","风险"):t("Opportunity","机会")}</strong> ${esc(advice(f))}</p>`).join("")}
+      ${project?rollingReport(b):brief(b.items,b.currency)}
+      ${project?"":b.findings.map(f=>`<p><strong>${esc(f.product)} · ${f.kind==="risk"?t("Risk","风险"):t("Opportunity","机会")}</strong> ${esc(advice(f))}</p>`).join("")}
     </details>
     ${[...latest.values()].map(e=>history(e,b,true)).join("")}
     ${earlier.length?`<details><summary>${t("Earlier decisions","历史决策")} · ${earlier.length}</summary>
        ${earlier.reverse().map(e=>history(e,b,false)).join("")}</details>`:""}
     ${decisionForm(b)}
-    ${last?`<h3>${t("Latest review","最新复盘")} · ${reports.length}</h3>${report(b,last,reports.at(-2))}`:""}
+    ${last?`<h3>${t("Latest review","最新复盘")} · ${reports.length}</h3>${show(last,reports.length-1)}`:""}
     ${last||records.length?`<p>${t("A change alone does not prove the action caused it. Check for promotions, supply changes and other factors.",
       "前后变化不能证明由行动所致，请核对促销、供货等其他影响。")}</p>`:""}
-    ${reports.slice(0,-1).map((r,i)=>`<details><summary>${t("Previous review","历史复盘")} · ${i+1}</summary>${report(b,r,reports[i-1])}</details>`).join("")}
+    ${reports.slice(0,-1).map((r,i)=>`<details><summary>${t("Previous review","历史复盘")} · ${i+1}</summary>${show(r,i)}</details>`).join("")}
     <details><summary>${last?t("Check a corrected file","上传订正文件重验"):t("Add week three","接续第三周")} · ${shift(b.end,1)} – ${shift(b.end,7)}</summary>
+      ${project?`<p>${t("Use the project file above or upload a new revision there. Check the next seven days with the same currency and sales rules. Corrections keep previous reviews.",
+        "请使用上方项目原件或上传新版本。按相同币种和销售口径核对紧接着的 7 天，订正后保留此前复盘。")}</p>
+        <button type="button" class="border" id="wjProject">${t("Go to project file","前往项目文件")}</button>`:`
       <form id="wjNext" autocomplete="off">
         ${example?`<button type="button" class="border" id="wjExample">${t("Use synthetic week three","使用第三周合成数据")}</button>`:""}
         <div class="wkFields">
@@ -159,7 +214,7 @@ export function journalView({baseline:b,expires,reports,records}){
         ${consent("confirmed",t("I verified the same products, amounts, refund basis, currency, time zone and rule. Save the weekly summary and gap locations.",
           "我已确认商品、金额、退款口径、币种、时区及规则一致，同意保存周汇总及缺失位置。"))}
         ${submit(t("Save and compare","保存并比较"))}
-      </form>
+      </form>`}
     </details>
     <details><summary>${t("Withdraw permission and delete","撤回授权并删除")}</summary>
       ${records.length?eraseForm("wjForget",t("Delete all decisions, actions and their earlier versions only.","仅删除全部决策、执行记录及其历史版本。")):""}
@@ -192,7 +247,7 @@ function bindDecision(form,state){
     product=fields.product.value;
     original=state.records.findLast(r=>r.product===product);
     for(const key of keys)fields[key].value=original?.[key]??"";
-    form.querySelector("#wjAdvice").textContent=advice(base.findings.find(f=>f.product===product));
+    form.querySelector("#wjAdvice").textContent=recommendation(base,base.findings.find(f=>f.product===product));
     fields.consent.checked=false;
     warning.textContent="";
     update();
@@ -228,7 +283,9 @@ export function mountJournal(root,request,valid,weeklyError,example,onBusy=()=>{
     root.innerHTML=`<summary>${glyph("history",16)}${state?.baseline?t("Saved weekly review","已保存的跨周复盘"):source?
       t("Save this baseline for next week","保存基准，下周接续"):t("Continue a saved week","接续已保存的经营周")}</summary>
       <div class="wjStart">
-        <small>${document.querySelector?.('meta[name="studio-practice"]')?
+        <small>${rolling(state?.baseline)||(!source&&!state?.baseline&&document.querySelector?.('meta[name="enterprise-demo"]')?.content==="synthetic")?
+          t("One baseline per project · Saved locally for up to 28 days","每项目一份基准 · 本机最多保留 28 天"):
+          document.querySelector?.('meta[name="studio-practice"]')?
           t("Synthetic data only · One baseline per project · Saved locally for up to 28 days",
             "仅限合成演练 · 每项目一份基准 · 本机最多保留 28 天"):
           t("Synthetic data only · One baseline per project · 28 days or until this demo stops",
@@ -276,6 +333,13 @@ export function mountJournal(root,request,valid,weeklyError,example,onBusy=()=>{
           run("record",record);
         });
       }
+      if(rolling(b))get("Project").onclick=()=>{
+        if(guard?.())return;
+        const check=root.closest("#weekly").querySelector("#wkCheck");
+        const target=check.hidden?root.closest("#weekly").querySelector("#wkUpload"):check;
+        target.focus();
+        target.scrollIntoView({block:"center"});
+      };
       if(get("Example"))get("Example").onclick=()=>{
         const f=get("Next").elements,files=new DataTransfer();
         files.items.add(example);
@@ -297,7 +361,7 @@ export function mountJournal(root,request,valid,weeklyError,example,onBusy=()=>{
     if(!root.open||!valid()||pending)return;
     if(state?.expires&&state.expires*1000<=Date.now())return refresh(null,"",t(...messages.expired));
     if((op==="load"||op==="next")&&guard?.()){
-      get("Next").elements.confirmed.checked=false;
+      if(get("Next"))get("Next").elements.confirmed.checked=false;
       return;
     }
     const controller=pending=new AbortController();
@@ -349,7 +413,25 @@ export function mountJournal(root,request,valid,weeklyError,example,onBusy=()=>{
       get("Draft").focus();
     }else refresh(null);
   };
-  return {reset,busy:()=>!!pending,guard:()=>guard?.(),offer(file,opts){
+  return {reset,busy:()=>!!pending,guard:()=>guard?.(),
+    accept(result,message){
+      if(!valid()||pending||guard?.())return false;
+      source=null;
+      refresh(result,message);
+      root.open=true;
+      return true;
+    },
+    reveal(){
+      if(!valid()||pending||guard?.())return;
+      // A dialog may have stayed open across a revocation from another
+      // session. Never reopen its cached decisions or reports on demand.
+      refresh(null);
+      root.open=true;
+      root.querySelector("summary").focus();
+      root.scrollIntoView({block:"start"});
+      return run("load",{});
+    },
+    offer(file,opts){
     source={file,opts};
     refresh(null);
   }};

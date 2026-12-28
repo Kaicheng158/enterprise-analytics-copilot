@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {matchForm,ruleDelta} from "../operating-file.js";
+import {saveError,matchForm,ruleDelta,rollingAction,rollingForm,weeklyWindow,writeRolling} from "../operating-file.js";
 
 for(const lang of ["en","zh-CN"]){
   test("Check ambiguous fields and require explicit sales basis and coverage · "+lang,()=>{
@@ -54,3 +54,68 @@ for(const lang of ["en","zh-CN"]){
     assert.ok(form.includes(lang==="zh-CN"?"带符号数量":"Signed units"));
   });
 }
+
+const emptyJournal={baseline:null,version:"",records:[],reports:[]};
+const saved={...emptyJournal,baseline:{rule:"rolling-v1",currency:"AUD",basis:"net",transactions:true,end:"2026-01-18"},
+  version:"initial",expires:Math.floor(Date.now()/1000)+5000};
+const options={chosen:{products:{sheet:0,mapping:{sku:0,price:1,day:2,qty:3}}},
+  confirmed:true,through:"2026-01-18",period:"recent",basis:"net",currency:"AUD",cycle:30,age:60};
+const third={...options,period:"single",through:"2026-01-25"};
+
+for(const lang of ["en","zh-CN"])test("Historical replay holds out seven days with two independent opt-ins · "+lang,()=>{
+  globalThis.document={documentElement:{lang}};
+  const chart={kind:"products",title:"Sales",labels:["UnitPrice"],columns:{price:[0]},transactions:true,
+    uncertain:[],missing:[],from:"2026-01-05",through:"2026-01-25"};
+  const info={options:[chart]};
+  assert.match(matchForm(info,emptyJournal),/id="opHistory"/);
+  assert.doesNotMatch(matchForm(info,saved),/id="opHistory"/);
+  assert.doesNotMatch(matchForm(info),/id="opHistory"/);
+  assert.doesNotMatch(matchForm({options:[{...chart,through:"2026-01-24"}]},emptyJournal),/id="opHistory"/);
+  assert.deepEqual(weeklyWindow(chart.through,"history"),{
+    start:chart.from,through:"2026-01-18",period:"recent",review:{start:"2026-01-19",through:chart.through,period:"single"}});
+  assert.deepEqual(weeklyWindow("2024-03-06","single"),{start:"2024-02-29",through:"2024-03-06",period:"single",review:null});
+  const save=rollingForm("save",options.through),review=rollingForm("next",third.through);
+  assert.match(save,/id="opConsent"/);assert.match(save,/id="opSave" disabled/);
+  assert.match(review,/id="opReviewConsent"/);assert.match(review,/id="opReview" disabled/);
+  assert.match(save,/2026-01-05 – 2026-01-18/);assert.match(review,/2026-01-19 – 2026-01-25/);
+  assert.doesNotMatch(save+review,/ checked/);
+  assert.match(save,/28/);assert.match(save,/清理|cleared/);assert.match(review,/清理|clear/);
+});
+
+test("Only a new baseline or an exact adjacent continuation can be persisted",()=>{
+  assert.equal(rollingAction(emptyJournal,options,true),"save");
+  assert.equal(rollingAction(saved,third,true),"next");
+  assert.equal(rollingAction(saved,options,true),null);
+  assert.equal(rollingAction({...saved,incompatible:true},third,true),null);
+  assert.equal(rollingAction({...saved,baseline:{...saved.baseline,rule:"weekly-v4"}},third,true),null);
+  assert.equal(rollingAction(saved,third,false),null);
+  for(const change of [{confirmed:false},{basis:"gross"},{currency:"USD"},{through:"2026-01-26"},{period:"pair"},{chosen:{}}])
+    assert.equal(rollingAction(saved,{...third,...change},true),null);
+});
+
+test("Save and recheck reuse a ticket, consent and version only. No file or result roundtrip.",async()=>{
+  const calls=[],signal=new AbortController().signal;
+  const request=async(path,init)=>{
+    const next=path.endsWith("/next");
+    calls.push(path);
+    assert.equal(init.method,"POST");assert.equal(init.cache,"no-store");assert.equal(init.redirect,"error");
+    assert.equal(init.signal,signal);
+    assert.deepEqual(JSON.parse(init.body),{ticket:"match",choices:next?third:options,consent:true,version:next?"initial":""});
+    return next?{...saved,version:"reviewed",reports:[{revision:"w3"}]}:saved;
+  };
+  const write=(s,choices,op,consent=true)=>writeRolling(request,"source","match",s,choices,true,op,consent,signal);
+  for(const [s,choices,op] of [[emptyJournal,options,"save"],[saved,third,"next"]])
+    await assert.rejects(write(s,choices,op,false),{code:"weekly_changed"});
+  await assert.rejects(write({...saved,expires:1},third,"next"),{code:"weekly_changed"});
+  await assert.rejects(write(saved,third,"save"),{code:"weekly_changed"});
+  assert.deepEqual(calls,[]);
+  assert.equal(await write(emptyJournal,options,"save"),saved);
+  assert.equal((await write(saved,third,"next")).version,"reviewed");
+  assert.deepEqual(calls,["/source/operating/save","/source/operating/next"]);
+});
+
+test("A hard stop in a later window gives the exact reference and a recovery path",()=>{
+  globalThis.document={documentElement:{lang:"zh-CN"}};
+  assert.match(saveError({code:"operating_issue",cell:"G5",reason:"date_measure"}),/G5.*日期.*上传/);
+  assert.doesNotMatch(saveError({code:"operating_issue",cell:"private",reason:"money"}),/private/);
+});

@@ -99,7 +99,7 @@ async function loadWorkbook(weekly=false){
   await wait("offer",()=>document.querySelectorAll("#sheetPicker input").length===5);
   return nodeId;
 }
-async function rawCheck(name,csv,amount){
+async function openSales(name,csv){
   await dom((name,csv)=>{
     const input=document.querySelector("#wkUpload"),transfer=new DataTransfer();
     transfer.items.add(new File([csv],name,{type:"text/csv"}));
@@ -115,10 +115,50 @@ async function rawCheck(name,csv,amount){
   await wait("matched "+name,()=>document.querySelectorAll(".opSheet input:checked").length===1);
   await check("explicit "+name,()=>!document.querySelector("#opForm [name=confirmed]").checked&&
     !document.querySelector(".opResult .labCard"));
+}
+async function rawCheck(name,csv,amount){
+  await openSales(name,csv);
   await click("#opForm [name=confirmed]");
   await click("#opForm button[type=submit]");
   await wait("result "+name,a=>document.querySelector(".opResult .labCard strong")?.innerText===a,amount);
   await layout();
+}
+async function rollingChecks(){
+  const fixture=(start,days,price)=>"InvoiceDate,StockCode,Quantity,UnitPrice\n"+
+    Array.from({length:days},(_,i)=>(`2026-01-${String(start+i).padStart(2,"0")},S1,1,${price}\n`).repeat(101)).join("");
+  await openSales("history.csv",fixture(5,21,1));
+  await click("#opHistory");
+  await check("holdout dates",()=>document.querySelector(".opWindow").innerText.includes("2026-01-05 – 2026-01-18")&&
+    document.querySelector(".opWindow").innerText.includes("2026-01-19 – 2026-01-25"));
+  await click("#opForm [name=confirmed]");await click("#opForm button[type=submit]");
+  await wait("rolling consent",()=>!!document.querySelector("#opSave")?.disabled);
+  await check("two weeks only",()=>!document.querySelector("#opConsent").checked&&
+    document.querySelector(".opTotals tbody").rows.length===2&&!document.querySelector("#opReview"));
+  await click("#opConsent");await click("#opSave");
+  await wait("separate review consent",()=>!!document.querySelector("#opReview")?.disabled);
+  await click("#opReviewConsent");await click("#opReview");
+  await wait("rolling review",()=>document.querySelector(".opJournalReport")?.innerText.includes("707.00"));
+  await check("single review action",()=>document.querySelectorAll(".opRolling .opJournalLink").length===1);
+  await layout();
+  await click("#opOpenJournal");
+  await click("#wjLoad");
+  await wait("rolling reloaded",()=>!document.querySelector("#wjLoad").disabled&&
+    !!document.querySelector("#wjRecord")&&!document.querySelector("#wjNext")&&
+    document.querySelector(".wjSaved").innerText.includes("707.00"));
+  await openSales("revision.csv",fixture(19,7,2));
+  await check("review defaults",()=>document.querySelector("#opForm [name=period]").value==="single"&&
+    document.querySelector("#opForm [name=through]").value==="2026-01-25");
+  await click("#opForm [name=confirmed]");await click("#opForm button[type=submit]");
+  await click("#opReviewConsent");await click("#opReview");
+  await wait("rolling correction",()=>document.querySelector(".opJournalReport")?.innerText.includes("1,414.00"));
+  await layout();await click("#opOpenJournal");
+  await wait("previous retained",()=>document.querySelector(".wjSaved")&&/Previous review|历史复盘/.test(document.querySelector(".wjSaved").innerText)&&
+    document.querySelector(".wjSaved").innerText.includes("1,414.00")&&document.documentElement.scrollWidth<=innerWidth);
+  await click(".wjSaved>details:last-of-type>summary");
+  await click("#wjErase input");await click("#wjErase button");
+  await wait("rolling removed",()=>!document.querySelector(".wjSaved")&&!document.querySelector("#wjLoad").disabled&&
+    /Deleted|已删除/.test(document.querySelector("#wjMessage").innerText));
+  await click("#wkJournal>summary");
 }
 async function investigation(){
   await loadWorkbook();
@@ -243,6 +283,7 @@ async function run(){
     /reversals|冲销/i.test(document.querySelector(".opResult .labCard").innerText)&&
     !/Contribution|贡献额/.test(document.querySelector(".opTotals").innerText));
   await click("dialog.operatingLab header button");
+  await rollingChecks();
   const nodeId=await loadWorkbook(true);
   await wait("weekly upload",()=>!!document.querySelector("#wkCheck")?.offsetWidth&&
     document.querySelector("#wkCurrent").innerText.includes("operating-trial")&&
@@ -296,7 +337,7 @@ function finish(code){
   if(done)return;
   done=true;
   process.exitCode=code?1:0;
-  const output=simulated?{width,simulated:localQuestions}:{width,active:2,exposures:4,localQuestions,fileChecks:4};
+  const output=simulated?{width,simulated:localQuestions}:{width,active:2,exposures:4,localQuestions,fileChecks:4,rollingChecks:2};
   console.log(JSON.stringify(code?{stage,code:issue||code}:output));
   if(chrome.exitCode===null&&chrome.signalCode===null)chrome.kill();
 }
