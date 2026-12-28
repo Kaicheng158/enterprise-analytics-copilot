@@ -54,7 +54,7 @@
   #weekly:has(#weeklyView[aria-busy=true]) #weeklyStatus::before {animation:wkSpin .9s linear infinite}
 }
 @keyframes wkSpin {to{transform:rotate(1turn)}}
-#weekly:has(#weeklyScope,#weeklyReport,#weeklyMap) :is(.wkIntro,.wkCalendar,.wkHelp,.wkPrivacy,.wkHeading p) {display:none}
+#weekly:has(#weeklyScope,#weeklyReport,#weeklyMap) :is(.wkIntro,.wkSource .wkCalendar,.wkHelp,.wkPrivacy,.wkHeading p) {display:none}
 #weekly:has(#weeklyScope,#weeklyReport,#weeklyMap) .wkSource {
   display:flex;flex-direction:row;justify-content:space-between;flex-wrap:wrap;text-align:left;gap:8px;
   background:#f6f9fe;border:1px solid var(--raw-line);padding:12px 16px;
@@ -311,9 +311,76 @@
   #weekly .wmComparison .wkNumbers>div span {grid-column:1/-1}
 }
 
-#analysisModes .labLaunch {color:#34567e}
-#analysisModes .labLaunch:hover {background:#e4edf9}
-dialog.operatingLab {width:min(930px,95vw);max-height:91dvh;overflow:auto;padding:0;color:#1b324e;background:#fff;border:1px solid #dce5ef;border-radius:17px;box-shadow:0 20px 75px #15304b27;font-size:14px;line-height:1.55}
+/* Current-file diagnosis shares the Studio importer. The two-week check
+   remains opt-in and never contributes its separate source to that importer. */
+#weekly .wkDashboard,#weekly .wkWorkspace,#weekly .wkTarget,#weekly .wkSamples,
+#weekly .wkWorkspace>div,#weekly .wkSamples small,#weekly .wkSourceName {
+  display:flex;align-items:center;gap:10px;min-width:0
+}
+#weekly .wkDashboard,#weekly .wkWorkspace,#weekly .wkSamples {justify-content:space-between;flex-wrap:wrap}
+#weekly .wkDashboard h1 {font-size:clamp(24px,3vw,32px);margin:0}
+#weekly .wkDashboard button {padding:8px 13px}
+#weekly .wkDiagnostics {padding:19px 22px 16px;border:1px solid #dbe5f2;border-radius:14px;
+  background:linear-gradient(124deg,#eff5ff,#f8fbff 56%,#fff7ef)}
+#weekly .wkDiagnostics[aria-busy] :is(.wkWorkspace,#wkFileError),
+#weekly .wkDiagnostics[aria-busy]~:not(#importAnnouncement) {display:none}
+#weekly .wkDiagnostics[aria-busy] #importActivity {margin-top:12px}
+#weekly .wkDiagnostics.wkOver {outline:2px dashed #668fc2;outline-offset:3px}
+#weekly .wkTarget {gap:21px}
+#weekly .wkTarget .wkCalendar {flex:none;width:112px;height:76px}
+#weekly .wkTarget h2 {font-size:19px;margin:0;letter-spacing:-.25px}
+#weekly .wkTarget p {margin:5px 0 0;color:var(--raw-muted);font-size:13.5px}
+#weekly .wkWorkspace {background:#ffffffea;border:1px solid #dfe8f4;border-radius:10px;padding:11px 14px;margin-top:16px}
+#weekly .wkWorkspace>div {gap:8px;flex-wrap:wrap}
+#weekly .wkSourceName {color:var(--raw-blue);flex:1 1 190px;font-size:13px}
+#weekly .wkSourceName svg {flex:none}
+#weekly .wkSourceName strong {color:var(--raw-ink);overflow-wrap:anywhere;font-weight:550}
+#weekly #wkImport {position:relative;overflow:hidden;min-height:36px;padding:8px 14px;font-size:13px;line-height:1.3}
+#weekly #wkImport:has(+ #wkCheck:not([hidden])) {background:#f3f7fc;color:#335b86}
+#weekly #wkImport:has(:disabled) {opacity:.55}
+#weekly #wkImport:hover {box-shadow:inset 0 0 0 1px #8caad0}
+#weekly #wkUpload {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+#weekly #wkCheck {padding:8px 15px;min-height:36px}
+#weekly :is(#wkReuse,#wkCheck)[hidden],#weekly #wkFileError:empty {display:none}
+#weekly #wkFileError {color:#8c4521;margin:9px 0 0;font-size:13px}
+#weekly .wkSamples {margin:8px 2px 21px}
+#weekly .wkSamples small {font-size:12px;color:var(--raw-muted);gap:6px}
+#weekly .wkSamples button {padding:5px 0 5px 5px;gap:4px}
+#weekly #wkCompare>summary {
+  display:flex;align-items:center;gap:8px;padding:14px 0;border-top:1px solid var(--raw-line);
+  color:var(--raw-blue);cursor:pointer;font-size:13.5px;list-style:none;font-weight:600;
+}
+#weekly #wkCompare>summary small {font-size:12.5px;font-weight:400;color:var(--raw-muted)}
+#weekly #wkCompare>summary::-webkit-details-marker {display:none}
+#weekly #wkCompare>summary svg:last-child {margin-left:auto}
+#weekly #wkCompare[open]>summary svg:last-child {transform:rotate(180deg)}
+#weekly #wkCompare .wkIntro h2 {font-size:16px}
+#weekly #wkCompare .wkIntro p {font-size:13px}
+#weekly #wkCompare .wkSource {padding:18px 12px}
+#weekly:not(:has(.wkDiagnostics[aria-busy])) #wkCompare~#wkReminder {display:block}
+#weekly:has(#weeklyScope,#weeklyReport,#weeklyMap) #wkReuse {display:none}
+@media(min-width:360px) and (max-width:520px){
+  .operatingLab #opDefaults .opSettings {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+.operatingLab .opShortcuts {display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.operatingLab .sampleRules {margin-bottom:6px}
+@media(max-width:630px){
+  #weekly .wkDashboard h1 {font-size:23px}
+  #weekly .wkDashboard button {padding:7px 10px;font-size:12px;gap:6px}
+  #weekly .wkDiagnostics {padding:15px}
+  #weekly .wkTarget {gap:9px}
+  #weekly .wkTarget .wkCalendar {width:64px;height:55px}
+  #weekly .wkTarget h2 {font-size:16px}
+  #weekly .wkTarget p {font-size:12px}
+  #weekly .wkWorkspace {padding:12px}
+  #weekly .wkWorkspace>div {width:100%}
+  #weekly #wkCheck,#weekly #wkImport {flex:1 1 auto;font-size:12px;padding-inline:9px}
+  #weekly .wkSamples {gap:4px 8px;margin-bottom:12px}
+  #weekly .wkSamples button {font-size:12px}
+  #weekly #wkCompare>summary {flex-wrap:wrap}
+  #weekly #wkCompare>summary small {flex-basis:100%;order:3;margin-left:24px}
+}
+body dialog.operatingLab {width:min(930px,95vw);max-width:95vw;max-height:91dvh;overflow:auto;padding:0;color:#1b324e;background:#fff;border:1px solid #dce5ef;border-radius:17px;box-shadow:0 20px 75px #15304b27;font-size:14px;line-height:1.55}
 .operatingLab::backdrop {background:#10273c55}
 .operatingLab header,.operatingLab .labLine {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .operatingLab header {padding:20px 28px;background:linear-gradient(110deg,#eef5ff,#fff6ee);border-bottom:1px solid #e3eaf2}
@@ -325,6 +392,7 @@ dialog.operatingLab {width:min(930px,95vw);max-height:91dvh;overflow:auto;paddin
 .operatingLab header button {font-size:23px;padding:0 11px}
 .operatingLab button {cursor:pointer}
 .operatingLab button:hover {border-color:#688db5}
+.operatingLab form label {margin:0}
 .operatingLab .labForm {display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;align-items:end;gap:10px;margin:16px 0}
 .operatingLab .labForm label {display:grid;gap:6px;color:#4b637d;font-size:13px}
 .operatingLab .labForm button,.operatingLab .labSave {background:#213f5d;color:white;border-color:#213f5d}
@@ -342,7 +410,6 @@ dialog.operatingLab {width:min(930px,95vw);max-height:91dvh;overflow:auto;paddin
 .operatingLab :is(th,td) {padding:8px 10px;text-align:left;border-bottom:1px solid #edf1f6}
 .operatingLab th {background:#f4f7fb}
 @media(max-width:760px){
-  #analysisModes .labLaunch {grid-column:1/-1}
   .operatingLab .labForm {grid-template-columns:repeat(2,minmax(0,1fr))}
   .operatingLab .labCards {grid-template-columns:1fr}
   .operatingLab header,.operatingLab .labBody {padding:15px}

@@ -56,7 +56,7 @@ def mount_import_check(app, base, profile, authorize, session, csrf, snapshot, s
         try:
             options = dict(digest=meta["digest"],choices=body.get("choices"))
             data = await run_in_threadpool(isolated_result,"backend.local_tables.operating_import",
-                                           path,options,MAX_OUTPUT,26)
+                                           path,options,MAX_OUTPUT,min(960, max(1, meta['until'] - time.time())))
             document = json.loads(data)
             if "error" in document:
                 reason = document["error"]

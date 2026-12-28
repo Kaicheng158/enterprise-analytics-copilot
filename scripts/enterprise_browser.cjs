@@ -90,13 +90,35 @@ async function layout(){
       });
   },width);
 }
-async function loadWorkbook(){
+async function loadWorkbook(weekly=false){
   await wait("page",()=>!!document.querySelector("#rawFile"));
   const {root}=await send("DOM.getDocument");
   const {nodeId}=await send("DOM.querySelector",{nodeId:root.nodeId,selector:"#rawFile"});
-  await send("DOM.setFileInputFiles",{nodeId,files:[path.join(folder,"operating-trial.xlsx")]});
+  const field=weekly?(await send("DOM.querySelector",{nodeId:root.nodeId,selector:"#wkUpload"})).nodeId:nodeId;
+  await send("DOM.setFileInputFiles",{nodeId:field,files:[path.join(folder,"operating-trial.xlsx")]});
   await wait("offer",()=>document.querySelectorAll("#sheetPicker input").length===5);
   return nodeId;
+}
+async function rawCheck(name,csv,amount){
+  await dom((name,csv)=>{
+    const input=document.querySelector("#wkUpload"),transfer=new DataTransfer();
+    transfer.items.add(new File([csv],name,{type:"text/csv"}));
+    input.files=transfer.files;
+    input.dispatchEvent(new Event("change",{bubbles:true}));
+    if(!document.querySelector("#weekly #importActivity:not([hidden])")?.offsetWidth||
+       document.querySelector("#modeWeekly").ariaPressed!=="true")throw Error("progress");
+  },name,csv);
+  await wait("return "+name,name=>!!document.querySelector("#wkCheck")?.offsetWidth&&
+    document.querySelector("#wkCurrent").innerText.includes(name),name);
+  await check("progress released",()=>!!document.querySelector("#rawGrid #importActivity[hidden]"));
+  await click("#wkCheck");
+  await wait("matched "+name,()=>document.querySelectorAll(".opSheet input:checked").length===1);
+  await check("explicit "+name,()=>!document.querySelector("#opForm [name=confirmed]").checked&&
+    !document.querySelector(".opResult .labCard"));
+  await click("#opForm [name=confirmed]");
+  await click("#opForm button[type=submit]");
+  await wait("result "+name,a=>document.querySelector(".opResult .labCard strong")?.innerText===a,amount);
+  await layout();
 }
 async function investigation(){
   await loadWorkbook();
@@ -150,7 +172,22 @@ async function run(){
   if(simulated)return investigation();
   const draft="Which product sold the most units?";
   await fill("#rawQuestion",draft);
-  await click("#analysisModes .labLaunch");
+  await click("#modeWeekly");
+  await check("two modes",()=>document.querySelectorAll("#analysisModes button").length===2&&
+    !document.querySelector("#wkCheck").offsetWidth&&!!document.querySelector("#wkUpload").offsetWidth&&
+    !document.querySelector("#wkCompare").open&&document.documentElement.scrollWidth<=innerWidth);
+  await click("#wkSettings");
+  await fill("#opDefaults [name=currency]","AUD");
+  await fill("#opDefaults [name=basis]","gross");
+  await fill("#opDefaults [name=age]","61");
+  await click("#opDefaults .labSave");
+  await wait("project defaults",()=>/Saved|已保存/.test(document.querySelector("#opDefaults .opNotice")?.innerText));
+  await layout();
+  await click('[data-target="wkReminder"]');
+  await check("settings shortcut",()=>document.querySelector("#wkReminder").open&&!document.querySelector("dialog.operatingLab"));
+  await click("#wkReminder summary");
+  await click("#wkExample");
+  await click(".sampleRules summary");
   const product=".labOutcome>details:first-of-type", submit=".labForm button";
   await click(product+">summary");
   await check("settlement",s=>{
@@ -182,7 +219,7 @@ async function run(){
   await click("dialog.operatingLab header button");
   await check("draft",q=>document.querySelector("#rawQuestion").value===q,draft);
   await click("#modeWeekly");await wait("weekly",()=>document.querySelector("#weekly")?.open);
-  await click("#modeAnalyze");await click(".labLaunch");
+  await click("#modeAnalyze");await click("#modeWeekly");await click("#wkExample");
   await wait("reopen",()=>document.querySelector(".labLine b")?.innerText==="V2");
   await click(".labData>details:last-of-type>summary");
   await click(".labData>details:last-of-type>details:first-of-type>summary");
@@ -193,31 +230,52 @@ async function run(){
       rows[1].querySelector("tbody tr").cells[6].innerText==="$80.00"&&
       document.querySelector(".labOutcome .labCard strong").innerText==="-$20.00";
   });
-  await layout();await click("dialog.operatingLab header button");
+  await click(".sampleRules summary");await layout();await click("dialog.operatingLab header button");
   await check("weekly draft",q=>document.querySelector("#rawQuestion").value===q,draft);
-  const nodeId=await loadWorkbook();
-  await click(".labLaunch");
+  await rawCheck("stock.csv","LotID,Product,ReceivedDate,AsOf,OnHand,UnitCost,Shipped14d,Currency\n"+
+    "L1,C,2025-10-15,2026-01-18,40,8,0,AUD\n","320.00");
+  await check("inventory needs no free analysis",()=>!document.querySelector("#rawAsk")&&
+    document.querySelector(".opResult .labCard").innerText.includes("C"));
+  await click("dialog.operatingLab header button");
+  await rawCheck("sales.csv","InvoiceDate,StockCode,Quantity,UnitPrice\n"+
+    "2026-01-18,S1,10,1.25\n2026-01-18,S1,-1,1.25\n","1.25");
+  await check("signed sales",()=>document.querySelector(".opTotals tbody").innerText.includes("11.25")&&
+    /reversals|冲销/i.test(document.querySelector(".opResult .labCard").innerText)&&
+    !/Contribution|贡献额/.test(document.querySelector(".opTotals").innerText));
+  await click("dialog.operatingLab header button");
+  const nodeId=await loadWorkbook(true);
+  await wait("weekly upload",()=>!!document.querySelector("#wkCheck")?.offsetWidth&&
+    document.querySelector("#wkCurrent").innerText.includes("operating-trial")&&
+    !!document.querySelector("#wkReuse")&&!document.querySelector("#wkReuse").hidden);
+  await click("#modeAnalyze");await click("#modeWeekly");
+  await check("same file",()=>document.querySelector("#wkCurrent").innerText.includes("operating-trial"));
+  await click("#wkCheck");
   await wait("file options",()=>document.querySelectorAll(".opSheet input:checked").length===4);
   await check("no auto-run",()=>!document.querySelector(".opResult .labCard"));
   await layout();
+  await check("rules applied",()=>document.querySelector("#opForm [name=basis]").value==="gross"&&
+    document.querySelector("#opForm [name=age]").value==="61"&&document.querySelector("#opForm [name=currency]").value==="AUD");
+  if(await dom(()=>!!document.querySelector("#opForm .opRules:not([open])")))await click("#opForm .opRules>summary");
   await fill("#opForm [name=basis]","gross");
   await click("#opForm [name=confirmed]");
-  await click("#opForm button");
+  await click("#opForm button[type=submit]");
   await wait("priorities",()=>document.querySelectorAll(".opResult .labCard").length===3);
   await check("loss and exposure",()=>[...document.querySelectorAll(".opResult .labCard strong")].map(n=>n.innerText).join("|")==="-210.00|320.00|250.00");
   await layout();
   await click(".opRaw>summary");await click(".opRaw details>summary");
   await check("original",()=>document.querySelector(".opRaw details table tbody").rows.length===28);
+  if(await dom(()=>!!document.querySelector("#opForm .opRules:not([open])")))await click("#opForm .opRules>summary");
   await fill("#opForm [name=age]","100");
   await check("reconfirm",()=>!document.querySelector("#opForm [name=confirmed]").checked&&!document.querySelector(".opResult .labCard"));
   await click("#opForm [name=confirmed]");
-  await click("#opForm button");
+  await click("#opForm button[type=submit]");
   await click(".opDelta summary");
   await check("rule delta",()=>document.querySelector(".opDelta tbody").rows.length===1&&
     document.querySelector(".opDelta tbody tr").cells[0].innerText==="L1"&&document.querySelector(".opResult").innerText.includes("4 → 3"));
   await layout();
   await click(".opWeekly");
-  await wait("handoff",()=>document.querySelector("#weekly")?.open&&document.querySelector("#weeklyInfo")?.innerText.includes("operating-trial"));
+  await wait("handoff",()=>document.querySelector("#weekly")?.open&&document.querySelector("#wkCompare")?.open&&
+    document.querySelector("#weeklyInfo")?.innerText.includes("operating-trial"));
   await click("#modeAnalyze");
   await click('#sheetPicker input[value="0"]');
   await click("#readTables");

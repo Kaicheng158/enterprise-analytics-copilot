@@ -19,9 +19,9 @@ export function reminderCalendar(time,now=new Date()){
   const day=date.getFullYear()+pad(date.getMonth()+1)+pad(date.getDate());
   const hhmm=time.replace(":","");
   const stamp=now.toISOString().slice(0,19).replace(/[-:]/g,"")+"Z";
-  const title=t("Weekly business check","每周经营检查");
-  const note=t("Upload the latest sales data to Studio for a weekly check.",
-    "请在工作台上传最新销售数据，完成经营周检。");
+  const title=t("Weekly analysis","每周分析");
+  const note=t("Upload the latest sales data to Studio for weekly analysis.",
+    "请在工作台上传最新销售数据，完成每周分析。");
   return [
     "BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Analytics Copilot//Weekly check//EN",
     "BEGIN:VEVENT","UID:analytics-copilot-weekly-mo-"+hhmm+"@studio.invalid",

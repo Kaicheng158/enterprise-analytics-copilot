@@ -95,7 +95,7 @@ for(const lang of ["zh-CN","en"]){
     assert.equal(new Set(messages).size,15);
     assert.ok(messages.every(m=>m.length>12&&cn===/\p{Script=Han}/u.test(m)));
     assert.doesNotMatch(weeklyError({code:"sensitive-error"}),/sensitive/);
-    assert.match(label("refund_basis"),cn?/检查本周经营.*结算日/:/Weekly business check.*settlement date/);
+    assert.match(label("refund_basis"),cn?/每周分析.*结算日/:/Weekly analysis.*settlement date/);
     for(const code of ["basis","changed"])assert.match(label(code),/重新上传|[Uu]pload the source again/);
     for(const [cell,field] of [["G9","NetVariableCost"],["D2","Quantity"],["E123","SalesAmount"],["F2001","RefundAmount"]]){
       const message=weeklyError({code:"weekly_date_measure:"+cell});
@@ -259,10 +259,10 @@ test("Project disposal aborts a pending read and discards the report and file se
   assert.deepEqual(removed,["#weekly","#analysisModes"]);
 });
 
-function modeFixture(t,lang="en",failure){
+function modeFixture(t,lang="en",failure,enterprise=false){
   globalThis.window=new EventTarget();
   document.documentElement.lang=lang;
-  document.querySelector=()=>null;
+  document.querySelector=key=>enterprise&&key==='meta[name="enterprise-demo"]'?{content:"synthetic"}:null;
   const calls=[],nodes=new Map();
   let markup="",expire;
   const node=id=>{
@@ -295,7 +295,7 @@ function modeFixture(t,lang="en",failure){
 for(const lang of ["zh-CN","en"]){
   test("Two separate modes keep the weekly scope until cleared, with no implicit call · "+lang,async t=>{
     const {node,calls,markup,select}=modeFixture(t,lang);
-    assert.match(markup,lang==="zh-CN"?/自由分析.*经营周检/s:/Analyze data.*Weekly check/s);
+    assert.match(markup,lang==="zh-CN"?/自由分析.*每周分析/s:/Analyze data.*Weekly analysis/s);
     assert.doesNotMatch(markup,/id="wkJournal"/);
     assert.equal(node("#modeAnalyze").ariaPressed,"true");
     node("#modeWeekly").onclick();
@@ -344,4 +344,17 @@ test("An incompatible spreadsheet opens the file guide without forwarding it to 
   assert.match(node("#weeklyAlert").textContent,/九个表头/);
   assert.equal(node("#weeklyView").innerHTML,"");
   assert.deepEqual(calls,["/weekly/csv/inspect"]);
+});
+
+for(const lang of ["en","zh-CN"])test("Weekly diagnosis and optional comparison share one mode with no auto-run · "+lang,t=>{
+  const {node,markup,calls}=modeFixture(t,lang,null,true);
+  const ids=[...markup.matchAll(/ id="([^"]+)"/g)].map(m=>m[1]);
+  assert.equal(new Set(ids).size,ids.length);
+  assert.ok(ids.indexOf("wkCheck")<ids.indexOf("wkCompare"));
+  for(const id of ["modeAnalyze","modeWeekly","wkSettings","wkUpload","wkCheck","wkExample","wkCompare","weeklyFile","wkReminder"])assert.ok(ids.includes(id));
+  assert.match(markup,/Analysis settings|分析设置/);
+  assert.doesNotMatch(markup,/经营诊断与口径|labLaunch/);
+  node("#modeWeekly").onclick();
+  assert.equal(node("#modeWeekly").ariaPressed,"true");
+  assert.deepEqual(calls,[]);
 });

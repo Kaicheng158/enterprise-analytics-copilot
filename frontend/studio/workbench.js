@@ -78,7 +78,7 @@ export function workbench(box,request,memory){
     return title(id)+(same.length>1?" · "+id.slice(0,8):"");
   };
   const canPreview=!!document.querySelector('meta[name="studio-projects"]');
-  let closePreview,weekly,closeLab,latestFile;
+  let closePreview,weekly,closeLab,latestFile,weeklyUpload;
   const previewButton=()=>`<button id="previewData" type="button" aria-haspopup="dialog" class="border">${g("eye",17)}${t("Preview data","预览数据")}</button>`;
   function preview(id,ready=false,cleaned=false){
     const valid=()=>active()&&!box.hidden&&current===id&&versions.has(id)&&alive(versions.get(id));
@@ -188,6 +188,7 @@ export function workbench(box,request,memory){
     expiry=setTimeout(()=>{
       if(!active())return;
       for(const [key,job] of versions)if(!alive(job)){
+        if(current===key){latestFile=null;closeLab?.();}
         answers.delete(key);versions.delete(key);outdated.delete(key);
       }
       memory.prune([...versions.keys()]);
@@ -411,7 +412,7 @@ export function workbench(box,request,memory){
           return {id,title:source(id),weekly:weeklyFile?()=>{
             if(available()&&id===current&&versions.has(id)&&alive(versions.get(id)))weekly.openFile(weeklyFile);
           }:null};
-        });
+        },weekly,control);
       }
     },
     go(key){
@@ -443,7 +444,8 @@ export function workbench(box,request,memory){
       if(node("#rawQuestion"))node("#rawQuestion").readOnly=flag;
       for(const e of box.querySelectorAll("#rawJobs,#rawFile,#rawDelete,#rawReset,#reuseQuestion"))e.disabled=flag;
     },
-    upload(id,name,file){
+    upload(id,name,file,fromWeekly){
+      weeklyUpload=fromWeekly?id:null;
       latestFile=file&&file.size<=2*1024**2?{id,file}:null;
       memory.files.set(id,name);
       if(!current)memory.save("","");
@@ -472,6 +474,18 @@ export function workbench(box,request,memory){
     },
     status(id,s){
       current=id;
+      // A stock ledger may fail the free-analysis schema and still be a
+      // valid raw revision. Weekly analysis checks it independently.
+      if(weeklyUpload){
+        if(id!==weeklyUpload)weeklyUpload=null;
+        else if(s.stage==="uploading")weekly?.importProgress(true);
+        else if(["choose","review","ready","failed"].includes(s.stage)){
+          weeklyUpload=null;
+          weekly?.importProgress(false);
+          node("#modeWeekly")?.click();
+          node("#wkCheck")?.focus();
+        }
+      }
       if(s.reason==="basis")outdated.add(id);
       if(s.stage==="failed"){
         node(".rawTitle h1").textContent=t("Import incomplete","导入未完成");
@@ -504,13 +518,17 @@ export function workbench(box,request,memory){
       node(".rawTitle p").textContent=t("Review data checks and ask your first question here after import.","导入后可在这里查看自动检查结果并提出第一个问题。");
       paint();
     },
+    recovery(){
+      if(weeklyUpload){weeklyUpload=null;weekly?.reset();}
+    },
     failed(error){
+      weeklyUpload=null;
       memory.turn="";
       if([403,404,409].includes(error.status)){
         answers.delete(current);memory.save(current,"");paint();
       }
     },
-    expired(){latestFile=null;closeLab?.();answers.delete(current);memory.save(current,"");memory.files.delete(current);memory.turn="";memory.revision="";paint();},
+    expired(){weeklyUpload=null;latestFile=null;closeLab?.();answers.delete(current);memory.save(current,"");memory.files.delete(current);memory.turn="";memory.revision="";paint();},
     dispose(){latestFile=null;closeLab?.();control?.dispose?.();weekly?.dispose();closePreview?.();closePreview=null;++loading;++reading;clearTimeout(expiry);}
   };
 }

@@ -140,7 +140,7 @@ def isolated_result(module, path, options, bound, timeout):
                      "backend.local_tables.operating_import"), "resource")
     cmd = [sys.executable, "-B", "-m", module, str(path)]
     replay = module == "backend.local_tables.preview" and options.get("restrictions") is not None
-    memory_mib = 768 if replay else 512
+    memory_mib = 768 if replay or module == "backend.local_tables.operating_import" else 512
     start = time.monotonic()
     try:
         with subprocess.Popen(

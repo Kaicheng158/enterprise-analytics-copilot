@@ -54,6 +54,37 @@ def recovery(profile, pid, read, expected):
     return ids, binding, now, backup
 
 
+def check_preferences(owner, peer, other, root):
+    api = root + "/tables/operating-settings/"
+    empty = owner.call(api+"load", {})
+    assert empty["rules"] is None and empty["expires"] == 0 and empty["version"]
+    rules = dict(basis="gross", currency="AUD", age=60, cycle=30, zone="UTC")
+    body = dict(confirmed=True, version=empty["version"], rules=rules)
+    owner.call(api+"save", body, expected=(403,), headers={"X-CSRF-Token":""})
+    owner.call(api+"save", dict(body, confirmed=False), expected=(422,))
+    owner.call(api+"save", dict(body, rules=dict(rules, source="private")), expected=(422,))
+    other.call(api+"load", {}, expected=(404,))
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        revisions = list(pool.map(lambda c, age: c.call(
+            api+"save", dict(body, rules=dict(rules, age=age)), expected=(200,409)),
+            (owner, peer), (60, 90)))
+    saved = peer.call(api+"load", {})
+    assert saved["rules"] in (rules, dict(rules, age=90))
+    assert saved["expires"] > 0 and saved["version"] != empty["version"]
+    assert revisions.count(saved) == revisions.count({"detail":"operating_changed"}) == 1
+    clear = dict(confirmed=True, version=saved["version"])
+    other.call(api+"clear", clear, expected=(404,))
+    peer.call(api+"clear", dict(clear, confirmed=False), expected=(422,))
+    assert owner.call(api+"load", {}) == saved
+    cleared = peer.call(api+"clear", clear)
+    assert cleared["rules"] is None and cleared["expires"] == 0
+    assert owner.call(api+"load", {}) == cleared
+    owner.call(api+"save", body, expected=(409,))
+    current = owner.call(api+"save", dict(body, version=cleared["version"]))
+    print("PASS PG17 project preferences, concurrent sessions, stale edit, deletion, owner and CSRF")
+    return current
+
+
 def check_upload(owner, peer, other, root):
     from backend.local_tables.clean_export import EXPORT_TYPES
     source = owner.download("/studio/operating-trial.xlsx", EXPORT_TYPES["xlsx"])
@@ -99,6 +130,7 @@ def exercise(profile):
         other = sync.Browser(uuid4().hex+"@example.com")
         pid = sync.project(owner, "Synthetic business")
         root = "/product-api/v2/projects/" + pid
+        saved = check_preferences(owner, peer, other, root)
         check_upload(owner, peer, other, root)
         api = root + "/tables/enterprise/"
 
@@ -149,9 +181,13 @@ def exercise(profile):
         plan = dict(version="", rules=operating.DEFAULT)
         checked = owner.call(api+"compare", plan)
         owner.call(api+"publish", dict(plan, receipt=checked["receipt"]))
+        settings = root + "/tables/operating-settings/load"
+        assert peer.call(settings, {}) == saved  # file deletion and journal changes are independent
         current, = owner.projects()
         owner.call(root+"/rename", dict(expected_version=current["project_version"], name="New scope"))
         assert read() == initial
+        reset = peer.call(settings, {})
+        assert reset["rules"] is None and reset["version"] != saved["version"]
         print("PASS revocation, deletion, stale backup rejection and project changes")
         for client in (other, peer, owner):
             preview.logout(client)

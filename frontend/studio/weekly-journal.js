@@ -2,6 +2,7 @@
 // consent. Never read the unsaved notes in the one-session review panel.
 import {mappingFor} from "./weekly-fields.js";
 import {esc,t} from "./views.js";
+import {glyph} from "./orbit.js";
 import {advice,brief,missingInputs,shift} from "./weekly-review.js";
 
 const choices={accept:["Accept","采纳"],modify:["Modify","调整后采纳"],defer:["Defer","暂缓"],reject:["Reject","拒绝"]};
@@ -224,7 +225,7 @@ export function mountJournal(root,request,valid,weeklyError,example,onBusy=()=>{
     clearTimeout(timer);
     pending?.abort();pending=null;
     state=next;guard=null;onBusy(false);
-    root.innerHTML=`<summary>${state?.baseline?t("Saved weekly review","已保存的跨周复盘"):source?
+    root.innerHTML=`<summary>${glyph("history",16)}${state?.baseline?t("Saved weekly review","已保存的跨周复盘"):source?
       t("Save this baseline for next week","保存基准，下周接续"):t("Continue a saved week","接续已保存的经营周")}</summary>
       <div class="wjStart">
         <small>${document.querySelector?.('meta[name="studio-practice"]')?

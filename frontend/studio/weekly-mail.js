@@ -14,8 +14,8 @@ function schedule(s){
     "周一计划已暂停，恢复后才会按时发送。");
   if(s.schedule==="manual")return t("Upload reminders only. Choose automatic reports in Monday schedule for reports and alerts.",
     "当前计划仅提醒上传。若要接收周报和预警，请在周一计划中改用自动周报。");
-  if(s.schedule!=="postgres")return t("Try a sample now. For recurring mail, enable Monday schedule under Weekly check.",
-    "可以先试收样例。定期收信还需在「经营周检」中启用「周一计划」。");
+  if(s.schedule!=="postgres")return t("Try a sample now. For recurring mail, enable Monday schedule under Weekly analysis.",
+    "可以先试收样例。定期收信还需在「每周分析」中启用「周一计划」。");
   return s.scheduleAlerts?t("Your Monday schedule is active, including risk checks.","周一计划已启用，包含风险提醒。"):
     t("Your schedule is active. Turn on risk alerts in Monday schedule for separate warnings.",
       "周一计划已启用。若要接收风险提醒，还需在计划中勾选风险通知。");

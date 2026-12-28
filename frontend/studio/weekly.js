@@ -293,22 +293,53 @@ function fortnight(){
   </svg>`;
 }
 
-function start(withJournal,withMonitor){
+function start(withJournal,withMonitor,diagnostics){
+  const title=t("Weekly analysis","每周分析");
+  const settings=t("Analysis settings","分析设置");
+  const heading=diagnostics?`
+    <header class="wkHeading wkDashboard">
+      <h1>${title}</h1>
+      <button type="button" class="border" id="wkSettings" aria-haspopup="dialog">${glyph("sliders",16)}${settings}</button>
+    </header>
+    <section class="wkDiagnostics" aria-labelledby="wkFocus">
+      <div class="wkTarget">
+        ${fortnight()}
+        <div><h2 id="wkFocus">${t("Where does your business need attention?","本周哪些问题值得关注？")}</h2>
+        <p>${t("Check sales, repeat orders, inventory or receivables using the data you have.",
+          "根据现有数据检查商品销售、客户复购、库存和应收账款，无需先提问。")}</p></div>
+      </div>
+      <div class="wkWorkspace">
+        <span class="wkSourceName">${glyph("table",18)}<strong id="wkCurrent"></strong></span>
+        <div>
+          <label class="wkChoose" id="wkImport">${glyph("upload",15)}<span></span>
+            <input type="file" id="wkUpload" accept=".csv,.xlsx" autocomplete="off"></label>
+          <button type="button" id="wkCheck" aria-haspopup="dialog" class="primary" hidden>${t("Analyze now","立即分析")}${glyph("right",15)}</button>
+        </div>
+      </div>
+      <p id="wkFileError" role="alert"></p>
+    </section>
+    <div class="wkSamples">
+      <small>${glyph("shield",15)}${t("Local analysis · Confirm the scope before running","本机分析 · 确认范围后计算")}</small>
+      <button type="button" class="link" id="wkExample" aria-haspopup="dialog">${t("Try an example","示例演练")}${glyph("right",15)}</button>
+    </div>`:`
+    <header class="wkHeading">
+      <h1>${title}</h1>
+      <p>${t("Compare two weeks to spot bestsellers losing money and products gaining momentum.",
+        "对比连续两个经营周，找出亏损的畅销商品和增长机会，无需先提问。")}</p>
+    </header>`;
   return `<div id="analysisModes" role="group" aria-label="${t("Analysis mode","分析模式")}">
     <button type="button" id="modeAnalyze" aria-pressed="true" aria-controls="rawGrid">${glyph("analyze",17)}${t("Analyze data","自由分析")}</button>
-    <button type="button" id="modeWeekly" aria-pressed="false" aria-controls="weekly">${glyph("checks",17)}${t("Weekly check","经营周检")}</button>
+    <button type="button" id="modeWeekly" aria-pressed="false" aria-controls="weekly">${glyph("checks",17)}${title}</button>
   </div>
   <details id="weekly" aria-labelledby="modeWeekly">
-    <summary hidden>${t("Weekly business check","检查本周经营")}</summary>
+    <summary hidden>${title}</summary>
     <div class="wkBody">
-      <header class="wkHeading">
-        <h1>${t("Weekly business check","检查本周经营")}</h1>
-        <p>${t("Compare two weeks to spot bestsellers losing money and products gaining momentum.",
-          "对比连续两个经营周，找出亏损的畅销商品和增长机会，无需先提问。")}</p>
-      </header>
+      ${heading}
       ${withMonitor?'<div id="wkMonitor"></div>':""}
+      ${diagnostics?`<details id="wkCompare">
+        <summary>${glyph("layers",16)}${t("Two-week comparison","两周对比")}<small>${t("Daily sales · Review actions in week three","每日销售明细 · 第三周复盘行动效果")}</small>${glyph("down",15)}</summary>`:""}
       <div class="wkSource">
-        ${fortnight()}
+        ${diagnostics?"":fortnight()}
         <div class="wkIntro">
           <h2>${t("Drop your original spreadsheet here","拖入原始销售表")}</h2>
           <p>${t("Two full weeks · We’ll match the columns and ask about unclear fields.","连续两个完整周 · 自动识别列名，遇到歧义再请你确认")}</p>
@@ -318,6 +349,7 @@ function start(withJournal,withMonitor){
           <label class="wkChoose">${glyph("upload",16)}<span id="weeklyPick"></span>
             <input type="file" id="weeklyFile" accept=".csv,.xlsx" autocomplete="off"
               aria-label="${t("Weekly file","经营检查文件")}" aria-describedby="weeklyInfo"></label>
+          ${diagnostics?`<button type="button" id="wkReuse" class="border" hidden>${t("Use current file","使用当前文件")}</button>`:""}
           <button class="link" type="button" id="weeklyClear">${t("Clear check","清除本次检查")}</button>
         </div>
       </div>
@@ -337,6 +369,7 @@ function start(withJournal,withMonitor){
         </details>
       </div>
       <small class="wkPrivacy">${glyph("shield",15)}${t("Column matching runs locally. Your workbook is never sent to a cloud model.","在本机识别字段并计算，工作簿不会发送给云端模型。")}</small>
+      ${diagnostics?"</details>":""}
       <details id="wkReminder"></details>
       ${withJournal?'<details id="wkJournal"></details>':""}
       <div id="weeklyView"></div>
@@ -347,13 +380,14 @@ function start(withJournal,withMonitor){
 export function mountWeekly(box,request,active){
   const examples=weeklyExamples(document.querySelector?.('meta[name="weekly-examples"]'));
   const scheduled=!!examples&&document.querySelector?.('meta[name="weekly-monitor"]')?.content==="project";
-  box.querySelector(".rawTitle").insertAdjacentHTML("beforebegin",start(!!examples,scheduled));
+  const diagnostics=document.querySelector?.('meta[name="enterprise-demo"]')?.content==="synthetic";
+  box.querySelector(".rawTitle").insertAdjacentHTML("beforebegin",start(!!examples,scheduled,diagnostics));
   const area=box.querySelector("#weekly"),get=id=>area.querySelector("#weekly"+id);
   const picker=get("File"),view=get("View"),alert=get("Alert"),status=get("Status");
   const modes=box.querySelector("#analysisModes"),analyze=box.querySelector("#modeAnalyze"),weekly=box.querySelector("#modeWeekly");
   mountReminder(area.querySelector("#wkReminder"));
   const cancelNext=watchNext(area,(file,signal)=>weeklyRequest(request,file,"inspect",{},signal),weeklyError);
-  let pending,expiry,exampleButton;
+  let pending,expiry,exampleButton,restoreImport;
   // Hiding a mode preserves this project's in-memory draft, but never pauses
   // the authorization clock. A real close still discards the weekly source.
   function display(show){
@@ -363,6 +397,7 @@ export function mountWeekly(box,request,active){
   }
   function switching(busy){
     analyze.disabled=busy;
+    if(diagnostics)for(const button of area.querySelectorAll("#wkCheck,#wkSettings,#wkUpload,#wkExample,#wkReuse"))button.disabled=busy;
   }
   const journal=examples&&mountJournal(area.querySelector("#wkJournal"),request,()=>valid()&&!pending,weeklyError,examples[1],switching);
   // Poll the authenticated inbox only. The server clock owns the actual work.
@@ -404,8 +439,32 @@ export function mountWeekly(box,request,active){
     get("Info").textContent=t("CSV / XLSX · Up to 2 MiB","CSV / XLSX · 最大 2 MiB");
     status.textContent="";alert.textContent=message;
   }
+  // Borrow the common importer’s live progress and announcement, without
+  // a second clock, poller or upload. Put them back before a reset or retry.
+  function importProgress(show){
+    if(!diagnostics)return;
+    restoreImport?.();restoreImport=null;
+    if(!show)return;
+    const header=area.querySelector(".wkDiagnostics");
+    const strip=box.querySelector("#importActivity"),announcement=box.querySelector("#importAnnouncement");
+    const anchor=strip.previousElementSibling;
+    area.open=true;display(true);switching(true);
+    header.setAttribute("aria-busy","true");
+    header.append(strip);header.after(announcement);
+    restoreImport=()=>{
+      anchor.after(strip,announcement);
+      header.removeAttribute("aria-busy");
+      switching(false);
+    };
+  }
   function reset(){
+    importProgress(false);
     clear();area.open=false;display(false);
+    if(diagnostics){
+      area.querySelector("#wkCompare").open=false;
+      area.querySelector("#wkFileError").textContent="";
+      area.querySelector("#wkCurrent").textContent="";
+    }
   }
   function valid(){
     return active()&&area.isConnected&&area.open&&!area.hidden;
@@ -583,6 +642,7 @@ export function mountWeekly(box,request,active){
   function openFile(file){
     if(!file||!active()||!area.isConnected||pending||journal?.busy())return false;
     area.open=true;display(true);
+    if(diagnostics)area.querySelector("#wkCompare").open=true;
     if(view.innerHTML||area.querySelector("#wkJournal")?.open||journal?.guard()){
       alert.textContent=t("Your current weekly work is still here. Save any edits, then clear the check before opening another file.",
         "已保留当前周检，请先保存修改并清空本次检查，再打开其他文件。");
@@ -592,7 +652,12 @@ export function mountWeekly(box,request,active){
     choose(file);
     return true;
   }
-  return {reset,openFile,busy(flag){modes.hidden=flag;},dispose(){
+  function canUpload(){
+    if(!valid()||restoreImport||pending||journal?.busy()||journal?.guard())return false;
+    return !view.innerHTML||confirm(t("Uploading a new file will clear the current two-week comparison. Continue?",
+      "上传新文件会清除本次两周对比，是否继续？"));
+  }
+  return {reset,openFile,canUpload,importProgress,busy(flag){modes.hidden=flag;},dispose(){
     if(monitor){
       window.clearInterval(interval);
       document.removeEventListener("visibilitychange",refreshMonitor);

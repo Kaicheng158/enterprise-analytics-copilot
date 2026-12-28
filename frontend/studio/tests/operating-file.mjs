@@ -33,3 +33,24 @@ test("Rule comparison keeps the product-week key and never converts an unknown t
     ["products","W2 · A","contribution",null,0],["stock","L1","state","stale","new"]]);
   assert.deepEqual(ruleDelta(data,data),[]);
 });
+
+import {weeklyTotals} from "../operating-file.js";
+for(const lang of ["en","zh-CN"]){
+  test("Weekly totals separate net sales, contribution, and unavailable weeks · "+lang,()=>{
+    globalThis.document={documentElement:{lang}};
+    const stats={included:539233,rows:550000,excluded:10767,normalizedPrices:52,
+      weeks:[{week:"2026-01-05",through:"2026-01-11",days:7,items:5000,qty:1234567,net:20000,contribution:-1000},
+        {week:"2026-01-12",through:"2026-01-18",days:0,items:0,qty:null,net:null,contribution:null}]};
+    const html=weeklyTotals(stats);
+    for(const str of ["539,233","550,000","10,767","1,234,567","200.00","-10.00","—","52"])assert.ok(html.includes(str));
+    assert.equal(weeklyTotals({weeks:[]}),"");
+    const tx=weeklyTotals({...stats,transactions:true});
+    assert.ok(!tx.includes("-10.00"));
+    assert.ok(tx.includes(lang==="zh-CN"?"净交易额":"Net amount"));
+    const sheet={kind:"products",transactions:true,title:"Ledger",columns:{price:[0],qty:[1]},
+      missing:[],labels:["Unit price","Quantity"],uncertain:[]};
+    const form=matchForm({options:[sheet]});
+    for(const mode of ["single","recent","pair"])assert.ok(form.includes('value="'+mode+'"'));
+    assert.ok(form.includes(lang==="zh-CN"?"带符号数量":"Signed units"));
+  });
+}

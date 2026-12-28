@@ -534,7 +534,7 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
   box.innerHTML=rawLayout(page,flow);
   const activity=importActivity(el);
   let restoring=false,opening=null,reviewTotal;
-  if(flow)flow.bind({dispose(){++serial;clearTimeout(timer);activity.stop();},open:(key,answer,resume)=>{
+  if(flow)flow.bind({upload,fileMiB,dispose(){++serial;clearTimeout(timer);activity.stop();},open:(key,answer,resume)=>{
     restoring=resume&&!!answer;
     draft=flow.parent(key)===answer?flow.read(key):"";
     if(draft)mode="local";
@@ -857,6 +857,7 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
   // Re-check a single existing revision. Never repeat an uncertain POST or
   // replace the editable question while switching between import states.
   function recovery(n,until,reason){
+    flow?.recovery?.();
     const retry=!!reason;
     const message=retry?label(reason):t("Could not confirm import status.","暂时无法确认导入进度。");
     const help=retry?importRecovery(reason):t("Check the current status before trying again.","请先查看最新进度，避免重复提交。");
@@ -1245,18 +1246,20 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
       show(result.pending?t("Access blocked · cleanup pending","已禁止读取，等待清理"):t("Deleted","已删除"));
     }catch(e){if(current(n))fail(e);}
   };
-  function upload(f){
+  function upload(f,fromWeekly=false){
     if(!f||flow?.busyNow())return;
     const ext=f.name.split(".").pop().toLowerCase();
     if(f.size>fileMiB*1024**2||!["csv","xlsx"].includes(ext)){
-      warn(!["csv","xlsx"].includes(ext)?t("Choose a CSV or XLSX file.","请选择 CSV 或 XLSX 文件。"):
-        t(`Choose a file up to ${fileMiB} MiB.`,`请选择不超过 ${fileMiB} MiB 的文件。`));
+      const message=!["csv","xlsx"].includes(ext)?t("Choose a CSV or XLSX file.","请选择 CSV 或 XLSX 文件。"):
+        t(`Choose a file up to ${fileMiB} MiB.`,`请选择不超过 ${fileMiB} MiB 的文件。`);
+      if(fromWeekly)return message;
+      warn(message);
       el("#rawFile").value="";
       return;
     }
     if(id)draft="";
     id=crypto.randomUUID();
-    flow?.upload(id,f.name,f);
+    flow?.upload(id,f.name,f,fromWeekly);
     if(draft)flow?.save(id,draft,null);
     el("#rawJobs").selectedIndex=-1;
     el("#rawDelete").disabled=true;

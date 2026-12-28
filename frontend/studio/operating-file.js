@@ -2,7 +2,7 @@ import {esc,t} from "./views.js";
 
 const kinds=["products","stock","invoices","customers"];
 const fields=()=>({
-  day:t("Date","日期"),sku:t("Product","商品"),qty:t("Shipped units","发货数量"),sales:t("Discounted sales","折后销售额"),
+  price:t("Unit price","单价"),day:t("Date","日期"),sku:t("Product","商品"),qty:t("Shipped units","发货数量"),sales:t("Discounted sales","折后销售额"),
   refund:t("Settled refunds","已结算退款"),cost:t("Net variable cost · line","整行净变动成本"),
   currency:t("Currency","币种"),id:t("Row ID","行号"),customer:t("Customer ID","客户编号"),
   valid:t("Valid purchase","有效购买"),lot:t("Lot","批次"),received:t("Stock received","入库日期"),
@@ -17,12 +17,15 @@ const unique=values=>{const set=new Set(values.filter(Boolean));return set.size=
 const hint=()=>({
   coverage:t("Check observation length and include every product-day, even zero sales.","核实观察期，补齐每件商品每天的记录，零销量也要保留。"),
   duplicate:t("Check duplicate IDs and product-days.","请核对重复编号和重复的商品日记录。"),
-  period:t("Use 14 days from Monday through Sunday ending on the closing date.","核实截止日，销售表需覆盖连续两个周一至周日。"),
+  period:t("Check the close and the selected date range.","请核实截止日与所选日期范围。"),
   date_measure:t("A date was used as a measure. Supply the verified number.","数值列误填日期，请核实后改为数字。"),
   currency:t("Separate currencies and confirm the currency again.","不同币种请分开，并核对币种。"),
   boolean:t("Replace booleans in the selected measures with verified numbers.","请检查布尔值并改为已核实的数字。"),
   formula:t("Replace formulas with verified values.","请核对公式，并将所选列另存为数值。"),
   date:t("Check the date or use YYYY-MM-DD.","请核对日期或使用 YYYY-MM-DD。"),
+  money:t("Check unit price and exact line cents. Do not negate both price and quantity.","请核实成交单价及整行金额能否精确到分。单价和数量不能同时为负。"),
+  transaction_cost:t("Net transactions only. Use daily sales and verified line costs for contribution.","此表可核算净交易额。计算贡献额还需要按商品汇总的每日销售和整行净变动成本。"),
+  units:t("Check the quantity and its unit.","请核实数量及单位。"),
   missing:t("Supply missing costs, refunds or other required values. Blanks are not zeros.","请补齐成本、退款或其他缺值，空白不按零计算。"),
   limit:t("Split this sheet into smaller, complete scopes.","请按完整的业务范围拆分表格。"),
   flag:t("Use yes/no or 1/0 for flags.","状态字段请使用是、否或 1、0。")
@@ -30,6 +33,7 @@ const hint=()=>({
 function matches(option,n,only){
   const {kind,missing,title,columns,labels:titles,uncertain}=option;
   const ok=!missing.length, named=fields(), chosen=ok&&only;
+  if(option.transactions)named.qty=t("Signed units","带符号数量");
   const mapping=Object.entries(columns).map(([key,indexes])=>{
     const choice=uncertain.includes(key);
     const opts=indexes.map(i=>`<option value="${i}">${esc(titles[i])} · #${i+1}</option>`).join("");
@@ -38,58 +42,162 @@ function matches(option,n,only){
   }).join("");
   return `<section class="opSheet" data-n="${n}">
     <label class="opPick"><input type="checkbox" ${chosen?"checked":""} ${ok?"":"disabled"}>
-    <b>${labels()[kind]}</b><span>${esc(title)}</span></label>
+    <b>${option.transactions?t("Sales & reversals","销售与冲销"):labels()[kind]}</b><span>${esc(title)}</span></label>
     ${ok?`<details ${uncertain.length?"open":""}><summary>${uncertain.length?t("Review matches","需核实匹配"):t("Matched fields","已匹配字段")} · ${Object.keys(columns).length}</summary>
         <div class="opMapping">${mapping}</div></details>`:
       `<small>${t("Missing","缺少")} · ${esc(missing.map(k=>named[k]).join(" / "))}</small>`}
-    ${kind==="products"&&ok&&(!columns.refund||!columns.cost)?`<small>${t("Contribution needs line cost and, for pre-refund sales, settled refunds.","计算贡献额需要整行净变动成本，退款前销售额还需要已结算退款。")}</small>`:""}
+    ${kind==="products"&&!option.transactions&&ok&&(!columns.refund||!columns.cost)?`<small>${t("Contribution needs line cost and, for pre-refund sales, settled refunds.","计算贡献额需要整行净变动成本，退款前销售额还需要已结算退款。")}</small>`:""}
   </section>`;
+}
+function ruleFields(defaults=false){
+  return `<div class="opSettings">
+    <label>${t("Currency","币种")}<input name="currency" placeholder="${defaults?t("Ask each time","每次确认"):"AUD"}" ${defaults?"":"required"} pattern="[A-Z]{3}" maxlength="3" autocomplete="off"></label>
+    <label data-setting="products">${t("Sales basis","销售额口径")}<select name="basis" ${defaults?"":"required"}>
+      <option value="">${defaults?t("Ask each time","每次确认"):t("Confirm refunds","确认退款口径")}</option>
+      <option value="gross">${t("Before refunds","未扣退款")}</option><option value="net">${t("Refunds deducted","已扣退款")}</option></select></label>
+    <label data-setting="stock">${t("Stock age · days","积压库龄 · 天")}<input name="age" type="number" required min="14" max="180" value="60"></label>
+    <label data-setting="customers">${t("Reorder · days","复购周期 · 天")}<input name="cycle" type="number" required min="7" max="120" value="30"></label>
+  </div>`;
+}
+function prefs(request,signal,op="load",body={}){
+  return request("/operating-settings/"+op,{method:"POST",cache:"no-store",redirect:"error",signal,
+    headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+}
+function apply(form,rules,currency=""){
+  const v=form.elements;
+  v.age.value=rules?.age??60;v.cycle.value=rules?.cycle??30;
+  v.currency.value=currency||rules?.currency||"";v.basis.value=rules?.basis||"";
+}
+export function mountSettings(host,request,close){
+  const task=new AbortController();
+  let version,waiting=false;
+  host.innerHTML=`<form id="opDefaults">
+    <h3>${t("Business rules","业务口径")}</h3>
+    <p>${t("Prefill this project’s weekly analysis. Check the scope each time. Previous reports stay unchanged.",
+      "用于预填本项目每周分析的参数。每次分析前仍需确认范围，历史报告保持原样。")}</p>
+    ${ruleFields(true)}
+    <p class="opNotes">${t("Use a three-letter currency code. Dates use UTC. No currency conversion. Signed transactions use the reversal amount once.",
+      "币种使用三位大写代码。日期按 UTC，金额不换汇。交易明细按正负方向计算，冲销只扣一次。")}</p>
+    <div class="opPrefActions"><button class="labSave" type="submit">${t("Save for this project","保存为项目默认")}</button>
+    <button type="button" class="opClear">${t("Restore defaults","恢复默认")}</button>
+    <button type="button" class="opReload" hidden>${t("Reload settings","重新获取设置")}</button></div>
+    <p role="status" class="opNotice"></p>
+    <small>${t("Valid locally for up to 28 days. Edits do not extend access. Renaming or trashing the project invalidates these defaults.",
+       "最长有效 28 天，修改不延期。项目重命名或移入回收站后，这些默认值失效。")}</small>
+  </form>`;
+  const form=host.querySelector("#opDefaults"),v=form.elements,status=form.querySelector(".opNotice");
+  const clear=form.querySelector(".opClear"),reload=form.querySelector(".opReload");
+  async function run(op,rules){
+    if(waiting||(!version&&op!=="load"))return;
+    waiting=true;form.inert=true;
+    status.textContent=op==="load"?t("Loading…","正在读取…"):t("Saving…","正在保存…");
+    try{
+      const doc=await prefs(request,task.signal,op,op==="load"?{}:{version,confirmed:true,rules});
+      if(task.signal.aborted||!host.isConnected)return;
+      version=doc.version;apply(form,doc.rules);
+      reload.hidden=true;clear.disabled=!doc.rules;
+      status.textContent=doc.rules?
+        ((op==="save"?t("Saved · ","已保存 · "):"")+t("Valid until ","有效至 ")+new Date(doc.expires*1000).toLocaleString()):
+        t("Using defaults. Confirm currency and refunds with the file.","使用默认值，币种与退款口径按文件确认。");
+    }catch(e){
+      if(task.signal.aborted)return;
+      if([401,403,404,410].includes(e.status)){close();return;}
+      version=null;reload.hidden=false;clear.disabled=true;
+      status.textContent=e.status===409?t("Settings changed. Reload before editing.","口径已变更，请重新获取后再编辑。"):
+        t("Settings unavailable. Reload to retry.","暂时无法读取或保存设置，请重新获取。");
+    }finally{waiting=false;form.inert=false;form.querySelector(".labSave").disabled=!version;}
+  }
+  form.onsubmit=e=>{e.preventDefault();run("save",{basis:v.basis.value,currency:v.currency.value,zone:"UTC",age:+v.age.value,cycle:+v.cycle.value});};
+  clear.onclick=()=>run("clear");reload.onclick=()=>run("load");
+  form.oninput=()=>{status.textContent=t("Unsaved changes","更改尚未保存");};
+  run("load");
+  return ()=>task.abort();
+}
+
+function inference(options){
+  const daily=options.find(o=>o.kind==="products"),stock=options.find(o=>o.kind==="stock");
+  const through=stock?.through||daily?.through||unique(options.map(o=>o.through));
+  const span=(Date.parse(through)-Date.parse(daily?.from))/86400000+1;
+  return {through:through||"",currency:unique(options.map(o=>o.currency)),
+    period:span<=7?"single":span===14&&new Date(through).getUTCDay()===0&&!daily?.transactions?"pair":"recent"};
 }
 export function matchForm(info){
   const valid=info.options.filter(o=>!o.missing.length);
   const solo=o=>valid.filter(v=>o.kind===v.kind).length===1;
   const picked=valid.filter(solo);
-  const date=unique(picked.map(o=>o.through)), currency=unique(picked.map(o=>o.currency));
+  const {through}=inference(picked);
   const rows=info.options.map((o,n)=>matches(o,n,solo(o))).join("");
   return `<form id="opForm">
-    <p>${t("Choose one sheet per check. Uses the original rows, independently of Free analysis filters.","每项选择一张表。直接核对原始记录，不沿用自由分析的筛选或排除。")}</p>
+    <p>${t("Choose one sheet per check. Uses original records without Free analysis filters or exclusions.","每项选一张表。按原始记录核对，不沿用自由分析的筛选和排除。")}</p>
     <div class="opSources">${rows}</div>
-    ${!valid.length?`<p role="alert">${t("No complete match. Check the first 20 rows for column names. Pricing alone can still be explored in Free analysis.","未找到完整匹配，请检查前 20 行的表头。只有价量表时，仍可在自由分析中调查经营变化。")}</p>`:`
-    <div class="opSettings">
-    <label>${t("Through · UTC","截止日 · UTC")}<input name="through" type="date" required value="${esc(date)}"></label>
-    <label>${t("Currency","币种")}<input name="currency" placeholder="AUD" required pattern="[A-Z]{3}" maxlength="3" value="${esc(currency)}"></label>
-    <label data-setting="products">${t("Sales basis","销售额口径")}<select name="basis" required>
-      <option value="">${t("Confirm refunds","确认退款口径")}</option>
-      <option value="gross">${t("Before refunds","未扣退款")}</option><option value="net">${t("Refunds deducted","已扣退款")}</option></select></label>
-    <label data-setting="stock">${t("Stock age · days","积压库龄 · 天")}<input name="age" type="number" required min="14" max="180" value="60"></label>
-    <label data-setting="customers">${t("Reorder · days","复购周期 · 天")}<input name="cycle" type="number" required min="7" max="120" value="30"></label></div>
-    <p class="opNotes">${t("Use daily product totals for two complete Monday–Sunday weeks, net cost per line, stock with 14-day shipments, and applied invoice totals as of the close. No currency conversion.","按商品汇总连续两个周一至周日的每日销量，成本为整行净额。库存按近 14 天出库，发票按截至当日已核销金额。币种不换算。")}</p>
+    ${!valid.length?`<p role="alert">${t("No complete match. Check the first 20 rows for column names. Try Free analysis for pricing tables.","未找到完整匹配，请检查前 20 行的表头。只有价量表时，可用自由分析。")}</p>`:`
+    <div class="opSettings opRange">
+      <label>${t("Through · UTC","截止日 · UTC")}<input name="through" type="date" required value="${esc(through)}"></label>
+      <label data-setting="products">${t("Sales period","销售分析周期")}<select name="period">
+        <option value="single">${t("Last 7 days","截至当日的 7 天")}</option>
+        <option value="recent">${t("Compare two 7-day periods","近 14 天 · 按周对比")}</option>
+        <option value="pair">${t("Two full calendar weeks","两个完整自然周 · 周一至周日")}</option>
+      </select></label>
+    </div>
+    <p class="opWindow"></p>
+    <details class="opRules" open><summary>${t("Rules for this analysis","本次分析口径")}</summary>
+      ${ruleFields()}
+      <p class="opNotes opBasis"></p>
+      <p class="opNotes">${t("Stock uses shipments over 14 days. Apply payments up to the closing date. No currency conversion.",
+        "库存按近 14 天出库量核对，应收按截止日已核销金额计算，币种不换算。")}</p>
+    </details>
     <label class="opPick"><input required type="checkbox" name="confirmed">${t("I confirm the selected sheets, coverage, fields and units.","我确认已选工作表、覆盖范围、字段与单位。")}</label>
-    <button class="labSave" type="submit">${t("Check this file","开始诊断")}</button>`}</form>`;
+    <button class="labSave" type="submit">${t("Analyze now","立即分析")}</button>`}</form>`;
 }
 
-function bind(form,info,run){
-  const lists=[...form.querySelectorAll(".opSheet")];
+function bind(form,info,run,rules){
+  const lists=[...form.querySelectorAll(".opSheet")],v=form.elements;
+  if(!v.confirmed)return;
   const box=s=>s.querySelector("input"), opt=s=>info.options[Number(s.dataset.n)];
+  const picked=()=>lists.filter(s=>box(s).checked).map(opt);
+  let signed=false;
+  const edited=new Set();
+  apply(form,rules);
+  function span(){
+    const line=form.querySelector(".opWindow");
+    const end=Date.parse(v.through.value);
+    if(!Number.isFinite(end)||v.period.disabled){line.textContent="";return;}
+    const start=new Date(end-(v.period.value==="single"?6:13)*86400000).toISOString().slice(0,10);
+    line.textContent=start+" – "+v.through.value+"  ·  "+(v.period.value==="pair"?t("Complete weeks required","须完整覆盖两个自然周"):
+        t("Sales outside this window are excluded","仅统计区间内销售记录"));
+  }
   function update(){
-    const selected=lists.filter(s=>box(s).checked).map(s=>opt(s).kind);
+    const items=picked(),selected=items.map(o=>o.kind);
+    const defaults=inference(items);
+    if(!edited.has("through"))v.through.value=defaults.through;
+    if(!edited.has("period"))v.period.value=defaults.period;
+    if(!edited.has("currency"))v.currency.value=defaults.currency||rules?.currency||"";
+    signed=items.some(o=>o.transactions);
     for(const s of lists)for(const field of s.querySelectorAll("select"))field.disabled=!box(s).checked;
     for(const el of form.querySelectorAll("[data-setting]")){
-      el.hidden=!selected.includes(el.dataset.setting);
-      el.querySelector("select,input").disabled=el.hidden;
+      const field=el.querySelector("select,input");
+      el.hidden=!selected.includes(el.dataset.setting)||(signed&&field===v.basis);
+      field.disabled=el.hidden;
     }
-    const button=form.querySelector("button");
-    if(button)button.disabled=!selected.length;
+    form.querySelector(".opBasis").textContent=signed?
+      t("Confirm signed units × actual unit price. Negative amounts are reversals, deducted once. Without a row ID each line counts separately. No profit estimate.",
+        "请确认数量 × 实际成交单价。负额视为冲销，不另扣退款。未映射行号时每行视为独立交易，不推算利润。"):
+      selected.includes("products")?t("Use one row per product per day, including zero sales. Cost is the net variable cost for the whole line.",
+        "每日每商品一行，零销售也需记录。成本为整行净变动成本。"):"";
+    form.querySelector(".labSave").disabled=!selected.length;
+    span();
   }
   for(const s of lists)box(s).onchange=()=>{
     if(box(s).checked)for(const other of lists)if(s!==other&&opt(s).kind===opt(other).kind)box(other).checked=false;
     update();
   };
   update();
-  form.onchange=e=>{
+  form.oninput=form.onchange=e=>{
     if(e.target.name!=="confirmed"){
-      form.elements.confirmed.checked=false;
+      if(e.target.name)edited.add(e.target.name);
+      v.confirmed.checked=false;
       form.parentElement.querySelector(".opResult").replaceChildren();
+      span();
     }
   };
   form.addEventListener("invalid",e=>{const group=e.target.closest("details");if(group)group.open=true;},true);
@@ -97,12 +205,29 @@ function bind(form,info,run){
     e.preventDefault();
     const chosen={};
     for(const s of lists.filter(s=>box(s).checked)){
-      const o=opt(s),mapping=Object.fromEntries([...s.querySelectorAll("select")].map(v=>[v.dataset.key,Number(v.value)]));
+      const o=opt(s),mapping=Object.fromEntries([...s.querySelectorAll("select")].map(f=>[f.dataset.key,Number(f.value)]));
       chosen[o.kind]={sheet:o.sheet,mapping};
     }
-    const v=Object.fromEntries(new FormData(form));
-    run({chosen,through:v.through,currency:v.currency,basis:v.basis||"gross",age:Number(v.age||60),cycle:Number(v.cycle||30),confirmed:v.confirmed==="on"});
+    run({chosen,through:v.through.value,period:chosen.products?v.period.value:"pair",currency:v.currency.value,
+      basis:signed?"net":v.basis.value||"gross",age:+v.age.value,cycle:+v.cycle.value,confirmed:v.confirmed.checked});
   };
+}
+export function weeklyTotals(data){
+  if(!data?.weeks?.length)return "";
+  const n=v=>v==null?"—":v.toLocaleString("en-AU");
+  const cash=v=>v==null?"—":(v/100).toLocaleString("en-AU",{minimumFractionDigits:2,maximumFractionDigits:2});
+  const signed=data.transactions;
+  const headers=[t("Period","日期范围"),t("Days with records","有记录天数"),t("Products","商品数"),
+    signed?t("Positive units","正向件数"):t("Units","销量"),signed?t("Net amount","净交易额"):t("Net sales","净销售额")];
+  if(!signed)headers.push(t("Contribution","贡献额"));
+  const rows=data.weeks.map(w=>[w.week+" – "+w.through,n(w.days),n(w.items),n(w.qty),cash(w.net),...(signed?[]:[cash(w.contribution)])]);
+  return `<section class="opTotals"><div class="labLine"><b>${t("Weekly totals","每周汇总")}</b>
+      <span>${t("Included","纳入")} ${n(data.included)} / ${n(data.rows)} ${t("rows","行")}${data.excluded?" · "+t("Outside period","区间外")+" "+n(data.excluded):""}</span></div>
+      <div class="labScroll" tabindex="0"><table><thead><tr>${headers.map(h=>`<th scope="col">${esc(h)}</th>`).join("")}</tr></thead>
+        <tbody>${rows.map(row=>`<tr>${row.map((v,i)=>`<td><span aria-hidden="true">${esc(headers[i])}</span>${esc(v)}</td>`).join("")}</tr>`).join("")}</tbody>
+      </table></div>
+      ${data.normalizedPrices?`<small>${t("Excel unit prices adjusted for floating-point precision","已校正 Excel 浮点尾差的单价")} · ${n(data.normalizedPrices)}</small>`:""}
+    </section>`;
 }
 
 // Compare server results only within one confirmed scope and one open dialog.
@@ -126,19 +251,29 @@ export function ruleDelta(previous,report){
 export function mountFileCheck(host,current,request,render,table,close){
   const {id,title,weekly}=current;
   const task=new AbortController();
-  let expire,last,info;
+  let expire,last,info,timer;
   host.innerHTML=`<div class="labLine"><b>${esc(title)}</b><span>${t("Original file","原始文件")}</span></div>
     <p class="opNotice" role="status"></p><div class="opMain"></div>`;
   const notice=host.querySelector(".opNotice"), main=host.querySelector(".opMain");
   async function send(choices){
     const inspect=!choices;
-    main.inert=true;
+    main.inert=true;notice.setAttribute("aria-busy","true");
+    main.querySelector(".opResult")?.replaceChildren();
     notice.textContent=inspect?t("Reading visible sheets and matching columns…","正在识别可见工作表与字段…"):t("Checking rows and reconciling amounts…","正在核对原始行与金额…");
+    const start=Date.now();
+    const elapsed=document.createElement("span");
+    elapsed.setAttribute("aria-hidden","true");notice.append(elapsed);
+    timer=setInterval(()=>{elapsed.textContent=" "+Math.floor((Date.now()-start)/1000)+"s";},1000);
+    if(!inspect)notice.scrollIntoView({block:"nearest"});
     try{
       const response=await request("/"+id+"/operating/"+(inspect?"inspect":"check"),{
         method:"POST",cache:"no-store",redirect:"error",signal:task.signal,headers:{"Content-Type":"application/json"},
         body:JSON.stringify(inspect?{}:{ticket:info.ticket,choices})
       });
+      if(inspect){
+        try{response.defaults=(await prefs(request,task.signal)).rules;}
+        catch(e){if([401,403,404,410].includes(e.status))throw e;response.unavailable=true;}
+      }
       if(task.signal.aborted||!host.isConnected)return;
       if(response.until*1000<=Date.now()){close();return;}
       clearTimeout(expire);expire=setTimeout(close,response.until*1000-Date.now());
@@ -146,27 +281,39 @@ export function mountFileCheck(host,current,request,render,table,close){
       if(inspect){
         info=response;
         main.innerHTML=matchForm(info)+'<div class="opResult" tabindex="-1"></div>';
-        bind(main.querySelector("form"),info,send);
+        bind(main.querySelector("form"),info,send,info.defaults);
+        if(info.unavailable)notice.textContent=t("Saved settings unavailable. Check these values manually.","项目口径暂不可用，请手动核实本次设置。");
       }else{
-        const {report,gaps,evidence}=response;
-        const scope=JSON.stringify([response.revision,choices.chosen,choices.currency,choices.through]);
+        const {report,gaps,evidence,gapCount}=response;
+        const scope=JSON.stringify([response.revision,choices.chosen,choices.currency,choices.through,choices.period]);
         const rules=JSON.stringify([choices.basis,choices.age,choices.cycle]);
         const compare=last?.scope===scope&&last.rules!==rules?last.report:null;
         const changes=compare?ruleDelta(compare,report):[];
         const result=main.querySelector(".opResult");
-        const errors=gaps.map(([k,cell,code])=>`<li>${esc(evidence[k].sheet)} ${esc(cell)} · ${hint()[code]||t("Check IDs, amounts and dates in this sheet.","请核实这张表的编号、金额和日期。")}</li>`);
-        const sources=k=>`<details><summary>${labels()[k]} · ${esc(evidence[k].sheet)}</summary>
+        const errors=gaps.map(([k,cell,code])=>{
+          const explanation=k==="customers"&&code==="coverage"?
+            t("Check for valid orders and enough purchase history to cover the reorder cycle.","请检查是否有有效购买记录，以及观察期是否覆盖复购周期。"):
+            hint()[code]||t("Check IDs, amounts and dates in this sheet.","请核实这张表的编号、金额和日期。");
+          return `<li>${esc(evidence[k].sheet)} ${esc(cell)} · ${esc(explanation)}</li>`;
+        });
+        const sources=k=>`<details><summary>${k==="products"&&report.summary?.products?.transactions?t("Sales & reversals","销售与冲销"):labels()[k]} · ${esc(evidence[k].sheet)}</summary>
+          ${evidence[k].total>evidence[k].rows.length?`<p>${t("Source sample","原行示例")} · ${evidence[k].rows.length} / ${evidence[k].total}</p>`:""}
           ${table(["#",...evidence[k].columns],evidence[k].rows)}</details>`;
-        const formula=choices.basis==="gross"?t("Sales − settled refunds − line cost","折后销售额 − 已结算退款 − 整行净变动成本"):t("Net sales − line cost. Refunds are already deducted.","净销售额 − 整行净变动成本。退款已扣除。");
+        const sales=report.summary?.products;
+        const partial=changes.length&&Object.keys(choices.chosen).some(k=>
+          report.summary?.[k]?.groups>report[k].length||compare?.summary?.[k]?.groups>compare[k].length);
+        const formula=sales?.transactions?t("Net amount = signed quantities × unit price, summed by week.","净交易额按带符号数量 × 单价，逐行计算后按周相加。"):choices.basis==="gross"?t("Sales − settled refunds − line cost","折后销售额 − 已结算退款 − 整行净变动成本"):t("Net sales − line cost. Refunds are already deducted.","净销售额 − 整行净变动成本。退款已扣除。");
         result.innerHTML=`<div class="labLine"><b>${t("Priority review","优先核查")} · ${esc(choices.currency)}</b>
             <span>${esc(choices.through)} · ${esc(response.revision)}</span></div>
           ${compare?`<p>${t("Same file · flags before and after the rule change","同一文件 · 口径调整前后的提示数")}　${compare.total} → ${report.total}</p>`:""}
-          ${errors.length?`<ul class="opGaps">${errors.join("")}</ul>`:""}
-          ${choices.chosen.products?`<p>${formula}</p>`:""}
+          ${partial?`<small>${t("Row-level changes compare only groups visible in both previews.","明细差异仅对照两次预览中都可见的分组。")}</small>`:""}
+          ${errors.length?`<ul class="opGaps">${errors.join("")}${gapCount>errors.length?`<li>${t("Total issues","共需核实")} · ${gapCount}</li>`:""}</ul>`:""}
+          ${weeklyTotals(sales)}
+          ${choices.chosen.products?`<p class="opNotes">${formula}</p>`:""}
           ${render(report,choices,changes)}
           <details class="opRaw"><summary>${t("Check original records","核对原始记录")}</summary>
           ${Object.keys(evidence).map(sources).join("")}</details>
-          ${weekly&&choices.chosen.products?`<button type="button" class="opWeekly">${t("Open the same file in Weekly check","用同一文件继续周检")}</button>`:""}`;
+          ${weekly&&sales?.weeks?.length===2&&!sales.transactions&&choices.period==="pair"&&sales.rows<=2000&&sales.weeks.every(w=>w.items<=100)?`<button type="button" class="opWeekly">${t("Compare two weeks with this file","用此文件做两周对比")}</button>`:""}`;
         last={scope,rules,report};
         const next=result.querySelector(".opWeekly");
         if(next)next.onclick=()=>{close();weekly();};
@@ -176,11 +323,11 @@ export function mountFileCheck(host,current,request,render,table,close){
     }catch(e){
       if(task.signal.aborted)return;
       if([401,403,404,409,410].includes(e.status)&&e.code!=="preview_busy")main.replaceChildren();
-      notice.textContent=e.status===413?t("Use a smaller file, up to 8 MiB and 2,000 records per sheet.","请缩小文件，最多 8 MiB，每表 2,000 条记录。"):
+      notice.textContent=e.status===413?t("Check file, row and column limits or split by complete periods.","请核实文件大小、行列及字段长度，或按完整周期拆分。"):
         e.code==="preview_busy"?t("Another check is running. Reopen after it finishes.","正在处理其他任务，请在完成后重新打开。"):
         t("Check the file version, column types and access, then reopen.","请核实文件有效期、字段类型及访问权限后重开。");
-    }finally{main.inert=false;}
+    }finally{clearInterval(timer);main.inert=false;notice.removeAttribute("aria-busy");}
   }
   send();
-  return ()=>{task.abort();clearTimeout(expire);};
+  return ()=>{task.abort();clearInterval(timer);clearTimeout(expire);};
 }

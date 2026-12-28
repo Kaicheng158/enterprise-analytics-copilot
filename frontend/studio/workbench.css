@@ -402,14 +402,9 @@ body:has(#sourcePreview[open]) {overflow:hidden}
 }
 
 /* The current-file check stays inside the existing project dialog. */
-.operatingLab .opBar,.operatingLab .opPick,.operatingLab .opSwitch {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.operatingLab .opBar {justify-content:space-between;margin-bottom:18px}
-.operatingLab .opBar a,.operatingLab .opHelp,.operatingLab .opNotice,.operatingLab .opNotes {font-size:13px;color:#496686}
-.operatingLab .opBar a {text-underline-offset:4px}
-.operatingLab .opSwitch {padding:4px;border-radius:10px;background:#edf3fa;gap:3px}
-.operatingLab .opSwitch button {border:0;background:transparent;font-weight:550;min-height:32px;padding:6px 12px}
-.operatingLab .opSwitch button:disabled {opacity:.55;cursor:default}
-.operatingLab .opSwitch [aria-pressed=true] {background:white;color:#1b4168;box-shadow:0 1px 4px #23446620}
+.operatingLab .opPick {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.operatingLab .opTrial,.operatingLab .opHelp,.operatingLab .opNotice,.operatingLab .opNotes {font-size:13px;color:#496686}
+.operatingLab .opTrial {text-underline-offset:4px}
 .operatingLab .opSources {display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));align-items:start}
 .operatingLab .opSheet {padding:12px 14px;border-radius:11px;border:1px solid #dae6f1;background:#f7faff;min-width:0}
 .operatingLab .opSheet:has(input:disabled) {background:white;color:#536b85}
@@ -428,3 +423,42 @@ body:has(#sourcePreview[open]) {overflow:hidden}
 .operatingLab .opRaw .labScroll {max-height:360px;overflow:auto}
 .operatingLab .opRaw th {position:sticky;top:0}
 .operatingLab .labLine b {overflow-wrap:anywhere;min-width:0}
+
+/* One project default editor, with per-run overrides in the weekly scope. */
+dialog.operatingLab.opConfig {width:min(710px,95vw)}
+.operatingLab .opPrefActions {display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:18px}
+.operatingLab :is(.opPrefActions,.opMain) button:disabled {cursor:default;opacity:.55}
+.operatingLab .opPrefActions [hidden],.operatingLab .opSettings [hidden] {display:none}
+.operatingLab .opRules {margin:10px 0 14px}
+.operatingLab .opRules .opSettings,.operatingLab .opRange {margin:12px 0 6px}
+.operatingLab .opRange {grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}
+.operatingLab .opRules p {margin:6px 0}
+.operatingLab .opWindow {font-variant-numeric:tabular-nums;margin:4px 0 14px}
+.operatingLab .opTotals {margin:18px 0 6px;max-width:100%}
+.operatingLab .opTotals .labScroll {border:1px solid #e1eaf3;border-radius:10px}
+.operatingLab .opTotals tbody tr:last-child td {border-bottom:0}
+.operatingLab .opTotals :is(th,td):not(:first-child) {text-align:right}
+.operatingLab .opTotals td:last-child {color:#1e426c;font-weight:600}
+.operatingLab .opNotice:empty,.operatingLab .opWindow:empty,.operatingLab .opNotes:empty {display:none}
+.operatingLab .opNotice[aria-busy=true] {display:flex;align-items:center;gap:9px;font-variant-numeric:tabular-nums}
+.operatingLab .opNotice[aria-busy=true]::before {
+  content:"";display:block;flex:none;width:13px;height:13px;border-radius:50%;
+  border:2px solid #ccdded;border-top-color:#346295;animation:opReading .85s linear infinite
+}
+@keyframes opReading {to {transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.operatingLab .opNotice[aria-busy=true]::before {animation:none}}
+@media(max-width:520px){
+  .operatingLab .opSettings {grid-template-columns:minmax(0,1fr)}
+  .operatingLab .opSettings input {width:100%;box-sizing:border-box}
+  .operatingLab #opForm .labSave {width:100%}
+}
+.operatingLab .opTotals td span {display:none}
+@media(max-width:820px){
+  .operatingLab .opTotals thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .operatingLab .opTotals :is(table,tbody,tr) {display:block;width:100%;white-space:normal}
+  .operatingLab .opTotals tbody tr td {display:flex;justify-content:space-between;align-items:baseline;gap:8px;
+    border:0;padding:3px 10px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+  .operatingLab .opTotals tbody tr td:first-child {padding:6px 10px;background:#f3f8fe;font-weight:600}
+  .operatingLab .opTotals tbody tr td:last-child {padding-bottom:7px}
+  .operatingLab .opTotals td:not(:first-child) span {display:inline;font-size:12px;font-weight:400;text-align:left}
+}

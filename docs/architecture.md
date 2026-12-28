@@ -1,5 +1,11 @@
 # Architecture
 
+### 2026-12-29 · [每周分析与业务口径](connected-diagnosis.md)
+
+固定工作台沿用同一上传版本。前端 weekly、workbench、enterprise 管理模式切换和版本有效期，operating-file 负责确认、加载默认值、周汇总和取证。后端 operating_routes 授权后用 operating-file-v2 票据把用户会话、项目版本、文件摘要与到期时间绑定。operating_import 再核验确认字段和列映射。operating_sales 在受限进程中按周和商品聚合，operating_detail 全量检查库存、发票和购买记录，最后截取预览。核算完成再验权。与模型账本、通用分析及保存基准的日志隔离。
+
+operating_preferences 经账号授权、CSRF、项目锁与版本比对后原子替换本机签名文件，仅存允许的项目默认参数和版本元数据。未保存时按次确认。无需数据库迁移。回退时停止该版本 Web 进程，使用前一版本代码启动，保留原数据库和日志。旧版不读取新口径文件，旧票据不能用于新一轮核算。
+
 ### [ST-DECIDE v6](studio-flex.md#本机接续与多指标追问)
 
 追问可携带同一维度的其他白名单指标，执行前再按具体范围校验。混合模式的 local_review 请求只接受已有签名的商品对比父轮，复用权限、原表版本和筛选，结果另起本机分支。原始模型输出不持久化。

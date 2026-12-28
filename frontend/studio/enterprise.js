@@ -1,4 +1,4 @@
-import {mountFileCheck} from "./operating-file.js";
+import {mountFileCheck,mountSettings} from "./operating-file.js";
 import {esc,t} from "./views.js";
 
 const cash=cents=>cents==null?"—":new Intl.NumberFormat("en-AU",{style:"currency",currency:"AUD"}).format(cents/100);
@@ -9,6 +9,7 @@ const label=key=>({
   stale:t("Aged, no shipments","积压且无出库"),new:t("Below age limit","未达库龄"),empty:t("Empty lot","本批无库存"),
   moving:t("Moving","有出库"),overdue:t("Overdue","逾期"),pending:t("Not due","未到期"),
   dispute:t("Disputed","争议中"),paid:t("Paid","已结清"),loss:t("Bestseller loss","畅销品亏损"),
+  reversal:t("Bestseller reversals","畅销品冲销"),transactions:t("Sales & reversals","销售与冲销"),
   products:t("Product contribution","商品贡献额"),customers:t("Repurchase","客户复购"),stock:t("Inventory","库存"),
   invoices:t("Receivables","应收账款"),state:t("Status","状态"),contribution:t("Contribution","贡献额"),tied:t("Stock value","库存占款"),
   balance:t("Balance","余额"),orders:t("Orders","订单"),refunds:t("Refunds","退款"),lots:t("Lots","库存批次"),
@@ -23,6 +24,7 @@ function table(headers,rows){
 function finding([kind,item,value,context],format=cash){
   const hint={
     loss:context+t(" · Check refunds before restocking."," 当周 · 补货前核实退款和成本。"),
+    reversal:context+t(" · Verify reversals for this top seller before restocking."," 当周 · 补货前核对这款销量领先商品的冲销记录。"),
     stale:t("Check stock accuracy and pause new orders for review.","核对实存，复查补货计划。"),
     overdue:t("Reconcile receipts and credits first.","先核销收款和贷项。"),
     late:t("Check the expected interval before outreach. Churn is unconfirmed.","先核实复购周期，尚不能认定流失。")
@@ -32,8 +34,8 @@ function finding([kind,item,value,context],format=cash){
     <span>${esc(hint[kind])}</span></article>`;
 }
 
-function section(name,header,rows){
-  return `<details><summary>${esc(label(name))} <small>${rows.length}</small></summary>${table(header,rows)}</details>`;
+function section(name,header,rows,count=""){
+  return `<details><summary>${esc(label(name))} <small>${esc(count||rows.length)}</small></summary>${table(header,rows)}</details>`;
 }
 
 export function resultHTML(report,changes,archived=false,options=null){
@@ -41,8 +43,18 @@ export function resultHTML(report,changes,archived=false,options=null){
   const show=(name,headers,rows)=>{
     if(!options)return section(name,headers,rows);
     if(!options.chosen[name])return "";
-    return section(name,[...headers,t("Source rows","原表行号")],
-      rows.map((r,i)=>[...r,report[name][i].rows.join(", ")]));
+    const stats=report.summary?.[name];
+    const sample=rows.some((_,i)=>report[name][i].rowCount>report[name][i].rows.length);
+    const sampledCustomers=name==="customers"&&stats?.rows>rows.reduce((n,_,i)=>n+report[name][i].rows.length,0);
+    const title=stats?.transactions?"transactions":name;
+    const count=stats?.groups>rows.length?` · ${t("Preview","预览")} ${rows.length} / ${stats.groups}`:"";
+    return section(title,
+      [...headers,sample?t("Source row sample / total rows","原表行号示例 / 总行数"):
+        sampledCustomers?t("Source row sample","原表行号示例"):t("Source rows","原表行号")],
+      rows.map((r,i)=>{
+        const {rows:source,rowCount}=report[name][i];
+        return [...r,source.join(", ")+(sample?" / "+(rowCount??source.length):"")];
+      }),count);
   };
   const f=v=>v==null?t("No entry","无该项"):typeof v==="number"?format(v):label(v);
   const difference=changes.length?table([t("Week or key","周起始日或编号"),t("Measure","指标"),t("Before","原值"),t("After","新值")],
@@ -51,14 +63,25 @@ export function resultHTML(report,changes,archived=false,options=null){
     `<details class="opDelta"><summary>${t("See affected results","查看受影响的结果")} · ${changes.length}</summary>
       <p>${t("The rules changed. This does not indicate a change in business performance.","这里的差异由口径调整产生，不能据此判断经营表现发生变化。")}</p>${difference}</details>`:
     `<h3>${archived?t("Changes at publication","发布时相对当时口径的变化"):t("What changes","与当前口径的差异")}</h3>${difference}`;
+  const transactions=!!report.summary?.products?.transactions;
+  const sales=!options||options.chosen.products;
+  const customers=!options||options.chosen.customers;
+  const products=transactions?
+    show("products",[t("Week of","周起始日"),t("Product","商品"),t("Positive units","正向件数"),t("Positive sales","正向销售额"),t("Reversals","冲销额"),t("Net amount","净交易额")],
+      report.products.map(p=>[p.week,p.sku,p.qty,format(p.sales),format(p.refunds),format(p.net)])):
+    show("products",[t("Week of","周起始日"),t("Product","商品"),t("Units","销量"),options?.basis==="net"?t("Net sales","净销售额"):t("Sales","折后销售"),t("Refunds","退款"),t("Cost","变动成本"),label("contribution")],
+      report.products.map(p=>[p.week,p.sku,p.qty,format(p.sales),format(p.refunds),format(p.cost),format(p.contribution)]));
   return `${comparison}
     ${report.missing.length?`<p role="alert">${t("Evidence needed","待补证据")} · ${esc(report.missing.map(label).join(" / "))}</p>`:""}
     <div class="labCards">${report.findings.map(r=>finding(r,format)).join("")}</div>
     ${report.state==="clear"?`<p>${t("No flags under these rules.","当前口径下无异常。")}</p>`:""}
-    <p>${esc(report.total??report.findings.length)} ${t("flags · Showing up to three. Bestseller losses first, then amounts at risk. No fixed costs included.","项提示 · 最多显示三项，优先列出畅销品亏损，再按涉及金额排序。贡献额不含固定成本。")}</p>
-    <p>${t("Weekly ranks. A refund-only week can be negative. A missed purchase cycle does not prove churn.","销量按周排名，仅有退款的周也可能为负。到期未复购不代表已经流失。")}</p>
-    ${show("products",[t("Week of","周起始日"),t("Product","商品"),t("Units","销量"),options?.basis==="net"?t("Net sales","净销售额"):t("Sales","折后销售"),t("Refunds","退款"),t("Cost","变动成本"),label("contribution")],
-      report.products.map(p=>[p.week,p.sku,p.qty,format(p.sales),format(p.refunds),format(p.cost),format(p.contribution)]))}
+    <p>${esc(report.total??report.findings.length)} ${transactions?
+      t("flags · Showing up to three. Weekly ranks use positive units. Unobserved dates are unknown. Profit cannot be inferred.",
+        "项提示 · 最多显示三项。按每周正向件数排名，未记录的日期不按零计。仅凭交易额不能推断成本或利润。"):
+      sales?t("flags · Showing up to three. Bestseller losses first, then amounts at risk. No fixed costs included.","项提示 · 最多显示三项，优先列出畅销品亏损，再按涉及金额排序。贡献额不含固定成本。"):
+      t("flags · Showing up to three.","项提示 · 最多显示三项。")}</p>
+    ${sales&&!transactions||customers?`<p>${sales&&!transactions?t("Weekly ranks. A refund-only week can be negative. ","销量按周排名，仅有退款的周也可能为负。"):""}${customers?t("A missed purchase cycle does not prove churn.","到期未复购不代表已经流失。"):""}</p>`:""}
+    ${products}
     ${show("customers",[t("Customer","客户"),t("Last valid order","最后有效购买"),t("Days","天数"),label("state")],report.customers.map(r=>[r.customer,r.last,r.days,label(r.state)]))}
     ${show("stock",[t("Lot","批次"),"SKU",t("Age (days)","库龄（天）"),t("Available","可售"),t("Shipped","出库"),label("state"),label("tied")],report.stock.map(r=>[r.id,r.sku,r.days,r.units,r.shipped,label(r.state),format(r.tied)]))}
     ${show("invoices",[t("Invoice","发票"),t("Days past due","逾期天数"),label("balance"),label("state")],report.invoices.map(r=>[r.id,r.days==null?null:Math.max(0,r.days),format(r.balance),label(r.state)]))}`;
@@ -87,38 +110,84 @@ function formHTML(r){
     <button type="submit">${t("Preview impact","预览影响")}</button></form>`;
 }
 
-export function mountLab(box,request,available,getCurrent=()=>null){
+export function mountLab(box,request,available,getCurrent=()=>null,weekly,control){
   if(document.querySelector?.('meta[name="enterprise-demo"]')?.content!=="synthetic")return;
-  const launcher=document.createElement("button");
-  launcher.type="button";launcher.className="labLaunch";launcher.setAttribute("aria-haspopup","dialog");
-  launcher.textContent=t("Business rules","经营诊断与口径");
-  box.querySelector("#analysisModes").append(launcher);
+  const get=id=>box.querySelector("#"+id);
+  const area=get("weekly"),check=get("wkCheck"),settings=get("wkSettings"),sample=get("wkExample");
+  const upload=get("wkUpload"),reuse=get("wkReuse"),error=get("wkFileError");
+  const visible=()=>available()&&area.open&&!area.hidden;
   let modal,job,expiry,disposeFile;
+  function refresh(){
+    if(!visible())return;
+    const current=getCurrent();
+    get("wkCurrent").textContent=current?current.title:"CSV / XLSX · "+control.fileMiB+" MiB";
+    check.hidden=!current;
+    reuse.hidden=!current?.weekly;
+    get("wkImport").querySelector("span").textContent=current?t("Change file","更换文件"):t("Upload a file","上传文件");
+    error.textContent="";
+  }
+  get("modeWeekly").addEventListener("click",refresh);
+  reuse.onclick=()=>{if(visible())getCurrent()?.weekly?.();};
+  function changeFile(file){
+    if(!file||!visible()||modal||!weekly.canUpload())return;
+    error.textContent=control.upload(file,true)||"";
+  }
+  upload.onchange=()=>{
+    const file=upload.files[0];upload.value="";
+    changeFile(file);
+  };
+  const drop=box.querySelector(".wkDiagnostics");
+  drop.ondragover=e=>{e.preventDefault();e.stopPropagation();drop.classList.add("wkOver");};
+  drop.ondragleave=()=>drop.classList.remove("wkOver");
+  drop.ondrop=e=>{
+    e.preventDefault();e.stopPropagation();drop.classList.remove("wkOver");
+    const files=e.dataTransfer.files;
+    if(files.length===1)changeFile(files[0]);
+    else error.textContent=t("Drop one workbook at a time.","请一次拖入一份工作簿。");
+  };
   function close(){
     disposeFile?.();disposeFile=null;job?.abort();clearTimeout(expiry);modal?.remove();modal=null;
   }
-  launcher.onclick=()=>{
-    if(!available()||modal)return;
-    const current=getCurrent();
-    modal=document.createElement("dialog");modal.className="operatingLab";modal.setAttribute("aria-labelledby","labHeading");
-    modal.innerHTML=`<header><div><small>${t("SYNTHETIC WORKSHOP","合成数据演练")} · AUD · UTC</small>
-      <h2 id="labHeading">${t("Business rules","经营诊断与口径")}</h2></div>
+  function open(launcher){
+    if(!visible()||modal)return;
+    const current=getCurrent(),openSettings=launcher===settings,example=launcher===sample;
+    if(launcher===check&&!current){refresh();return;}
+    const title=openSettings?t("Analysis settings","分析设置"):example?t("Example analysis","示例演练"):t("Weekly analysis","每周分析");
+    modal=document.createElement("dialog");modal.className="operatingLab "+(openSettings?"opConfig":"opDiagnosis");
+    modal.setAttribute("aria-labelledby","labHeading");
+    modal.innerHTML=`<header><div><small>${example?t("SYNTHETIC WORKSHOP · AUD · UTC","合成数据演练 · AUD · UTC"):t("PROJECT · LOCAL","当前项目 · 本机分析")}</small>
+      <h2 id="labHeading">${title}</h2></div>
       <button type="button" aria-label="${t("Close","关闭")}">×</button></header>
       <div class="labBody">
-        <div class="opBar">
-          <div class="opSwitch">
-            <button type="button" class="opCurrent" ${current?"":"disabled"}>${t("Current file","当前文件")}</button>
-            <button type="button" class="opSample">${t("Example rules","示例演练")}</button>
-          </div>
-          <a class="opTrial" href="/studio/operating-trial.xlsx" download>${t("Practice workbook · XLSX","下载演练工作簿 · XLSX")}</a>
-        </div>
-        ${current?"":`<p class="opHelp">${t("Upload a file in Free analysis to check your own sheets here. In the practice workbook, explore Pricing before refunds. For the weekly check, choose Daily and deduct its settled refunds once.","在自由分析上传工作簿后，可在这里核对当前文件。演练时，自由分析选 Pricing 核对退款前表现。周检选 Daily 和「未扣退款」，系统会扣除一次已结算退款。")}</p>`}
+        ${openSettings?`<div class="opShortcuts">
+          ${get("wmToggle")?`<button type="button" data-target="wmToggle">${t("Monday schedule","周一计划")}</button>`:""}
+          ${get("wmMailSettings")?`<button type="button" data-target="wmMailSettings">${t("Email notifications","邮件通知")}</button>`:""}
+          <button type="button" data-target="wkReminder">${t("Calendar reminder","日历提醒")}</button>
+        </div>`:""}
+        ${example?`<a class="opTrial" href="/studio/operating-trial.xlsx" download>${t("Practice workbook · XLSX","下载演练工作簿 · XLSX")}</a>
+          <p class="opHelp">${t("In the practice workbook, use Pricing for the free analysis and Daily for the two-week comparison. Sales in Daily are before settled refunds.","演练时，自由分析选 Pricing，两周对比选 Daily 和「未扣退款」，已结算退款只扣一次。")}</p>`:""}
         <div role="status"></div><div class="labData"></div></div>`;
     const dialog=modal;
     document.body.append(dialog);dialog.showModal();
     dialog.onclose=()=>{if(dialog===modal)close();};
     dialog.querySelector("header button").onclick=()=>{close();launcher.focus();};
+    for(const button of dialog.querySelectorAll("[data-target]"))button.onclick=()=>{
+      if(!visible()||modal!==dialog)return;
+      const target=get(button.dataset.target);
+      if(!target)return;
+      close();
+      if(target.id==="wmMailSettings"){target.click();return;}
+      if(target.id==="wkReminder")target.open=true;
+      else if(target.getAttribute("aria-expanded")!=="true")target.click();
+      (target.querySelector("summary")||target).focus();
+      target.scrollIntoView({block:"nearest"});
+    };
     const data=dialog.querySelector(".labData"),status=dialog.querySelector('[role="status"]');
+    if(!example){
+      disposeFile=openSettings?mountSettings(data,request,close):
+        mountFileCheck(data,current,request,(r,opts,changes)=>resultHTML(r,changes,false,opts),table,close);
+      return;
+    }
     async function run(op="read",payload={}){
       job?.abort();
       const task=job=new AbortController();
@@ -138,7 +207,9 @@ export function mountLab(box,request,available,getCurrent=()=>null){
         const same=active&&summary(history[active-1].rules)===summary(rules);
         data.innerHTML=`<div class="labLine"><b>${receipt?t("Preview","试算"):active?"V"+active:t("Example rules","示例口径")}</b>
           <span>2026-03-09 – 03-22 · ${t("Built-in example only","仅内置数据")}</span></div>
-          ${formHTML(rules)}
+          <div><details class="sampleRules" ${op==="read"?"":"open"}>
+            <summary>${t("Analysis settings · Example rules","分析设置 · 示例口径")}</summary>${formHTML(rules)}
+          </details></div>
           <div class="labOutcome">${receipt&&!state.changes.length?`<p>${t("No change to these results.","本次结果无变化。")}</p>`:""}
           ${rules.cost==="unit"?`<p role="alert">${t("Hypothesis only. This source contains line totals. Multiplying them by units again overstates costs. Saving is blocked.","仅供假设试算。此数据的成本已是整行合计，再乘数量会高估成本，已禁止保存。")}</p>`:""}
           ${resultHTML(state.report,state.changes)}${sourceHTML(state.evidence)}
@@ -170,21 +241,8 @@ export function mountLab(box,request,available,getCurrent=()=>null){
         status.textContent=e?.detail==="enterprise_full"?t("Version limit reached. Reopen to manage history.","已达到版本上限，请重开后管理历史。"):t("Check project access and reopen to load the latest version.","请核实项目权限，重开以读取最新版本。");
       }finally{if(job===task)data.inert=false;}
     }
-    const fileBtn=dialog.querySelector(".opCurrent"),exampleBtn=dialog.querySelector(".opSample");
-    function switchMode(fileMode){
-      job?.abort();clearTimeout(expiry);disposeFile?.();disposeFile=null;
-      status.textContent="";data.inert=false;data.replaceChildren();
-      fileBtn.setAttribute("aria-pressed",String(fileMode));
-      exampleBtn.setAttribute("aria-pressed",String(!fileMode));
-      dialog.querySelector("header small").textContent=fileMode?t("CURRENT WORKBOOK · LOCAL","当前工作簿 · 本机核对"):
-        t("SYNTHETIC WORKSHOP · AUD · UTC","合成数据演练 · AUD · UTC");
-      if(fileMode){
-        disposeFile=mountFileCheck(data,current,request,(r,opts,changes)=>resultHTML(r,changes,false,opts),table,close);
-      }else run();
-    }
-    fileBtn.onclick=()=>{if(current)switchMode(true);};
-    exampleBtn.onclick=()=>switchMode(false);
-    switchMode(!!current);
-  };
+    run();
+  }
+  for(const button of [check,settings,sample])button.onclick=()=>open(button);
   return close;
 }

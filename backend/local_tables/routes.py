@@ -203,6 +203,7 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
                 f"{access.authorization_version}/{project}/{user.user_id}/{binding}".encode()
             ).hexdigest()
 
+    from .operating_preferences import mount_preferences
     from .weekly_journal_routes import mount_journal
     from .weekly_monitor_routes import mount_monitor
     from .weekly_routes import mount_weekly
@@ -223,6 +224,7 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
     def authorize_weekly(project, token, header, write_access):
         return authorize(project, token, header, write_access, weekly=True)
 
+    mount_preferences(app, base, profile, authorize_weekly, writer, session, csrf)
     mount_monitor(app, base, profile, authorize_weekly, writer, session, csrf)
     mount_journal(app, base, profile, authorize_weekly, writer, session, csrf, preview_slot)
     mount_followup(app, base, profile, authorize_weekly, session, csrf, preview_slot)

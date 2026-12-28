@@ -1,6 +1,5 @@
 """Read-only diagnostics on a confirmed raw revision. No network, model or persistent results."""
 from collections import defaultdict
-from datetime import timedelta
 import hashlib
 import json
 from pathlib import Path
@@ -8,16 +7,17 @@ import re
 import resource
 import signal
 import sys
-from zipfile import ZipFile
 
 from . import operating
-from .reader import ExcelDate, Stop, catalog, check, tables
+from .reader import MAX_BYTES, MAX_COLS, MAX_ROWS, MAX_SHEETS, ExcelDate, Stop, catalog, check, tables
 from .weekly import calendar, cents, column_name
+from .operating_detail import evaluate_detail
+from .operating_sales import evaluate_sales, sale_day
 from .weekly_mapping import _key, _EXAMPLES
 
-CONTRACT = "operating-file-v1"
+CONTRACT = "operating-file-v2"
 MAX_OUTPUT = 4 * 1024**2
-MAX_INPUT = 8 * 1024**2
+MAX_INPUT = MAX_BYTES
 ROLES = {
     "products": ("day", "sku", "qty", "sales", "refund", "cost", "currency", "id"),
     "customers": ("customer", "day", "valid", "id"),
@@ -26,6 +26,7 @@ ROLES = {
 }
 ALIASES = {field: names for field, (names, _) in zip(ROLES["products"][:7], _EXAMPLES[1:])}
 ALIASES.update(
+    price="unitprice sellingprice productprice 成交单价 商品单价 单价",
     id=_EXAMPLES[0][0], customer="customerid customerkey customeraccount clientid buyerid 客户id 客户编号 客户编码 买家编号",
     valid="valid isvalid validpurchase isvalidpurchase 有效购买 是否有效 是否有效购买 有效订单",
     lot="lot lotid batch batchid 批号 批次 批次号 库存批次",
@@ -41,8 +42,8 @@ ALIASES.update(
     credit="credit credits creditamount appliedcredits 贷项 已核销贷项 贷项金额",
     disputed="disputed indispute isdisputed 争议 争议中 是否争议 是否有争议",
 )
-ALIASES["day"] += " purchasedate 购买日期 购买日"
-REVIEW = dict(sales="gmv revenue sales 营收 成交金额 金额", cost="cost totalcost variablecost 成本 总成本 变动成本",
+ALIASES["day"] += " invoicedate purchasedate 购买日期 购买日 交易日期"
+REVIEW = dict(price="price 价格", sales="gmv revenue sales 营收 成交金额 金额", cost="cost totalcost variablecost 成本 总成本 变动成本",
               paid="paidtotal 收款", shipped="出库量 shipments", day="orderdate 订单日期")
 # Do not suggest aggregation on an unverified basis or guess missing values.
 OPTIONAL = {"id", "currency", "cost", "refund"}
@@ -59,7 +60,9 @@ def options_for(index, sheet, number, row):
     candidates = []
     for kind, roles in ROLES.items():
         mapping, uncertain = {}, []
-        for role in roles:
+        for role in roles + (("price",) if kind == "products" else ()):
+            if role == "price" and "sales" in mapping:
+                continue
             auto, manual = ALIASES[role].split(), REVIEW.get(role, "").split()
             matches = [i for i, name in enumerate(names) if name in auto or name in manual]
             if not matches:
@@ -70,7 +73,14 @@ def options_for(index, sheet, number, row):
         if not KEYS[kind].issubset(mapping):
             continue
         missing = [role for role in roles if role not in mapping and role not in OPTIONAL]
-        candidates.append(dict(kind=kind, sheet=index, title=sheet, header=number, columns=mapping,
+        transactions = "price" in mapping
+        if transactions:
+            missing.remove("sales")
+            for field in ("cost", "refund"):
+                mapping.pop(field, None)
+                if field in uncertain:
+                    uncertain.remove(field)
+        candidates.append(dict(kind=kind, transactions=transactions, sheet=index, title=sheet, header=number, columns=mapping,
                                labels={str(i):row[i] for indexes in mapping.values() for i in indexes},
                                uncertain=uncertain, missing=missing))
     return candidates
@@ -94,9 +104,42 @@ def readable(rows):
             raise
 
 
-def inspect(path):
+def suggest(found, records, excel):
+    # Collect only min/max and a single unambiguous currency per candidate.
+    scan = []
+    for opt in found:
+        for role in ("currency", {"products":"day", "stock":"asof"}.get(opt["kind"])):
+            match = opt["columns"].get(role, [])
+            if len(match) == 1 and role not in opt["uncertain"]:
+                scan.append((opt, role, match[0]))
+    if not scan:
+        return
+    for number, row, cached in records:
+        check(number <= MAX_ROWS + found[0]["header"] and len(row) <= MAX_COLS, "limit")
+        for opt, role, col in scan:
+            if col in cached or col >= len(row):
+                continue
+            value = row[col].strip()
+            if role == "currency":
+                if re.fullmatch("[A-Z]{3}", value):
+                    if "currency" not in opt:
+                        opt["currency"] = value
+                    elif opt["currency"] != value:
+                        opt["currency"] = None
+                continue
+            try:
+                d = (sale_day(value, excel) if opt["transactions"] else as_date(value, excel)).isoformat()
+            except (ValueError, Stop, OverflowError):
+                continue
+            if d < opt.get("from", "z"):
+                opt["from"] = d
+            if d > opt.get("through", ""):
+                opt["through"] = d
+
+
+def inspect(path, *, headers_only=False):
     sheets = catalog(path)
-    check(len(sheets) <= 8, "limit")
+    check(len(sheets) <= MAX_SHEETS, "limit")
     candidates = []
     for i, enc, rows in tables(path, list(range(len(sheets))), lambda *_: None):
         check(enc in ("utf-8-sig", "xlsx"), "format")
@@ -104,32 +147,16 @@ def inspect(path):
         for number, row, formulas in rows:
             if number > 20:
                 break
-            if formulas or len(row)>64 or any(isinstance(v, ExcelDate) or len(v)>80 for v in row):
+            if formulas or len(row)>MAX_COLS or any(isinstance(v, ExcelDate) or len(v)>80 for v in row):
                 continue
             found = options_for(i, sheets[i][0], number, row)
             if not found:
                 continue
-            # Suggest scope from explicitly named sales / snapshot columns only.
-            dates, money = set(), set()
-            for n, cells, cached in rows:
-                check(n <= 2020, "limit")
-                for opt in found:
-                    for role in ("currency", "asof" if opt["kind"] == "stock" else "day" if opt["kind"] == "products" else ""):
-                        match = opt["columns"].get(role, [])
-                        if len(match)!=1 or role in opt["uncertain"] or match[0] in cached or match[0]>=len(cells):
-                            continue
-                        value = cells[match[0]].strip()
-                        if role == "currency":
-                            if re.fullmatch("[A-Z]{3}", value):
-                                money.add(value)
-                        else:
-                            try:
-                                dates.add(as_date(value, enc=="xlsx"))
-                            except (ValueError, Stop, OverflowError):
-                                pass
+            if not headers_only:
+                suggest(found, rows, enc == "xlsx")
             for opt in found:
-                opt.update(currency=next(iter(money)) if len(money)==1 else None,
-                           through=max(dates).isoformat() if dates else None)
+                for field in ("from", "through", "currency"):
+                    opt.setdefault(field, None)
             candidates.extend(found)
             break
     return dict(options=candidates, sheets=len(sheets))
@@ -158,43 +185,9 @@ def parse(role, value, excel):
     return operating.amount(cents(v))
 
 
-def product_rows(rows, close, basis):
-    start = close - timedelta(days=13)
-    check(start.weekday()==0, "period")
-    seen, groups = set(), defaultdict(list)
-    for row in rows:
-        date = operating.day(row["day"])
-        key = row["sku"], date
-        check(key not in seen, "duplicate")
-        check(start <= date <= close, "period")
-        seen.add(key)
-        groups[row["sku"]].append(row)
-    check(0 < len(groups) <= 100 and all(len(rs)==14 for rs in groups.values()), "coverage")
-    result = []
-    for i in (0, 7):
-        week = start + timedelta(days=i)
-        current = []
-        for sku, data in groups.items():
-            part = [r for r in data if 0 <= (operating.day(r["day"])-week).days < 7]
-            def total(k):
-                return None if any(r.get(k) is None for r in part) else sum(r[k] for r in part)
-            sales, refund, cost = total("sales"), total("refund"), total("cost")
-            deducted = refund if basis=="gross" else 0
-            value = None if cost is None or deducted is None else sales-deducted-cost
-            current.append(dict(week=week.isoformat(), sku=sku, qty=total("qty"), sales=sales, refunds=refund,
-                                cost=cost, contribution=value, rows=[r["row"] for r in part]))
-        peak = max(r["qty"] for r in current)
-        for r in current:
-            r.update(leader=r["qty"]==peak and peak>0)
-        result.extend(sorted(current,key=lambda r:(-r["qty"], r["sku"])))
-    return result
-
-
 def evaluate(kind, rows, settings):
     end = settings["through"]
-    close = operating.day(end)
-    if kind=="products":
-        return product_rows(rows, close, settings["basis"])
+    operating.day(end)
     if kind=="customers":
         check(all(r["day"]<=end for r in rows), "period")
         source = {"purchases":rows, "from":min(r["day"] for r in rows)}
@@ -233,80 +226,58 @@ def validate(chosen, options):
 
 
 def calculate(path, choices, options):
-    check(type(choices) is dict and set(choices)=={"through","currency","basis","age","cycle","confirmed","chosen"}
+    check(type(choices) is dict and set(choices)-{"period"}=={"through","currency","basis","age","cycle","confirmed","chosen"}
           and choices["confirmed"] is True and choices["basis"] in ("gross","net")
+          and choices.get("period","pair") in ("pair","recent","single")
           and type(choices["currency"]) is str and re.fullmatch("[A-Z]{3}",choices["currency"]), "confirm")
     operating.rules(dict(operating.DEFAULT, age=choices["age"], cycle=choices["cycle"]))
     operating.day(choices["through"])
     result = {k:[] for k in ROLES}
-    missing, gaps, evidence = [], [], {}
+    missing, gaps, evidence, summary = [], [], {}, {}
+    total = gap_count = 0
+    reversals = []
     for kind, opt, mapping in validate(choices["chosen"], options):
-        location, raw, data, ids = "", [], [], set()
-        index = opt["sheet"]
         part = dict(sheet=opt["title"], header=opt["header"], columns=[
-            column_name(j)+" · "+opt["labels"][str(j)] for j in mapping.values()], rows=raw)
+            column_name(j)+" · "+opt["labels"][str(j)] for j in mapping.values()], rows=[])
         evidence[kind] = part
-        try:
-            strict = {i for role,i in mapping.items() if role not in BOOL}
-            for _, enc, records in tables(path,[index],lambda *_:None,preserve=True,reject_booleans=strict):
-                for number,row,formulas in records:
-                    if number<=opt["header"] or not any(c.strip() for c in row):
-                        continue
-                    check(len(data)<2000 and len(row)<=64,"limit")
-                    entry = {"row":number}
-                    values = []
-                    for role,col in mapping.items():
-                        location = column_name(col)+str(number)
-                        check(col not in formulas, "formula")
-                        literal = row[col] if col<len(row) else ""
-                        check(len(literal)<=80,"limit")
-                        values.append(literal)
-                        entry[role]=parse(role,literal,enc=="xlsx")
-                        if role=="currency":
-                            check(entry[role]==choices["currency"],"currency")
-                        if entry[role] is None and (role=="cost" or choices["basis"]=="gross"):
-                            gaps.append([kind,location,"missing"])
-                    location = str(number)
-                    if "id" in entry:
-                        check(entry["id"] not in ids,"duplicate")
-                        ids.add(entry["id"])
-                    else:
-                        entry["id"]=str(number)
-                    data.append(entry)
-                    raw.append([number,*values])
-            check(data, "empty")
-            location = ""
-            result[kind] = evaluate(kind,data,choices)
-            if any(r.get("state")=="unknown" or ("contribution" in r and r["contribution"] is None)
-                   for r in result[kind]):
-                missing.append(kind)
-                gaps.append([kind,"","coverage" if kind=="customers" else "missing"])
-        except (ValueError, Stop, OverflowError, KeyError, TypeError) as exc:
+        if kind == "products":
+            check(not opt["transactions"] or choices["basis"] == "net", "confirm")
+            items, issues, stats = evaluate_sales(path, opt, mapping, choices, part)
+        else:
+            items, issues, stats = evaluate_detail(path, kind, opt, mapping, choices, part)
+        result[kind] = items
+        gaps.extend(issues)
+        summary[kind] = stats
+        total += stats["total"]
+        gap_count += stats["gapCount"]
+        if stats["missing"]:
             missing.append(kind)
-            code = str(exc) if isinstance(exc,Stop) else "reconcile"
-            gaps.append([kind, "" if code=="boolean" else location,code])
-            part["rows"] = []  # no partial source or partial totals on a failed check
+        if kind == "products" and stats["transactions"]:
+            reversals = [["reversal", p["sku"], p["refunds"], p["week"]]
+                         for p in items if p["leader"] and p["refunds"]]
     report = operating.prioritize(result,missing)
-    return dict(report=report,gaps=gaps[:12],gapCount=len(gaps),evidence=evidence,contract=CONTRACT)
+    if reversals:
+        findings = report["findings"] + reversals
+        findings.sort(key=lambda f: (f[0] != "loss", -(f[2] or 0), f[1]))
+        report["findings"] = findings[:3]
+    report.update(summary=summary, total=total, state="review" if total else "incomplete" if missing else "clear")
+    return dict(report=report,gaps=gaps[:12],gapCount=gap_count,evidence=evidence,contract=CONTRACT)
 
 
 def read(path,digest,choices):
     check(0 < path.stat().st_size <= MAX_INPUT,"limit")
     with path.open("rb") as stream:
         check(hashlib.file_digest(stream,"sha256").hexdigest()==digest,"changed")
-    if path.suffix==".xlsx":
-        with ZipFile(path) as z:
-            check(sum(i.file_size for i in z.infolist())<=48*1024**2,"limit")
-    info = inspect(path)
+    info = inspect(path, headers_only=choices is not None)
     return info if choices is None else calculate(path,choices,info["options"])
 
 
 if __name__=="__main__":
-    resource.setrlimit(resource.RLIMIT_CPU,(20,20))
+    resource.setrlimit(resource.RLIMIT_CPU,(800,800))
     resource.setrlimit(resource.RLIMIT_CORE,(0,0))
     if sys.platform!="darwin":
-        resource.setrlimit(resource.RLIMIT_AS,(512*1024**2,512*1024**2))
-    signal.alarm(25)
+        resource.setrlimit(resource.RLIMIT_AS,(768*1024**2,768*1024**2))
+    signal.alarm(960)
     try:
         answer = read(Path(sys.argv[1]),**json.load(sys.stdin))
         payload = json.dumps(answer,ensure_ascii=False,separators=(",",":"),allow_nan=False).encode()
