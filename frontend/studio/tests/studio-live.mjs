@@ -49,7 +49,9 @@ async function setup(status,opts={},history=null){
   if(url==="/r1/ask"){calls.push(JSON.parse(opts.body));if(error)throw error;return reply}
   throw Error(url);
  };
- bindTables(new Element("box"),req,opts);await flush();assert(nodes.rawAsk);
+ const box=new Element("box");
+ bindTables(box,req,opts);await flush();assert(nodes.rawAsk);
+ return box;
 }
 const submit=async(q=draft)=>{nodes.rawQuestion.value=q;nodes.rawQuestion.oninput();await nodes.rawForm.onsubmit({preventDefault(){}})};
 const choose=mode=>{nodes.rawMode.value=mode;nodes.rawMode.onchange()};
@@ -734,4 +736,109 @@ test("Reopening a DeepSeek comparison resets a previous local choice only withou
   assert.equal(nodes.rawQuestion.value,"");
   assert.equal(nodes.rawFocus.hidden,false);
   assert.equal(calls.length,0);
+});
+
+for(const lang of ["en","zh-CN"]){
+  test("Report editor offers a private, editable next step and can detach from its scope · "+lang,async t=>{
+    t.mock.method(globalThis,"setTimeout",()=>0);
+    const box=await setup(hybrid);
+    document.documentElement.lang=lang;
+    const parent="6".repeat(64),zh=lang==="zh-CN";
+    const scope=["Only <private-zone>","仅限 <私有区域>"];
+    reply=comparison(parent,{...demand,scope});
+    reply.panels[1].metric="net";
+    await submit("private-history");
+    assert.equal(box.dataset.followup,"true");
+    assert.match(nodes.rawFocus.innerHTML,zh?/仅限 &lt;私有区域&gt;/:/Only &lt;private-zone&gt;/);
+    assert.doesNotMatch(nodes.rawSuggestions.innerHTML,/private|私有|<script>|<svg>/);
+    assert.match(nodes.rawSuggestions.innerHTML,zh?/净交易额/:/net sales/);
+    nodes.rawIdea1.onclick();
+    const question=nodes.rawQuestion.value;
+    assert.match(question,zh?/净交易额/:/net sales/);
+    nodes.rawQuestion.value+=zh?" 请说明理由。":" Explain why.";
+    nodes.rawQuestion.oninput();
+    nodes.rawIdea0.onclick();
+    const edited=nodes.rawQuestion.value;
+    assert.ok(edited.startsWith(question)&&edited!==question);
+    assert.equal(calls.length,1);
+    assert.match(nodes.rawReset.textContent,zh?/新问题/:/New question/);
+    nodes.rawReset.onclick();
+    assert.equal(nodes.rawQuestion.value,edited);
+    assert.equal(box.dataset.followup,"false");
+    assert.equal(nodes.rawFocus.hidden,true);
+    assert.equal(calls.length,1);
+    await submit(edited);
+    assert.deepEqual(calls[1],{text:edited,previous:null,live:true,funding:"platform",access_version:hybrid.version});
+    choose("local");
+    assert.equal(box.dataset.followup,"false");
+  });
+
+  test("Elapsed time is live while pending, not a completion estimate or a retry · "+lang,async t=>{
+    let tick,now=500;
+    t.mock.method(globalThis,"setTimeout",(cb,delay)=>{if(delay===1000)tick=cb;return 1;});
+    t.mock.method(performance,"now",()=>now);
+    for(const failed of [false,true]){
+      await setup(hybrid);
+      document.documentElement.lang=lang;
+      const d=Promise.withResolvers();
+      reply=d.promise;
+      const pending=submit();
+      assert.equal(nodes.askActivity.hidden,false);
+      assert.match(nodes.askStatus.textContent,lang==="en"?/Waiting for analysis/:/正在等待分析/);
+      assert.equal(nodes.askElapsed.textContent,"00:00");
+      now+=125200;tick();
+      assert.equal(nodes.askElapsed.textContent,"02:05");
+      assert.equal(calls.length,1);
+      if(failed)d.reject({status:422,code:"live_metric"});
+      else d.resolve(comparison("8".repeat(64)));
+      await pending;
+      assert.equal(nodes.askActivity.hidden,true);
+      assert.equal(nodes.askElapsed.textContent,"");
+      assert.equal(calls.length,1);
+    }
+  });
+
+  test("File gate accepts both formats at 128 MiB and distinguishes size and format · "+lang,async t=>{
+    t.mock.method(globalThis,"setTimeout",()=>0);
+    const max=128*1024**2;
+    for(const name of ["example.csv","example.XLSX"]){
+      document.documentElement.lang=lang;
+      nodes={};
+      const uploads=[];
+      bindTables(new Element("box"),async(url,opts)=>{
+        if(url==="")return {ids:[],jobs:[]};
+        uploads.push({url,body:opts.body});
+        return new Promise(()=>{});
+      });
+      await flush();
+      const add=(name,size)=>nodes.rawFile.onchange({target:{files:[{name,size}]}});
+      add(name,max+1);
+      assert.match(nodes.rawWarning.textContent,/128 MiB/);
+      add("not-supported.txt",3);
+      assert.match(nodes.rawWarning.textContent,/CSV.*XLSX/);
+      assert.equal(uploads.length,0);
+      add(name,max);
+      assert.equal(uploads.length,1);
+      assert.deepEqual(uploads[0].body,{name,size:max});
+    }
+  });
+}
+
+for(const lang of ["en","zh-CN"])test("Risk ideas rely on a verified transaction check and never include a product label · "+lang,async t=>{
+  t.mock.method(globalThis,"setTimeout",()=>0);
+  await setup(hybrid);
+  document.documentElement.lang=lang;
+  const risk=lang==="en"?"What are the risks?":"风险有哪些？";
+  const original=comparison("1".repeat(64),{...demand,metric:"net"});
+  const findings=[["Transaction check · private-item","交易核对 · 私有商品"]];
+  reply={...original,inquiry:findings};
+  await submit();
+  assert.ok(nodes.rawSuggestions.innerHTML.includes(risk));
+  assert.doesNotMatch(nodes.rawSuggestions.innerHTML,/private-item|私有商品/);
+  nodes.rawIdea2.onclick();
+  assert.equal(nodes.rawQuestion.value,risk);
+  assert.equal(calls.length,1);
+  reply={...original,turn:"2".repeat(64),inquiry:[["Risk check · Unverified","风险核对 · 未确认"]]};
+  await submit(risk);
+  assert.equal(nodes.rawSuggestions.innerHTML.includes(risk),false);
 });

@@ -3,12 +3,13 @@ import re
 
 from . import product_inquiry as inquiry
 from .decision_scope import bind, describe, UNBOUND
-from .live_evidence import DEMAND, catalog, check_scope, execute
+from .live_evidence import DEMAND, catalog, check_scope, execute, rank_transition
 from .ranking import COST_METRICS, bound_report, check_basis, cost_blocker, limits_for, oversized_items
 from .reader import Stop, check
 
 TIME = {"month", "quarter", "year"}
 WHY = re.compile(r"为什么|为何|原因|因素|解释|依据|证据|怎么得出|\b(?:why|drivers?|explain\w*|reason\w*|evidence|behind|caus\w*)\b", re.I)
+RISK = re.compile(r"风险|隐患|注意什么|谨慎|需要核实|需要复核|\b(?:risks?|pitfalls?|downsides?|caveats?|watch out for)\b", re.I)
 ACTION = re.compile(r"优先|建议|投入|投放|主推|主打|选哪款|重点发展|加大投入|旗舰|开发|值得|策略|推荐|决策|怎么选|"
                     r"继续(?:卖|售卖|销售)|\b(?:keep selling|continue (?:selling|to sell))\b|"
                     r"\b(?:recommend\w*|invest\w*|prioriti[sz]\w*|priority|flagship|develop\w*|focus|should|strategy)\b", re.I)
@@ -34,6 +35,7 @@ CRITERIA = (
     ("units", r"销量|销售量|销售数量|卖得最多|卖出件数|\b(?:units(?: sold)?|quantity|sales volume|volume)\b"),
     ("score", r"评分|\b(?:rating|ratings|review score)\b"),
     ("return_pct", r"退货率|冲销率|\b(?:reversal|return) rate\b"),
+    ("returns", r"冲销(?:金额|额)|\breversal amounts?\b"),
     ("driver_conversion", r"转化率|\bconversion rate\b"),
     ("cost", r"总成本|\btotal costs?\b"),
     ("on_time_pct", r"准时率|\bon.time rate\b"),
@@ -69,7 +71,7 @@ def prior_plan(report, *, local=False):
     return plan
 
 
-def criteria(text):
+def criteria(text, *, priority_only=False):
     masked, matches = text, []
     for key, pattern in CRITERIA:
         for match in list(re.finditer(pattern, masked, re.I)):
@@ -81,7 +83,7 @@ def criteria(text):
                             or re.match(r"\s*(?:优先|为主|为准|第一|instead|first|as (?:the )?priority)", suffix, re.I))
             matches.append((not priority, match.start(), key))
             masked = prefix + " " * len(match[0]) + suffix
-    return list(dict.fromkeys(k for _, _, k in sorted(matches)))
+    return list(dict.fromkeys(k for secondary, _, k in sorted(matches) if not priority_only or not secondary))
 
 
 def standalone(text):
@@ -143,7 +145,8 @@ def reconcile(result, text, proposal, prior, rules, changed, remaining, *, local
     previous = prior_plan(prior, local=local) if prior else None
     capabilities = catalog(result)
     known = criteria(remaining)
-    why, action = bool(WHY.search(remaining)), bool(ACTION.search(remaining))
+    risk = bool(prior and RISK.search(remaining))
+    why, action = risk or bool(WHY.search(remaining)), bool(ACTION.search(remaining))
     dims = [k for k, pattern in DIMS.items() if re.search(pattern, remaining, re.I)]
     trend = bool(DIRECTION.search(remaining))
     if task in ("scope", "refine"):
@@ -231,9 +234,9 @@ def reconcile(result, text, proposal, prior, rules, changed, remaining, *, local
         metric = known[0]
     elif known:
         # An explicit change of objective wins over secondary cross-checks.
-        metric = proposal["metric"] if explicit and proposal["metric"] in known and not action else known[0]
-    elif previous and (not explicit or (not dims and changed and (not action or task != "refine"))
-                       or (why and not action and not dims)):
+        suggested = explicit and proposal["metric"] in known and not action and not criteria(remaining, priority_only=True)
+        metric = proposal["metric"] if suggested else known[0]
+    elif previous and (not explicit or (not dims and (changed or why))):
         metric = previous["metric"]
     elif explicit:
         metric = proposal["metric"]
@@ -256,7 +259,13 @@ def reconcile(result, text, proposal, prior, rules, changed, remaining, *, local
     checks = list(dict.fromkeys([*goals, *known, *proposal["checks"]]))
     if item and (loss or price or season or action or why or proposal["decision"]):
         checks = list(dict.fromkeys([*goals, *(m for m in (demand, "profit") if m in available), *checks]))
-    if financial or (item and metric in ("net", "gross")):
+    transaction = item and {"net", "gross", "returns"} <= set(available)
+    if transaction and (action or why or proposal["decision"] or metric in ("net", "gross", "returns")
+                        or (previous and prior["context"].get("decision"))):
+        # Recheck the turnover leader against cancellations and unit demand.
+        # The model sees no history and may propose an empty refine.checks.
+        checks = [*goals, "net", "gross", "returns", *([demand] if demand else []), *checks]
+    elif financial or (item and metric in ("net", "gross")):
         checks = [*(m for m in ("sales", "net", "gross", "returns", "cost") if m in available), *checks]
     if loss:
         checks.extend(["sales", "cost"])
@@ -266,7 +275,7 @@ def reconcile(result, text, proposal, prior, rules, changed, remaining, *, local
     plan = dict(task="trend" if by in TIME else "compare", metric=metric, by=by, order=order,
                 drivers=proposal["drivers"] or why or task == "overview",
                 decision=proposal["decision"] or action or bool(previous and prior["context"].get("decision")
-                                                                  and (changed or known)),
+                                                                  and (changed or known or why)),
                 checks=list(dict.fromkeys(checks))[:6])
     if loss or len(goals) > 1:
         # A diagnostic predicate is not an instruction to promote the leader.
@@ -290,7 +299,10 @@ def reconcile(result, text, proposal, prior, rules, changed, remaining, *, local
         if price or season or loss or len(goals) > 1:
             report["context"]["inquiry"] = dict(goals=goals, price=price, season=season, loss=loss)
         inquiry.investigate(report, result, goals, price=price, season=season, loss=loss,
-                            proactive=plan["decision"] or task == "overview")
+                            proactive=plan["decision"] or task == "overview",
+                            stress=risk or bool(previous and why and not known))
+        if previous and previous["by"] == "item":
+            rank_transition(report, prior, previous)
     return bound_report(report, orders={**goals, metric: order} if item else {})
 
 
@@ -340,7 +352,8 @@ def local_report(result, text, prior=None, rescope=None):
     demand = inquiry.DEMAND_WORD.search(remaining)
     if re.search(r"客单价|单价|价格|成本|\b(?:price|cost|average order value)\b", remaining, re.I) and not probe:
         check(any(k in known for k in ("real_price", "list_price", "unit_cost", "cost")), "live_metric")
-    if not (known or probe or demand or overview or changed or action_or_rank(remaining) or WHY.search(remaining)):
+    if not (known or probe or demand or overview or changed or action_or_rank(remaining) or WHY.search(remaining)
+            or (prior and RISK.search(remaining))):
         raise Stop("live_ambiguous")
     if not (known or probe or demand or overview or ACTION.search(remaining) or prior):
         raise Stop("live_metric")

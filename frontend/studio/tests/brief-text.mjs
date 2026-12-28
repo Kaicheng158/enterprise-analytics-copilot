@@ -70,3 +70,20 @@ test("No placeholder advice or missing checks, existing result formats remain av
   assert.doesNotMatch(reportMenu(true,false),/saveBrief/);
   assert.doesNotMatch(reportMenu(false,true),/saveBrief|saveCSV/);
 });
+
+for(const lang of ["en","zh-CN"]){
+  test("Transaction, decision and risk checks appear once in the findings before caveats · "+lang,()=>{
+    document.documentElement.lang=lang;
+    const data=history();
+    data.reply.insights.push(["Transaction check · Test 1","交易核对 · 样例一"],
+      ["Decision check · Test 2","决策对照 · 样例二"],["Risk check · Test 3","风险核对 · 样例三"]);
+    const txt=briefText(data,"key-7",999999);
+    const before=txt.indexOf(lang==="en"?"Additional findings":"补充调查");
+    const after=txt.indexOf(lang==="en"?"Checks and limitations":"检查与限制");
+    assert.ok(before>=0&&after>before);
+    for(const label of lang==="en"?["Transaction check","Decision check","Risk check"]:["交易核对","决策对照","风险核对"]){
+      assert.equal(txt.split(label).length,2);
+      assert.ok(txt.indexOf(label)>before&&txt.indexOf(label)<after);
+    }
+  });
+}

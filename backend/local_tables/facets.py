@@ -25,10 +25,8 @@ def joint(*names):
 class Facets:
     def __init__(self, cube):
         self.cube = cube
-        self.customers = defaultdict(set)
         self.members = defaultdict(set)
         self.annual = defaultdict(dict)
-        self.owner = {}
 
     def observe(self, r, num, labels):
         put = self.cube.put
@@ -126,11 +124,10 @@ class Facets:
             self.cube.put("balanced", "carrier", k, sum(scores) / 4)
             self.cube.put("budget", "carrier", k, (sum(scores) + 2 * scores[0]) / 6)
 
-    def finish(self, balances):
+    def finish(self, balances, frequency):
         for (dim, name), clients in self.members.items():
             self.cube.put("people", dim, name, len(clients))
-        for client, orders in self.customers.items():
-            n = len(orders)
+        for client, n in frequency.items():
             band = "1" if n == 1 else "2–4" if n < 5 else "5–9" if n < 10 else "10+"
             sale, loss = balances[client]
             self.cube.put("people", "frequency", band, 1)

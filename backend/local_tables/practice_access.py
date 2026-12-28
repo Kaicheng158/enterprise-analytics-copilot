@@ -23,7 +23,7 @@ class PracticeAccess(ModelAccess):
     """Keep account and session identities local, but reserve from the original pool."""
 
     def __init__(self, profile, platform, ledger_root, account):
-        super().__init__(profile, platform)
+        super().__init__(profile, platform, ALLOWANCE)
         self.ledger_root = ledger_root
         self.account = account
 
@@ -54,7 +54,9 @@ def load_access(profile):
     require(isinstance(account, str) and VERSION.fullmatch(account))
     source = Path(data["ledger_root"])
     private(source, True)
-    require(profile_port(source) == 8846)
+    # Accept the exact durable practice profile only when the existing
+    # ledger is already bound to it. Never create, repair or rebind on load.
+    require(source == profile.root or profile_port(source) == 8846)
     # The SQLite transaction rechecks the source directory and file binding
     # for every reservation. No copied balance, new grant, or automatic renewals.
     try:

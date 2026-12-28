@@ -1,5 +1,6 @@
 import {t} from "./views.js";
 
+export const xlsxRows=1048576;
 const terms={
   all_orders:["All positive orders","全部正向订单"],
   linear:["Lag regression","滞后线性回归"],neighbors:["Nearest neighbors","近邻回归"],stump:["Regression stump","单层回归树"],
@@ -61,7 +62,7 @@ const terms={
  missing:["A cell contains an error or a formula without a saved value. Check the source.","单元格存在错误或公式缺少缓存值，请核对原表。"],
  changed:["Reopen the project. If this version is outdated, upload the source again and verify costs, refunds and dates.","请重新打开项目。若版本失效，请重新上传原表并复核成本、退款和日期范围。"],
  queued:["Waiting to import","等待导入"],index:["Reading selected sheets","正在读取所选工作表"],scan:["Processing rows","正在逐行处理"],summarize:["Checking totals","正在核对汇总"],
- quota:["Eight files per session. End the instance to release storage.","本实例最多八个文件，结束实例释放存储。"],
+ quota:["Workspace capacity reached. Wait for space or remove an unneeded version after saving its reports.","工作台容量已满。可等待空间释放，或先保存报告再清理不再需要的版本。"],
  limit:["Limit reached. No partial report. Check size, rows, columns and cell length.","超出限额，未发布部分结果。请核对大小、行列数或单元格长度。"],
  unsafe:["Active content or external link blocked.","已阻止活动内容或外链。"],
  duplicate:["Repeated keys. Check the date and product. Aggregate valid transactions at the required grain before importing again.","记录键重复。请核对日期和商品，按要求汇总合法交易后再导入。"],
@@ -149,7 +150,8 @@ export function importRecovery(reason){
 }
 export function importFailure({reason,sheet,cell}){
   if(reason!=="date_measure"||!Number.isInteger(sheet)||sheet<1||sheet>64||
-    typeof cell!=="string"||!/^(?:[A-Z]|A[A-Z]|B[A-L])[1-9][0-9]{0,5}$/.test(cell))return label(reason);
+    typeof cell!=="string"||!/^(?:[A-Z]|A[A-Z]|B[A-L])[1-9][0-9]{0,6}$/.test(cell)||
+    Number(cell.replace(/^[A-Z]+/,""))>xlsxRows)return label(reason);
   return t(`Visible sheet ${sheet} · ${cell}`,`第 ${sheet} 张可见工作表 · ${cell}`)+" — "+label(reason);
 }
 export function label(k){

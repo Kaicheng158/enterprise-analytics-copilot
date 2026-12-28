@@ -89,6 +89,42 @@ def winners(rows):
     return [r[0] for r in rows if Decimal(r[1]) == Decimal(rows[0][1])]
 
 
+def rank_transition(report, prior, previous):
+    """Contrast signed ranking outcomes only. Different measures cannot be subtracted."""
+    current = report["focus"]
+    scoped = report["context"]["filters"] != prior["context"].get("filters", {})
+    if previous.get("pulse") or (not scoped and all(previous[k] == current[k] for k in ("metric", "order"))):
+        return
+    labels, choices = [], []
+    for turn, plan in ((prior, previous), (report, current)):
+        inquiry = turn["context"].get("inquiry", {})
+        panel = turn["panels"][0]
+        if (inquiry.get("loss") or len(inquiry.get("goals", {})) > 1 or panel["groups"] < 2
+                or plan["metric"] not in METRICS):
+            return
+        low = plan["order"] == "low"
+        en, zh = METRICS[plan["metric"]]
+        labels.append((("lowest " if low else "highest ") + en, zh + ("最低" if low else "最高")))
+        # Older turns may be bounded previews. Require exact ordering and tie
+        # metadata for any preview instead of inferring a unique winner.
+        window = panel.get("ranking", {})
+        if len(panel["rows"]) < panel["groups"] and (
+                window.get("order") != plan["order"] or window.get("ties") != 1):
+            return
+        names = winners(ordered(panel, low))
+        if len(names) != 1:
+            return
+        choices.append(names[0])
+    before, after = choices
+    old, new = labels
+    en = f"remains {before}" if before == after else f"changes from {before} to {after}"
+    zh = f"仍为 {before}" if before == after else f"由 {before} 变为 {after}"
+    caveat = (" The filter changed. This is not a time trend.", "筛选范围已变，不能据此判断走势。") if scoped else ("", "")
+    report["insights"].insert(1, [
+        f"Previous ranking by {old[0]}, now by {new[0]}. The first product {en}.{caveat[0]}",
+        f"上轮按{old[1]}，本轮按{new[1]}，首位商品{zh}。{caveat[1]}"])
+
+
 def _names(labels):
     """Count all tied names before reducing the displayed list."""
     return ", ".join(labels[:3]) + (f" (+{len(labels)-3})" if len(labels) > 3 else "")

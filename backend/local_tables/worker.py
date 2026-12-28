@@ -3,14 +3,16 @@
 import errno
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import resource
 import signal
 import sys
+import time
 
 from .engine import DateMeasure, analyze
-from .reader import Stop, catalog, check
+from .reader import MAX_ROWS, Stop, catalog, check, work_units
 
 
 # Older reports can include Excel date serials as costs or quantities.
@@ -23,11 +25,32 @@ def write(path, data):
     tmp.replace(path)
 
 
-def run(folder):
+class ImportClock:
+    """Raise only the soft deadline after the parser proves actual progress."""
+
+    def __init__(self, folder):
+        self.start = time.monotonic()
+        self.hard = 200 * (work_units(MAX_ROWS) if (folder / "input.csv").is_file() else 1)
+        self.units = 0
+        self.advance(0)
+
+    def advance(self, rows):
+        units = work_units(rows)
+        if self.units < units <= self.hard // 200:
+            remaining = 240 * units - (time.monotonic() - self.start)
+            check(remaining > 0, "import_timeout")
+            resource.setrlimit(resource.RLIMIT_CPU, (200 * units, self.hard))
+            signal.alarm(math.ceil(remaining))
+            self.units = units
+
+
+def run(folder, *, clock=None):
     meta = json.loads((folder / "meta").read_text())
     path = folder / ("input." + meta["format"])
 
     def update(stage, rows):
+        if clock is not None:
+            clock.advance(rows)
         write(folder / "progress", dict(stage=stage, rows=rows))
 
     with path.open("rb") as source:
@@ -116,13 +139,11 @@ def run(folder):
 
 
 if __name__ == "__main__":
-    resource.setrlimit(resource.RLIMIT_CPU, (200, 200))
     resource.setrlimit(resource.RLIMIT_FSIZE, (8 * 1024**2, 8 * 1024**2))
-    signal.alarm(240)
     os.umask(0o077)
     folder = Path(sys.argv[1])
     try:
-        run(folder)
+        run(folder, clock=ImportClock(folder))
     except DateMeasure as exc:
         write(folder / "progress", dict(stage="failed", reason=exc.args[0], sheet=exc.sheet, cell=exc.cell))
     except Stop as exc:

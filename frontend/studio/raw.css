@@ -223,6 +223,17 @@
   margin-top:28px;
 }
 #localTables #rawHint {flex:1 1 160px}
+#localTables #askActivity:not([hidden]) {
+  display:flex;align-items:center;gap:8px;margin:12px 0 0;color:#345a83;font-size:13px
+}
+#localTables #askActivity::before {
+  content:"";width:12px;height:12px;border:2px solid #c7d9ec;border-top-color:#446f9f;border-radius:50%
+}
+#localTables #askElapsed {font-variant-numeric:tabular-nums}
+@media(prefers-reduced-motion:no-preference) {
+  body:not(.noMotion) #localTables #askActivity::before {animation:waitForAnalysis 1s linear infinite}
+}
+@keyframes waitForAnalysis {to {transform:rotate(360deg)}}
 #localTables #rawWait:not(:empty) {display:block;margin-top:12px;color:#345a83;font-weight:550}
 #localTables .draftNotice {display:block;margin:0 0 10px;color:#476a91;font-size:13px}
 #localTables #rawForm:has(#rawMode) .draftNotice {display:none}

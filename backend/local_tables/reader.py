@@ -7,11 +7,20 @@ from pathlib import Path
 from xml.parsers import expat
 from zipfile import ZipFile
 
-MAX_BYTES = 64 * 1024**2
-MAX_ROWS = 750_000
+MAX_BYTES = 128 * 1024**2
+MAX_ROWS = 3_000_000
+XLSX_ROWS = 1_048_576  # Includes the header, regardless of the CSV row budget.
 MAX_COLS = 64
 MAX_SHEETS = 8
 MAX_CELL = 4096
+WORK_ROWS = 750_000
+
+
+def work_units(rows):
+    """One original time allowance per 750k verified rows, never user estimates."""
+    if type(rows) is not int or not 0 < rows <= MAX_ROWS:
+        return 1
+    return 1 + (rows - 1) // WORK_ROWS
 
 # Cap *both* the actual XML bytes and number of entries, independent of
 # workbook-supplied counts. Larger parts use the selective index pass.
@@ -277,7 +286,7 @@ def cells(z, name, *, date_styles=None):
                 if date_styles is not None and "s" in a and a.get("customFormat") not in ("0", "false"):
                     row_style = _id(a["s"])
                 number = int(a["r"])
-                check(number > last and number <= MAX_ROWS + 64, "limit")
+                check(last < number <= XLSX_ROWS, "limit")
                 row = []
                 row_digits = str(number)
                 last = number

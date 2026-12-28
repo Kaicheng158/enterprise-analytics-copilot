@@ -14,3 +14,11 @@ for(const lang of ["en","zh-CN"]){
     assert.equal(importFailure({...bad,reason:"number"}),label("number"));
   });
 }
+
+test("Excel row bounds include the last valid cell on a million-row sheet",()=>{
+  globalThis.document={documentElement:{lang:"en"}};
+  const bad={reason:"date_measure",sheet:1};
+  assert.match(importFailure({...bad,cell:"BL1048576"}),/BL1048576/);
+  for(const cell of ["A1048577","G000001","G9999999","BM1048576","G2<script>"])
+    assert.equal(importFailure({...bad,cell}),label("date_measure"));
+});

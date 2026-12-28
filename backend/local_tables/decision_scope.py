@@ -4,6 +4,7 @@ import unicodedata
 
 from . import product_inquiry
 from .live_evidence import check_scope, ordered, winners
+from .periods import ALIASES, names
 from .ranking import candidate_panels, oversized_items
 from .reader import Stop, check
 
@@ -17,8 +18,13 @@ PREFIX = re.compile(r"(?:只看|只统计|仅看|仅限|只考虑|仅统计|限�
 RESET = re.compile(r"清除(?:全部|所有)?筛选|恢复全部(?:数据)?|回到全部(?:数据)?|看全部数据|取消所有限制|"
                    r"\b(?:clear (?:all )?filters|(?:reset to |show |use )?all data|back to (?:the )?(?:full|entire) dataset|use all data)\b", re.I)
 DROP = re.compile(r"(?:排除|剔除|去掉|除去|不考虑|不含|不包括|\b(?:exclude|excluding|without|except|remove|omit))\s*$", re.I)
-TOP = re.compile(r"(?:排除|剔除|去掉|不考虑)(?:上轮|上次|之前的|刚才的)?(?:第一名|第一位|冠军|排名第一的商品|销量第一(?:名|的商品|的产品)|它)|"
+TOP = re.compile(r"(?:排除|剔除|去掉|不考虑)(?:(?:上轮|上次|上一轮|之前|刚才)的?)?"
+                 r"(?:第一名|第一位|冠军|上一名|排名第一的商品|销量第一(?:名|的商品|的产品)|它(?!们))(?:以?后|之后)?|"
                  r"\b(?:exclude|excluding|without|remove) (?:the )?(?:(?:current|previous) )?(?:leader|winner|top product|it)\b", re.I)
+EXPLAIN_CHOICE = re.compile(
+    r"(?:为什么|为何).{0,8}(?:选|推|卖|保留|看好|看重)(?:择|荐)?它|为什么是它|"
+    r"\bwhy (?:\w+ ){0,3}(?:choose|recommend|prefer|pick|sell) (?:it|that one)\b|"
+    r"它(?:的|有(?:什么|哪些)?)?(?:风险|隐患)|\bits (?:risks?|downsides?|pitfalls?)\b", re.I)
 SINGULAR = re.compile(
     r"它的|这款(?:产品|商品)?的|该(?:产品|商品)的|"
     r"(?:它|这款(?:产品|商品)?|该(?:产品|商品))(?=(?:还|也|会|是否|真的|在)*(?:有|能|赚|亏|卖|盈利|利润|销量|收入|销售))|"
@@ -43,6 +49,15 @@ _EXTRA = re.compile(r"^[\s，,、]*(?:或|和|与|以及|还有|并且|且|and\b
                     r"(?!\s*(?:why\b|what\b|which\b|how\b|(?:focus on|prioriti[sz]e)\b|排除|只看|改为|为什么|哪|按|优先))", re.I)
 _UNKNOWN_REGION = re.compile(r"\bin\s+(?!(?:this|that|the|our|terms|all|each|every|total|general|comparison|particular|order|sales|demand|profit|units|turnover|revenue|volume|price|cost|profitability|quantity|value|future|next)\b)[a-z][\w-]*"
                              r"|在[\u4e00-\u9fff]{1,8}(?:地区|市场|区域)", re.I)
+_REGION_PREFIX = re.compile(r"(?:那|换到|换成|改到|改看|改成|如果看|在|"
+                            r"\b(?:(?:what about|how about|switch to)(?: the)?|(?:only )?(?:in|for) the))\s*$", re.I)
+_REGION_SUFFIX = re.compile(r"^(?:市场|区域|地区|\s+(?:region|market)\b)", re.I)
+_REGION_FRAGMENT = re.compile(r"(?:市场|区域|地区|\s+(?:region|market))?呢?[\s?.!。！]*", re.I)
+# Reject a known geographical alias even when it is absent from this dataset.
+# One-character aliases overlap ordinary words and are never inferred.
+_PLACE = re.compile("|".join(r"(?<![A-Za-z0-9_])" + re.escape(word) + r"(?![A-Za-z0-9_])"
+                             if word.isascii() else word
+                             for family in ALIASES for word in family.split("|") if len(word) > 1), re.I)
 
 
 # After grounded subjects have been consumed, a remaining explicitly named
@@ -57,6 +72,13 @@ def _fold(text):
     # Python's Unicode IGNORECASE also matches dotted/dotless I to ASCII i.
     # This is only a cheap negative check. The original regex owns boundaries.
     return text.replace("İ", "i").replace("ı", "i").casefold()
+
+
+def _region_selector(text, part, prior):
+    before = text[:part.start()]
+    if prior and not before.strip() and _REGION_FRAGMENT.fullmatch(text[part.end():]):
+        return re.fullmatch(r"\s*", before)
+    return _REGION_PREFIX.search(before)
 
 
 def _leader(prior):
@@ -126,12 +148,18 @@ def bind(result, question, prior):
     target = TOP.search(text)
     if target:
         dim, name = _leader(prior)
+        check(not _EXTRA.match(text[target.end():]), "live_filter")
         if "销量" in target[0]:
             check(prior["panels"][0]["metric"] in ("units", "observed_units"), "live_ambiguous")
         check(dim not in rules, "live_ambiguous")
         rules[dim] = ["exclude", name]
         text = text[:target.start()] + " " + text[target.end():]
         changed = True
+    if prior and EXPLAIN_CHOICE.search(text):
+        # Explaining the choice requires the same comparison, not a new
+        # single-row scope. Still reject a tied or unresolved antecedent.
+        _leader(prior)
+        text = EXPLAIN_CHOICE.sub(lambda m: re.sub(r"它(?:的)?|\bits\b", "", m[0], flags=re.I), text)
     if pronoun := SINGULAR.search(text):
         # "Which product sold the most units? Is it losing money?" refers to
         # the explicit rank in this question, even when another turn precedes it.
@@ -148,10 +176,14 @@ def bind(result, question, prior):
               for row in p["rows"] if row[0] and row[0] != "∅"}
     # Never interpret an ambiguous field binding or a guessed name from a prompt.
     by_name = {}
+    labels_for_aliases = set()
     for dim, name in labels:
-        by_name.setdefault(name.casefold(), set()).add((dim, name))
+        for label in names(name.casefold()) if dim == "group" else (name.casefold(),):
+            by_name.setdefault(label, set()).add((dim, name))
+            if label != name.casefold():
+                labels_for_aliases.add((dim, label))
     folded = _fold(text)
-    for dim, name in sorted(labels, key=lambda x: -len(x[1])):
+    for dim, name in sorted(labels | labels_for_aliases, key=lambda x: (-len(x[1]), x)):
         if _fold(name) not in folded:
             continue
         if name.isascii():
@@ -164,6 +196,8 @@ def bind(result, question, prior):
         before = text[:part.start()]
         excluded = DROP.search(before)
         included = PREFIX.search(before)
+        if dim == "group" and not included and not excluded:
+            included = _region_selector(text, part, prior)
         if not excluded and not included:
             # "商品A的销量" or "profit for product B" denotes a single subject,
             # even when there is no explicit 'only'. Reject unresolved lists.
@@ -172,19 +206,23 @@ def bind(result, question, prior):
                 continue
             included = subject
         check(len(by_name[name.casefold()]) == 1 and dim not in matched, "live_ambiguous")
+        (_, name), = by_name[name.casefold()]
         check(not (dim == "item" and SINGULAR.search(question)), "live_ambiguous")
         tail = text[part.end():]
+        if dim == "group":
+            tail = _REGION_SUFFIX.sub("", tail)
         check(_BOUNDARY.match(tail) and not _EXTRA.match(tail), "live_filter")
         if dim in rules and excluded:
             check(rules[dim] == ["exclude", name], "live_ambiguous")
         matched.add(dim)
         rules[dim] = ["exclude" if excluded else "include", name]
-        text = before[:(excluded or included).start()] + " " + text[part.end():]
+        text = before[:(excluded or included).start()] + " " + tail
         folded = _fold(text)
         changed = True
     check(not re.search(r"(?:产品|商品|单品)\s*[a-zA-Z0-9]|(?:^|[\s，,])[a-zA-Z0-9]+(?:的)?(?:商品|产品|单品)", text),
           "live_filter")
     check(not _UNKNOWN_REGION.search(text) and not _UNKNOWN_ITEM.search(text), "live_filter")
+    check(not any(_region_selector(text, part, prior) for part in _PLACE.finditer(text)), "live_filter")
     if changed or prior:
         check(not UNBOUND.search(text), "live_filter")
         try:

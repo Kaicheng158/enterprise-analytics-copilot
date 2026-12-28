@@ -333,6 +333,8 @@ function emptyTask(page,ready=false) {
   </section>`;
 }
 
+const fileMiB=128;
+
 function rawLayout(page,flow) {
   const studio = page==="studio";
   const labels=names();
@@ -362,7 +364,7 @@ function rawLayout(page,flow) {
             ${flow?`<div class="miniOrbit">${planet()}</div>`:""}
             <svg width="52" height="52" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="26" fill="#e6effd"/>
               <path d="M26 31V15m-6 6 6-6 6 6M16 29v5q0 2 2 2h16q2 0 2-2v-5" stroke="#5078a5" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <b>${t("Drop your spreadsheet here","将数据文件拖入此处")}</b><small>CSV / XLSX · 64 MiB</small>
+            <b>${t("Drop your spreadsheet here","将数据文件拖入此处")}</b><small>CSV / XLSX · ${fileMiB} MiB</small>
             <span>${t("Choose file","选择文件")}</span>
             <input type="file" id="rawFile" aria-label="${t("Raw file","原始文件")}" accept=".csv,.xlsx">
           </label>
@@ -413,6 +415,10 @@ function questionField(ready,briefs,hybrid){
       <small id="rawLength">0 / ${limit}</small>
     </div>
     <div id="rawSuggestions" hidden></div>
+    <div id="askActivity" hidden>
+      <span id="askStatus" role="status"></span>
+      <span id="askElapsed" role="timer" aria-label="${t("Elapsed time","已用时间")}"></span>
+    </div>
     <small id="rawWait" role="status"></small>
     <div class="rawFormEnd">
       <small id="rawHint" role="status">${!ready?t("Add a file to run.","添加文件后即可分析。"):briefs?
@@ -498,16 +504,31 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
   const content=()=>el("#rawContent"), turns=()=>el("#rawTurns");
   const warn=s=>{el("#rawWarning").textContent=s;};
   const show=s=>{warn("");el("#rawInfo").textContent=s;};
-  // One pending ask, one status notice. No polling, retry or guessed progress.
+  // A local stopwatch, not a stage prediction. Never poll or retry an ask.
   async function askOnce(n,payload){
-    const wait=el("#rawWait");
+    const wait=el("#rawWait"),activity=el("#askActivity"),clock=el("#askElapsed");
+    const status=el("#askStatus"),start=performance.now();
+    let tick;
+    const update=()=>{
+      if(!current(n)||!clock.isConnected||activity.hidden)return;
+      const seconds=Math.floor((performance.now()-start)/1000);
+      clock.textContent=String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(seconds%60).padStart(2,"0");
+      tick=setTimeout(update,1000);
+    };
+    activity.hidden=false;
+    status.textContent=t("Waiting for analysis…","正在等待分析结果…");
+    update();
     const notice=setTimeout(()=>{
       if(current(n)&&wait.isConnected)wait.textContent=t(
-        "Still waiting for results. Large tables may need to be recalculated locally. No need to submit again.",
-        "正在等待分析结果。大表可能需要在本机重新计算，无需重复提交。");
+        "Large tables may need to be recalculated locally. No need to submit again.",
+        "大表可能需要在本机重新计算，无需重复提交。");
     },15000);
     try{return await request(path()+"/ask",json(payload));}
-    finally{clearTimeout(notice);wait.textContent="";}
+    finally{
+      clearTimeout(notice);clearTimeout(tick);
+      activity.hidden=true;
+      status.textContent=clock.textContent=wait.textContent="";
+    }
   }
   box.dataset.page=page;
   box.innerHTML=rawLayout(page,flow);
@@ -549,6 +570,10 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
       local?t("Ask why, change your goal, or narrow the month or region.","可以追问原因、改变目标，或指定月份和地区。"):
       enabled?t("What would you like to explore next?","接下来想比较或追问什么？"):
       t("What would you like to find out?","你想从这份数据中了解什么？");
+    // Reuse the existing editor. Open it inline only for a resumable comparison.
+    box.dataset.followup=String(enabled);
+    el("#rawReset").textContent=enabled?t("New question · clear filters","新问题 · 清除条件"):
+      t("Start without filters","清除条件重新提问");
     head.hidden=!enabled;
     head.innerHTML=enabled?`<h2>${t("Explore further","继续探索")}</h2>
       <p>${local?t("Local analysis","本机分析"):t("Based on","沿用上次分析")} · ${esc(focusDescription(comparison))}</p>`:"";
@@ -608,6 +633,7 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
   }
   function resetView(){
     flow?.reset();
+    box.dataset.followup="false";
     activeModel=null;
     comparison=null;
     liveParent=false;
@@ -936,6 +962,8 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
         }
         select.value=mode;
         select.onchange=()=>{
+          // Switching away from an inline comparison must leave the editor open.
+          if(box.dataset.followup==="true")flow?.edit();
           if(select.value==="deepseek"&&mode==="local"){
             // Local drafts can contain a cell value filled by a scope picker.
             const field=el("#rawQuestion");
@@ -1026,7 +1054,7 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
         if(select)select.disabled=true;
         if(live){
           el("#rawQuestion").readOnly=true;
-          ask.textContent=t("DeepSeek planning…","DeepSeek 正在规划…");
+          ask.textContent=t("DeepSeek · Waiting…","DeepSeek · 等待中…");
         }
         try{
           const result=await askOnce(n,payload);
@@ -1170,8 +1198,9 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
   function upload(f){
     if(!f||flow?.busyNow())return;
     const ext=f.name.split(".").pop().toLowerCase();
-    if(f.size>64*1024**2||!["csv","xlsx"].includes(ext)){
-      warn(label("limit"));
+    if(f.size>fileMiB*1024**2||!["csv","xlsx"].includes(ext)){
+      warn(!["csv","xlsx"].includes(ext)?t("Choose a CSV or XLSX file.","请选择 CSV 或 XLSX 文件。"):
+        t(`Choose a file up to ${fileMiB} MiB.`,`请选择不超过 ${fileMiB} MiB 的文件。`));
       el("#rawFile").value="";
       return;
     }

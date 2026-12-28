@@ -104,7 +104,7 @@ main.page:has(#projectShelf) .projectBar {min-height:65px;padding-bottom:21px;bo
 #localTables.workbench .workTools button {padding:7px 0;font-size:13px}
 #localTables.workbench.hasAnswer #rawReport {order:0;min-width:0;overflow-wrap:anywhere}
 #localTables.workbench.hasAnswer .rawActions {order:1;margin:0;padding:16px 0 0;border-top:1px solid var(--line);justify-content:flex-end}
-#localTables.workbench.hasAnswer:not(.rawEditing) #rawForm {display:none}
+#localTables.workbench.hasAnswer:not(.rawEditing):not([data-followup=true]) #rawForm {display:none}
 #localTables.workbench.hasAnswer.rawEditing #rawForm {order:-5;margin:0 0 32px}
 #localTables.workbench.rawEditing #rawInfo {order:-3;font-size:20px}
 #localTables.workbench.hasAnswer.rawEditing .rawActions {order:-5;margin:0 0 12px;padding:0;border:0;justify-content:flex-start}
@@ -274,8 +274,8 @@ body:has(#sourcePreview[open]) {overflow:hidden}
 
 /* Keep the answer, the interactive chart and the evidence in reading order. */
 #localTables.workbench .rawActions > :is(small,#rawDeck),
-#localTables.workbench:not(.rawEditing) .rawActions #rawReset,
-#localTables.workbench.rawEditing .rawActions :is(#rawFollow,#reuseQuestion) {display:none}
+#localTables.workbench:not(.rawEditing):not([data-followup=true]) .rawActions #rawReset,
+#localTables.workbench.rawEditing:not([data-followup=true]) .rawActions :is(#rawFollow,#reuseQuestion) {display:none}
 #localTables.workbench #reportPath {position:relative;z-index:2}
 #reportDownloads {position:relative;color:var(--raw-ink)}
 #reportDownloads summary {
@@ -379,6 +379,27 @@ body:has(#sourcePreview[open]) {overflow:hidden}
   color:#365c85;line-height:1.45;border-radius:8px;text-align:left;white-space:normal
 }
 #localTables #rawSuggestions button:hover {background:#e6f0fc;border-color:#a8c4e6}
+
+/* Keep a single editor under the current signed report. Its toolbar stays
+   in place when the user focuses an idea or switches to writing a follow-up. */
+#localTables.workbench.hasAnswer[data-followup=true] .rawActions {
+  order:1;margin:2px 0 10px;padding:14px 0 0;border-top:1px solid var(--line);justify-content:flex-start
+}
+#localTables.workbench.hasAnswer[data-followup=true]:not([data-source=files]) #rawWarning {order:2}
+#localTables.workbench.hasAnswer[data-followup=true] #rawForm {order:3;margin:0 0 16px}
+#localTables.workbench[data-followup=true] #rawFollow {
+  order:-1;background:transparent;color:var(--navy);font-size:16px;font-weight:600;
+  margin-right:auto;padding:6px 0;box-shadow:none;border:none;text-align:left
+}
+#localTables.workbench[data-followup=true] #rawFollow:hover {color:#315f95;text-decoration:underline}
+#localTables.workbench[data-followup=true] #rawFocus h2 {display:none}
+#localTables.workbench[data-followup=true] #rawFocus {margin:0 0 12px;padding:0 0 0 10px}
+#localTables.workbench[data-followup=true] #rawFocus p {margin:0}
+#localTables.workbench[data-followup=true] #rawQuestion {height:86px;scroll-margin-block:95px 180px}
+#localTables.workbench[data-followup=true] #rawReset {padding:6px 10px}
+@media(max-width:540px) {
+  #localTables.workbench[data-followup=true] #rawFollow {flex-basis:100%;justify-content:flex-start}
+}
 
 /* The current-file check stays inside the existing project dialog. */
 .operatingLab .opBar,.operatingLab .opPick,.operatingLab .opSwitch {display:flex;align-items:center;gap:8px;flex-wrap:wrap}

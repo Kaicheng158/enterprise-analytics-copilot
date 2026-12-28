@@ -1,10 +1,12 @@
 """Profile selected tables locally. Only aggregate counts leave the worker."""
 
 from collections import Counter
+from contextlib import closing
 from hashlib import sha256
 import json
 
 from .engine import Workbook, fee_order_key, measure_positions, schema, validate_measures
+from .import_index import Fingerprints
 from .reader import MAX_COLS, MAX_ROWS, Stop, check, tables
 
 
@@ -59,27 +61,35 @@ def _profile():
                 idGaps={"client": 0, "order": 0}, duplicateGaps={"client": 0, "order": 0})
 
 
+_ENCODE = json.JSONEncoder(ensure_ascii=False).encode
+
+
 def _fingerprint(row):
     # XLSX and CSV can both omit trailing empty cells. No other differences
     # (including unknown columns or original spacing from the reader) are ignored.
     end = len(row)
     while end and not row[end - 1]:
         end -= 1
-    return sha256(json.dumps(row[:end], ensure_ascii=False).encode()).digest()
+    return sha256(_ENCODE(row[:end]).encode()).digest()
 
 
 def _walk(rows, index, options, stats, progress=None, *, profiling=False):
-    columns = None
     # Per-sheet, short-lived fingerprints only. Never compare just an order ID,
     # or collapse formula cells whose cached results happen to match.
-    seen = set()
-    fee_orders = set()
+    with closing(Fingerprints()) as seen, closing(Fingerprints()) as fee_orders:
+        yield from _validated(rows, index, options, stats, progress, profiling, seen, fee_orders)
+
+
+def _validated(rows, index, options, stats, progress, profiling, seen, fee_orders):
+    columns = None
     start = stats["total"]
     for n, original, formulas in rows:
         check(len(original) <= MAX_COLS, "limit")
         row = [value.strip() for value in original]
-        stats["trimmed"] += sum(a != b for a, b in zip(original, row))
-        check(all(row[i] for i in formulas), "missing")
+        if original != row:
+            stats["trimmed"] += sum(a != b for a, b in zip(original, row))
+        if formulas:
+            check(all(row[i] for i in formulas), "missing")
         if not any(row):
             stats["blanks"] += 1
             check(stats["total"] + stats["blanks"] <= MAX_ROWS, "limit")
@@ -108,11 +118,9 @@ def _walk(rows, index, options, stats, progress=None, *, profiling=False):
         if profiling and "expense_order" in columns and "order" in columns and not stats.get("orderFeeConflict"):
             order = fee_order_key(row[columns["order"]])
             token = sha256(order.encode()).digest()
-            if not order or token in fee_orders:
+            if not order or fee_orders.repeated(token):
                 stats["orderFeeConflict"] = True
-                fee_orders.clear()
-            else:
-                fee_orders.add(token)
+                fee_orders.close()
         missing = {k for k, i in columns.items() if not row[i]}
         if missing:
             stats["missing"] += len(missing)
@@ -131,15 +139,13 @@ def _walk(rows, index, options, stats, progress=None, *, profiling=False):
                         stats["idGaps"][role] += 1
             if not formulas and (profiling or "duplicates" in options):
                 key = _fingerprint(original)
-                if key in seen:
+                if seen.repeated(key):
                     stats["duplicates"] += 1
                     for role in stats["duplicateGaps"]:
                         if role in missing:
                             stats["duplicateGaps"][role] += 1
                     if "duplicates" in options:
                         continue
-                else:
-                    seen.add(key)
         yield n, row, formulas
     check(columns and stats["total"] > start, "schema")
 

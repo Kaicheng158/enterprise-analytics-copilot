@@ -4,10 +4,11 @@ import csv
 import json
 import re
 from html import escape
+from itertools import chain, islice
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from .engine import numeric_columns, schema
-from .reader import MAX_COLS, MAX_ROWS, MAX_SHEETS, Stop, check
+from .reader import MAX_COLS, MAX_ROWS, MAX_SHEETS, XLSX_ROWS, Stop, check
 
 EXPORT_TYPES = {
     "csv": "text/csv",
@@ -191,19 +192,32 @@ def _relationships(parts):
     return f'<Relationships xmlns="{_NS}package/2006/relationships">{links}</Relationships>'
 
 
+def _excel_parts(sheets):
+    """Split long CSV sources in order. Every sheet repeats the authenticated header."""
+    for source, (name, header, rows) in enumerate(sheets):
+        iterator = iter(rows)
+        yield source, name, header, islice(iterator, min(XLSX_ROWS - 1, MAX_ROWS))
+        for part, first in enumerate(iterator, 1):
+            # The consumer finishes each lazy part before requesting the next.
+            preceding = part * (XLSX_ROWS - 1)
+            check(preceding < MAX_ROWS, "limit")
+            size = min(XLSX_ROWS - 1, MAX_ROWS - preceding)
+            yield source, name, header, chain((first,), islice(iterator, size - 1))
+
+
 def _xlsx(stream, sheets, *, numeric_by_sheet=None):
     from xml.sax.saxutils import quoteattr
 
     with ZipFile(stream, "w", ZIP_DEFLATED, compresslevel=3) as archive:
         entries, links, used = [], [], {"history"}
-        for i, (name, header, rows) in enumerate(sheets, 1):
+        for i, (source, name, header, rows) in enumerate(_excel_parts(sheets), 1):
             check(i <= MAX_SHEETS, "selection")
             path = f"worksheets/sheet{i}.xml"
             title = quoteattr(_name(name, used))
             entries.append(f'<sheet name={title} sheetId="{i}" r:id="rId{i}"/>')
             links.append(("worksheet", path))
             with archive.open("xl/" + path, "w") as target:
-                _sheet(target, header, rows, numeric=numeric_by_sheet[i-1] if numeric_by_sheet else None)
+                _sheet(target, header, rows, numeric=numeric_by_sheet[source] if numeric_by_sheet else None)
         check(entries, "selection")
         links.append(("styles", "styles.xml"))
         archive.writestr("xl/styles.xml", _STYLES)

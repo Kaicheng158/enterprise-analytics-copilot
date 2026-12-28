@@ -14,15 +14,15 @@ from .ranking import INLINE_ITEMS, PREVIEW_ROWS, bound_panel
 from .series import Series
 from .recent_observations import Recent
 from .facets import Facets, ROLES
+from .import_index import OrderIndex
 from .reader import ExcelDate, MAX_COLS, MAX_ROWS, Stop, check, tables
 
 D = Decimal
+_NUMBER = re.compile(r"[+-]?(?:\d{1,17}(?:\.\d{0,20})?|\.\d{1,20})(?:[eE][+-]?\d{1,2})?")
 
 
 def number(raw):
-    check(
-        re.fullmatch(r"[+-]?(?:\d{1,17}(?:\.\d{0,20})?|\.\d{1,20})(?:[eE][+-]?\d{1,2})?", raw), "number"
-    )
+    check(_NUMBER.fullmatch(raw), "number")
     value = D(raw)
     check(value.is_finite() and abs(value) < 10**16, "number")
     return value
@@ -284,6 +284,22 @@ class Cube:
     def __init__(self):
         self.data = {}
         self.buckets = 0
+        self.lines = {}
+
+    def sale_line(self, dim, label, sale, loss, net, units):
+        # Every invoice line contributes to the same five cells. Resolve the
+        # bucket once and keep the original input order and Decimal precision.
+        cells = self.lines.get((dim, label))
+        if cells is None:
+            cells = []
+            for metric in ("gross", "returns", "net", "return_pct", "units"):
+                self.put(metric, dim, label, D(0), D(0) if metric == "return_pct" else None, count=0)
+                cells.append(self.data[metric, dim][label])
+            self.lines[dim, label] = cells
+        for cell, value in zip(cells, (sale, loss, net, loss * 100, units)):
+            cell[0] += value
+            cell[2] += 1
+        cells[3][1] += sale
 
     def put(self, measure, dimension, label, value, weight=None, *, count=1):
         groups = self.data.setdefault((measure, dimension), {})
@@ -455,7 +471,8 @@ class Analysis:
         self.days = defaultdict(lambda: [D(0), D(0), D(0)])
         self.people = defaultdict(set)
         self.active = defaultdict(set)
-        self.orders = defaultdict(lambda: [D(0), D(0), None])
+        self.orders = OrderIndex()
+        self.parse_number = lru_cache(maxsize=8192)(number)
         self.partitionable = True
         self.entities = {}
         self.edges = []
@@ -480,7 +497,7 @@ class Analysis:
 
         def num(field):
             if field not in cache:
-                cache[field] = number(r[field])
+                cache[field] = self.parse_number(r[field])
             return cache[field]
 
         def put(metric, dim, val, denom=None):
@@ -657,14 +674,11 @@ class Analysis:
             self.series.add("item", item, month, "net", x)
             for i, value in enumerate((sale, loss, x)):
                 self.days[d][i] += value
+            # Positive purchases only. Reversals do not count as sales.
+            units = q if q > 0 and sale else D(0)
             for dim in ("month", "group", "item"):
-                put("gross", dim, sale)
-                put("returns", dim, loss)
-                put("net", dim, x)
-                put("return_pct", dim, loss * 100, sale)
-                # Positive purchases only. A reversal is neither a sale nor
-                # a negative number of units shipped to the customer.
-                put("units", dim, q if q > 0 and sale else D(0))
+                if dim in labels:
+                    self.cube.sale_line(dim, labels[dim], sale, loss, x, units)
             if r.get("client"):
                 balance = self.client_balance[r["client"]]
                 balance[0] += sale
@@ -680,18 +694,8 @@ class Analysis:
             if sale and "order" in r and (not r["order"] or ("client" in r and not r["client"])):
                 self.issues["unkeyed_sale"] += 1
             elif sale and r.get("order"):
-                if r.get("client"):
-                    owner = self.facets.owner.setdefault(r["order"], r["client"])
-                    if owner and owner != r["client"]:
-                        self.issues["order_conflict"] += 1
-                        self.facets.owner[r["order"]] = None
-                    self.facets.customers[r["client"]].add(r["order"])
-                order = self.orders[r.get("client"), r["order"]]
-                if not group or order[2] not in (None, group):
+                if not self.orders.add(r["order"], r.get("client"), group, sale, q):
                     self.partitionable = False
-                order[2] = group
-                order[0] += sale
-                order[1] += q
             return
         raise Stop("schema")
 
@@ -742,7 +746,10 @@ class Analysis:
         aligned = bool(sales) and len(sales) == len({d for d, _ in sales}) * len({i for _, i in sales})
         if self.incomplete_costs:
             self._withhold_partial_costs()
-        self.facets.finish(self.client_balance)
+        conflicts = self.orders.conflicts()
+        if conflicts:
+            self.issues["order_conflict"] += conflicts
+        self.facets.finish(self.client_balance, self.orders.frequency)
         for name, members in self.people.items():
             self.cube.put("people", "segment", name, len(members))
         known = set()
@@ -855,7 +862,8 @@ class Workbook:
             row.extend([""] * max(0, width - len(row)))
             r = {role: row[i].strip() for role, i in columns.items()}
             check(all(len(x) <= MAX_COLS * 64 for x in r.values()), "limit")
-            cached += len(set(columns.values()) & formulas)
+            if formulas:
+                cached += len(set(columns.values()) & formulas)
             first, end = first or n, n
             try:
                 analysis.consume(r)

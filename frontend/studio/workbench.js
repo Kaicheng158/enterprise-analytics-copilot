@@ -348,7 +348,7 @@ export function workbench(box,request,memory){
       }
     };
     // Put follow-up controls after the result in keyboard reading order too.
-    node("#rawReport").after(node(".rawActions"));
+    node("#rawReport").after(node(".rawActions"),node("#rawForm"));
     node("#reuseQuestion")?.remove();
     node("#rawFollow").insertAdjacentHTML("beforebegin",`<button type="button" class="link" id="reuseQuestion">${g("edit",16)}${t("Edit this question","编辑此问题")}</button>`);
     node("#reuseQuestion").onclick=()=>{

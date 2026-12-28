@@ -1,5 +1,7 @@
 # ST-IMPORT · Guided worksheets and data quality
 
+**2026-12-28 更新。** 自由分析当前单文件上限为 128 MiB、合计 300 万行、64 列和 8 张表。XLSX 每表含表头最多 1,048,576 行，展开大小和进程资源另有限制。仅 CSV 按实际处理进度增加时间。历史 64 MiB 记录保留为对照。详见[验证结果](studio-flex.md)。
+
 ## Acceptance plan frozen before implementation · 2026-12-24
 
 Baseline 1a82bab on the existing development branch. Scope is the raw Studio upload flow. Keep previous imports, the monthly workflow, the analytical engine’s safeguards, session isolation, problem budgets and release holds intact. Use synthetic inputs only, local deterministic rules, no external planner or paid calls.

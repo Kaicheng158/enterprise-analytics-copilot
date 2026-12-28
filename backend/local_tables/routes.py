@@ -29,7 +29,7 @@ from .brief import MAX_TEXT, investigate_brief
 from .clean_export import EXPORT_TYPES
 from .preview import PAGE_ROWS, isolated_page
 from .ranking import check_basis, oversized_items
-from .reader import MAX_BYTES, MAX_COLS, MAX_ROWS, MAX_SHEETS, Stop
+from .reader import MAX_BYTES, MAX_COLS, MAX_ROWS, MAX_SHEETS, Stop, work_units
 from .worker import BASIS, write
 from .requirements import history_view, needs_review
 
@@ -68,14 +68,46 @@ RETRY_REASONS = frozenset({
     "resource", "interrupted", "import_timeout", "import_memory", "import_monitor", "import_output",
 })
 
+# Preserve the overall raw upload budget of the original eight 64 MiB slots.
+MAX_SOURCE_BYTES = 512 * 1024**2
 
-def _monitor_import(child, start):
+
+def _stored_sizes(root, pending):
+    """Refresh on admission so a restarted service counts existing uploads."""
+    stored = {}
+    for other in root.iterdir():
+        if other in pending or other.is_symlink():
+            continue
+        for name in ("input.csv", "input.xlsx"):
+            path = other / name
+            if not path.is_symlink() and path.is_file():
+                stored[other] = stored.get(other, 0) + path.stat().st_size
+    return stored
+
+
+def _progress_units(folder):
+    # Read only our private, atomically replaced progress. Do not grant CPU
+    # or wall time from file length, client headers or requested offsets.
+    if folder is not None and (folder / "input.csv").is_file():
+        with suppress(OSError, ValueError):
+            state = load(folder / "progress")
+            if (isinstance(state, dict)
+                    and state.get("stage") in ("processing", "confirming", "scan", "summarize")):
+                return work_units(state.get("rows"))
+    return 1
+
+
+def _monitor_import(child, start, folder=None):
+    allowance = 240
     while child.poll() is None:
         time.sleep(0.25)
         if child.poll() is not None:
             break
-        if time.monotonic() - start > 240:
-            return "import_timeout"
+        elapsed = time.monotonic() - start
+        if elapsed > allowance:
+            allowance = 240 * _progress_units(folder)
+            if elapsed > allowance:
+                return "import_timeout"
         try:
             rss = int(worker_sample(child, 2))
         except (OSError, subprocess.TimeoutExpired, ValueError, TypeError, OverflowError):
@@ -122,7 +154,7 @@ def process(folder):
         with child:
             reason = None
             try:
-                reason = _monitor_import(child, start)
+                reason = _monitor_import(child, start, folder)
             finally:
                 if child.poll() is None:
                     child.kill()
@@ -146,6 +178,7 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
         raise ValueError("Private workspace required")
     pool = ThreadPoolExecutor(1)
     busy, guard = set(), threading.RLock()
+    pending, stored = {}, {}
     app.router.add_event_handler("shutdown", pool.shutdown)
     base = "/product-api/v2/projects/{project_id}/tables"
     session = Cookie(default=None, alias=cookie)
@@ -216,6 +249,7 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
                 except BlockingIOError:
                     continue
                 shutil.rmtree(folder)
+                stored.pop(folder, None)
 
     def launch(folder):
         if folder in busy:
@@ -282,7 +316,9 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
                 raise HTTPException(409, "duplicate")
             if len(list(root.iterdir())) >= 8:
                 raise HTTPException(413, "quota")
+            stored.update(_stored_sizes(root, pending))
             folder.mkdir(mode=0o700)
+            pending[folder] = 0
         length, sha = 0, hashlib.sha256()
         path = folder / ("input." + fmt)
         try:
@@ -291,11 +327,18 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
                     length += len(block)
                     if length > MAX_BYTES:
                         raise HTTPException(413, "limit")
+                    with guard:
+                        # Reserve before writing so concurrent buffered uploads
+                        # cannot each spend the same remaining bytes.
+                        if sum(stored.values()) + sum(pending.values()) + len(block) > MAX_SOURCE_BYTES:
+                            raise HTTPException(413, "quota")
+                        pending[folder] = length
                     sha.update(block)
                     stream.write(block)
             if not length or authorize(project_id, token, header, True) != owner:
                 raise HTTPException(409, "changed")
             with guard:
+                stored[folder] = pending.pop(folder)
                 write(
                     folder / "meta",
                     dict(format=fmt, owner=owner, digest=sha.hexdigest(),
@@ -305,9 +348,12 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
                     write(folder / "selection", [0])
                 launch(folder)
         except BaseException:
-            if not (folder / "meta").exists():
-                path.unlink(missing_ok=True)
-                folder.rmdir()
+            with guard:
+                pending.pop(folder, None)
+                if not (folder / "meta").exists():
+                    path.unlink(missing_ok=True)
+                    folder.rmdir()
+                    stored.pop(folder, None)
             raise
         return dict(id=str(uid))
 

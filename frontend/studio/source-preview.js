@@ -1,6 +1,6 @@
 // Read the upload itself. Never reuse report rows or persist preview data.
 import {t} from "./views.js";
-import {label} from "./table-labels.js";
+import {label,xlsxRows} from "./table-labels.js";
 import {glyph as g} from "./orbit.js";
 
 export function columnName(index){
@@ -45,6 +45,23 @@ export function cleanedDownload(id,format,scope,sheet){
   const path="/"+encodeURIComponent(id)+"/cleaned."+extension+(single?"?sheet="+sheet:"");
   cleanedExportType(path);
   return {path,filename:"Studio-cleaned"+(single?"-sheet-"+(sheet+1):"")+"."+extension};
+}
+
+// One header is repeated per Excel output sheet. The row count is the
+// authorized cleaned count, not an estimate from the visible preview.
+export function exportHint(format,scope,sheets,rows){
+  const type=format.toUpperCase();
+  if(scope==="sheet"){
+    if(type==="XLSX"&&rows>=xlsxRows){
+      const parts=Math.ceil(rows/(xlsxRows-1));
+      return t(`All rows in order across ${parts} sheets, each with a header.`,
+        `按原顺序导出全部记录，分为 ${parts} 张工作表，每张均含表头。`);
+    }
+    return t("Includes every row on this sheet.","包含当前工作表的全部记录。");
+  }
+  return ["CSV","TSV"].includes(type)?
+    t(`A ZIP with one ${type} per sheet.`,`每张表单独保存为 ${type}，打包为 ZIP。`):
+    t(`All ${count(sheets)} sheets in a single file.`,`将 ${count(sheets)} 张表保存在同一个文件中。`);
 }
 
 // Preserve all source rows, including blank lines, duplicates and potential headers.
@@ -149,7 +166,7 @@ export function openPreview({id,title,xlsx,request,valid,chosen,ready=false,clea
   const original=find("Original"),after=find("Cleaned"),exports=find("Exports");
   const trigger=find("Export"),picker=find("ExportPanel"),notice=find("Status");
   const format=find("Format"),scope=find("Scope"),hint=find("ExportHint");
-  let serial=0,currentSheet,returnSheet,selected=[],exporting=false,scopeInitialized=false;
+  let serial=0,currentSheet,currentRows,returnSheet,selected=[],exporting=false,scopeInitialized=false;
   function switchMode(next){
     if(!ready||next===cleaned||exporting)return;
     cleaned=next;
@@ -237,12 +254,7 @@ export function openPreview({id,title,xlsx,request,valid,chosen,ready=false,clea
     picker.style.top=Math.max(10,top)+"px";
   }
   function updateHint(){
-    const type=format.value.toUpperCase();
-    hint.textContent=scope.value==="sheet"?
-      t("Includes every row on this sheet.","包含当前工作表的全部记录。"):
-      ["CSV","TSV"].includes(type)?
-        t(`A ZIP with one ${type} per sheet.`,`每张表单独保存为 ${type}，打包为 ZIP。`):
-        t(`All ${count(selected.length)} sheets in a single file.`,`将 ${count(selected.length)} 张表保存在同一个文件中。`);
+    hint.textContent=exportHint(format.value,scope.value,selected.length,currentRows);
     placePicker();
   }
   trigger.onclick=()=>{
@@ -330,6 +342,7 @@ export function openPreview({id,title,xlsx,request,valid,chosen,ready=false,clea
       if(!valid()||!(data.until*1000>Date.now()))return close();
       const {sheet,sheets,total_rows:r,total_columns:c}=data;
       currentSheet=sheet;
+      currentRows=r;
       selected=chosen??data.selected;
       if(cleaned&&(!selected.includes(sheet)||data.headers?.length!==c||data.source_rows?.length!==data.rows.length))
         return accessEnded();

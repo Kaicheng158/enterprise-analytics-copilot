@@ -80,7 +80,7 @@ def _labels(names):
 
 def joint(report, goals):
     panels = {p["metric"]: p for p in report["panels"] if p["by"] == "item"}
-    if not goals.keys() <= panels.keys() or report["ranking_limits"]:
+    if not goals.keys() <= panels.keys():
         return ["The combined ranking is unverified. Check costs, coverage and scope for all products.",
                 "多项排名暂不能合并判断。请核对所有商品的成本、覆盖日期和范围。"]
     common = None
@@ -95,6 +95,9 @@ def joint(report, goals):
         label, cname = METRICS[key]
         en.append(f"{'Lowest' if direction == 'low' else 'Highest'} {label} · {_labels(names)} ({val})")
         zh.append(f"{cname}{'最低' if direction == 'low' else '最高'}为 {_labels(names)}（{val}）")
+    if report["ranking_limits"]:
+        return ["The combined ranking is unverified. Within the retained scope, " + ". ".join(en) + ".",
+                "多项排名暂不能合并判断。仅按当前保留的数据分别核对，" + "，".join(zh) + "。"]
     same = _labels(sorted(common))
     return [(f"Meets all criteria · {same}. " if same else "No product meets all criteria. ") + ". ".join(en) + ".",
             (f"同时满足条件的商品为 {same}。" if same else "没有商品同时满足全部条件。") + "，".join(zh) + "。"]
@@ -183,11 +186,15 @@ def _financial_check(report):
     return basis
 
 
-def investigate(report, data, goals, *, price, season, loss, proactive):
+def investigate(report, data, goals, *, price, season, loss, proactive, stress=False):
     """Keep the primary panel intact. Expose a separate result for each requested check."""
     notes = []
-    if report["context"].get("financial") or report["focus"]["metric"] == "net":
+    from .transaction_checks import inspect
+    checks, aligned = inspect(report, stress=stress) if stress or proactive or report["context"].get("financial") else ([], True)
+    if aligned and (
+            report["context"].get("financial") or report["focus"]["metric"] == "net"):
         notes.append(_financial_check(report))
+    notes.extend(checks)
     comparable = dict(report, ranking_limits=limits_for(data, "item"))
     if len(goals) > 1:
         notes.append(joint(comparable, goals))

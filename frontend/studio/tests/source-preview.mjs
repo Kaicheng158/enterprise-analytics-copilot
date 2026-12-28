@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {columnName,previewPath,sourceGrid,cleanedExportType,cleanedDownload} from "../source-preview.js";
+import {columnName,previewPath,sourceGrid,cleanedExportType,cleanedDownload,exportHint} from "../source-preview.js";
 
 test("Spreadsheet letters respect zero-based positions across the supported width",()=>{
   assert.deepEqual([0,1,25,26,51,52,63].map(columnName),["A","B","Z","AA","AZ","BA","BL"]);
@@ -102,4 +102,16 @@ test("Scientific notation and long formula amounts retain every digit on one num
   assert.deepEqual(cells.map(c=>c.className==="numeric"),[true,true,true,true,false,false,false]);
   assert.deepEqual(cells.map(c=>c.children.at(-1).textContent),input);
   assert.equal(cells[3].children[0].textContent,"ƒx");
+});
+
+for(const lang of ["en","zh-CN"])test("Excel exports disclose the number of sheets without losing a header row · "+lang,()=>{
+  globalThis.document={documentElement:{lang}};
+  const hint=(format,rows)=>exportHint(format,"sheet",1,rows);
+  assert.match(hint("xlsx",1048575),lang==="en"?/every row/:/全部记录/);
+  assert.match(hint("xlsx",1048576),lang==="en"?/2 sheets.*header/:/2 张.*表头/);
+  assert.match(hint("xlsx",3000000),lang==="en"?/3 sheets.*header/:/3 张.*表头/);
+  for(const type of ["csv","tsv","json"])assert.doesNotMatch(hint(type,3000000),/3 sheets|3 张/);
+  assert.match(exportHint("csv","all",3),/ZIP/);
+  assert.match(exportHint("xlsx","all",4),/4/);
+  assert.match(previewPath("r",{offset:2999999,cleaned:true}),/offset=2999999.*view=cleaned/);
 });

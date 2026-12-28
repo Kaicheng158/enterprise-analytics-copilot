@@ -12,7 +12,7 @@ from zipfile import ZipFile
 
 from backend.worker_memory import preview_sample
 from .reader import (
-    MAX_BYTES, MAX_COLS, MAX_ROWS, Stop, catalog, cells, check, shared_strings, tables,
+    MAX_BYTES, MAX_COLS, MAX_ROWS, Stop, catalog, cells, check, shared_strings, tables, work_units,
 )
 
 PAGE_ROWS = 50
@@ -109,6 +109,19 @@ def build_page(path, digest, until, selected, sheet, offset=0, limit=PAGE_ROWS, 
                 sheets=[dict(index=i, name=sheets[i][0]) for i in visible])
 
 
+def _replay_units(path, options):
+    # Only the server's verified import can grant extra replay time. Source
+    # coordinates include excluded rows. Never trust the requested page.
+    preparation = options.get("preparation")
+    if preparation and getattr(path, "suffix", None) == ".csv" and not options.get("verify_only"):
+        sources = preparation.get("sources", ())
+        if len(sources) == 1:
+            end = sources[0].get("end")
+            if type(end) is int and 1 < end <= MAX_ROWS + 64:
+                return work_units(min(MAX_ROWS, end - 1))
+    return 1
+
+
 def isolated_page(path, **options):
     """Only release a finished, size-bounded result. No cache files."""
     bound, timeout = MAX_PAGE_BYTES, 60
@@ -118,7 +131,7 @@ def isolated_page(path, **options):
         bound, timeout = MAX_EXPORT_BYTES, 240
     elif options.get("restrictions") is not None:
         bound, timeout = MAX_REPLAY_BYTES, 240
-    return isolated_result("backend.local_tables.preview", path, options, bound, timeout)
+    return isolated_result("backend.local_tables.preview", path, options, bound, timeout * _replay_units(path, options))
 
 
 def isolated_result(module, path, options, bound, timeout):
@@ -164,12 +177,13 @@ if __name__ == "__main__":
     options = json.load(sys.stdin)
     replay = options.get("restrictions") is not None
     cpu, wall = (200, 240) if options.get("export") or replay else (55, 60)
-    resource.setrlimit(resource.RLIMIT_CPU, (cpu, cpu))
+    units = _replay_units(Path(sys.argv[1]), options)
+    resource.setrlimit(resource.RLIMIT_CPU, (cpu * units, cpu * units))
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     if sys.platform != "darwin":
         memory = (768 if replay else 512) * 1024**2
         resource.setrlimit(resource.RLIMIT_AS, (memory, memory))
-    signal.alarm(wall)
+    signal.alarm(wall * units)
     try:
         result = build_page(Path(sys.argv[1]), **options)
         if not options.get("export"):

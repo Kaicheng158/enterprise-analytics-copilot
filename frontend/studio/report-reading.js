@@ -91,12 +91,26 @@ export function followupIdeas(r){
            (available.has("units")||available.has("observed_units"))){
     ideas.push(t("What if we prioritize units sold?","如果优先考虑销量呢？"));
   }
+  if(basis.by==="item"&&basis.metric!=="net"&&available.has("net")){
+    ideas.push(t("What if we prioritize net sales?","如果优先考虑净交易额呢？"));
+  }
+  if(basis.by==="item"&&ideas.length<3&&Array.isArray(r.inquiry)&&
+      r.inquiry.some(([en])=>en.startsWith("Transaction check · "))&&
+      !r.inquiry.some(([en])=>/^(Meets all criteria · |No product meets all criteria\.|The combined ranking is unverified\.)/.test(en))){
+    ideas.push(t("What are the risks?","风险有哪些？"));
+  }else if(basis.by==="item"&&basis.metric!=="return_pct"&&available.has("return_pct")&&ideas.length<3){
+    ideas.push(t("Which product has the highest reversal rate?","哪个商品的冲销率最高？"));
+  }
   return ideas;
 }
 
 // Group only the server's known product checks. Unknown notes retain their
 // original wording and position among the limits.
 function checkTitle([en]){
+  if(en.startsWith("Previous ranking by "))return t("Ranking change","排名变化");
+  if(en.startsWith("Transaction check · "))return t("Transaction check","交易核对");
+  if(en.startsWith("Decision check · "))return t("Decision check","决策对照");
+  if(en.startsWith("Risk check · "))return t("Risk check","风险核对");
   if(en.startsWith("Weekday check · "))return t("Weekday check","同星期复核");
   if(en.startsWith("Recheck · "))return t("Recheck","复核");
   if(en.startsWith("Trade-off · "))return t("Trade-off","目标冲突");
@@ -112,7 +126,7 @@ function checkTitle([en]){
     return t("Combined criteria","综合条件");
   return "";
 }
-const isAdvice=pair=>!checkTitle(pair)&&/^(Next check · |Defer investment |For |Shortlist |This ranking alone |No positive |There is no unique leader)/.test(pair[0]);
+const isAdvice=pair=>!checkTitle(pair)&&/^(Next check · |Defer investment |Check costs and reversals for |For |Shortlist |This ranking alone |No positive |There is no unique leader)/.test(pair[0]);
 export function hasBrief(r){
   return r?.topic==="comparison"&&!!reportSource(r)&&r.insights?.length>0&&!!r.panels?.length;
 }

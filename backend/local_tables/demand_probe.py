@@ -154,6 +154,43 @@ def _season(items, panel):
             f"当前范围内全部商品（{first}–{last} 年）。{zh}不能据此认定单品季节性，请按商品核对在售天数和促销。"), panel
 
 
+def _observations(available, items, title):
+    """Give bounded descriptive context when a global inference is unavailable.
+
+    Transaction groups can have different stocking periods. Do not turn these
+    descriptive figures into a pairwise test, a forecast or a price elasticity.
+    """
+    gross = _points(available.get(("item", "gross")))
+    if (not items or gross.keys() != items.keys() or ("item", "net") not in available
+            or any(gross[k][1] != count for k, (_, count) in items.items())):
+        return None
+    with localcontext() as ctx:
+        ctx.prec = 160
+        if title == "Price":
+            positive = [k for k, (v, _) in items.items() if v and gross[k][0]]
+            leaders = sorted(positive, key=lambda k: -items[k][0])[:3]
+            if len(leaders) < 2 or (len(leaders) == 3 and items[leaders[1]][0] == items[leaders[2]][0]):
+                return None
+            points = [(k, gross[k][0]/items[k][0], items[k][0]) for k in leaders[:2]]
+            en = ", ".join(f"{k} ({v:.2f} per unit, {q} units)" for k, v, q in points)
+            zh = "、".join(f"{k}（{v:.2f}，销量 {q}）" for k, v, q in points)
+            return [f"In the retained data, positive sales / positive units for two volume leaders were {en}. "
+                    "Check exposure before drawing a pricing conclusion.",
+                    f"在当前保留行中，按正向销售额除以正销量核对两款高销量商品，{zh}。无法据此断定低价会带动销量。"]
+        months = _points(available.get(("month", "units")), 240)
+        if (len(months) < 2 or any(not re.fullmatch(r"[0-9]{4}-(?:0[1-9]|1[0-2])", m) for m in months)
+                or any(sum(v[i] for v in months.values()) != sum(v[i] for v in items.values()) for i in (0, 1))):
+            return None
+        highest = max(v[0] for v in months.values())
+        peaks = [m for m, v in months.items() if v[0] == highest]
+        if not highest or len(peaks) != 1:
+            return None
+        return [f"Of {len(months)} observed months, {peaks[0]} had the most units ({highest}) across retained products. "
+                "Periods may be partial. This cannot establish seasonality.",
+                f"当前范围有记录的 {len(months)} 个月中，全部商品合计销量在 {peaks[0]} 最高（{highest}）。"
+                "月份可能不完整，不能证明季节性。"]
+
+
 def probe(result, metric, *, price: bool, season: bool):
     """Return one bilingual finding or evidence gap per request, plus extra evidence only."""
     if not price and not season:
@@ -178,6 +215,8 @@ def probe(result, metric, *, price: bool, season: bool):
     ):
         if requested:
             (en, zh), panel = (reason, None) if reason else investigate(items, *args)
+            if reason and metric == "units" and (extra := _observations(available, items, title)):
+                en, zh = extra[0] + " " + en, extra[1] + zh
             notes.append([f"{title} · {en}", f"{cn} · {zh}"])
             if panel:
                 panels.append(panel)

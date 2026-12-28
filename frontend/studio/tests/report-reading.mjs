@@ -234,3 +234,22 @@ for(const lang of ["en","zh-CN"]){
     assert.doesNotMatch(reading(r).summary,/reportContrast/);
   });
 }
+
+for(const lang of ["en","zh-CN"])test("A changed ranking and its risk stay visible with an actionable cost check · "+lang,()=>{
+  globalThis.document={documentElement:{lang}};
+  const r=sample(),zh=lang==="zh-CN";
+  r.focus={metric:"net",by:"item",order:"high",followup:true};
+  r.panels[0].metric="net";
+  r.insights=[
+    ["Highest net amount · <A>","净额最高 · <A>"],
+    ["Previous ranking by units, now by net amount.","上轮按销量，本轮按净额。"],
+    ["Transaction check · <A> 120 − 40 = 80","交易核对 · <A> 120 − 40 = 80"],
+    ["Risk check · <risk>","风险核对 · <风险>"],
+    ["Check costs and reversals for <A> before expanding.","请先核对 <A> 的成本和冲销记录。"]
+  ];
+  const {summary}=reading(r);
+  ordered(summary,zh?"行动建议":"Next step",zh?"成本和冲销":"Check costs and reversals",
+    zh?"排名变化":"Ranking change",zh?"上轮按销量":"Previous ranking by units",
+    zh?"交易核对":"Transaction check","120 − 40 = 80",zh?"风险核对":"Risk check");
+  assert.doesNotMatch(summary,/<A>|<risk>|<风险>/);
+});
