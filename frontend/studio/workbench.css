@@ -463,7 +463,6 @@ body:has(#sourcePreview[open]) {overflow:hidden}
 }
 
 /* Holdout reviews use the original project-file controls and consent on each write. */
-#weekly .wkRollingHint {display:block;color:#4a6685;margin-top:12px;font-size:13px;line-height:1.55}
 #weekly #wkJournal .wjCaution,.operatingLab .wjCaution {color:#884926;background:#fff6ed;padding:9px 12px;border-radius:8px}
 .operatingLab .opRolling {margin:12px 0;color:#476282;font-size:13px}
 .operatingLab .opCommit {display:grid;gap:12px;justify-items:start;padding:16px;border:1px solid #dce6f0;border-radius:12px;background:#f5f9ff}

@@ -233,8 +233,8 @@ function summary(s){
   const sub=active?s.nextAt?t("Next ","下次 ")+timeAt(s.nextAt,s.zone)+" · "+s.zone:
     t("No further Mondays before expiry","到期前无下一次周一计划") :
     paused?t("Paused","已暂停"):t("Set up reminders or reports","设置站内提醒或自动周报");
-  return `<span class="wmClock">${glyph("history",18)}</span><span class="wmCaption">
-    <strong>${t("Monday schedule","周一计划")}</strong>${s?badge(unread(s)):""}<span>${esc(sub)}</span>
+  return `<span class="wmClock">${glyph("history",18)}</span><span class="wmCaption${active||paused?" wmConfigured":""}">
+    <strong>${t("Monday reminders & reports","周一提醒与周报")}</strong>${s?badge(unread(s)):""}<span>${esc(sub)}</span>
   </span>${glyph("down",16)}`;
 }
 
@@ -419,6 +419,7 @@ export function mountMonitor(root,request,active,onUnread){
   toggle.onclick=()=>{
     if(panel.hidden)return open();
     panel.hidden=true;toggle.setAttribute("aria-expanded","false");
+    if(!state||state.status==="off")root.closest("#weekly")?.querySelector?.("#wkSettings")?.focus();
   };
   return {refresh,open,dispose(){
     disposed=true;controller?.abort();clearTimeout(timer);root.replaceChildren();state=null;

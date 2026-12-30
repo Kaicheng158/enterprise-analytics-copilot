@@ -121,7 +121,16 @@ export function mountLab(box,request,available,getCurrent=()=>null,weekly,contro
   function refresh(){
     if(!visible())return;
     const current=getCurrent();
-    get("wkCurrent").textContent=current?current.title:"CSV / XLSX · "+control.fileMiB+" MiB";
+    get("wkCurrent").textContent=current?current.title:t("What changed this week?","这周有哪些变化？");
+    get("wkHint").textContent=current?
+      t("Use the current project file. Confirm the dates and fields before running your analysis.",
+        "已选用当前项目文件。核对日期和字段后，查看需要跟进的问题。"):
+      t("Drop an Excel or CSV file here. Confirm the dates and fields to see what needs attention.",
+        "拖入 Excel 或 CSV 文件，确认日期和字段后，查看需要跟进的问题。");
+    const mb=Math.floor(control.fileMiB*1024**2/1e6);
+    get("wkLimits").textContent=t(
+      `Excel (.xlsx) or CSV · About ${mb} MB per file · Up to 8 sheets and 64 columns. Put headers in the first 20 rows.`,
+      `Excel（.xlsx）或 CSV，每个文件上限约 ${mb} MB，最多 8 张表、64 列。请将表头放在前 20 行。`);
     check.hidden=!current;
     reuse.hidden=!current?.weekly;
     get("wkImport").querySelector("span").textContent=current?t("Change file","更换文件"):t("Upload a file","上传文件");
@@ -155,19 +164,24 @@ export function mountLab(box,request,available,getCurrent=()=>null,weekly,contro
     const current=getCurrent(),openSettings=launcher===settings,example=launcher===sample;
     if(launcher===check&&!current){refresh();return;}
     if(launcher===check&&weekly.journal?.guard())return;
-    const title=openSettings?t("Analysis settings","分析设置"):example?t("Example analysis","示例演练"):t("Weekly analysis","每周分析");
+    const title=openSettings?t("Analysis settings","分析设置"):example?t("Sample weekly report","示例周报"):t("Weekly analysis","每周分析");
     modal=document.createElement("dialog");modal.className="operatingLab "+(openSettings?"opConfig":"opDiagnosis");
     modal.setAttribute("aria-labelledby","labHeading");
     const heading=openSettings?
       `<div><h2 id="labHeading">${title}</h2><p>${t("Only for this project. You can adjust these before each analysis.",
         "仅用于当前项目，分析前还可以调整。")}</p></div><div class="opPlanet">${planet()}</div>`:
-      `<div><small>${example?t("SYNTHETIC WORKSHOP · AUD · UTC","合成数据演练 · AUD · UTC"):t("PROJECT · LOCAL","当前项目 · 本机分析")}</small>
+      `<div><small>${example?t("SAMPLE DATA · AUD · UTC","示例数据 · 澳元 · UTC"):t("PROJECT · LOCAL","当前项目 · 本机分析")}</small>
       <h2 id="labHeading">${title}</h2></div>`;
     modal.innerHTML=`<header>${heading}
       <button type="button" aria-label="${t("Close","关闭")}">${openSettings?glyph("close",18):"×"}</button></header>
       <div class="labBody">
-        ${example?`<a class="opTrial" href="/studio/operating-trial.xlsx" download>${t("Practice workbook · XLSX","下载演练工作簿 · XLSX")}</a>
-          <p class="opHelp">${t("In the practice workbook, use Pricing for the free analysis and Daily for the two-week comparison. Sales in Daily are before settled refunds.","演练时，自由分析选 Pricing，两周对比选 Daily 和「未扣退款」，已结算退款只扣一次。")}</p>`:""}
+        ${example?`<p class="opHelp">${t("Explore findings and source rows with built-in data. Changes here only affect this example.",
+          "这里用的是内置数据。可以查看风险和原始记录，试改设置不会影响你的文件。")}</p>
+          <details class="opPractice"><summary>${t("Try the sample workbook yourself","自己动手试一试")}</summary>
+            <p>${t("Use Pricing for free analysis or Daily for weekly analysis. Daily sales are before refunds.",
+              "自由分析选 Pricing 表，每周分析选 Daily 表。Daily 表里的销售额未扣退款。")}</p>
+            <a class="opTrial" href="/studio/operating-trial.xlsx" download>${t("Download sample Excel file","下载示例 Excel")}</a>
+          </details>`:""}
         <div role="status"></div><div class="labData"></div></div>`;
     const dialog=modal;
     document.body.append(dialog);dialog.showModal();
@@ -188,8 +202,14 @@ export function mountLab(box,request,available,getCurrent=()=>null,weekly,contro
       if(!target)return;
       close();
       if(target.id==="wmMailSettings"){target.click();return;}
-      if(target.id==="wkReminder")target.open=true;
-      else if(target.getAttribute("aria-expanded")!=="true")target.click();
+      if(target.id==="wkReminder"){
+        const toggle=get("wmToggle");
+        if(toggle?.getAttribute("aria-expanded")==="true")toggle.click();
+        target.open=true;
+      }else{
+        get("wkReminder").open=false;
+        if(target.getAttribute("aria-expanded")!=="true")target.click();
+      }
       (target.querySelector("summary")||target).focus();
       target.scrollIntoView({block:"nearest"});
     });

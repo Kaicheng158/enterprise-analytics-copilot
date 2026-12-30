@@ -280,23 +280,27 @@ export function mountJournal(root,request,valid,weeklyError,example,onBusy=()=>{
     clearTimeout(timer);
     pending?.abort();pending=null;
     state=next;guard=null;onBusy(false);
-    root.innerHTML=`<summary>${glyph("history",16)}${state?.baseline?t("Saved weekly review","已保存的跨周复盘"):source?
-      t("Save this baseline for next week","保存基准，下周接续"):t("Continue a saved week","接续已保存的经营周")}</summary>
+    const project=root.hasAttribute?.("data-project");
+    const action=project&&!state?.baseline&&!source&&!state?.incompatible;
+    const feedback='<p id="wjMessage" role="status" tabindex="-1"></p><p id="wjError" role="alert" tabindex="-1"></p>';
+    root.innerHTML=`<summary>${glyph("history",17)}${state?.baseline?t("Saved weekly review","已保存的跨周复盘"):source?
+      t("Save these two weeks","保存这两周的结果"):t("Saved analyses","已保存的分析")}${action?
+        `<small>${t("Review sales or add the next week","查看销售对比或跟进下一周")}</small>`:""}</summary>
       <div class="wjStart">
-        <small>${rolling(state?.baseline)||(!source&&!state?.baseline&&document.querySelector?.('meta[name="enterprise-demo"]')?.content==="synthetic")?
+        ${action?feedback:`<small>${rolling(state?.baseline)||(!source&&!state?.baseline&&document.querySelector?.('meta[name="enterprise-demo"]')?.content==="synthetic")?
           t("One baseline per project · Saved locally for up to 28 days","每项目一份基准 · 本机最多保留 28 天"):
           document.querySelector?.('meta[name="studio-practice"]')?
           t("Synthetic data only · One baseline per project · Saved locally for up to 28 days",
             "仅限合成演练 · 每项目一份基准 · 本机最多保留 28 天"):
           t("Synthetic data only · One baseline per project · 28 days or until this demo stops",
-          "仅限合成演练 · 每项目一份基准 · 最多保存 28 天，演练结束即清除")}</small>
-        <button type="button" class="border" id="wjLoad">${t("Load saved work","载入已存记录")}</button>
+          "仅限合成演练 · 每项目一份基准 · 最多保存 28 天，演练结束即清除")}</small>`}
+        <button type="button" class="border" id="wjLoad">${project&&!source?t("Refresh","刷新"):t("Load saved work","载入已存记录")}</button>
       </div>
-      <details class="wjPolicy"><summary>${t("Storage and access","保存与访问规则")}</summary>
+      <details class="wjPolicy" ${action?"hidden":""}><summary>${t("Storage and access","保存与访问规则")}</summary>
         <p>${t("Load after signing in again. Edits never extend access. Renaming or trashing a project invalidates its journal, even after restore. To replace a baseline, load and delete its saved weeks first.",
           "重新登录后可手动载入，修改不续期。项目重命名或移入回收站后记录失效，恢复项目也无法找回。如需更换基准，请先载入并删除原跨周记录。")}</p>
       </details>
-      <p id="wjMessage" role="status" tabindex="-1"></p><p id="wjError" role="alert" tabindex="-1"></p>
+      ${action?"":feedback}
       ${state?.incompatible?eraseForm("wjErase",t("Delete the incompatible baseline and all related records.","删除口径不兼容的基准及全部关联记录。")):
         state?.baseline?journalView(state):source?`<form id="wjSave" autocomplete="off">
           ${consent("consent",t("Save product summaries, findings and duplicate checks. No original rows or temporary notes. Decisions need separate permission.",
@@ -307,6 +311,14 @@ export function mountJournal(root,request,valid,weeklyError,example,onBusy=()=>{
     get("Error").textContent=error;
     if(state?.expires)expire();
     get("Load").onclick=()=>run("load",{});
+    // Only a deliberate click reads saved work. Programmatic opens, including
+    // accepting a new result or restoring a draft, must never trigger a read.
+    if(action)root.querySelector("summary").onclick=event=>{
+      if(root.open||!valid()||pending)return;
+      event.preventDefault();
+      root.open=true;
+      run("load",{});
+    };
     function bind(id,callback){
       const form=get(id);
       if(!form)return;
@@ -374,7 +386,7 @@ export function mountJournal(root,request,valid,weeklyError,example,onBusy=()=>{
       const result=await journalRequest(request,op,data,controller.signal,file);
       if(!root.open||!valid()||pending!==controller)return;
       const message=result.incompatible?t(...messages.rule):op==="load"?
-        (result.baseline?t("Saved work loaded.","已载入记录。"):t("No baseline. Confirm two weeks to get started.","尚无基准，请先确认两周数据。")):
+        (result.baseline?t("Saved work loaded.","已载入记录。"):t("Nothing saved yet. Analyze two weeks of sales and save the results to see them here.","还没有记录。保存两周的销售分析后，可以在这里继续跟进。")):
         op==="erase"||op==="forget-actions"?t("Deleted.","已删除。"):
         op==="next"&&Number.isInteger(result.matchedRevision)&&result.matchedRevision>=1&&result.matchedRevision<result.reports.length?
           t(`This matches earlier revision ${result.matchedRevision}. It was not applied. Revision ${result.reports.length} is still current.`,

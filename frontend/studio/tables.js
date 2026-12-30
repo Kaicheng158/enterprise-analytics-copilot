@@ -364,7 +364,7 @@ function rawLayout(page,flow) {
             ${flow?`<div class="miniOrbit">${planet()}</div>`:""}
             <svg width="52" height="52" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="26" fill="#e6effd"/>
               <path d="M26 31V15m-6 6 6-6 6 6M16 29v5q0 2 2 2h16q2 0 2-2v-5" stroke="#5078a5" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <b>${t("Drop your spreadsheet here","将数据文件拖入此处")}</b><small>CSV / XLSX · ${fileMiB} MiB</small>
+            <b>${t("Drop your spreadsheet here","将数据文件拖入此处")}</b><small>Excel (.xlsx) / CSV</small>
             <span>${t("Choose file","选择文件")}</span>
             <input type="file" id="rawFile" aria-label="${t("Raw file","原始文件")}" accept=".csv,.xlsx">
           </label>
@@ -1251,7 +1251,8 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
     const ext=f.name.split(".").pop().toLowerCase();
     if(f.size>fileMiB*1024**2||!["csv","xlsx"].includes(ext)){
       const message=!["csv","xlsx"].includes(ext)?t("Choose a CSV or XLSX file.","请选择 CSV 或 XLSX 文件。"):
-        t(`Choose a file up to ${fileMiB} MiB.`,`请选择不超过 ${fileMiB} MiB 的文件。`);
+        t(`This file is too large. Keep it under about ${Math.floor(fileMiB*1024**2/1e6)} MB (${fileMiB} MiB) or split by complete periods.`,
+          `文件太大了。单个文件上限约 ${Math.floor(fileMiB*1024**2/1e6)} MB（${fileMiB} MiB），可按完整周期拆分后再上传。`);
       if(fromWeekly)return message;
       warn(message);
       el("#rawFile").value="";

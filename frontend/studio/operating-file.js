@@ -116,7 +116,7 @@ function apply(form,rules,currency=""){
 }
 function reminderLinks(plan,mail){
   const links=[
-    plan&&["wmToggle",t("Monday schedule","周一计划")],
+    plan&&["wmToggle",t("Monday reminders & reports","周一提醒与周报")],
     mail&&["wmMailSettings",t("Email notifications","邮件通知")],
     ["wkReminder",t("Calendar reminder","日历提醒")]
   ].filter(Boolean);
@@ -592,7 +592,7 @@ export function mountFileCheck(host,current,request,render,table,close,journal){
           ${render(report,choices,changes)}
           <details class="opRaw"><summary>${t("Check original records","核对原始记录")}</summary>
           ${Object.keys(evidence).map(sources).join("")}</details>
-          ${weekly&&sales?.weeks?.length===2&&!sales.transactions&&choices.period==="pair"&&sales.rows<=2000&&sales.weeks.every(w=>w.items<=100)?`<button type="button" class="opWeekly">${t("Compare two weeks with this file","用此文件做两周对比")}</button>`:""}`;
+          ${weekly&&sales?.weeks?.length===2&&!sales.transactions&&choices.period==="pair"&&sales.rows<=2000&&sales.weeks.every(w=>w.items<=100)?`<button type="button" class="opWeekly">${t("Compare daily product totals","查看商品日汇总对比")}</button>`:""}`;
         last={scope,rules,report};
         const rolling=result.querySelector(".opRolling");
         if(rolling)offer(rolling,choices,sales.transactions,review);

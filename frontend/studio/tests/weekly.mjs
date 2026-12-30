@@ -346,6 +346,25 @@ test("An incompatible spreadsheet opens the file guide without forwarding it to 
   assert.deepEqual(calls,["/weekly/csv/inspect"]);
 });
 
+for(const lang of ["en","zh-CN"])test("Weekly landing has one main flow and keeps detailed formats optional · "+lang,t=>{
+  const {node,markup,calls}=modeFixture(t,lang,null,true);
+  const hero=markup.slice(markup.indexOf('class="wkDiagnostics"'),markup.indexOf('class="wkSupport"'));
+  assert.doesNotMatch(hero,/MiB|基准|PostgreSQL|100 products|小表|示例演练|周一计划/);
+  assert.equal(hero.match(/type="file"/g).length,1);
+  assert.match(hero,lang==="en"?/View sample report/:/查看示例报告/);
+  assert.match(hero,lang==="en"?/Choose what to analyze/:/选择分析范围/);
+  assert.match(markup,/<details id="wkGuide">[\s\S]*id="wkLimits"[\s\S]*id="wkDaily"[\s\S]*<\/details>/);
+  assert.equal(markup.match(/<dt>/g).length,4);
+  node("#modeWeekly").onclick();
+  const guide=node("#wkGuide"),compare=node("#wkCompare");
+  compare.scrollIntoView=()=>{};
+  guide.open=true;
+  node("#wkDaily").onclick();
+  assert.equal(guide.open,false);
+  assert.equal(compare.open,true);
+  assert.deepEqual(calls,[]);
+});
+
 for(const lang of ["en","zh-CN"])test("Weekly diagnosis and optional comparison share one mode with no auto-run · "+lang,t=>{
   const {node,markup,calls}=modeFixture(t,lang,null,true);
   const ids=[...markup.matchAll(/ id="([^"]+)"/g)].map(m=>m[1]);

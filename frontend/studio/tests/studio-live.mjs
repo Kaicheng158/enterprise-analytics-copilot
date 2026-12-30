@@ -814,6 +814,7 @@ for(const lang of ["en","zh-CN"]){
       const add=(name,size)=>nodes.rawFile.onchange({target:{files:[{name,size}]}});
       add(name,max+1);
       assert.match(nodes.rawWarning.textContent,/128 MiB/);
+      assert.match(nodes.rawWarning.textContent,/134 MB/);
       add("not-supported.txt",3);
       assert.match(nodes.rawWarning.textContent,/CSV.*XLSX/);
       assert.equal(uploads.length,0);

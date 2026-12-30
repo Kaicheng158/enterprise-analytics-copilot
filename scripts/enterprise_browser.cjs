@@ -216,6 +216,26 @@ async function run(){
   await check("two modes",()=>document.querySelectorAll("#analysisModes button").length===2&&
     !document.querySelector("#wkCheck").offsetWidth&&!!document.querySelector("#wkUpload").offsetWidth&&
     !document.querySelector("#wkCompare").open&&document.documentElement.scrollWidth<=innerWidth);
+  await check("one upload and one settings entry",()=>{
+    const shown=s=>!!document.querySelector(s)?.offsetWidth;
+    return shown("#wkExample")&&shown("#wkGuide summary")&&shown("#wkJournal>summary")&&
+      !shown("#wkCompare")&&!shown("#wkMonitor")&&!shown("#wkReminder")&&!shown("#weeklyFile")&&
+      !/MiB|128|2,000/.test(document.querySelector("#weekly").innerText);
+  });
+  await click("#wkGuide summary");
+  await check("progressive file requirements",()=>document.querySelector("#wkLimits").innerText.includes("134 MB")&&
+    document.querySelectorAll("#wkGuide dt").length===4&&document.documentElement.scrollWidth<=innerWidth);
+  await click("#wkDaily");
+  await check("open optional comparison",()=>document.querySelector("#wkCompare").open&&
+    !!document.querySelector("#weeklyFile").offsetWidth&&!document.querySelector("#wkGuide").open&&
+    !document.querySelector("#weeklyScope")&&!document.querySelector("#weeklyReport"));
+  await click("#wkCompare>summary");
+  await click("#wkJournal>summary");
+  await wait("explicit saved analysis",()=>/Nothing saved|还没有记录/.test(document.querySelector("#wjMessage").innerText));
+  await check("empty history",()=>!document.querySelector("#wjSave")&&!document.querySelector("#wjRecord")&&
+    !document.querySelector(".wjPolicy").offsetWidth&&!!document.querySelector("#wjLoad").offsetWidth&&
+    document.querySelectorAll("#wjMessage").length===1&&document.documentElement.scrollWidth<=innerWidth);
+  await click("#wkJournal>summary");
   await check("dismiss while loading",()=>{
     document.querySelector("#wkSettings").click();
     const panel=document.querySelector("dialog.opConfig");
@@ -262,10 +282,22 @@ async function run(){
   await layout();
   await click("#opDefaults .opReminders summary");
   await layout();
+  await click('[data-target="wmToggle"]');
+  await wait("optional schedule",()=>!!document.querySelector("#wmSettings")?.offsetWidth);
+  await check("schedule not enabled",()=>!document.querySelector("#wmConfirm").checked&&
+    !document.querySelector("#wkReminder").offsetWidth&&document.documentElement.scrollWidth<=innerWidth);
+  await click("#wmToggle");
+  await check("schedule folded",()=>!document.querySelector("#wkMonitor").offsetWidth);
+  await click("#wkSettings");
+  await click("#opDefaults .opReminders summary");
   await click('[data-target="wkReminder"]');
   await check("settings shortcut",()=>document.querySelector("#wkReminder").open&&!document.querySelector("dialog.operatingLab"));
+  await check("calendar visible",()=>!!document.querySelector("#wkReminderTime").offsetWidth);
   await click("#wkReminder summary");
+  await check("calendar folded",()=>!document.querySelector("#wkReminder").offsetWidth&&document.activeElement.id==="wkSettings");
   await click("#wkExample");
+  await check("sample identified",()=>/built-in data|内置数据/.test(document.querySelector(".opHelp").innerText)&&
+    !document.querySelector(".opPractice").open&&!!document.querySelector(".opPractice a[download]"));
   await click(".sampleRules summary");
   const product=".labOutcome>details:first-of-type", submit=".labForm button";
   await click(product+">summary");
@@ -328,7 +360,9 @@ async function run(){
     document.querySelector("#wkCurrent").innerText.includes("operating-trial")&&
     !!document.querySelector("#wkReuse")&&!document.querySelector("#wkReuse").hidden);
   await click("#modeAnalyze");await click("#modeWeekly");
-  await check("same file",()=>document.querySelector("#wkCurrent").innerText.includes("operating-trial"));
+  await check("same file",()=>document.querySelector("#wkCurrent").innerText.includes("operating-trial")&&
+    !!document.querySelector("#wkCheck").offsetWidth&&!!document.querySelector("#wkUpload").offsetWidth&&
+    document.documentElement.scrollWidth<=innerWidth&&!document.querySelector("#opForm"));
   await click("#wkCheck");
   await wait("file options",()=>document.querySelectorAll(".opSheet input:checked").length===4);
   await check("no auto-run",()=>!document.querySelector(".opResult .labCard"));

@@ -174,6 +174,7 @@
 #weekly #wkJournal>summary::after {content:"";width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:0 6px 3px auto}
 #weekly #wkJournal[open]>summary::after {transform:rotate(225deg);margin-bottom:-4px}
 #weekly #wkJournal .wjStart {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#weekly #wkJournal .wjStart #wjMessage {flex:1 1 220px;font-size:13px;font-weight:400;color:var(--raw-muted)}
 #weekly #wkJournal .wjPolicy {border:0;font-size:13px;margin-top:0}
 #weekly #wkJournal .wjPolicy summary {font-weight:500;font-size:13px}
 #weekly #wkJournal .wjPolicy p {font-size:13px}
@@ -222,7 +223,7 @@
   height:18px;padding:0 5px;border-radius:10px;background:#a94428;color:white;font-size:11px;
 }
 #weekly:has(#wmPanel:not([hidden])):not(:has(#weeklyScope,#weeklyReport,#weeklyMap))
-  :is(.wkHeading p,.wkHelp,.wkPrivacy,.wkCalendar,.wkIntro) {display:none}
+  :is(.wkHeading p,.wkHelp,.wkPrivacy,.wkSource .wkCalendar,.wkIntro) {display:none}
 #weekly:has(#wmPanel:not([hidden])) .wkSource {
   display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;
   border:1px dashed #a5bad3;padding:12px 16px;min-height:auto;
@@ -313,68 +314,92 @@
 
 /* Current-file diagnosis shares the Studio importer. The two-week check
    remains opt-in and never contributes its separate source to that importer. */
-#weekly .wkDashboard,#weekly .wkWorkspace,#weekly .wkTarget,#weekly .wkSamples,
-#weekly .wkWorkspace>div,#weekly .wkSamples small,#weekly .wkSourceName {
+#weekly .wkDashboard,#weekly .wkTarget,#weekly .wkWorkspace,#weekly .wkSupport>small,#weekly #wkGuide>summary {
   display:flex;align-items:center;gap:10px;min-width:0
 }
-#weekly .wkDashboard,#weekly .wkWorkspace,#weekly .wkSamples {justify-content:space-between;flex-wrap:wrap}
+#weekly .wkDashboard {justify-content:space-between;flex-wrap:wrap}
 #weekly .wkDashboard h1 {font-size:clamp(24px,3vw,32px);margin:0}
 #weekly .wkDashboard button {padding:8px 13px}
-#weekly .wkDiagnostics {padding:19px 22px 16px;border:1px solid #dbe5f2;border-radius:14px;
-  background:linear-gradient(124deg,#eff5ff,#f8fbff 56%,#fff7ef)}
-#weekly .wkDiagnostics[aria-busy] :is(.wkWorkspace,#wkFileError),
+#weekly .wkDiagnostics {
+  padding:clamp(26px,3.4vw,44px) clamp(22px,3.8vw,52px);border:1px solid #dbe5f2;border-radius:16px;
+  background:radial-gradient(ellipse 31% 86% at 79% 42%,#dceaffb8,transparent),
+    linear-gradient(118deg,#f1f6ff,#f8fbff 56%,#fff1e6)
+}
+#weekly .wkDiagnostics[aria-busy] :is(.wkTarget,#wkFileError),
 #weekly .wkDiagnostics[aria-busy]~:not(#importAnnouncement) {display:none}
-#weekly .wkDiagnostics[aria-busy] #importActivity {margin-top:12px}
+#weekly .wkDiagnostics[aria-busy] #importActivity {margin:0}
 #weekly .wkDiagnostics.wkOver {outline:2px dashed #668fc2;outline-offset:3px}
-#weekly .wkTarget {gap:21px}
-#weekly .wkTarget .wkCalendar {flex:none;width:112px;height:76px}
-#weekly .wkTarget h2 {font-size:19px;margin:0;letter-spacing:-.25px}
-#weekly .wkTarget p {margin:5px 0 0;color:var(--raw-muted);font-size:13.5px}
-#weekly .wkWorkspace {background:#ffffffea;border:1px solid #dfe8f4;border-radius:10px;padding:11px 14px;margin-top:16px}
-#weekly .wkWorkspace>div {gap:8px;flex-wrap:wrap}
-#weekly .wkSourceName {color:var(--raw-blue);flex:1 1 190px;font-size:13px}
-#weekly .wkSourceName svg {flex:none}
-#weekly .wkSourceName strong {color:var(--raw-ink);overflow-wrap:anywhere;font-weight:550}
-#weekly #wkImport {position:relative;overflow:hidden;min-height:36px;padding:8px 14px;font-size:13px;line-height:1.3}
-#weekly #wkImport:has(+ #wkCheck:not([hidden])) {background:#f3f7fc;color:#335b86}
+#weekly .wkTarget {justify-content:space-between;gap:18px}
+#weekly .wkLead {min-width:0;flex:1}
+#weekly .wkTarget .wkCalendar {flex:none;width:clamp(120px,23%,205px);height:auto;filter:drop-shadow(0 9px 10px #33597e0f)}
+#weekly .wkTarget h2 {font-size:clamp(19px,2vw,24px);margin:0;letter-spacing:-.35px;line-height:1.38;overflow-wrap:anywhere}
+#weekly .wkTarget p {margin:8px 0 0;color:#526982;font-size:14px;line-height:1.65;max-width:56ch}
+#weekly .wkWorkspace {gap:10px;flex-wrap:wrap;margin-top:23px}
+#weekly #wkCheck,#weekly #wkImport {padding:10px 18px;min-height:40px;font-size:13.5px;line-height:1.3}
+#weekly #wkImport {position:relative;overflow:hidden}
+#weekly #wkImport:hover {background:#34597f}
+#weekly #wkCheck:not([hidden])+#wkImport {color:#304e71;background:#ffffffbf;box-shadow:inset 0 0 0 1px #d6e2f0}
+#weekly #wkCheck:not([hidden])+#wkImport:hover {background:white}
 #weekly #wkImport:has(:disabled) {opacity:.55}
-#weekly #wkImport:hover {box-shadow:inset 0 0 0 1px #8caad0}
 #weekly #wkUpload {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
-#weekly #wkCheck {padding:8px 15px;min-height:36px}
 #weekly :is(#wkReuse,#wkCheck)[hidden],#weekly #wkFileError:empty {display:none}
-#weekly #wkFileError {color:#8c4521;margin:9px 0 0;font-size:13px}
-#weekly .wkSamples {margin:8px 2px 21px}
-#weekly .wkSamples small {font-size:12px;color:var(--raw-muted);gap:6px}
-#weekly .wkSamples button {padding:5px 0 5px 5px;gap:4px}
+#weekly #wkFileError {color:#8c4521;margin:12px 0 0;font-size:13px}
+#weekly #wkExample {padding:8px;gap:6px;font-weight:500}
+#weekly .wkSupport {position:relative;margin:9px 3px 23px}
+#weekly .wkSupport>small {position:absolute;left:0;top:6px;gap:6px;font-size:12.5px;color:var(--raw-muted);line-height:20px}
+#weekly #wkGuide>summary {margin-left:auto;width:fit-content;min-height:32px;gap:4px;list-style:none;
+  font-weight:500;font-size:13px;cursor:pointer;color:var(--raw-blue)}
+#weekly #wkGuide>summary::-webkit-details-marker {display:none}
+#weekly #wkGuide[open]>summary svg {transform:rotate(180deg)}
+#weekly .wkGuideBody {border:1px solid var(--raw-line);border-radius:12px;margin-top:10px;padding:18px 22px;font-size:13px}
+#weekly .wkGuideBody p {margin:0 0 8px;font-size:inherit}
+#weekly .wkGuideBody dl {display:grid;grid-template-columns:1fr 1fr;gap:14px 28px;margin:16px 0}
+#weekly .wkGuideBody dt {font-weight:600;color:var(--raw-ink)}
+#weekly .wkGuideBody dd {margin:3px 0 0;color:var(--raw-muted);line-height:1.6}
+#weekly #wkLimits {display:block;padding-top:12px;border-top:1px solid var(--raw-line);margin-bottom:8px;font-size:12.5px}
+#weekly #wkDaily {padding:4px 0;text-align:left}
+#weekly #wkJournal[data-project] {border:1px solid var(--raw-line);border-radius:12px;padding:0 20px}
+#weekly #wkJournal[data-project][open] {padding-bottom:12px}
+#weekly #wkJournal[data-project]>summary {padding:18px 0;gap:10px;font-size:14px;color:var(--raw-ink)}
+#weekly #wkJournal[data-project]>summary svg {flex:none;color:var(--raw-blue)}
+#weekly #wkJournal[data-project]>summary small {color:var(--raw-muted);font-weight:400;font-size:13px}
+#weekly #wkJournal[data-project]>summary:hover,#weekly #wkGuide>summary:hover {color:#35679c}
+#weekly #wkJournal[data-project][open]>summary {border-bottom:1px solid var(--raw-line);margin-bottom:12px}
+#weekly .wkDashboard~#wkMonitor:not(:has(.wmConfigured)):has(#wmPanel[hidden]),
+#weekly .wkDashboard~#wkReminder:not([open]),
+#weekly #wkCompare:not([open]):has(#weeklyView:empty):has(#weeklyAlert:empty):has(#weeklyStatus:empty) {display:none}
+#weekly:not(:has(.wkDiagnostics[aria-busy])) .wkDashboard~#wkReminder[open] {display:block}
 #weekly #wkCompare>summary {
   display:flex;align-items:center;gap:8px;padding:14px 0;border-top:1px solid var(--raw-line);
   color:var(--raw-blue);cursor:pointer;font-size:13.5px;list-style:none;font-weight:600;
 }
-#weekly #wkCompare>summary small {font-size:12.5px;font-weight:400;color:var(--raw-muted)}
 #weekly #wkCompare>summary::-webkit-details-marker {display:none}
 #weekly #wkCompare>summary svg:last-child {margin-left:auto}
 #weekly #wkCompare[open]>summary svg:last-child {transform:rotate(180deg)}
 #weekly #wkCompare .wkIntro h2 {font-size:16px}
 #weekly #wkCompare .wkIntro p {font-size:13px}
 #weekly #wkCompare .wkSource {padding:18px 12px}
-#weekly:not(:has(.wkDiagnostics[aria-busy])) #wkCompare~#wkReminder {display:block}
 #weekly:has(#weeklyScope,#weeklyReport,#weeklyMap) #wkReuse {display:none}
 .operatingLab .sampleRules {margin-bottom:6px}
-@media(max-width:630px){
+@media(max-width:680px){
   #weekly .wkDashboard h1 {font-size:23px}
   #weekly .wkDashboard button {padding:7px 10px;font-size:12px;gap:6px}
-  #weekly .wkDiagnostics {padding:15px}
-  #weekly .wkTarget {gap:9px}
-  #weekly .wkTarget .wkCalendar {width:64px;height:55px}
-  #weekly .wkTarget h2 {font-size:16px}
-  #weekly .wkTarget p {font-size:12px}
-  #weekly .wkWorkspace {padding:12px}
-  #weekly .wkWorkspace>div {width:100%}
-  #weekly #wkCheck,#weekly #wkImport {flex:1 1 auto;font-size:12px;padding-inline:9px}
-  #weekly .wkSamples {gap:4px 8px;margin-bottom:12px}
-  #weekly .wkSamples button {font-size:12px}
-  #weekly #wkCompare>summary {flex-wrap:wrap}
-  #weekly #wkCompare>summary small {flex-basis:100%;order:3;margin-left:24px}
+  #weekly .wkDiagnostics {padding:22px 18px}
+  #weekly .wkTarget {display:block}
+  #weekly .wkTarget .wkCalendar {display:none}
+  #weekly .wkTarget p {font-size:13px}
+  #weekly .wkWorkspace {gap:6px;margin-top:16px}
+  #weekly #wkCheck,#weekly #wkImport {font-size:13px;padding-inline:12px}
+  #weekly #wkExample {font-size:13px}
+  #weekly .wkSupport {margin-bottom:13px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between}
+  #weekly .wkSupport>small {position:static;font-size:12px;padding:6px 0}
+  #weekly #wkGuide[open] {width:100%}
+  #weekly #wkGuide>summary {margin:0}
+  #weekly .wkGuideBody {padding:12px}
+  #weekly .wkGuideBody dl {grid-template-columns:1fr;gap:9px}
+  #weekly #wkJournal[data-project] {padding-inline:14px}
+  #weekly #wkJournal[data-project]>summary {flex-wrap:wrap;gap:4px 9px;padding:14px 0}
+  #weekly #wkJournal[data-project]>summary small {width:100%;order:3;padding-left:26px;font-size:12px}
 }
 body dialog.operatingLab {width:min(930px,95vw);max-width:95vw;max-height:91dvh;overflow:auto;padding:0;color:#1b324e;background:#fff;border:1px solid #dce5ef;border-radius:17px;box-shadow:0 20px 75px #15304b27;font-size:14px;line-height:1.55}
 .operatingLab::backdrop {background:#10273c55}
