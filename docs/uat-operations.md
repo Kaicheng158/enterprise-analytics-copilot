@@ -1,5 +1,11 @@
 # 经营助手首轮 UAT · 同数据、同任务、三种工作流
 
+## 2026-12-30 · [每周分析的项目设置](connected-diagnosis.md)
+
+1. 使用隔离账号，首次打开应仅展示两项选择，默认「分析时确认」。读取时可关闭，修改后取消关闭应保留输入。
+2. 选择其他币种 CHF、已扣除，保存并重开核对，再恢复默认。选择澳元与未扣除，验证 13 天不合法、61 天可预览和保存。展开提醒并确认日历入口。验证后续分析仍须单独确认范围。
+3. 本地合成回归通过。 `node --test frontend/studio/tests/*.mjs frontend/workspace/tests/*.test.js` 共 490/490。项目 Python 执行 `-B -m unittest tests.test_operating_preferences tests.test_operating_sales tests.test_operating_date_order tests.test_operating_detail tests.test_rolling_routes tests.test_rolling_sales` 共 34/34。执行 `-B -m scripts.verify_enterprise_browser`，在临时 PostgreSQL 17 和 Chrome 1320、390 像素宽度均通过。未测试真人上手速度，未启用真实通知。
+
 ## 2026-12-30 · [交易日期与三周复盘](connected-diagnosis.md)
 
 1. 分别生成 CSV 和 XLSX，每天一笔，2026 年 1 月 5 日至 25 日，数量依次为 1 到 21，单价 1.50。分别以月在前、日在前和 ISO 表示。应识别同一范围，三周数量为 28、77、126，净额为 42.00、115.50、189.00。

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {saveError,matchForm,ruleDelta,rollingAction,rollingForm,weeklyWindow,writeRolling} from "../operating-file.js";
+import {projectSettings,saveError,matchForm,ruleDelta,rollingAction,rollingForm,weeklyWindow,writeRolling} from "../operating-file.js";
 
 for(const lang of ["en","zh-CN"]){
   test("Check ambiguous fields and require explicit sales basis and coverage · "+lang,()=>{
@@ -133,3 +133,33 @@ for(const lang of ["en","zh-CN"])test("Date order is visible before transaction 
   assert.match(blocked,/YYYY-MM-DD/);
   assert.doesNotMatch(blocked,/id="opHistory"/);
 });
+
+for(const lang of ["en","zh-CN"]){
+  test("Project defaults are optional and secondary controls start folded · "+lang,()=>{
+    globalThis.document={documentElement:{lang}};
+    const html=projectSettings({plan:true,mail:true});
+    assert.equal(html.match(/<details/g).length,3);
+    assert.doesNotMatch(html,/<details[^>]* open/);
+    assert.match(html,/select id="opCurrency" name="currency" aria-describedby="opCurrencyHint">\s*<option value="">/);
+    assert.match(html,/name="basis" id="opRefunds" aria-describedby="opRefundHint">\s*<option value="">/);
+    for(const code of ["CNY","AUD","USD","other"])assert.ok(html.includes('value="'+code+'"'));
+    assert.match(html,/name="currencyCode"[^>]+required hidden disabled/);
+    assert.match(html,/id="opRefundHint">[^<]*100[^<]*20[^<]*80/);
+    assert.match(html,/<details class="opThresholds">[\s\S]*name="age"[^>]+min="14" max="180" value="60"[\s\S]*name="cycle"[^>]+min="7" max="120" value="30"/);
+    const links=html.match(/<details class="opReminders">([\s\S]*?)<\/details>/)[1];
+    for(const target of ["wkReminder","wmToggle","wmMailSettings"])assert.ok(links.includes('data-target="'+target+'"'));
+    assert.doesNotMatch(projectSettings(),/wmMailSettings|wmToggle/);
+    assert.match(html,/class="opHelpRules"[\s\S]*28/);
+  });
+  test("Per-run currency stays required with the same code picker · "+lang,()=>{
+    globalThis.document={documentElement:{lang}};
+    const option={kind:"products",title:"Sales",labels:["UnitPrice"],columns:{price:[0]},
+      transactions:true,uncertain:[],missing:[],from:"2026-03-01",through:"2026-03-31"};
+    const html=matchForm({options:[option]});
+    assert.match(html,/select id="opCurrency" name="currency" required>/);
+    assert.match(html,/value="other"/);
+    assert.match(html,/name="basis" required>/);
+    assert.match(html,/required type="checkbox" name="confirmed"/);
+    assert.doesNotMatch(html,/name="currency"[^>]*placeholder="AUD"/);
+  });
+}

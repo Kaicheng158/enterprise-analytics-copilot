@@ -1,4 +1,5 @@
 import {esc,t} from "./views.js";
+import {glyph} from "./orbit.js";
 import {journalRequest,rollingReport} from "./weekly-journal.js";
 import {shift} from "./weekly-review.js";
 
@@ -55,14 +56,53 @@ function matches(option,n,only){
     ${kind==="products"&&!option.transactions&&ok&&(!columns.refund||!columns.cost)?`<small>${t("Contribution needs line cost and, for pre-refund sales, settled refunds.","计算贡献额需要整行净变动成本，退款前销售额还需要已结算退款。")}</small>`:""}
   </section>`;
 }
-function ruleFields(defaults=false){
+const currencies=[
+  ["CNY","Chinese yuan","人民币"],["USD","US dollar","美元"],["AUD","Australian dollar","澳元"],
+  ["GBP","British pound","英镑"],["EUR","Euro","欧元"],["HKD","Hong Kong dollar","港币"],
+  ["SGD","Singapore dollar","新加坡元"],["JPY","Japanese yen","日元"],["CAD","Canadian dollar","加元"],
+  ["NZD","New Zealand dollar","新西兰元"]
+];
+
+function currencyPicker(defaults=false){
+  return `<div class="opMoney">
+    <select id="opCurrency" name="currency" ${defaults?'aria-describedby="opCurrencyHint"':"required"}>
+      <option value="">${defaults?t("Ask each time","分析时确认"):t("Choose a currency","选择币种")}</option>
+      ${currencies.map(([code,en,zh])=>`<option value="${code}">${t(en,zh)} · ${code}</option>`).join("")}
+      <option value="other">${t("Other currency","其他币种")}</option>
+    </select>
+    <input name="currencyCode" aria-label="${t("Three-letter currency code","三位字母币种代码")}"
+      autocomplete="off" autocapitalize="characters" placeholder="${t("Code, e.g. CHF","三位代码，如 CHF")}"
+      pattern="[A-Z]{3}" maxlength="3" required hidden disabled>
+  </div>`;
+}
+function setCurrency(v,value){
+  const custom=!!value&&!currencies.some(([code])=>code===value);
+  v.currency.value=custom?"other":value;
+  v.currencyCode.value=custom?value:"";
+  v.currencyCode.disabled=v.currencyCode.hidden=!custom;
+}
+function editCurrency(v,field){
+  if(field===v.currency)v.currencyCode.disabled=v.currencyCode.hidden=field.value!=="other";
+  if(field===v.currencyCode)field.value=field.value.replace(/[a-z]/g,c=>c.toUpperCase());
+}
+function currencyValue(v){
+  return v.currency.value==="other"?v.currencyCode.value:v.currency.value;
+}
+function refunds(defaults=false){
+  return `<select name="basis" ${defaults?'id="opRefunds" aria-describedby="opRefundHint"':"required"}>
+    <option value="">${defaults?t("Ask each time","分析时确认"):t("Choose an option","请选择")}</option>
+    <option value="gross">${t("Not deducted","未扣除")}</option>
+    <option value="net">${t("Already deducted","已扣除")}</option></select>`;
+}
+function days(stock){
+  return `<input name="${stock?"age":"cycle"}" type="number" required min="${stock?14:7}" max="${stock?180:120}" value="${stock?60:30}">`;
+}
+function ruleFields(){
   return `<div class="opSettings">
-    <label>${t("Currency","币种")}<input name="currency" placeholder="${defaults?t("Ask each time","每次确认"):"AUD"}" ${defaults?"":"required"} pattern="[A-Z]{3}" maxlength="3" autocomplete="off"></label>
-    <label data-setting="products">${t("Sales basis","销售额口径")}<select name="basis" ${defaults?"":"required"}>
-      <option value="">${defaults?t("Ask each time","每次确认"):t("Confirm refunds","确认退款口径")}</option>
-      <option value="gross">${t("Before refunds","未扣退款")}</option><option value="net">${t("Refunds deducted","已扣退款")}</option></select></label>
-    <label data-setting="stock">${t("Stock age · days","积压库龄 · 天")}<input name="age" type="number" required min="14" max="180" value="60"></label>
-    <label data-setting="customers">${t("Reorder · days","复购周期 · 天")}<input name="cycle" type="number" required min="7" max="120" value="30"></label>
+    <div class="opRunCurrency"><label for="opCurrency">${t("Currency","币种")}</label>${currencyPicker()}</div>
+    <label data-setting="products">${t("Refunds deducted from sales?","销售额已扣退款吗？")}${refunds()}</label>
+    <label data-setting="stock">${t("Stock age in days","库存积压天数")}${days(true)}</label>
+    <label data-setting="customers">${t("Days between purchases","复购间隔天数")}${days(false)}</label>
   </div>`;
 }
 function prefs(request,signal,op="load",body={}){
@@ -72,50 +112,111 @@ function prefs(request,signal,op="load",body={}){
 function apply(form,rules,currency=""){
   const v=form.elements;
   v.age.value=rules?.age??60;v.cycle.value=rules?.cycle??30;
-  v.currency.value=currency||rules?.currency||"";v.basis.value=rules?.basis||"";
+  setCurrency(v,currency||rules?.currency||"");v.basis.value=rules?.basis||"";
 }
-export function mountSettings(host,request,close){
-  const task=new AbortController();
-  let version,waiting=false;
-  host.innerHTML=`<form id="opDefaults">
-    <h3>${t("Business rules","业务口径")}</h3>
-    <p>${t("Prefill this project’s weekly analysis. Check the scope each time. Previous reports stay unchanged.",
-      "用于预填本项目每周分析的参数。每次分析前仍需确认范围，历史报告保持原样。")}</p>
-    ${ruleFields(true)}
-    <p class="opNotes">${t("Use a three-letter currency code. Dates use UTC. No currency conversion. Signed transactions use the reversal amount once.",
-      "币种使用三位大写代码。日期按 UTC，金额不换汇。交易明细按正负方向计算，冲销只扣一次。")}</p>
-    <div class="opPrefActions"><button class="labSave" type="submit">${t("Save for this project","保存为项目默认")}</button>
-    <button type="button" class="opClear">${t("Restore defaults","恢复默认")}</button>
-    <button type="button" class="opReload" hidden>${t("Reload settings","重新获取设置")}</button></div>
+function reminderLinks(plan,mail){
+  const links=[
+    plan&&["wmToggle",t("Monday schedule","周一计划")],
+    mail&&["wmMailSettings",t("Email notifications","邮件通知")],
+    ["wkReminder",t("Calendar reminder","日历提醒")]
+  ].filter(Boolean);
+  return `<details class="opReminders">
+    <summary>${glyph("bell")}<span>${t("Weekly reminders","每周提醒")}</span>${glyph("down",16)}</summary>
+    <div class="opShortcuts">${links.map(([target,name])=>`<button type="button" data-target="${target}">${name}${glyph("right",14)}</button>`).join("")}</div>
+  </details>`;
+}
+
+export function projectSettings({plan,mail}={}){
+  return `<form id="opDefaults">
+    <div class="opSettingRow">
+      ${glyph("coins")}
+      <div><label for="opCurrency">${t("Default currency","默认币种")}</label>
+        <small id="opCurrencyHint">${t("Used when a file has no currency. Amounts stay as entered.","表里没写币种时使用，不换算金额。")}</small></div>
+      ${currencyPicker(true)}
+    </div>
+    <div class="opSettingRow">
+      ${glyph("refund")}
+      <div><label for="opRefunds">${t("Are refunds deducted from sales?","销售额已扣退款吗？")}</label>
+        <small id="opRefundHint">${t("A sale of 100 with a refund of 20 shows 80 if deducted.","卖出 100，退了 20。表里记 80 就选「已扣除」。")}</small></div>
+      ${refunds(true)}
+    </div>
+    <details class="opThresholds">
+      <summary>${glyph("layers")}<span>${t("Inventory & repeat purchases","库存与复购")}</span><small class="opDays"></small>${glyph("down",16)}</summary>
+      <div class="opThresholdFields">
+        <label><span>${t("Flag slow stock after","库存积压天数")}<small>${t("Stock must also have no shipments in the last 14 days.","库存达到这个天数，且近 14 天没有出库时提示。")}</small></span>
+          <span>${days(true)}${t("days","天")}</span></label>
+        <label><span>${t("Flag a missed repeat purchase after","复购间隔天数")}<small>${t("Count from the last valid purchase.","从上次有效购买算起，满这个天数仍未复购时提示。")}</small></span>
+          <span>${days(false)}${t("days","天")}</span></label>
+      </div>
+    </details>
+    ${reminderLinks(plan,mail)}
+    <details class="opHelpRules">
+      <summary>${glyph("info",15)}${t("How settings work","设置说明")}</summary>
+      <p>${t("The refund choice is for daily sales totals. Signed transactions already include reversals. Days use UTC.",
+        "退款选项只用于每日销售汇总。交易明细按正负金额计算，退款只扣一次。日期按 UTC 划分。")}</p>
+      <p>${t("Saved locally for up to 28 days. Edits do not extend this period. Renaming or moving the project to Trash clears its defaults. Past reports stay unchanged.",
+        "设置在本机最多保存 28 天，修改不延期。重命名项目或将其移入回收站后，设置失效。历史报告不变。")}</p>
+    </details>
+    <div class="opPrefActions">
+      <button type="button" class="opClear" hidden>${t("Restore defaults","恢复默认")}</button>
+      <button type="button" class="opReload" hidden>${t("Reload settings","重新获取设置")}</button>
+      <button class="labSave" type="submit" disabled>${t("Save settings","保存设置")}</button>
+    </div>
     <p role="status" class="opNotice"></p>
-    <small>${t("Valid locally for up to 28 days. Edits do not extend access. Renaming or trashing the project invalidates these defaults.",
-       "最长有效 28 天，修改不延期。项目重命名或移入回收站后，这些默认值失效。")}</small>
   </form>`;
+}
+
+export function mountSettings(host,request,close,links){
+  const task=new AbortController();
+  let version,waiting=false,last;
+  host.innerHTML=projectSettings(links);
   const form=host.querySelector("#opDefaults"),v=form.elements,status=form.querySelector(".opNotice");
-  const clear=form.querySelector(".opClear"),reload=form.querySelector(".opReload");
+  const clear=form.querySelector(".opClear"),reload=form.querySelector(".opReload"),save=form.querySelector(".labSave");
+  const values=()=>({basis:v.basis.value,currency:currencyValue(v),zone:"UTC",age:+v.age.value,cycle:+v.cycle.value});
+  function preview(){
+    const age=v.age.value||"—",cycle=v.cycle.value||"—";
+    form.querySelector(".opDays").textContent=t(`${age} / ${cycle} days`,`库存 ${age} 天 · 复购 ${cycle} 天`);
+  }
   async function run(op,rules){
     if(waiting||(!version&&op!=="load"))return;
-    waiting=true;form.inert=true;
+    waiting=true;form.inert=true;form.toggleAttribute("data-saving",op!=="load");
     status.textContent=op==="load"?t("Loading…","正在读取…"):t("Saving…","正在保存…");
     try{
       const doc=await prefs(request,task.signal,op,op==="load"?{}:{version,confirmed:true,rules});
       if(task.signal.aborted||!host.isConnected)return;
       version=doc.version;apply(form,doc.rules);
-      reload.hidden=true;clear.disabled=!doc.rules;
+      last=JSON.stringify(values());
+      delete form.dataset.dirty;
+      preview();
+      reload.hidden=true;clear.hidden=!doc.rules;
       status.textContent=doc.rules?
         ((op==="save"?t("Saved · ","已保存 · "):"")+t("Valid until ","有效至 ")+new Date(doc.expires*1000).toLocaleString()):
-        t("Using defaults. Confirm currency and refunds with the file.","使用默认值，币种与退款口径按文件确认。");
+        op==="clear"?t("Defaults restored","已恢复默认设置"):"";
     }catch(e){
       if(task.signal.aborted)return;
       if([401,403,404,410].includes(e.status)){close();return;}
-      version=null;reload.hidden=false;clear.disabled=true;
-      status.textContent=e.status===409?t("Settings changed. Reload before editing.","口径已变更，请重新获取后再编辑。"):
+      version=null;reload.hidden=false;clear.hidden=true;
+      status.textContent=e.status===409?t("Settings changed. Reload before editing.","设置已变更，请重新获取后再编辑。"):
         t("Settings unavailable. Reload to retry.","暂时无法读取或保存设置，请重新获取。");
-    }finally{waiting=false;form.inert=false;form.querySelector(".labSave").disabled=!version;}
+    }finally{waiting=false;form.inert=false;delete form.dataset.saving;save.disabled=!version;}
   }
-  form.onsubmit=e=>{e.preventDefault();run("save",{basis:v.basis.value,currency:v.currency.value,zone:"UTC",age:+v.age.value,cycle:+v.cycle.value});};
-  clear.onclick=()=>run("clear");reload.onclick=()=>run("load");
-  form.oninput=()=>{status.textContent=t("Unsaved changes","更改尚未保存");};
+  form.onsubmit=e=>{e.preventDefault();run("save",values());};
+  clear.onclick=()=>run("clear");
+  reload.onclick=()=>{
+    if(!form.hasAttribute("data-dirty")||window.confirm(t("Reload and discard your edits?","重新获取会放弃未保存的修改，继续吗？")))run("load");
+  };
+  form.oninput=form.onchange=e=>{
+    editCurrency(v,e.target);
+    preview();
+    if(!version)return;
+    const edited=last!==JSON.stringify(values())||(v.currency.value==="other"&&!v.currencyCode.value);
+    form.toggleAttribute("data-dirty",edited);
+    status.textContent=edited?t("Unsaved changes","修改尚未保存"):"";
+  };
+  form.addEventListener("invalid",e=>{
+    const group=e.target.closest("details");
+    if(group)group.open=true;
+  },true);
   run("load");
   return ()=>task.abort();
 }
@@ -165,11 +266,10 @@ export function matchForm(info,saved){
       <span>${t("Use 14 days as the baseline, then review the last 7 days. Confirm each save separately.",
         "用前 14 天建立基准，再用最后 7 天复盘。每次保存都需确认。")}</span></button>`:""}
     <p class="opWindow"></p>
-    <details class="opRules" open><summary>${t("Rules for this analysis","本次分析口径")}</summary>
+    <details class="opRules" open><summary>${t("Settings for this analysis","本次分析设置")}</summary>
       ${ruleFields()}
       <p class="opNotes opBasis"></p>
-      <p class="opNotes">${t("Stock uses shipments over 14 days. Apply payments up to the closing date. No currency conversion.",
-        "库存按近 14 天出库量核对，应收按截止日已核销金额计算，币种不换算。")}</p>
+      <p class="opNotes opScopeHelp"></p>
     </details>
     <label class="opPick"><input required type="checkbox" name="confirmed">${t("I confirm the selected sheets, coverage, fields and units.","我确认已选工作表、覆盖范围、字段与单位。")}</label>
     <button class="labSave" type="submit">${t("Analyze now","立即分析")}</button>`}</form>`;
@@ -214,7 +314,7 @@ function bind(form,info,run,rules,saved){
     }
     if(!edited.has("through"))v.through.value=review?shift(base.end,7):defaults.through;
     if(!edited.has("period"))v.period.value=review?"single":defaults.period;
-    if(!edited.has("currency"))v.currency.value=defaults.currency||(review?base.currency:rules?.currency)||"";
+    if(!edited.has("currency"))setCurrency(v,defaults.currency||(review?base.currency:rules?.currency)||"");
     if(!edited.has("basis"))v.basis.value=(review?base.basis:rules?.basis)||"";
     signed=items.some(o=>o.transactions);
     for(const s of lists)for(const field of s.querySelectorAll("select"))field.disabled=!box(s).checked;
@@ -225,9 +325,14 @@ function bind(form,info,run,rules,saved){
     }
     form.querySelector(".opBasis").textContent=signed?
       t("Confirm signed units × actual unit price. Negative amounts are reversals, deducted once. Without a row ID each line counts separately. No profit estimate.",
-        "请确认数量 × 实际成交单价。负额视为冲销，不另扣退款。未映射行号时每行视为独立交易，不推算利润。"):
+        "按数量 × 成交单价计算净交易额，负数只扣一次。没有行号时每行单独计算，不推算利润。"):
       selected.includes("products")?t("Use one row per product per day, including zero sales. Cost is the net variable cost for the whole line.",
         "每日每商品一行，零销售也需记录。成本为整行净变动成本。"):"";
+    form.querySelector(".opScopeHelp").textContent=[
+      selected.includes("stock")&&t("Stock uses shipments over the last 14 days.","库存按近 14 天出库量核对。"),
+      selected.includes("invoices")&&t("Use payments applied by the closing date.","应收按截止日已核销金额计算。"),
+      t("Amounts are not converted.","金额不换汇。")
+    ].filter(Boolean).join(" ");
     form.querySelector(".labSave").disabled=!selected.length;
     span();
   }
@@ -238,7 +343,8 @@ function bind(form,info,run,rules,saved){
   update();
   form.oninput=form.onchange=e=>{
     if(e.target.name!=="confirmed"){
-      if(e.target.name)edited.add(e.target.name);
+      editCurrency(v,e.target);
+      if(e.target.name)edited.add(e.target===v.currencyCode?"currency":e.target.name);
       v.confirmed.checked=false;
       form.parentElement.querySelector(".opResult").replaceChildren();
       span();
@@ -253,7 +359,7 @@ function bind(form,info,run,rules,saved){
       chosen[o.kind]={sheet:o.sheet,mapping};
     }
     const {through,period,review}=weeklyWindow(v.through.value,chosen.products?v.period.value:"pair");
-    run({chosen,through,period,currency:v.currency.value,
+    run({chosen,through,period,currency:currencyValue(v),
       basis:signed?"net":v.basis.value||"gross",age:+v.age.value,cycle:+v.cycle.value,confirmed:v.confirmed.checked},review);
   };
 }

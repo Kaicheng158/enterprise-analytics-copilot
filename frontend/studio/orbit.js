@@ -132,6 +132,9 @@ ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 */
 const icons = {
+  coins: '<ellipse cx="9" cy="6" rx="6.5" ry="3"/><path d="M2.5 6v10c0 1.6 2.9 3 6.5 3m-6.5-8c0 1.6 2.9 3 6.5 3m6.5-8v2"/><circle cx="16.5" cy="15.5" r="5"/>',
+  refund: '<path d="M4 8h12a5.5 5.5 0 0 1 0 11h-5M8 3.5 3.5 8 8 12.5"/>',
+  bell: '<path d="M5.5 10a6.5 6.5 0 1 1 13 0c0 3 .8 4.5 2 6a.9.9 0 0 1-.8 1.5H4.3a.9.9 0 0 1-.8-1.5c1.2-1.5 2-3 2-6ZM10 20.5a2.6 2.6 0 0 0 4 0"/>',
   analyze: '<circle cx="10" cy="10" r="7"/><path d="m15.5 15.5 5.5 5.5M7 11l2-3 2 3 2-3"/>',
   grid: '<rect x="3" y="3" width="7" height="8" rx="1.2"/><rect x="14" y="3" width="7" height="5" rx="1.2"/><rect x="3" y="15" width="7" height="6" rx="1.2"/><rect x="14" y="12" width="7" height="9" rx="1.2"/>',
   download: '<path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/>',

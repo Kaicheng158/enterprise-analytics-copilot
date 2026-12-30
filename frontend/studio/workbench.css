@@ -425,8 +425,7 @@ body:has(#sourcePreview[open]) {overflow:hidden}
 .operatingLab .labLine b {overflow-wrap:anywhere;min-width:0}
 
 /* One project default editor, with per-run overrides in the weekly scope. */
-dialog.operatingLab.opConfig {width:min(710px,95vw)}
-.operatingLab .opPrefActions {display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:18px}
+.operatingLab .opPrefActions {display:flex;align-items:center;flex-wrap:wrap}
 .operatingLab :is(.opPrefActions,.opMain) button:disabled {cursor:default;opacity:.55}
 .operatingLab .opPrefActions [hidden],.operatingLab .opSettings [hidden] {display:none}
 .operatingLab .opRules {margin:10px 0 14px}

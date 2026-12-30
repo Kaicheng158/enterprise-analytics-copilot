@@ -1,5 +1,6 @@
 import {mountFileCheck,mountSettings} from "./operating-file.js";
 import {esc,t} from "./views.js";
+import {glyph,planet} from "./orbit.js";
 
 const cash=cents=>cents==null?"—":new Intl.NumberFormat("en-AU",{style:"currency",currency:"AUD"}).format(cents/100);
 const label=key=>({
@@ -157,24 +158,32 @@ export function mountLab(box,request,available,getCurrent=()=>null,weekly,contro
     const title=openSettings?t("Analysis settings","分析设置"):example?t("Example analysis","示例演练"):t("Weekly analysis","每周分析");
     modal=document.createElement("dialog");modal.className="operatingLab "+(openSettings?"opConfig":"opDiagnosis");
     modal.setAttribute("aria-labelledby","labHeading");
-    modal.innerHTML=`<header><div><small>${example?t("SYNTHETIC WORKSHOP · AUD · UTC","合成数据演练 · AUD · UTC"):t("PROJECT · LOCAL","当前项目 · 本机分析")}</small>
-      <h2 id="labHeading">${title}</h2></div>
-      <button type="button" aria-label="${t("Close","关闭")}">×</button></header>
+    const heading=openSettings?
+      `<div><h2 id="labHeading">${title}</h2><p>${t("Only for this project. You can adjust these before each analysis.",
+        "仅用于当前项目，分析前还可以调整。")}</p></div><div class="opPlanet">${planet()}</div>`:
+      `<div><small>${example?t("SYNTHETIC WORKSHOP · AUD · UTC","合成数据演练 · AUD · UTC"):t("PROJECT · LOCAL","当前项目 · 本机分析")}</small>
+      <h2 id="labHeading">${title}</h2></div>`;
+    modal.innerHTML=`<header>${heading}
+      <button type="button" aria-label="${t("Close","关闭")}">${openSettings?glyph("close",18):"×"}</button></header>
       <div class="labBody">
-        ${openSettings?`<div class="opShortcuts">
-          ${get("wmToggle")?`<button type="button" data-target="wmToggle">${t("Monday schedule","周一计划")}</button>`:""}
-          ${get("wmMailSettings")?`<button type="button" data-target="wmMailSettings">${t("Email notifications","邮件通知")}</button>`:""}
-          <button type="button" data-target="wkReminder">${t("Calendar reminder","日历提醒")}</button>
-        </div>`:""}
         ${example?`<a class="opTrial" href="/studio/operating-trial.xlsx" download>${t("Practice workbook · XLSX","下载演练工作簿 · XLSX")}</a>
           <p class="opHelp">${t("In the practice workbook, use Pricing for the free analysis and Daily for the two-week comparison. Sales in Daily are before settled refunds.","演练时，自由分析选 Pricing，两周对比选 Daily 和「未扣退款」，已结算退款只扣一次。")}</p>`:""}
         <div role="status"></div><div class="labData"></div></div>`;
     const dialog=modal;
     document.body.append(dialog);dialog.showModal();
     dialog.onclose=()=>{if(dialog===modal)close();};
-    dialog.querySelector("header button").onclick=()=>{close();launcher.focus();};
-    for(const button of dialog.querySelectorAll("[data-target]"))button.onclick=()=>{
-      if(!visible()||modal!==dialog)return;
+    function mayLeave(){
+      if(!openSettings)return true;
+      if(dialog.querySelector("#opDefaults[data-saving]"))return window.confirm(t(
+        "Still saving. Close now and check the result when you reopen settings?",
+        "正在保存。现在关闭，稍后重新打开核对结果吗？"));
+      return !dialog.querySelector("#opDefaults[data-dirty]")||window.confirm(t("Discard unsaved settings?","放弃还没保存的设置吗？"));
+    }
+    dialog.oncancel=e=>{if(!mayLeave())e.preventDefault();};
+    dialog.querySelector("header button").onclick=()=>{if(mayLeave()){close();launcher.focus();}};
+    if(openSettings)dialog.addEventListener("click",event=>{
+      const button=event.target.closest("[data-target]");
+      if(!button||!visible()||modal!==dialog||!mayLeave())return;
       const target=get(button.dataset.target);
       if(!target)return;
       close();
@@ -183,10 +192,10 @@ export function mountLab(box,request,available,getCurrent=()=>null,weekly,contro
       else if(target.getAttribute("aria-expanded")!=="true")target.click();
       (target.querySelector("summary")||target).focus();
       target.scrollIntoView({block:"nearest"});
-    };
+    });
     const data=dialog.querySelector(".labData"),status=dialog.querySelector('[role="status"]');
     if(!example){
-      disposeFile=openSettings?mountSettings(data,request,close):
+      disposeFile=openSettings?mountSettings(data,request,close,{plan:!!get("wmToggle"),mail:!!get("wmMailSettings")}):
         mountFileCheck(data,current,request,(r,opts,changes)=>resultHTML(r,changes,false,opts),table,close,weekly.journal);
       return;
     }

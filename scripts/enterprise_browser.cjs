@@ -216,12 +216,51 @@ async function run(){
   await check("two modes",()=>document.querySelectorAll("#analysisModes button").length===2&&
     !document.querySelector("#wkCheck").offsetWidth&&!!document.querySelector("#wkUpload").offsetWidth&&
     !document.querySelector("#wkCompare").open&&document.documentElement.scrollWidth<=innerWidth);
+  await check("dismiss while loading",()=>{
+    document.querySelector("#wkSettings").click();
+    const panel=document.querySelector("dialog.opConfig");
+    if(!panel?.querySelector("#opDefaults[inert]"))return false;
+    panel.querySelector("header button").click();
+    return !panel.isConnected;
+  });
   await click("#wkSettings");
+  await wait("settings ready",()=>!!document.querySelector("#opDefaults:not([inert]) select[name=currency]"));
+  await layout();
+  await check("optional settings",()=>!document.querySelector("#opDefaults [open]")&&
+    !document.querySelector("#opDefaults [name=currency]").value&&!document.querySelector("#opDefaults [name=basis]").value&&
+    document.querySelector("#opDefaults [name=currencyCode]").disabled);
+  await fill("#opDefaults [name=currency]","other");
+  await fill("#opDefaults [name=currencyCode]","CHF");
+  await fill("#opDefaults [name=basis]","net");
+  await check("keep unsaved settings on cancelled close",()=>{
+    const original=window.confirm;
+    let asked=false;
+    try{
+      window.confirm=()=>{asked=true;return false};
+      document.querySelector("dialog.opConfig header button").click();
+      return asked&&document.querySelector("#opDefaults[data-dirty] [name=currencyCode]")?.value==="CHF";
+    }finally{window.confirm=original;}
+  });
+  await click("#opDefaults .labSave");
+  await wait("custom currency saved",()=>/Saved|已保存/.test(document.querySelector("#opDefaults .opNotice")?.innerText));
+  await click("dialog.operatingLab header button");
+  await click("#wkSettings");
+  await wait("custom currency restored",()=>document.querySelector("#opDefaults [name=currencyCode]")?.value==="CHF"&&
+    document.querySelector("#opDefaults [name=basis]").value==="net");
+  await click("#opDefaults .opClear");
+  await wait("settings reset",()=>document.querySelector("#opDefaults .opClear")?.hidden&&
+    document.querySelector("#opDefaults [name=currencyCode]").disabled&&!document.querySelector("#opDefaults [name=basis]").value);
   await fill("#opDefaults [name=currency]","AUD");
   await fill("#opDefaults [name=basis]","gross");
+  await click("#opDefaults .opThresholds summary");
+  await fill("#opDefaults [name=age]","13");
+  await check("threshold validation",()=>!document.querySelector("#opDefaults [name=age]").validity.valid);
   await fill("#opDefaults [name=age]","61");
+  await check("threshold preview",()=>document.querySelector(".opDays").textContent.includes("61"));
   await click("#opDefaults .labSave");
   await wait("project defaults",()=>/Saved|已保存/.test(document.querySelector("#opDefaults .opNotice")?.innerText));
+  await layout();
+  await click("#opDefaults .opReminders summary");
   await layout();
   await click('[data-target="wkReminder"]');
   await check("settings shortcut",()=>document.querySelector("#wkReminder").open&&!document.querySelector("dialog.operatingLab"));
