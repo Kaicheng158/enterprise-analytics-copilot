@@ -12,7 +12,7 @@ from . import operating
 from .reader import MAX_BYTES, MAX_COLS, MAX_ROWS, MAX_SHEETS, ExcelDate, Stop, catalog, check, tables
 from .weekly import calendar, cents, column_name
 from .operating_detail import evaluate_detail
-from .operating_sales import evaluate_sales, sale_day
+from .operating_sales import evaluate_sales, sale_day, slash_days
 from .weekly_mapping import _key, _EXAMPLES
 
 CONTRACT = "operating-file-v2"
@@ -115,6 +115,10 @@ def suggest(found, records, excel):
                 scan.append((opt, role, match[0]))
     if not scan:
         return
+    # At most one transaction candidate per sheet. Keep only two possible
+    # ranges until the entire column establishes one consistent convention.
+    slash_opt = None
+    bounds = {"mdy": ("z", ""), "dmy": ("z", "")}
     for number, row, cached in records:
         check(number <= MAX_ROWS + found[0]["header"] and len(row) <= MAX_COLS, "limit")
         for opt, role, col in scan:
@@ -128,6 +132,17 @@ def suggest(found, records, excel):
                     elif opt["currency"] != value:
                         opt["currency"] = None
                 continue
+            if opt["transactions"] and len(value) <= 80:
+                dates = slash_days(value)
+                if dates is not None:
+                    slash_opt = opt
+                    for order, (low, high) in list(bounds.items()):
+                        if order not in dates:
+                            del bounds[order]
+                        else:
+                            stamp = dates[order].isoformat()
+                            bounds[order] = min(low, stamp), max(high, stamp)
+                    continue
             try:
                 d = (sale_day(value, excel) if opt["transactions"] else as_date(value, excel)).isoformat()
             except (ValueError, Stop, OverflowError):
@@ -136,6 +151,15 @@ def suggest(found, records, excel):
                 opt["from"] = d
             if d > opt.get("through", ""):
                 opt["through"] = d
+    if slash_opt is not None:
+        if len(bounds) != 1:
+            slash_opt.update(dateOrder="unresolved", through=None)
+            slash_opt["from"] = None
+        else:
+            order, (low, high) = next(iter(bounds.items()))
+            slash_opt["dateOrder"] = order
+            slash_opt["from"] = min(low, slash_opt.get("from", "z"))
+            slash_opt["through"] = max(high, slash_opt.get("through", ""))
 
 
 def inspect(path, *, headers_only=False):

@@ -1,4 +1,5 @@
 """Opt-in local acceptance of >1M synthetic lines through HTTP and disposable PG17."""
+import argparse
 from http.client import HTTPConnection
 from time import perf_counter
 from unittest.mock import patch
@@ -9,6 +10,9 @@ from scripts.verify_enterprise import check_rolling
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--month-first", action="store_true", help="Exercise M/D/YYYY with an ambiguous prefix")
+    args = parser.parse_args()
     if not __debug__:
         raise RuntimeError("Assertions required")
     preview.probe.check()
@@ -32,7 +36,8 @@ def main():
                 project = sync.project(owner, "Synthetic rolling sales")
                 with patch("scripts.verify_regions.HTTPConnection", connection):
                     start = perf_counter()
-                    check_rolling(owner, peer, other, "/product-api/v2/projects/" + project, repeats=12)
+                    check_rolling(owner, peer, other, "/product-api/v2/projects/" + project,
+                                  repeats=12, month_first=args.month_first)
                     print("HTTP scenario seconds", round(perf_counter()-start, 3))
 
 

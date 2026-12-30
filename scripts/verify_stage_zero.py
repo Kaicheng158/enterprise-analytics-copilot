@@ -35,7 +35,7 @@ def main():
     python = [sys.executable, "-B", "-m"]
     tests = ["tests.test_weekly_journal_concurrency", "tests.test_rolling_journal", "tests.test_rolling_sales", "tests.test_rolling_routes",
              "tests.test_operating_import", "tests.test_import_adversity",
-             "tests.test_operating_sales", "tests.test_operating_detail", "tests.test_operating_preferences", "tests.test_business_pulse",
+             "tests.test_operating_sales", "tests.test_operating_date_order", "tests.test_operating_detail", "tests.test_operating_preferences", "tests.test_business_pulse",
              "tests.test_governed_summary", "tests.test_weekly_actions", "tests.test_studio_practice",
              "tests.test_operating", "tests.test_enterprise_policy", "tests.test_enterprise_vault",
              "tests.test_columnar", "tests.test_product_independent", "tests.test_product_inquiry", "tests.test_demand_probe", "tests.test_studio_decisions",

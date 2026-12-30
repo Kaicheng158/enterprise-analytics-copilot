@@ -117,14 +117,15 @@ def check_upload(owner, peer, other, root):
     print("PASS workbook download, current project, 4 modules, recheck, CSRF, second session and delete")
 
 
-def check_rolling(owner, peer, other, root, *, repeats=1):
+def check_rolling(owner, peer, other, root, *, repeats=1, month_first=False):
     """Exceed all three legacy limits, through real upload, owner and PG17 checks."""
     from time import sleep
     path = root + "/tables/" + str(uuid4())
     journal = root + "/tables/weekly-journal/"
     count = 4096
+    pattern = "1/{}/2026" if month_first else "2026-01-{:02d}"
     source = ("InvoiceDate,StockCode,Quantity,UnitPrice,RecordID\n" + "".join(
-        f"2026-01-{day:02d},SKU{i},{1 + (day >= 19)},1.25,private-{day}-{i}-{n}\n"
+        f"{pattern.format(day)},SKU{i},{1 + (day >= 19)},1.25,private-{day}-{i}-{n}\n"
         for day in range(5,26) for i in range(count) for n in range(repeats))).encode()
     assert len(source) > 2*1024**2
     owner.call(path+"/upload/csv", source, headers={"Content-Type":"application/octet-stream"})
@@ -134,7 +135,11 @@ def check_rolling(owner, peer, other, root, *, repeats=1):
         assert perf_counter() < until
         sleep(.1)
     api = path + "/operating/"
-    ticket = owner.call(api+"inspect", {})["ticket"]
+    inspected = owner.call(api+"inspect", {})
+    ticket = inspected["ticket"]
+    if month_first:
+        option = inspected["options"][0]
+        assert (option["dateOrder"], option["from"], option["through"]) == ("mdy", "2026-01-05", "2026-01-25")
     choices = dict(through="2026-01-18", currency="AUD", basis="net", age=60, cycle=30,
                    period="recent", confirmed=True, chosen=dict(products=dict(
                        sheet=0, mapping=dict(day=0, sku=1, qty=2, price=3, id=4))))

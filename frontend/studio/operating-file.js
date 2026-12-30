@@ -48,6 +48,10 @@ function matches(option,n,only){
     ${ok?`<details ${uncertain.length?"open":""}><summary>${uncertain.length?t("Review matches","需核实匹配"):t("Matched fields","已匹配字段")} · ${Object.keys(columns).length}</summary>
         <div class="opMapping">${mapping}</div></details>`:
       `<small>${t("Missing","缺少")} · ${esc(missing.map(k=>named[k]).join(" / "))}</small>`}
+    ${option.transactions&&option.dateOrder?`<small>${option.dateOrder==="mdy"?
+      t("Dates read as month/day/year. Check the range below.","日期按月/日/年读取，请核对下方范围。"):option.dateOrder==="dmy"?
+      t("Dates read as day/month/year. Check the range below.","日期按日/月/年读取，请核对下方范围。"):
+      t("Date order is ambiguous or inconsistent. Use YYYY-MM-DD in this column and upload again.","日期顺序不明确或格式冲突。请将该列统一为 YYYY-MM-DD 后重新上传。")}</small>`:""}
     ${kind==="products"&&!option.transactions&&ok&&(!columns.refund||!columns.cost)?`<small>${t("Contribution needs line cost and, for pre-refund sales, settled refunds.","计算贡献额需要整行净变动成本，退款前销售额还需要已结算退款。")}</small>`:""}
   </section>`;
 }

@@ -1,5 +1,9 @@
 # Architecture
 
+### 2026-12-30 · [交易日期的列级校验](connected-diagnosis.md)
+
+operating_import 在识别阶段保留两种日期顺序的最早和最晚日期，向 operating-file 返回顺序提示。operating_sales 逐次从绑定的原文件校验日期，不采信前端传入的解析顺序。仅当首条以年份结尾的斜线日期有歧义时才额外读取定位依据，不缓存整列。周记录格式与授权保持不变。
+
 ### 2026-12-29 · [项目文件跨周授权](connected-diagnosis.md)
 
 operating_routes 的两次写入均验证当前授权、会话及文件摘要，隔离计算后由 rolling_journal 生成 rolling-v1，沿用 weekly_store 签名、并发写入版本和到期时间。不同来源可按角色重映射，连续七天、度量、币种、退款及记录粒度必须匹配。文件与周汇总各自到期。计算阻塞时可通过独立命令槽撤回，过期写入不能恢复数据。

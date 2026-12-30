@@ -42,6 +42,41 @@ def sale_day(value, excel):
 
 
 @lru_cache(maxsize=4096)
+def slash_days(value):
+    """Year-last text in a transaction column. Never use the machine locale."""
+    match = re.fullmatch(r"([0-9]{1,2})/([0-9]{1,2})/([0-9]{4})([ T].+)?", value)
+    if not match:
+        return None
+    a, b, year, clock = match.groups()
+    candidates = {}
+    for order, month, day in (("mdy", a, b), ("dmy", b, a)):
+        try:
+            candidates[order] = sale_day(f"{year}-{month.zfill(2)}-{day.zfill(2)}{clock or ''}", False)
+        except (Stop, ValueError):
+            pass
+    return candidates
+
+
+def _anchor(path, opt, col):
+    """Only needed for an ambiguous prefix. Stop at the first decisive date.
+
+    The strict main pass still checks every row against this order, including
+    rows outside the chosen window. No raw lookahead buffer or client hint.
+    """
+    for _, _, rows in tables(path, [opt["sheet"]], lambda *_: None):
+        for n, row, formulas in rows:
+            check(n <= MAX_ROWS + opt["header"] and len(row) <= MAX_COLS, "limit")
+            if n <= opt["header"] or col in formulas or col >= len(row):
+                continue
+            value = row[col].strip()
+            if len(value) <= 80:
+                candidates = slash_days(value)
+                if candidates and len(candidates) == 1:
+                    return next(iter(candidates))
+    raise Stop("date")
+
+
+@lru_cache(maxsize=4096)
 def _unit_price(value, excel):
     check(re.fullmatch(r"-?[0-9]{1,10}(?:\.[0-9]{1,18})?(?:[Ee][+-]?[0-9]{1,2})?", value), "money")
     price = Decimal(value)
@@ -174,6 +209,7 @@ def _stream(db, path, opt, mapping, choices, start, end, marker, gaps, ids):
     gross = choices["basis"] == "gross"
     count = included = gap_count = normalized = 0
     cached_rows = {}
+    order = None
     letters = {k:column_name(v) for k,v in mapping.items()}
     for _, enc, rows in tables(path, [opt["sheet"]], lambda *_:None, preserve=True,
                                reject_booleans=set(mapping.values())):
@@ -187,7 +223,15 @@ def _stream(db, path, opt, mapping, choices, start, end, marker, gaps, ids):
             count += 1
             fields = _record_values(row, mapping, formulas, number, marker, letters)
             marker[0] = letters["day"] + str(number)
-            day = (sale_day if tx else as_date)(fields["day"], enc == "xlsx")
+            dates = slash_days(fields["day"]) if tx else None
+            if dates is None:
+                day = (sale_day if tx else as_date)(fields["day"], enc == "xlsx")
+            else:
+                check(dates, "date")
+                if order is None:
+                    order = next(iter(dates)) if len(dates) == 1 else _anchor(path, opt, mapping["day"])
+                check(order in dates, "date")
+                day = dates[order]
             if day < start or day > end:
                 check(choices.get("period","pair") != "pair", "period")
                 continue

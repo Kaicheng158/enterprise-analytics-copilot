@@ -119,3 +119,17 @@ test("A hard stop in a later window gives the exact reference and a recovery pat
   assert.match(saveError({code:"operating_issue",cell:"G5",reason:"date_measure"}),/G5.*日期.*上传/);
   assert.doesNotMatch(saveError({code:"operating_issue",cell:"private",reason:"money"}),/private/);
 });
+
+for(const lang of ["en","zh-CN"])test("Date order is visible before transaction replay · "+lang,()=>{
+  globalThis.document={documentElement:{lang}};
+  const sales={kind:"products",title:"Sales",labels:["InvoiceDate"],columns:{day:[0]},transactions:true,
+    uncertain:[],missing:[],from:"2026-01-05",through:"2026-01-25"};
+  for(const [dateOrder,en,zh] of [["mdy","month/day/year","月/日/年"],["dmy","day/month/year","日/月/年"]]){
+    const html=matchForm({options:[{...sales,dateOrder}]},emptyJournal);
+    assert.ok(html.includes(lang==="zh-CN"?zh:en));
+    assert.match(html,/id="opHistory"/);
+  }
+  const blocked=matchForm({options:[{...sales,dateOrder:"unresolved",from:null,through:null}]},emptyJournal);
+  assert.match(blocked,/YYYY-MM-DD/);
+  assert.doesNotMatch(blocked,/id="opHistory"/);
+});
