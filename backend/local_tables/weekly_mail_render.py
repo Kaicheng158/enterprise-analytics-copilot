@@ -201,6 +201,21 @@ def render(kind, *, lang="zh", end="", report=None, code="", url="", alert=False
     if body:
         plain.extend(["", body])
     cta = ""
+    if sample and code != "":
+        # Existing local accounts may verify delivery with one synthetic sample.
+        # Keep this separate from registration codes and recurring messages.
+        if (not alert or report is None or url or type(code) is not str
+                or not re.fullmatch(r"[0-9]{6}", code)):
+            raise ValueError("Invalid sample verification")
+        label = t("通知收件验证码", "Notification email verification code")
+        notice = t("此验证码仅用于验证通知收件邮箱，10 分钟内有效，不会更改登录方式。请勿转发。若非本人操作，请忽略。",
+                   "This code only verifies your notification email. It expires in 10 minutes and does not change your sign-in. "
+                   "Do not forward it. Ignore it if you did not request it.")
+        plain.extend(["", label, code, notice])
+        html += f"""<div style="margin-top:20px;padding:16px;background-color:#F1F6FD;border-radius:8px">
+<b style="font-size:14px">{label}</b>
+<div style="margin:8px 0;font-size:26px;letter-spacing:5px;font-weight:bold">{code}</div>
+<div style="font-size:13px;line-height:1.6;color:#415975">{notice}</div></div>"""
     if url and not verify:
         match = _URL.fullmatch(url)
         if not match or int(match[1]) > 65535:

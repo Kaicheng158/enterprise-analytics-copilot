@@ -75,6 +75,35 @@ class WeeklyMailRenderTests(TestCase):
         with self.assertRaises(ValueError):
             render("verify", code="123456", sample=True)
 
+    def test_one_time_mailbox_proof_follows_synthetic_report(self):
+        for lang in ("zh", "en"):
+            args = dict(lang=lang, report=self.report, sample=True, alert=True)
+            original = render("report", **args)
+            subject, text, html = render("report", code="001234", **args)
+            self.assertEqual(subject, original[0])
+            self.assertNotIn("001234", subject)
+            self.assertFalse(Content(html).links)
+            self.assertEqual(text.splitlines().count("001234"), 1)
+            for source in (text, "".join(Content(html).text)):
+                self.assertEqual(source.count("001234"), 1)
+                self.assertLess(source.index("Cloud Tote"), source.index("001234"))
+                for message in (("仅用于验证通知收件邮箱", "10 分钟", "请勿转发", "不会更改登录", "不会为你开通定期邮件")
+                                if lang == "zh" else ("only verifies", "10 minutes", "Do not forward",
+                                                      "does not change your sign-in", "not been subscribed")):
+                    self.assertIn(message, source)
+            self.assertNotIn("001234", "".join(original))
+
+    def test_sample_code_strictly_limited_to_detailed_link_free_preview(self):
+        args = dict(sample=True, alert=True, report=self.report)
+        for code in ("00123", "0012345", "12<34>", "１２３４５６", "001234\\n", None, 123456, False):
+            with self.assertRaises(ValueError):
+                render("report", code=code, **args)
+        for change in (dict(url=URL), dict(report=None), dict(alert=False)):
+            with self.assertRaises(ValueError):
+                render("report", code="001234", **(args | change))
+        for kind in ("report", "risk"):
+            self.assertNotIn("001234", "".join(render(kind, report=self.report, alert=True, code="001234")))
+
     def test_verification_code_private_in_both_bodies(self):
         sub, plain, html = render("verify", code="001234", report=self.report, url=URL)
         self.assertNotIn("001234", sub)

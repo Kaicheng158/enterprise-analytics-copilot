@@ -28,7 +28,16 @@ export function emailChoices(mail){
     "如需邮件提醒，请先在账号通知中验证测试邮箱。")}</small>`;
   const local=mail.channel!=="brevo";
   const option=(key,label)=>`<label><input type="checkbox" id="wmMail-${key}" ${mail[key]?"checked":""}>${label}</label>`;
-  return `<div class="wmMailHead">${glyph("mail",16)}<b>${t("Email","邮件通知")}</b>
+  const verify=local&&/^[0-9a-f]{32}$/.test(mail.ownerChallenge||"")?`<div id="wmOwnerReceipt">
+    <label for="wmReceiptCode">${t("Verification code from your sample email","周报样信中的验证码")}</label>
+    <div class="row wrap">
+      <input id="wmReceiptCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000">
+      <button type="button" id="wmConfirmOwner" class="border">${t("Verify delivery email","验证收件邮箱")}</button>
+    </div>
+    <small id="wmReceiptHint" role="status">${t("Valid for 10 minutes. Your login stays the same. This does not subscribe you.",
+      "10 分钟内有效。验证只确认收件邮箱，不修改登录账号，也不会自动订阅。")}</small>
+  </div>`:"";
+  return `${verify}<div class="wmMailHead">${glyph("mail",16)}<b>${t("Email","邮件通知")}</b>
       <small>${local?t("Test inbox only · No external delivery","仅测试收件箱，不外发"):esc(mail.address)+" · Brevo"}</small></div>
     <div class="wmMailChoices">
       ${option("reminders",t("Email me when data needs updating","用邮件提醒我更新数据"))}
@@ -374,19 +383,37 @@ export function mountMonitor(root,request,active,onUnread,editInDialog=null){
         get("Downloaded").textContent=t("Check the time and try again.","请核对提醒时间后再试。");
       }
     });
-    async function loadMail(){
+    async function loadMail(receipt=null){
       const task=mailTask=new AbortController();
       const current=()=>live()&&!task.signal.aborted&&get("Settings")===settings;
       confirm.disabled=true;
       get("Save").disabled=true;
       try{
-        const data=await request("/weekly-mail/load",{method:"POST",headers:{"Content-Type":"application/json"},
-          body:"{}",signal:task.signal,cache:"no-store",redirect:"error"});
+        const data=await request(receipt?"/weekly-mail/confirm-owner":"/weekly-mail/load",{
+          method:"POST",headers:{"Content-Type":"application/json"},
+          body:JSON.stringify(receipt||{}),signal:task.signal,cache:"no-store",redirect:"error"});
         if(!current())return;
         if(!data||typeof data.verified!=="boolean"||data.verified&&(
           ![undefined,"local","brevo"].includes(data.channel)||typeof data.address!=="string"||!data.address.trim()||
           !data.version||![...selectable,"details"].every(k=>typeof data[k]==="boolean")))throw Error();
         get("Email").innerHTML=emailChoices(data);
+        if(get("ConfirmOwner")){
+          const input=get("ReceiptCode"),verify=get("ConfirmOwner");
+          input.oninput=e=>e.stopPropagation();
+          verify.onclick=()=>{
+            if(!current()||loadingMail)return;
+            const code=input.value.trim();
+            if(!/^[0-9]{6}$/.test(code)){
+              get("ReceiptHint").textContent=t("Enter the six digits from the sample email.","请输入样信里的 6 位数字。");
+              input.focus();return;
+            }
+            input.value="";
+            verify.disabled=loadingMail=true;
+            confirm.checked=false;
+            loadMail({challenge:data.ownerChallenge,code});
+          };
+          input.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();verify.click();}};
+        }
         const {verified,version,lang,reminders,alerts,reports,details}=data;
         mail={verified,version,lang,reminders,alerts,reports,details};
         loadingMail=false;
@@ -394,6 +421,13 @@ export function mountMonitor(root,request,active,onUnread,editInDialog=null){
         update();
       }catch{
         if(!current())return;
+        if(receipt&&get("ReceiptHint")){
+          get("ReceiptHint").textContent=t("Check the code and its expiry. Reload to check before trying again.",
+            "请核对验证码和有效期。如已提交过，重新载入查看结果。");
+          get("ConfirmOwner").disabled=loadingMail=false;
+          reload.hidden=false;
+          return;
+        }
         get("Email").textContent=t("Email settings unavailable. Reload before saving.","邮件偏好暂时无法核对，请重新载入后再保存。");
         reload.hidden=false;
       }

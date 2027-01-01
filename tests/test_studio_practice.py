@@ -58,6 +58,20 @@ class PracticeTests(TestCase):
                 studio_practice.prepare()
             create.assert_not_called()
 
+    def test_real_mail_requires_the_explicit_fixed_profile_and_separate_provider(self):
+        from backend.local_tables.brevo_delivery import BrevoConfig
+        provider = BrevoConfig("sender@example.com", "owner@example.com", "x"*32)
+        profile = SimpleNamespace(root=PRACTICE_HOME, origin=f"http://127.0.0.1:{PRACTICE_PORT}")
+        for settings in (dict(provider=provider), dict(owner_delivery=True),
+                         dict(owner_delivery=True, provider=object())):
+            with self.assertRaises(ValueError):
+                Registration(profile, **settings)
+        verified = Registration(profile, provider, owner_delivery=True)
+        self.assertEqual(verified.channel, "brevo")
+        for root, origin in ((HOME, profile.origin), (PRACTICE_HOME, "http://127.0.0.1:8846")):
+            with self.assertRaises(ValueError):
+                Registration(SimpleNamespace(root=root, origin=origin), provider, owner_delivery=True)
+
     def test_first_run_provisions_only_the_reserved_root(self):
         with patch.object(studio_practice.os.path, "lexists", return_value=False), \
                 patch.object(StudioProfile, "load", return_value="practice"), \

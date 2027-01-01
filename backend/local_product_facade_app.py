@@ -162,8 +162,12 @@ def create_local_product_facade_app(
 ) -> FastAPI:
     if practice_deepseek:
         from backend.product_facade.studio_profile import PRACTICE_HOME
+        from backend.auth.signup import Registration
+        allowed_mail = (getattr(registration, "channel", None) == "local" or
+                        (type(registration) is Registration and registration.owner_delivery is True
+                         and registration.channel == "brevo" and registration.profile is studio_profile))
         if (practice_deepseek is not True or not local_tables or not studio_enabled or not studio_profile
-                or studio_profile.root != PRACTICE_HOME or getattr(registration, "channel", None) != "local"):
+                or studio_profile.root != PRACTICE_HOME or not allowed_mail):
             raise ValueError("DeepSeek practice requires the dedicated loopback profile")
     facade_settings = validate_product_facade_settings(
         product_settings or load_product_facade_settings()

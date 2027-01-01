@@ -202,3 +202,12 @@ test("Authorization loss clears reports, unknown writes are not replayed and a s
   assert.equal(calls.at(-1).signal.aborted,true);
   assert.equal(root.innerHTML,"");
 });
+
+test("A pending legacy sample is scoped to the local proof and never rendered as a credential",()=>{
+  const challenge="3".repeat(32), owner={verified:true,channel:"local",ownerChallenge:challenge};
+  const html=emailChoices(owner);
+  assert.match(html,/wmReceiptCode/);
+  assert.doesNotMatch(html,new RegExp(challenge));
+  assert.doesNotMatch(emailChoices({...owner,ownerChallenge:'<unsafe>'}),/wmReceiptCode|unsafe/);
+  assert.doesNotMatch(emailChoices({...owner,channel:"brevo",address:"demo@example.org"}),/wmReceiptCode/);
+});

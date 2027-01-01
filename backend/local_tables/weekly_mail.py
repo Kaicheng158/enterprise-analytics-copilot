@@ -369,6 +369,7 @@ def _phase(profile, ids, claim=None, clock=None, *, registration=None):
                 return None
             schedule = _schedule(conn, profile, ids, scope, now) if job["event"] else None
             if registration:
+                registration = registration.route(conn, ids[1])
                 current = _account(conn, ids, doc, registration)
                 if not current or not doc["verified"] or job["kind"] == "verify":
                     _delete(conn, ids)
@@ -436,6 +437,7 @@ def save_with_schedule(conn, profile, ids, scope, now, params, registration):
     doc = _read(conn, profile, ids, scope, now)
     require(doc and doc["verified"], 409)
     if registration:
+        registration = registration.route(conn, ids[1])
         require(_account(conn, ids, doc, registration) is not None, 409)
     else:
         require("identity" not in doc, 409)
@@ -454,6 +456,8 @@ def _access(profile, user, ids, binding, csrf, op, params, registration):
         doc = _read(conn, profile, ids, scope, now)
         if registration:
             require(op not in ("issue", "verify"), 409)
+            runtime = registration
+            registration = registration.route(conn, ids[1])
             current = _account(conn, ids, doc, registration)
             require(current is not None, 409)
             if not doc:
@@ -474,6 +478,13 @@ def _access(profile, user, ids, binding, csrf, op, params, registration):
         state = _public(profile, scope, doc, schedule, now)
         if registration:
             state.update(channel=registration.channel, address=current[0])
+            if runtime is not registration:
+                from backend.auth.owner_mail import pending
+                challenge = pending(conn, runtime, ids[0], ids[1], current[0])
+                if challenge:
+                    state["ownerChallenge"] = challenge
+            if registration.provider and current[0] != user.account:
+                state["notificationOnly"] = True
             if not doc["configured"]:
                 state["expires"] = None
             if registration.provider is not None:
@@ -484,9 +495,20 @@ def _access(profile, user, ids, binding, csrf, op, params, registration):
 def access(profile, user, project, binding, csrf, op, params, *, registration=None):
     if not weekly_store.rehearsal(profile.root):
         raise HTTPException(404, "weekly_unavailable")
-    validate(op, params)
     ids = (project, user.user_id)
     try:
+        if op == "confirm-owner":
+            from backend.auth.models import AuthServiceError
+            from backend.auth.owner_mail import confirm_sample
+            require(registration and registration.owner_delivery and type(params) is dict
+                    and set(params) == {"challenge", "code"}, 422)
+            try:
+                confirm_sample(registration, project, params["challenge"], params["code"],
+                               expected_uid=user.user_id, session=(user, binding, csrf))
+            except AuthServiceError as exc:
+                require(False, 429 if exc.code == "auth_verification_limited" else 422)
+            op, params = "load", {}
+        validate(op, params)
         status, state = _access(profile, user, ids, binding, csrf, op, params, registration)
         require(status == 200, status)
         if op in ("issue", "sample"):

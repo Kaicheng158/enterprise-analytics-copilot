@@ -262,3 +262,9 @@ test("Invalid account state or channel change closes the panel without falling b
     assert.equal(get("Reload").hidden,false);
   }
 });
+
+test("Verified notification-only mailbox never claims to replace a login",()=>{
+  const html=mailPanel({...registered("brevo"),notificationOnly:true},project);
+  assert.match(html,/Verified delivery email|已验证的收件邮箱/);
+  assert.match(html,/login is unchanged|登录账号保持不变/);
+});

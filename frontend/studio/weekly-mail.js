@@ -47,7 +47,7 @@ function identity(s){
   // Only the original isolated test profile has per-project code challenges.
   if(s.channel===undefined)return binding(s);
   return `<div class="mailIdentity">
-    <div class="between wrap"><h3>${t("Registration email","注册邮箱")}</h3>
+    <div class="between wrap"><h3>${s.notificationOnly?t("Verified delivery email","已验证的收件邮箱"):t("Registration email","注册邮箱")}</h3>
       <span class="mailVerified">${glyph("check",15)}${s.channel==="local"?
         t("Verified in preview","预览验证通过"):t("Verified","已验证")}</span>
     </div>
@@ -113,7 +113,8 @@ function inbox(s){
       <h3>${glyph("mail",18)}${t("Email via Brevo","通过 Brevo 投递")}</h3>
       ${action("Refresh",t("Refresh","刷新"))}
     </div>
-    <small>${t("Brevo sends the emails you enable and save to your registration email. Samples are sent once on request.",
+    <small>${s.notificationOnly?t("Brevo uses this verified address only for the emails you enable. Your login is unchanged.",
+      "Brevo 仅向已验证的收件邮箱发送你开启的邮件，登录账号保持不变。"):t("Brevo sends the emails you enable and save to your registration email. Samples are sent once on request.",
       "保存后，Brevo 会把已开启的通知发到注册邮箱。试收样信仅发送一次。")}</small>
     ${trial(s)}
     ${delivery(s)}
