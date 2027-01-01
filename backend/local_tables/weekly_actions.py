@@ -30,7 +30,7 @@ def validate(op, params):
             and type(params["end"]) is str and len(params["end"]) == 10, 422)
 
 
-def change(doc, op, params, now, next_monday):
+def change(doc, op, params, now, scheduled_at):
     """Caller holds the project lock and checked the current version and grant."""
     items = doc.setdefault("actions", [])
     product, end = params["product"], params["end"]
@@ -57,10 +57,11 @@ def change(doc, op, params, now, next_monday):
         existing.update(execution={"at": now, "factor": params["factor"]})
         return
     require(op == "track" and not existing and len(items) < 15)
-    # Even a manual run before today's scheduled time must cover *next* Monday.
+    # A review needs the *next* week to close first. Even a Sunday
+    # appointment on the last day of the review week would be too early.
     review_sunday = sunday + timedelta(days=7)
-    midnight = datetime.combine(review_sunday, datetime.min.time(), tzinfo=ZoneInfo(doc["zone"]))
-    require(next_monday(int(midnight.timestamp()), doc["zone"], doc["time"]) < doc["expires"])
+    review_day = review_sunday + timedelta(days=1 + doc["weekday"])
+    require(scheduled_at(review_day, doc["zone"], doc["time"]) < doc["expires"])
     items.insert(0, dict(product=product, end=end, created=now, baseline=finding.copy(),
                          reviewEnd=review_sunday.isoformat(),
                          rule=weekly.RULE, currency=latest["currency"], execution=None,

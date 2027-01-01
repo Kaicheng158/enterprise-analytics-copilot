@@ -23,6 +23,8 @@ for(const lang of ["en","zh-CN"]){
     const active=monitorOverview({...state(),reports:[report,report]});
     assert.equal(active.match(/id="wmTrack0"/g).length,1);
     assert.match(active,/2026-01-26/);
+    assert.match(monitorOverview({...state(),weekday:5,reports:[report]}),/2026-01-31/);
+    assert.match(monitorOverview({...state(),weekday:5,actions:[item]}),/2026-01-25/);
     for(const patch of [{enabled:false,status:"paused"},{lastIssue:"stale"},{nextAt:null}]){
       assert.doesNotMatch(monitorOverview({...state(),...patch}),/wmTrack/);
     }

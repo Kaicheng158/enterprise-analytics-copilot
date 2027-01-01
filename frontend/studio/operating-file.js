@@ -92,8 +92,8 @@ function currencyValue(v){
 function refunds(defaults=false){
   return `<select name="basis" ${defaults?'id="opRefunds" aria-describedby="opRefundHint"':"required"}>
     <option value="">${defaults?t("Ask each time","分析时确认"):t("Choose an option","请选择")}</option>
-    <option value="gross">${t("Not deducted","未扣除")}</option>
-    <option value="net">${t("Already deducted","已扣除")}</option></select>`;
+    <option value="gross">${t("Before refunds","未扣退款")}</option>
+    <option value="net">${t("After refunds","已扣退款")}</option></select>`;
 }
 function days(stock){
   return `<input name="${stock?"age":"cycle"}" type="number" required min="${stock?14:7}" max="${stock?180:120}" value="${stock?60:30}">`;
@@ -101,7 +101,7 @@ function days(stock){
 function ruleFields(){
   return `<div class="opSettings">
     <div class="opRunCurrency"><label for="opCurrency">${t("Currency","币种")}</label>${currencyPicker()}</div>
-    <label data-setting="products">${t("Refunds deducted from sales?","销售额已扣退款吗？")}${refunds()}</label>
+    <label data-setting="products">${t("Sales basis","销售额口径")}${refunds()}</label>
     <label data-setting="stock">${t("Stock age in days","库存积压天数")}${days(true)}</label>
     <label data-setting="customers">${t("Days between purchases","复购间隔天数")}${days(false)}</label>
   </div>`;
@@ -115,20 +115,13 @@ function apply(form,rules,currency=""){
   v.age.value=rules?.age??60;v.cycle.value=rules?.cycle??30;
   setCurrency(v,currency||rules?.currency||"");v.basis.value=rules?.basis||"";
 }
-function reminderLinks(plan,mail){
-  const links=[
-    plan&&["wmToggle",t("Monday reminders & reports","周一提醒与周报")],
-    mail&&["wmMailSettings",t("Email notifications","邮件通知")],
-    ["wkReminder",t("Calendar reminder","日历提醒")]
-  ].filter(Boolean);
-  return `<details class="opReminders">
-    <summary>${glyph("bell")}<span>${t("Weekly reminders","每周提醒")}</span>${glyph("down",16)}</summary>
-    <div class="opShortcuts">${links.map(([target,name])=>`<button type="button" data-target="${target}">${name}${glyph("right",14)}</button>`).join("")}</div>
-  </details>`;
-}
-
-export function projectSettings({plan,mail}={}){
-  return `<form id="opDefaults">
+export function projectSettings(){
+  return `<div class="opSections" role="group" aria-label="${t("Analysis settings","分析设置")}">
+    <button type="button" id="opRulesTab" aria-pressed="true" aria-controls="opDefaults">${glyph("layers",16)}${t("Analysis rules","分析规则")}</button>
+    <button type="button" id="opWeeklyTab" aria-pressed="false" aria-controls="opWeeklyPane">${glyph("bell",16)}${t("Weekly reminders","每周提醒")}</button>
+  </div>
+  <div id="opWeeklyPane" hidden></div>
+  <form id="opDefaults">
     <div class="opSettingRow">
       ${glyph("coins")}
       <div><label for="opCurrency">${t("Default currency","默认币种")}</label>
@@ -137,20 +130,19 @@ export function projectSettings({plan,mail}={}){
     </div>
     <div class="opSettingRow">
       ${glyph("refund")}
-      <div><label for="opRefunds">${t("Are refunds deducted from sales?","销售额已扣退款吗？")}</label>
-        <small id="opRefundHint">${t("A sale of 100 with a refund of 20 shows 80 if deducted.","卖出 100，退了 20。表里记 80 就选「已扣除」。")}</small></div>
+      <div><label for="opRefunds">${t("Sales basis","销售额口径")}</label>
+        <small id="opRefundHint">${t("For a sale of 100 and a refund of 20, choose “After refunds” if the sheet shows 80.","卖出 100，退款 20。表里记 80 就选「已扣退款」，避免重复扣款。")}</small></div>
       ${refunds(true)}
     </div>
     <details class="opThresholds">
-      <summary>${glyph("layers")}<span>${t("Inventory & repeat purchases","库存与复购")}</span><small class="opDays"></small>${glyph("down",16)}</summary>
+      <summary>${glyph("layers")}<span>${t("Risk flags","风险提示")}</span><small class="opDays"></small>${glyph("down",16)}</summary>
       <div class="opThresholdFields">
-        <label><span>${t("Flag slow stock after","库存积压天数")}<small>${t("Stock must also have no shipments in the last 14 days.","库存达到这个天数，且近 14 天没有出库时提示。")}</small></span>
+        <label><span>${t("Slow-moving stock","库存积压")}<small>${t("Flag remaining stock held this long with no shipments in 14 days.","货物入库满这些天仍有库存，且近 14 天没有出库时提示。")}</small></span>
           <span>${days(true)}${t("days","天")}</span></label>
-        <label><span>${t("Flag a missed repeat purchase after","复购间隔天数")}<small>${t("Count from the last valid purchase.","从上次有效购买算起，满这个天数仍未复购时提示。")}</small></span>
+        <label><span>${t("Customers due to reorder","客户未复购")}<small>${t("Flag customers who have not bought again in this many days. This does not confirm churn.","老客户上次有效购买后，满这些天还没再买就提示，不代表已流失。")}</small></span>
           <span>${days(false)}${t("days","天")}</span></label>
       </div>
     </details>
-    ${reminderLinks(plan,mail)}
     <details class="opHelpRules">
       <summary>${glyph("info",15)}${t("How settings work","设置说明")}</summary>
       <p>${t("The refund choice is for daily sales totals. Signed transactions already include reversals. Days use UTC.",
@@ -167,16 +159,27 @@ export function projectSettings({plan,mail}={}){
   </form>`;
 }
 
-export function mountSettings(host,request,close,links){
+export function mountSettings(host,request,close,attachReminders,startWithReminders=false){
   const task=new AbortController();
   let version,waiting=false,last;
-  host.innerHTML=projectSettings(links);
+  host.innerHTML=projectSettings();
   const form=host.querySelector("#opDefaults"),v=form.elements,status=form.querySelector(".opNotice");
+  const rulesTab=host.querySelector("#opRulesTab"),weeklyTab=host.querySelector("#opWeeklyTab"),pane=host.querySelector("#opWeeklyPane");
+  let detach;
+  function switchPanel(reminders){
+    form.hidden=reminders;pane.hidden=!reminders;
+    rulesTab.setAttribute("aria-pressed",String(!reminders));
+    weeklyTab.setAttribute("aria-pressed",String(reminders));
+    if(reminders&&!detach)detach=attachReminders(pane);
+  }
+  rulesTab.onclick=()=>switchPanel(false);
+  weeklyTab.onclick=()=>switchPanel(true);
+  if(startWithReminders)switchPanel(true);
   const clear=form.querySelector(".opClear"),reload=form.querySelector(".opReload"),save=form.querySelector(".labSave");
   const values=()=>({basis:v.basis.value,currency:currencyValue(v),zone:"UTC",age:+v.age.value,cycle:+v.cycle.value});
   function preview(){
     const age=v.age.value||"—",cycle=v.cycle.value||"—";
-    form.querySelector(".opDays").textContent=t(`${age} / ${cycle} days`,`库存 ${age} 天 · 复购 ${cycle} 天`);
+    form.querySelector(".opDays").textContent=t(`Stock · ${age} days / Reorder · ${cycle} days`,`库存积压 ${age} 天 · 未复购 ${cycle} 天`);
   }
   async function run(op,rules){
     if(waiting||(!version&&op!=="load"))return;
@@ -219,7 +222,7 @@ export function mountSettings(host,request,close,links){
     if(group)group.open=true;
   },true);
   run("load");
-  return ()=>task.abort();
+  return ()=>{task.abort();detach?.();};
 }
 
 function inference(options){

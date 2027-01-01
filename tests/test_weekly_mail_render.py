@@ -46,7 +46,8 @@ class WeeklyMailRenderTests(TestCase):
             for value in ("Cloud Tote", "Day Pack", "140", "-210.00", "861.00", "609.00",
                           "+252.00", "+41.4%", "4,830.00", "+13.1%", "+12.1%", "259", "231",
                           "合成数据演示" if lang == "zh" else "Synthetic demo",
-                          "设置 → 通知" if lang == "zh" else "Settings → Notifications",
+                          "每周分析 → 分析设置 → 每周提醒" if lang == "zh"
+                          else "Weekly analysis → Analysis settings → Weekly reminders",
                           "未扣除固定成本" if lang == "zh" else "Fixed costs are excluded"):
                 self.assertIn(value, plain)
                 self.assertIn(value, "".join(page.text))

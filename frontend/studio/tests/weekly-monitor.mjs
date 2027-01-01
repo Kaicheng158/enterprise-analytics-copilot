@@ -1,6 +1,6 @@
 import test,{beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {monitorForm,monitorOverview,monitorReport,mountMonitor} from "../weekly-monitor.js";
+import {emailChoices,emailChange,monitorForm,monitorOverview,monitorReport,mountMonitor} from "../weekly-monitor.js";
 
 beforeEach(()=>{globalThis.document={documentElement:{lang:"en"},hidden:false};});
 const blank=()=>({
@@ -45,6 +45,33 @@ for(const lang of ["en","zh-CN"]){
   });
 }
 
+test("Every weekday is selectable and the form shares its clock with calendar export",()=>{
+  for(let weekday=0;weekday<7;weekday++){
+    const s={...active(),weekday},html=monitorForm(s);
+    assert.ok(html.includes('<option value="'+weekday+'" selected>'));
+    assert.equal(html.match(/id="wmTime"/g).length,1);
+    assert.match(html,/id="wmDownload"[^>]+type="button"/);
+    assert.doesNotMatch(html,/data-action="prefs"|wmMailSettings/);
+    assert.ok(monitorOverview(s).includes("Every "+["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"][weekday]));
+  }
+  assert.match(monitorForm(blank()),/value="0" selected>Monday/);
+});
+
+test("Weekly mail is explicit, versioned and never carries a recipient or sample data",()=>{
+  const state={version:"v",verified:true,lang:"zh",channel:"local",address:"private@invalid",reports:true,
+    alerts:false,reminders:false,details:false,messages:[{subject:"private message"}]};
+  const html=emailChoices(state);
+  assert.match(html,/Test inbox only/);
+  assert.doesNotMatch(html,/private|type="email"|id="wmMail-reminders" checked/);
+  assert.doesNotMatch(emailChoices({...state,verified:false}),/type="checkbox"/);
+  assert.match(emailChoices({...state,channel:"brevo",address:"<fake>"}),/&lt;fake&gt; · Brevo/);
+  const form={...state},get=k=>({checked:form[k.slice(5)]});
+  assert.deepEqual(emailChange(state,get),{});
+  form.reminders=true;
+  assert.deepEqual(emailChange(state,get),{mail:{version:"v",lang:"zh",reports:true,alerts:false,reminders:true,details:false}});
+  assert.deepEqual(emailChange({...state,verified:false},get),{});
+});
+
 test("Data issues take precedence over prior successful reports and read messages",()=>{
   const s={...active(),reports:[report()],messages:[
     {kind:"stale",end:"2026-01-25",at:1769389200,read:true},
@@ -72,6 +99,7 @@ function mount(t){
   });
   get("Panel").hidden=true;
   get("Time").value="09:00";
+  get("Day").value="0";
   get("Zone").value="Australia/Melbourne";
   get("ConfirmRevoke").hidden=true;
   const root={isConnected:true,closest:()=>hidden.value,querySelector:name=>get(name.slice(3)),scrollIntoView(){},
@@ -98,6 +126,7 @@ test("Saving requires confirmation after the last edit and sends only the fixed 
   get("Confirm").checked=true;
   get("Alerts").checked=get("Postgres").checked=true;
   get("Time").value="13:47";
+  get("Day").value="6";
   get("Zone").value="Asia/Shanghai";
   form.oninput({target:get("Zone")});
   assert.equal(get("Confirm").checked,false);
@@ -109,7 +138,7 @@ test("Saving requires confirmation after the last edit and sends only the fixed 
   form.onsubmit({preventDefault(){}});
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(calls[1].path,"/weekly-monitor/save");
-  assert.deepEqual(calls[1].body,{version:"",mode:"postgres",alerts:true,time:"13:47",zone:"Asia/Shanghai",confirmed:true});
+  assert.deepEqual(calls[1].body,{version:"",mode:"postgres",alerts:true,weekday:6,time:"13:47",zone:"Asia/Shanghai",confirmed:true});
 });
 
 test("Polling preserves a draft, blocks stale edits and requires explicit reload",async t=>{
@@ -158,7 +187,7 @@ test("Authorization loss clears reports, unknown writes are not replayed and a s
   const {get,calls,counts,answers,api,root}=mount(t);
   answers.push({...active(),nextAt:null,reports:[report()]},{statusCode:503},{statusCode:403});
   await api.refresh();api.open();
-  assert.match(get("Toggle").innerHTML,/No further Mondays/);
+  assert.match(get("Toggle").innerHTML,/No further runs/);
   await get("Run").onclick();
   assert.match(get("Error").textContent,/unconfirmed/);
   assert.doesNotMatch(get("Error").textContent,/private/);

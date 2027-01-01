@@ -1,4 +1,4 @@
-"""Public synthetic Monday scheduling checks. Never read a live source or a real clock."""
+"""Public synthetic weekly scheduling checks. Never read a live source or a real clock."""
 from datetime import datetime
 from types import SimpleNamespace
 from unittest import TestCase
@@ -64,6 +64,88 @@ class WeeklyMonitorTests(TestCase):
                          ("resume", {"version": "1"*32, "time": "03:00"})):
             with self.assertRaises(HTTPException):
                 mon.validate(op, body)
+
+    def test_weekday_is_a_strict_integer_with_legacy_monday_and_no_implicit_reset(self):
+        self.assertEqual(mon.empty()["weekday"], 0)
+        self.assertEqual(save()["weekday"], 0)
+        for invalid in (True, False, 0.0, 3.5, "2", None, [], -1, 7):
+            with self.subTest(invalid=invalid), self.assertRaises(HTTPException) as err:
+                mon.validate("save", dict(SETTINGS, weekday=invalid))
+            self.assertEqual(err.exception.status_code, 422)
+        for day in range(7):
+            mon.validate("save", dict(SETTINGS, weekday=day))
+            doc = save(weekday=day)
+            self.assertEqual(doc["nextAt"], T + day*86400 + 9*3600)
+            edited = mon.change(doc, "save", dict(SETTINGS, time="10:15"), T, None)
+            self.assertEqual(edited["weekday"], day)
+            self.assertEqual(edited["nextAt"], T + day*86400 + 10*3600 + 15*60)
+            self.assertEqual(edited["expires"], doc["expires"])
+
+    def test_inline_mail_is_an_explicit_save_only_with_the_existing_preference_shape(self):
+        mail = dict(version="a"*32, lang="zh", reminders=True, reports=False, alerts=False, details=False)
+        combined = dict(SETTINGS, weekday=3, mail=mail)
+        mon.validate("save", combined)
+        self.assertNotIn("mail", mon.change(None, "save", combined, T, None))
+        for bad in (None, [], {}, dict(mail, address="outside@example.invalid"), dict(mail, version=""),
+                    dict(mail, sample=True), dict(mail, details=1), dict(mail, lang="unknown")):
+            with self.subTest(bad=bad), self.assertRaises(HTTPException) as err:
+                mon.validate("save", dict(combined, mail=bad))
+            self.assertEqual(err.exception.status_code, 422)
+        for op in ("run", "resume", "pause", "read", "disconnect"):
+            with self.subTest(op=op), self.assertRaises(HTTPException):
+                mon.validate(op, {"version": "b"*32, "mail": mail})
+
+    def test_sunday_dst_gap_shifts_only_once_and_fold_fires_only_at_first_occurrence(self):
+        zone = "Australia/Melbourne"
+        for start, due, next_due in (
+            ("2026-10-02T00:00Z", "2026-10-03T16:30Z", "2026-10-10T15:30Z"),
+            ("2026-04-03T00:00Z", "2026-04-04T15:30Z", "2026-04-11T16:30Z"),
+        ):
+            options = dict(SETTINGS, zone=zone, time="02:30", weekday=6)
+            current = mon.change(None, "save", options, instant(start), None)
+            self.assertEqual(current["nextAt"], instant(due))
+            self.assertEqual(mon.change(None, "save", options, instant(due)-1, None)["nextAt"], instant(due))
+            for delta in (0, 900, 3600, 7200):
+                ticked = mon.change(current, "tick", {}, instant(due)+delta, result)
+                self.assertEqual(ticked["nextAt"], instant(next_due))
+                self.assertEqual(len(ticked["reports"]), 1)
+
+    def test_sunday_2359_shanghai_polling_after_midnight_uses_scheduled_week(self):
+        options = dict(SETTINGS, zone="Asia/Shanghai", time="23:59", weekday=6)
+        current = mon.change(None, "save", options, T, None)
+        self.assertEqual(current["nextAt"], instant("2026-01-11T15:59Z"))
+        actual = instant("2026-01-11T16:01Z")
+        ticked = mon.change(current, "tick", {}, actual, result)
+        self.assertEqual(ticked["reports"][0]["end"], "2026-01-04")
+        self.assertEqual(ticked["reports"][0]["at"], actual)
+        self.assertEqual(ticked["nextAt"], instant("2026-01-18T15:59Z"))
+        manual = run(ticked, actual+1)
+        self.assertEqual(manual["reports"][0]["end"], "2026-01-11")
+
+    def test_catch_up_uses_only_latest_elapsed_appointment_never_future_friday(self):
+        initial = save(weekday=4)
+        for now, period, next_due in (("2026-01-23T08:59Z", "2026-01-11", "2026-01-23T09:00Z"),
+                                      ("2026-01-23T09:00Z", "2026-01-18", "2026-01-30T09:00Z")):
+            query = Mock(side_effect=result)
+            doc = mon.change(initial, "tick", {}, instant(now), query)
+            query.assert_called_once()
+            self.assertEqual(doc["reports"][0]["end"], period)
+            self.assertEqual(doc["nextAt"], instant(next_due))
+
+    def test_rescheduling_only_changes_future_periods_after_scheduled_run(self):
+        for mode in ("manual", "postgres"):
+            cfg = dict(SETTINGS, weekday=1, mode=mode, alerts=mode == "postgres")
+            doc = mon.change(None, "save", cfg, T, None)
+            sent = mon.change(doc, "tick", {}, doc["nextAt"], result)
+            when = instant("2026-01-06T10:00Z")
+            edited = mon.change(sent, "save", dict(cfg, weekday=5, time="17:15"), when, None)
+            self.assertEqual(edited["messages"], sent["messages"])
+            self.assertEqual(edited["reports"], sent["reports"])
+            self.assertEqual(edited["expires"], sent["expires"])
+            self.assertEqual(edited["nextAt"], instant("2026-01-17T17:15Z"))
+            paused = mon.change(edited, "pause", {}, when+1, None)
+            resumed = mon.change(paused, "resume", {}, when+2, None)
+            self.assertEqual(resumed["nextAt"], edited["nextAt"])
 
     def test_manual_issues_only_one_notification_and_never_opens_a_connection(self):
         source = Mock(side_effect=AssertionError("not authorized"))

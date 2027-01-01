@@ -1,4 +1,4 @@
-"""Bilingual, self-contained email bodies for the synthetic Monday schedule.
+"""Bilingual, self-contained email bodies for the synthetic weekly schedule.
 
 Only a pre-authorized summary may be passed as report. No raw rows, contact
 addresses, verification links, tracking resources or attachments are needed.
@@ -27,13 +27,13 @@ _NOTICE = {
                   "本周已无商品达到此前的风险阈值。请核对变化，暂不能据此判断原因。",
                   "No products met the risk threshold this week. Review changes before drawing conclusions."),
     "reminder": ("请更新本周数据", "Time to upload your spreadsheet",
-                 "请在经营周检中上传最近两个完整周的销售明细，核对销售额、退款和成本。",
-                 "Upload the last two complete weeks of sales data in Weekly check to review sales, refunds and costs."),
+                 "请在「每周分析」中上传最近两个完整周的销售明细，核对销售额、退款和成本。",
+                 "Upload the last two complete weeks of sales data in Weekly analysis to review sales, refunds and costs."),
     "incomplete": ("周报待补齐数据", "Incomplete weekly data",
-                   "数据未覆盖完整周期。请补齐缺少的记录，再运行周检。",
+                   "数据未覆盖完整周期。请补齐缺少的记录，再运行每周分析。",
                    "The data does not cover both weeks. Fill in the missing records and run the check again."),
     "stale": ("周报等待数据更新", "Waiting for the latest data",
-              "销售数据尚未更新到上周末。请等数据到齐后重新运行周检。",
+              "销售数据尚未更新到上周末。请等数据到齐后重新运行每周分析。",
               "The source has not caught up to Sunday. Run the check again when the data is ready."),
     "unavailable": ("周报暂时无法生成", "Weekly report unavailable",
                     "暂时无法读取销售数据。请核对数据源和访问权限后重试。",
@@ -178,8 +178,8 @@ def render(kind, *, lang="zh", end="", report=None, code="", url="", alert=False
         body = code
         html = f'<div style="font-size:30px;letter-spacing:6px;font-weight:bold;text-align:center">{code}</div>'
     else:
-        footer = t("你已开启邮件通知。如需修改或停用，请前往工作台的「设置 → 通知」。",
-                   "You opted in to email. Change or turn off delivery in Studio under Settings → Notifications.")
+        footer = t("你已开启邮件通知。如需修改或停用，请前往工作台的「每周分析 → 分析设置 → 每周提醒」。",
+                   "You opted in to email. Change or turn off delivery in Studio under Weekly analysis → Analysis settings → Weekly reminders.")
         if sample:
             footer = t("这封一次性周报样信使用合成数据，不会为你开通定期邮件。",
                        "This one-time sample uses synthetic data. You have not been subscribed to recurring emails.")

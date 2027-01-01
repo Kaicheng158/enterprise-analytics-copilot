@@ -137,8 +137,8 @@ for(const lang of ["en","zh-CN"])test("Date order is visible before transaction 
 for(const lang of ["en","zh-CN"]){
   test("Project defaults are optional and secondary controls start folded · "+lang,()=>{
     globalThis.document={documentElement:{lang}};
-    const html=projectSettings({plan:true,mail:true});
-    assert.equal(html.match(/<details/g).length,3);
+    const html=projectSettings();
+    assert.equal(html.match(/<details/g).length,2);
     assert.doesNotMatch(html,/<details[^>]* open/);
     assert.match(html,/select id="opCurrency" name="currency" aria-describedby="opCurrencyHint">\s*<option value="">/);
     assert.match(html,/name="basis" id="opRefunds" aria-describedby="opRefundHint">\s*<option value="">/);
@@ -146,9 +146,14 @@ for(const lang of ["en","zh-CN"]){
     assert.match(html,/name="currencyCode"[^>]+required hidden disabled/);
     assert.match(html,/id="opRefundHint">[^<]*100[^<]*20[^<]*80/);
     assert.match(html,/<details class="opThresholds">[\s\S]*name="age"[^>]+min="14" max="180" value="60"[\s\S]*name="cycle"[^>]+min="7" max="120" value="30"/);
-    const links=html.match(/<details class="opReminders">([\s\S]*?)<\/details>/)[1];
-    for(const target of ["wkReminder","wmToggle","wmMailSettings"])assert.ok(links.includes('data-target="'+target+'"'));
-    assert.doesNotMatch(projectSettings(),/wmMailSettings|wmToggle/);
+    assert.match(html,/id="opRulesTab" aria-pressed="true" aria-controls="opDefaults"/);
+    assert.match(html,/id="opWeeklyTab" aria-pressed="false" aria-controls="opWeeklyPane"/);
+    assert.match(html,/id="opWeeklyPane" hidden><\/div>\s*<form id="opDefaults">/);
+    assert.doesNotMatch(html,/data-target=|wmMailSettings|wmToggle|销售额已扣退款吗|Are refunds deducted/);
+    assert.match(html,lang==="en"?/Sales basis/:/销售额口径/);
+    assert.match(html,lang==="en"?/Risk flags/:/风险提示/);
+    assert.match(html,lang==="en"?/no shipments in 14 days/:/14 天没有出库/);
+    assert.match(html,lang==="en"?/does not confirm churn/:/不代表已流失/);
     assert.match(html,/class="opHelpRules"[\s\S]*28/);
   });
   test("Per-run currency stays required with the same code picker · "+lang,()=>{

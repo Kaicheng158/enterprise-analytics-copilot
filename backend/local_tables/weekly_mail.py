@@ -421,6 +421,29 @@ def _reset_verified(conn, profile, ids, scope, now, identity):
     return doc
 
 
+def _commit_edit(conn, profile, ids, scope, doc, now, registration):
+    if registration and not doc["configured"]:
+        doc.update(expires=now + weekly_store.TTL, configured=True)
+    _write(conn, profile, ids, scope, doc)
+
+
+def save_with_schedule(conn, profile, ids, scope, now, params, registration):
+    """Only explicit preferences, inside the existing project lock and transaction.
+
+    Never create or verify a mailbox here. A stale mail version, an expired
+    opt-in or a changed account must roll back the schedule and its queue too.
+    """
+    doc = _read(conn, profile, ids, scope, now)
+    require(doc and doc["verified"], 409)
+    if registration:
+        require(_account(conn, ids, doc, registration) is not None, 409)
+    else:
+        require("identity" not in doc, 409)
+    edit(profile, scope, doc, "save", params, now)
+    _commit_edit(conn, profile, ids, scope, doc, now, registration)
+    return doc["expires"]
+
+
 def _access(profile, user, ids, binding, csrf, op, params, registration):
     with profile.connections() as conn, conn.transaction():
         conn.execute("SET LOCAL lock_timeout = '2s'")
@@ -446,9 +469,7 @@ def _access(profile, user, ids, binding, csrf, op, params, registration):
                 _delete(conn, ids)
                 doc = _reset_verified(conn, profile, ids, scope, now, current[1]) if registration else empty()
             else:
-                if registration and not doc["configured"]:
-                    doc.update(expires=now + weekly_store.TTL, configured=True)
-                _write(conn, profile, ids, scope, doc)
+                _commit_edit(conn, profile, ids, scope, doc, now, registration)
         require(conn.execute("SELECT clock_timestamp()<%s", (deadline,)).fetchone()[0], 403)
         state = _public(profile, scope, doc, schedule, now)
         if registration:

@@ -307,21 +307,60 @@ async function run(){
   await click("#opDefaults .labSave");
   await wait("project defaults",()=>/Saved|已保存/.test(document.querySelector("#opDefaults .opNotice")?.innerText));
   await layout();
-  await click("#opDefaults .opReminders summary");
-  await layout();
-  await click('[data-target="wmToggle"]');
-  await wait("optional schedule",()=>!!document.querySelector("#wmSettings")?.offsetWidth);
-  await check("schedule not enabled",()=>!document.querySelector("#wmConfirm").checked&&
-    !document.querySelector("#wkReminder").offsetWidth&&document.documentElement.scrollWidth<=innerWidth);
-  await click("#wmToggle");
-  await check("schedule folded",()=>!document.querySelector("#wkMonitor").offsetWidth);
-  await click("#wkSettings");
-  await click("#opDefaults .opReminders summary");
-  await click('[data-target="wkReminder"]');
-  await check("settings shortcut",()=>document.querySelector("#wkReminder").open&&!document.querySelector("dialog.operatingLab"));
-  await check("calendar visible",()=>!!document.querySelector("#wkReminderTime").offsetWidth);
-  await click("#wkReminder summary");
-  await check("calendar folded",()=>!document.querySelector("#wkReminder").offsetWidth&&document.activeElement.id==="wkSettings");
+  await click("#opWeeklyTab");
+  await wait("inline email loaded",()=>!!document.querySelector("dialog.opConfig #wmMail-reminders")?.offsetWidth);
+  await check("optional schedule, no account dialog or second calendar",()=>{
+    const panel=document.querySelector("dialog.opConfig[open]");
+    return panel&&!document.querySelector("#wmMailDetail").offsetWidth&&!document.querySelector("#wmConfirm").checked&&!document.querySelector("#wmMail-reminders").checked&&
+      !document.querySelector("#wkReminder").offsetWidth&&document.querySelector("#wmDay").options.length===7&&
+      !panel.querySelector("form form")&&!document.querySelector("#opDefaults").offsetWidth&&
+      panel.scrollWidth<=panel.clientWidth&&document.documentElement.scrollWidth<=innerWidth;
+  });
+  await click("#wmPostgres");await click("#wmMail-reports");await click("#wmAlerts");await click("#wmMail-alerts");
+  await check("automatic report scope",()=>!!document.querySelector("#wmMailDetail").offsetWidth&&
+    !!document.querySelector("#wmSource").offsetWidth);
+  await click("#wmManual");
+  await check("hidden subscriptions not granted",()=>!document.querySelector("#wmMail-reports").checked&&
+    !document.querySelector("#wmMail-alerts").checked&&!document.querySelector("#wmMailDetail").offsetWidth);
+  await click("#wmConfirm");
+  await fill("#wmDay","4");await fill("#wmTime","16:35");
+  await fill("#wmZone","Asia/Shanghai");
+  await click("#wmMail-reminders");
+  await check("same dialog and opt-in reset on change",()=>!document.querySelector("#wmConfirm").checked&&
+    document.querySelector("#wmMail-reminders").checked&&!!document.querySelector("dialog.opConfig #wmSave")?.offsetWidth);
+  await click("#opRulesTab");await layout();
+  await check("rule retained",()=>document.querySelector("#opDefaults [name=age]").value==="61");
+  await click("#opWeeklyTab");
+  await check("draft retained and calendar uses these exact fields",async()=>{
+    const dialog=document.querySelector("dialog.opConfig"),download=dialog.querySelector("#wmDownload");
+    const old=HTMLAnchorElement.prototype.click,create=URL.createObjectURL;
+    let calendar;
+    try{
+      // Capture the local file, never call a calendar service or start a real download.
+      URL.createObjectURL=blob=>{calendar=blob.text();return create.call(URL,blob);};
+      HTMLAnchorElement.prototype.click=()=>{};
+      download.click();
+      const text=await calendar;
+      return text.includes("BYDAY=FR")&&/DTSTART;TZID=Asia\/Shanghai:\d{8}T163500/.test(text)&&
+        dialog.open&&dialog.scrollWidth<=dialog.clientWidth&&!document.querySelector("#wmConfirm").checked;
+    }finally{HTMLAnchorElement.prototype.click=old;URL.createObjectURL=create;}
+  });
+  await click("#wmConfirm");await click("#wmSave");
+  await wait("schedule and mail saved",()=>!!document.querySelector("#wmPause")?.offsetWidth&&
+    document.querySelector("#wmMail-reminders")?.checked&&document.querySelector("#wmDay").value==="4");
+  await click("dialog.opConfig header button");
+  await check("restore dashboard",()=>document.querySelector("#weekly #wmToggle").offsetWidth&&
+    !document.querySelector("#wkReminder").offsetWidth&&!document.querySelector("#wmPanel").offsetWidth&&
+    document.activeElement.id==="wkSettings");
+  await click("#wmToggle");await click("#wmEdit");
+  await wait("saved reminder opens in same settings",()=>document.querySelector("dialog.opConfig #wmMail-reminders")?.checked&&
+    document.querySelector("#wmTime").value==="16:35"&&document.querySelector("#wmZone").value==="Asia/Shanghai"&&
+    document.querySelector("#wmDay").value==="4"&&document.querySelectorAll("#wmSettings").length===1);
+  await click("#wmPause");
+  await wait("paused in place",()=>!!document.querySelector("dialog.opConfig #wmResume")?.offsetWidth&&
+    document.querySelector("dialog.opConfig #wmMail-reminders")?.checked);
+  await click("dialog.opConfig header button");await click("#wmDisconnect");await click("#wmRevoke");
+  await wait("schedule removed",()=>!document.querySelector("#wkMonitor").offsetWidth&&!document.querySelector("#wkReminder").offsetWidth);
   await click("#wkExample");
   await check("sample identified",()=>/built-in data|内置数据/.test(document.querySelector(".opHelp").innerText)&&
     !document.querySelector(".opPractice").open&&!!document.querySelector(".opPractice a[download]"));

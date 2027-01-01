@@ -10,15 +10,15 @@ const expired=at=>!!at&&at*1000<=Date.now();
 const choices=["reports","alerts","reminders","details"];
 
 function schedule(s){
-  if(s.schedule==="paused")return t("Monday schedule paused. Resume it to receive scheduled mail.",
-    "周一计划已暂停，恢复后才会按时发送。");
-  if(s.schedule==="manual")return t("Upload reminders only. Choose automatic reports in Monday schedule for reports and alerts.",
-    "当前计划仅提醒上传。若要接收周报和预警，请在周一计划中改用自动周报。");
-  if(s.schedule!=="postgres")return t("Try a sample now. For recurring mail, enable Monday schedule under Weekly analysis.",
-    "可以先试收样例。定期收信还需在「每周分析」中启用「周一计划」。");
-  return s.scheduleAlerts?t("Your Monday schedule is active, including risk checks.","周一计划已启用，包含风险提醒。"):
-    t("Your schedule is active. Turn on risk alerts in Monday schedule for separate warnings.",
-      "周一计划已启用。若要接收风险提醒，还需在计划中勾选风险通知。");
+  if(s.schedule==="paused")return t("Weekly schedule paused. Resume it to receive scheduled mail.",
+    "每周提醒已暂停，恢复后才会按时发送。");
+  if(s.schedule==="manual")return t("Upload reminders only. Choose automatic reports in Weekly reminders for reports and alerts.",
+    "当前计划仅提醒上传。若要接收周报和预警，请在每周提醒中改用自动周报。");
+  if(s.schedule!=="postgres")return t("Try a sample now. For recurring mail, enable Weekly reminders in Analysis settings.",
+    "可以先试收样例。定期收信还需在「分析设置」中启用「每周提醒」。");
+  return s.scheduleAlerts?t("Your weekly schedule is active, including risk checks.","每周提醒已启用，包含风险提醒。"):
+    t("Your schedule is active. Turn on risk alerts in Weekly reminders for separate warnings.",
+      "每周提醒已启用。若要接收风险提醒，还需在计划中勾选风险通知。");
 }
 
 function preferences(s){
@@ -141,11 +141,11 @@ function removal(s){
   const registered=s.channel!==undefined;
   if(!(registered?s.expires:s.version))return "";
   const confirm=registered?t(
-    "Stop emails and reset preferences for this project? Your registration email and Monday schedule stay in place.",
-    "停止本项目的邮件并重置偏好？注册邮箱和周一计划均会保留。")+
+    "Stop emails and reset preferences for this project? Your registration email and weekly schedule stay in place.",
+    "停止本项目的邮件并重置偏好？注册邮箱和每周提醒均会保留。")+
     (s.channel==="local"?t(" This also clears the test inbox.","测试收件箱也将清空。"):""):t(
-    "Stop project emails and remove this binding, preferences and test inbox? Your Monday schedule will stay in place.",
-    "停止此项目的邮件，删除邮箱绑定、偏好和测试邮件？周一计划会保留。");
+    "Stop project emails and remove this binding, preferences and test inbox? Your weekly schedule will stay in place.",
+    "停止此项目的邮件，删除邮箱绑定、偏好和测试邮件？每周提醒会保留。");
   return `<div class="between wrap mailBottom">
     <small>${s.expires?t("Expires by ","最晚到期 ")+when(s.expires)+" · ":""}
       ${document.querySelector?.('meta[name="studio-practice"]')?

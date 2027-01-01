@@ -81,6 +81,8 @@ def main():
             failed.append("Disposable weekly journal, login and restart")
         elif subprocess.run([*python, "scripts.verify_weekly_monitor"], cwd=ROOT).returncode:
             failed.append("Scheduled weekly reports, inbox and permission controls")
+        elif subprocess.run([*python, "tests.weekly_schedule_pg"], cwd=ROOT).returncode:
+            failed.append("Weekly timing, verified email opt-in and atomic rollback")
         elif subprocess.run([*python, "scripts.verify_weekly_actions"], cwd=ROOT).returncode:
             failed.append("Weekly actions, review and revocation")
         elif subprocess.run([*python, "scripts.verify_weekly_mail"], cwd=ROOT).returncode:

@@ -459,7 +459,7 @@ body dialog.operatingLab.opConfig {width:min(628px,94vw);max-height:92dvh}
 .opConfig header button:hover {background:white;border-color:#c2d3e9}
 .opConfig .labBody {padding:4px 26px 20px}
 #opDefaults {margin:0;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
-#opDefaults :is(.opSettingRow,.opThresholds,.opReminders,.opNotice) {grid-column:1/-1}
+#opDefaults :is(.opSettingRow,.opThresholds,.opNotice) {grid-column:1/-1}
 #opDefaults .opSettingRow,#opDefaults summary {display:flex;align-items:center;gap:13px}
 #opDefaults .opSettingRow {padding:19px 0;justify-content:start}
 #opDefaults .opSettingRow+.opSettingRow {border-top:1px solid #e8eef5}
@@ -484,22 +484,19 @@ body dialog.operatingLab.opConfig {width:min(628px,94vw);max-height:92dvh}
 #opDefaults summary>span {flex:1}
 #opDefaults summary .opDays {font-weight:400}
 #opDefaults details[open] summary>svg:last-child {transform:rotate(180deg)}
-#opDefaults .opThresholdFields,#opDefaults .opShortcuts {margin:0 0 16px 31px}
+#opDefaults .opThresholdFields {margin:0 0 16px 31px}
 #opDefaults .opThresholdFields {display:grid;gap:14px;padding:14px 16px;background:#f5f8fc;border-radius:10px}
 #opDefaults .opThresholdFields label {display:flex;align-items:center;justify-content:space-between;gap:12px}
 #opDefaults .opThresholdFields label>span:first-child {color:#24415f;font-weight:550}
 #opDefaults .opThresholdFields small {font-weight:400}
 #opDefaults .opThresholdFields label>span:last-child {display:flex;align-items:center;gap:6px}
 #opDefaults .opThresholdFields input {width:76px;padding:6px 9px;background:white}
-#opDefaults .opReminders {border-bottom:1px solid #e1e9f3}
-#opDefaults .opShortcuts {display:flex;gap:8px;flex-wrap:wrap}
-#opDefaults .opShortcuts button {padding:7px 10px;justify-content:space-between;flex:1 1 auto}
-#opDefaults .opHelpRules {grid-row:5;grid-column:1;border:0;margin-top:16px}
+#opDefaults .opHelpRules {grid-row:4;grid-column:1;border:0;margin-top:16px}
 #opDefaults .opHelpRules summary {gap:6px;width:max-content;max-width:100%;min-height:36px;font-size:12.5px;font-weight:500}
 #opDefaults .opHelpRules[open] {grid-column:1/-1}
 #opDefaults .opHelpRules p {margin:3px 0 8px;line-height:1.6;font-size:12.5px}
-#opDefaults .opPrefActions {grid-column:2;grid-row:5;justify-content:flex-end;gap:6px;margin-top:16px}
-#opDefaults:has(.opHelpRules[open]) .opPrefActions {grid-row:6;margin-top:6px}
+#opDefaults .opPrefActions {grid-column:2;grid-row:4;justify-content:flex-end;gap:6px;margin-top:16px}
+#opDefaults:has(.opHelpRules[open]) .opPrefActions {grid-row:5;margin-top:6px}
 #opDefaults .opClear {border-color:transparent;background:none;color:#486789}
 #opDefaults .labSave {min-width:106px;padding-inline:18px;font-weight:550}
 #opDefaults .labSave:hover {background:#315779;color:white}
@@ -512,9 +509,8 @@ body dialog.operatingLab.opConfig {width:min(628px,94vw);max-height:92dvh}
   #opDefaults .opSettingRow>svg {margin-top:2px}
   #opDefaults :is(.opMoney,#opRefunds) {grid-column:2;width:100%}
   #opDefaults summary {gap:10px}
-  #opDefaults .opThresholdFields,#opDefaults .opShortcuts {margin-left:0}
+  #opDefaults .opThresholdFields {margin-left:0}
   #opDefaults .opThresholdFields {padding:12px}
-  #opDefaults .opShortcuts button {flex-basis:100%}
   #opDefaults .opPrefActions :is(.opClear,.opReload) {padding-inline:6px}
   #opDefaults .labSave {min-width:0;padding:8px 13px}
 }
@@ -527,6 +523,68 @@ body dialog.operatingLab.opConfig {width:min(628px,94vw);max-height:92dvh}
   #opDefaults .opPrefActions {grid-area:6/1/7/-1;margin-top:6px}
   #opDefaults .opHelpRules {grid-column:1/-1}
   #opDefaults .opThresholdFields label {align-items:start;flex-direction:column;gap:6px}
+}
+
+
+/* Both panels keep their own drafts, with one shared project scheduler. */
+.opConfig .opSections {display:flex;gap:20px;border-bottom:1px solid #e0e8f3;margin:0 0 3px}
+.opConfig .opSections button {border:0;border-bottom:3px solid transparent;border-radius:0;color:#576d85;
+  padding:11px 4px 10px;display:inline-flex;align-items:center;gap:7px;font-weight:550;font-size:14px}
+.opConfig .opSections button[aria-pressed=true] {color:#234f80;border-color:#507eaf}
+.opConfig .opSections button:hover {background:#f5f8fd}
+#opDefaults[hidden],#opWeeklyPane[hidden],#opWeeklyPane [hidden],#opWeeklyPane :is(#wmNotice,#wmError):empty {display:none}
+#opDefaults .opThresholds {border-bottom:1px solid #e1e9f3}
+#opWeeklyPane {padding-top:14px;overflow-wrap:anywhere}
+#opWeeklyPane #wmPanel {font-size:13px;color:#203b58}
+#opWeeklyPane #wmNotice {color:#216359;margin:0 0 8px}
+#opWeeklyPane :is(#wmError,.wkCaution) {color:#8b4821;background:#fff4eb;border-radius:8px;padding:9px 12px}
+#opWeeklyPane #wmReload {margin-bottom:12px}
+#wmSettings {display:grid;gap:14px}
+#wmSettings .wmWhen {display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:12px;min-width:0}
+#wmSettings .wmWhen label {display:grid;gap:5px;min-width:0;font-weight:550}
+#wmSettings .wmWhen :is(input,select) {width:100%;box-sizing:border-box;min-width:0;min-height:40px;font:inherit;font-weight:400}
+#wmSettings :is(small,p) {font-size:12.5px;line-height:1.5}
+#wmSettings>p {margin:0}
+#wmSettings :is(.wmLive,.wmCalendar) {display:flex;align-items:center;justify-content:space-between;gap:4px 12px;flex-wrap:wrap}
+#wmSettings :is(.wmLive,.wmCalendar) button {color:#335e8d;background:none;display:inline-flex;gap:7px;
+  align-items:center;border:none;font-weight:550;padding:3px 0;min-height:30px}
+#wmSettings :is(.wmLive,.wmCalendar) button:hover {text-decoration:underline}
+#wmSettings .wmCalendar {padding:6px 0;border-block:1px solid #e3ebf5}
+#wmSettings .wmCalendar small {flex:1 1 220px}
+#wmSettings .wmOptions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;border:0;padding:0;margin:0;min-width:0}
+#wmSettings .wmOptions legend {font-weight:550;padding:0;margin-bottom:6px}
+#wmSettings .wmOptions label {border:1px solid #d5e1ef;padding:10px 12px;border-radius:10px;align-items:flex-start}
+#wmSettings .wmOptions label:has(input:checked) {background:#f2f7ff;border-color:#8cafd6}
+#wmSettings .wmOptions strong {display:block;color:#203e60;font-size:13.5px}
+#wmSettings .wmOptions small {display:block;font-weight:400;margin-top:2px}
+#wmSettings .wmTerms {padding:12px;background:#f5f8fc;border-radius:10px}
+#wmSettings .wmTerms p {margin:4px 0}
+#wmSettings .wmTerms b {display:flex;align-items:center;gap:6px}
+#wmSettings :is(.wkConsent,.wmOptions label,.wmMailChoices label) {cursor:pointer;display:flex;gap:9px;font-size:13px}
+#wmSettings input:is([type=checkbox],[type=radio]) {width:16px;height:16px;min-height:0;flex:none;margin:2px 0 0;padding:0;accent-color:#315c88}
+#wmSettings #wmSource .wkConsent {margin-top:10px}
+#wmSettings .wmMailHead,#wmSettings .wmMailChoices,#wmReportMail {display:flex;align-items:center;flex-wrap:wrap;gap:7px 15px}
+#wmSettings .wmMailHead {gap:6px}
+#wmSettings .wmMailHead small {margin-left:auto}
+#wmSettings .wmMailChoices {margin-top:7px}
+#wmSettings #wmMailDetail:not([hidden]) {display:block;margin-top:5px}
+#wmSettings .between.wrap:last-child {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}
+#wmSettings .between.wrap:last-child>.wkConsent {flex:1 1 200px}
+#wmSettings .row {margin-left:auto}
+#wmSettings #wmSave {background:#213e5b;color:white;border-color:transparent;font-weight:550;padding:9px 17px}
+#wmSettings #wmSave:enabled:hover {background:#325d83}
+#wmSettings button:disabled {cursor:default;opacity:.56}
+#wmSettings #wmCancel {padding-inline:5px;border-color:transparent;color:#45658b}
+@media(max-width:515px){
+  #wmSettings .wmWhen {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  #wmSettings .wmWhen label:last-child {grid-column:1/-1;display:flex;align-items:center;justify-content:space-between}
+  #wmSettings .wmWhen label:last-child select {width:calc(50% - 4px)}
+  #wmSettings .wmOptions {grid-template-columns:minmax(0,1fr);gap:6px}
+  #wmSettings .wmOptions label {padding:8px 10px}
+  #wmSettings .wmOptions strong,#wmSettings .wmOptions small {display:inline;margin-right:8px}
+  #wmSettings .wmCalendar small {flex:1 0 100%}
+  .opConfig .opSections {gap:10px}
+  .opConfig .opSections button {font-size:13px;padding-inline:2px}
 }
 
 /* Full-scan comparison in the live report and the read-only weekly journal. */

@@ -1,4 +1,4 @@
-"""Fixed synthetic, read-only PG17 source for the disposable Monday rehearsal."""
+"""Fixed synthetic, read-only PG17 source for the disposable weekly rehearsal."""
 
 from datetime import date, timedelta
 
@@ -18,7 +18,7 @@ class FeedError(Exception):
 
 
 def _samples(today):
-    # Cover five prior weeks and the next five preview Mondays. Every amount is
+    # Cover five prior weeks and the next five preview weeks. Every amount is
     # an integer number of AUD cents. Sales are before settled refunds.
     monday = today - timedelta(days=today.weekday())
     for offset in range(-35, 35):

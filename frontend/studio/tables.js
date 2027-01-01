@@ -364,9 +364,10 @@ function rawLayout(page,flow) {
             ${flow?`<div class="miniOrbit">${planet()}</div>`:""}
             <svg width="52" height="52" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="26" fill="#e6effd"/>
               <path d="M26 31V15m-6 6 6-6 6 6M16 29v5q0 2 2 2h16q2 0 2-2v-5" stroke="#5078a5" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <b>${t("Drop your spreadsheet here","将数据文件拖入此处")}</b><small>Excel (.xlsx) / CSV</small>
-            <span>${t("Choose file","选择文件")}</span>
-            <input type="file" id="rawFile" aria-label="${t("Raw file","原始文件")}" accept=".csv,.xlsx">
+            <b>${t("Upload a spreadsheet","上传业务表格")}</b>
+            <small id="rawFormats">${t("Drag an Excel (.xlsx) or CSV file here","支持 Excel（.xlsx）和 CSV，可拖到这里")}</small>
+            <span id="rawUploadAction">${t("Choose file","选择文件")}</span>
+            <input type="file" id="rawFile" aria-labelledby="rawUploadAction" aria-describedby="rawFormats" accept=".csv,.xlsx">
           </label>
           <div id="importActivity" hidden>
             <svg class="sheetScan" viewBox="0 0 40 40" width="40" height="40" fill="none" aria-hidden="true">
@@ -390,14 +391,17 @@ function rawLayout(page,flow) {
           </div>
           <span id="importAnnouncement" role="status" aria-atomic="true"></span>
           <div id="rawSourceDetail">
-            <label for="rawJobs">${t("Revision · expires at","文件版本 · 到期时间")}</label>
+            <strong id="rawCurrent"></strong>
+            <label id="rawSwitchLabel" for="rawJobs">${t("Switch file","切换文件")}</label>
             <select id="rawJobs" disabled></select>
+            <small id="rawAvailability"></small>
             <div id="rawReady" role="status"></div>
             <div id="rawPreparation"></div>
             <button id="rawDelete" type="button" disabled>${t("Delete file and reports","删除文件与报告")}</button>
           </div>
         </div>
       </div>
+      <div id="rawExpiry" role="status"></div>
       <div id="rawContent"></div>
       <span id="rawInfo" role="status"></span>
     </div>`;
@@ -492,7 +496,8 @@ function importActivity(el){
 
 export function bindTables(box,request,{page="studio",revision="",turn="",input="",flow=null,hybrid=false,onRevision=()=>{},onTurn=()=>{}}={}){
   // Only bind a draft to the exact revision that was reauthorized after a rerender.
-  let id="",serial=0,previous=null,timer,draft=revision?"":input;
+  let id="",serial=0,previous=null,timer,expiryNotice,draft=revision?"":input;
+  let files=[],filesTimer;
   // A draft restored after navigation may have been composed for local tools.
   let mode=input?"local":"deepseek",liveParent=false,comparison=null;
   if(page==="home")page="library";
@@ -564,12 +569,12 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
   box.innerHTML=rawLayout(page,flow);
   const activity=importActivity(el);
   let restoring=false,opening=null,reviewTotal;
-  if(flow)flow.bind({upload,fileMiB,dispose(){++serial;clearTimeout(timer);activity.stop();},open:(key,answer,resume)=>{
+  if(flow)flow.bind({upload,fileMiB,dispose(){++serial;clearTimeout(timer);clearTimeout(expiryNotice);clearTimeout(filesTimer);activity.stop();},open:(key,answer,resume)=>{
     restoring=resume&&!!answer;
     draft=flow.parent(key)===answer?flow.read(key):"";
     if(draft)mode="local";
     id=key;
-    el("#rawJobs").value=id;
+    filePicker();
     onRevision(id);
     start("",null,answer);
   }});
@@ -699,6 +704,8 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
     el("#rawPreparation").replaceChildren();
     box.classList.remove("hasAnswer","rawEditing");
     clearTimeout(timer);
+    clearTimeout(expiryNotice);
+    el("#rawAvailability").textContent=el("#rawExpiry").textContent="";
   }
   function question(ready,briefs){
     // Keep the textarea (including cursor and IME composition) during background work.
@@ -795,6 +802,28 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
       renderFollowup(localParent());
     }
   }
+  // Use the server's access deadline, never the local time the file was selected.
+  function watchAccess(n,until){
+    clearTimeout(timer);
+    clearTimeout(expiryNotice);
+    const deadline=new Date(until*1000),remaining=deadline.getTime()-Date.now();
+    timer=setTimeout(()=>expire(n),remaining);
+    const clock=deadline.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+    const when=deadline.toDateString()===new Date(Date.now()).toDateString()?clock:
+      deadline.toLocaleDateString([],{month:"short",day:"numeric"})+" "+clock;
+    el("#rawAvailability").textContent=t(
+      `File and reports available until ${when}. After that, upload again to rerun the analysis.`,
+      `文件和报告可查看至 ${when}。到期后请重新上传并分析。`);
+    const notify=()=>{
+      if(!current(n)||Date.now()>=deadline.getTime())return;
+      el("#rawExpiry").textContent=t(
+        `Access to this file and its reports ends at ${when}. Export any reports you need now.`,
+        `文件和报告将于 ${when} 到期。如需保留报告，请及时导出。`);
+    };
+    const lead=5*60*1000;
+    if(remaining>lead)expiryNotice=setTimeout(notify,remaining-lead);
+    else notify();
+  }
   function expire(n){
     if(!current(n))return;
     const ticket=++serial;
@@ -802,31 +831,52 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
     resetView();
     id="";
     onRevision("");
-    el("#rawJobs").replaceChildren();
-    el("#rawJobs").disabled=el("#rawDelete").disabled=true;
+    files=[];
+    el("#rawDelete").disabled=true;
     el("#rawFile").value="";
-    box.classList.remove("hasFile");
+    filePicker();
     flow?.expired();
-    show(t("Access expired. Reopen the studio to refresh.","文件已过期，请重新进入工作台。"));
+    show(t("File access ended. Upload the file again to rerun the analysis.","文件已过期，请重新上传并分析。"));
     if(flow)request("").then(data=>{
       if(!current(ticket))return;
       list(data);
       blank(!data.ids.length);
-      show(t("This file expired. Choose another file.","文件已过期，请选择其他文件。"));
+      if(data.ids.length)show(t("File access ended. Upload again or choose another file.","文件已过期，请重新上传或切换文件。"));
     }).catch(()=>{ /* No prior data remains on screen. */ });
+  }
+  function filePicker(){
+    // Other files can expire while this one is still in use. Refresh only the
+    // options, without reloading the active analysis or touching its draft.
+    clearTimeout(filesTimer);
+    const select=el("#rawJobs"),now=Date.now();
+    files=files.filter(([until,uid])=>uid===id||until*1000>now);
+    select.replaceChildren();
+    let next=Infinity;
+    for(const [until,uid,digest,format] of files){
+      if(uid!==id)next=Math.min(next,until*1000-now);
+      const same=!flow&&files.some(row=>row[1]!==uid&&row[2]===digest&&row[3]===format);
+      const title=flow?.source(uid)||format.toUpperCase()+" · "+digest+(same?" · "+uid.slice(0,8):"");
+      select.add(new Option(title,uid,false,uid===id));
+    }
+    if(Number.isFinite(next))filesTimer=setTimeout(()=>{
+      if(box.isConnected&&el("#rawJobs")===select)filePicker();
+    },next);
+    const hasFiles=files.length>0,found=files.some(row=>row[1]===id);
+    select.disabled=!hasFiles||!!flow?.busyNow();
+    if(!found)select.selectedIndex=-1;
+    box.classList.toggle("hasFile",hasFiles);
+    el("#rawUploadAction").textContent=hasFiles?t("Upload new file","上传新文件"):t("Choose file","选择文件");
+    // Keep the picker usable after a failed upload or an expired deep link.
+    const currentOnly=found&&files.length===1;
+    select.hidden=el("#rawSwitchLabel").hidden=currentOnly;
+    el("#rawCurrent").textContent=currentOnly?select.options[0].textContent:"";
+    return found;
   }
   function list(data){
     flow?.list(data,id);
-    const select=el("#rawJobs");
-    select.replaceChildren();
-    for(const [until,uid,digest,format] of data.jobs){
-      select.add(new Option((flow?.source(uid)||format.toUpperCase()+" · "+digest)+" · "+new Date(until*1000).toLocaleTimeString(),uid,false,uid===id));
-    }
-    select.disabled=!data.jobs.length;
-    const found=data.ids.includes(id);
+    files=data.jobs;
+    const found=filePicker();
     el("#rawDelete").disabled=!found;
-    if(!found)select.selectedIndex=-1;
-    box.classList.toggle("hasFile",data.ids.length>0);
     onRevision(found?id:"");
   }
   function addTurn(key,q){
@@ -945,9 +995,8 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
       throw e;
     }
     if(!current(n))return;
-    clearTimeout(timer);
     if(s.until*1000<=Date.now()){expire(n);return;}
-    timer=setTimeout(()=>expire(n),s.until*1000-Date.now());
+    watchAccess(n,s.until);
     if(["choose","review","ready","failed"].includes(s.stage))activity.stop();
     flow?.status(id,s);
     if(s.stage==="choose"||s.stage==="review"){
@@ -1234,7 +1283,7 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
         list(data);
         if(!data.ids.includes(id)){expire(n);return;}
         until=data.jobs.find(job=>job[1]===id)?.[0];
-        if(until)timer=setTimeout(()=>expire(n),until*1000-Date.now());
+        if(until)watchAccess(n,until);
       }
       if(current(n))await poll(n,turn,until);
     }catch(e){if(current(n))fail(e);}
@@ -1251,7 +1300,8 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
   turns().onchange=e=>start("",null,e.target.value);
   el("#rawWorkspace").onclick=()=>{
     if(!studio){
-      el("#rawJobs").focus();
+      const select=el("#rawJobs");
+      (select.hidden||select.disabled?el("#rawFile"):select).focus();
       return;
     }
     if(previous)box.classList.toggle("rawEditing");
@@ -1260,7 +1310,14 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
   };
   el("#rawJobs").onchange=e=>{
     if(flow?.busyNow())return;
-    id=e.target.value;
+    const next=e.target.value;
+    if(!files.some(([until,uid])=>uid===next&&until*1000>Date.now())){
+      filePicker();
+      warn(t("That file expired. Upload it again to use it.","所选文件已过期，如需使用请重新上传。"));
+      return;
+    }
+    id=next;
+    filePicker();
     draft=flow?.read(id)||"";
     if(draft)mode="local";
     onRevision(id);
@@ -1304,7 +1361,7 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
     id=crypto.randomUUID();
     flow?.upload(id,f.name,f,fromWeekly);
     if(draft)flow?.save(id,draft,null);
-    el("#rawJobs").selectedIndex=-1;
+    filePicker();
     el("#rawDelete").disabled=true;
     start("/upload/"+ext+"?prepare=true",{method:"POST",body:f,headers:{"Content-Type":"application/octet-stream"}});
   }

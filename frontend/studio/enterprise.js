@@ -160,7 +160,7 @@ export function mountLab(box,request,available,getCurrent=()=>null,weekly,contro
   function close(){
     disposeFile?.();disposeFile=null;job?.abort();clearTimeout(expiry);modal?.remove();modal=null;
   }
-  function open(launcher){
+  function open(launcher,startWithReminders=false){
     if(!visible()||modal)return;
     const current=getCurrent(),openSettings=launcher===settings,example=launcher===sample;
     if(launcher===check&&!current){refresh();return;}
@@ -169,8 +169,7 @@ export function mountLab(box,request,available,getCurrent=()=>null,weekly,contro
     modal=document.createElement("dialog");modal.className="operatingLab "+(openSettings?"opConfig":"opDiagnosis");
     modal.setAttribute("aria-labelledby","labHeading");
     const heading=openSettings?
-      `<div><h2 id="labHeading">${title}</h2><p>${t("Only for this project. You can adjust these before each analysis.",
-        "仅用于当前项目，分析前还可以调整。")}</p></div><div class="opPlanet">${planet()}</div>`:
+      `<div><h2 id="labHeading">${title}</h2><p>${t("These choices apply only to this project.","仅用于当前项目。")}</p></div><div class="opPlanet">${planet()}</div>`:
       `<div><small>${example?t("SAMPLE DATA · AUD · UTC","示例数据 · 澳元 · UTC"):t("PROJECT · LOCAL","当前项目 · 本机分析")}</small>
       <h2 id="labHeading">${title}</h2></div>`;
     modal.innerHTML=`<header>${heading}
@@ -189,34 +188,16 @@ export function mountLab(box,request,available,getCurrent=()=>null,weekly,contro
     dialog.onclose=()=>{if(dialog===modal)close();};
     function mayLeave(){
       if(!openSettings)return true;
-      if(dialog.querySelector("#opDefaults[data-saving]"))return window.confirm(t(
+      if(dialog.querySelector("#opDefaults[data-saving],#wkMonitor[data-saving]"))return window.confirm(t(
         "Still saving. Close now and check the result when you reopen settings?",
         "正在保存。现在关闭，稍后重新打开核对结果吗？"));
-      return !dialog.querySelector("#opDefaults[data-dirty]")||window.confirm(t("Discard unsaved settings?","放弃还没保存的设置吗？"));
+      return !dialog.querySelector("#opDefaults[data-dirty],#wmSettings[data-dirty]")||window.confirm(t("Discard unsaved settings?","放弃还没保存的设置吗？"));
     }
     dialog.oncancel=e=>{if(!mayLeave())e.preventDefault();};
     dialog.querySelector("header button").onclick=()=>{if(mayLeave()){close();launcher.focus();}};
-    if(openSettings)dialog.addEventListener("click",event=>{
-      const button=event.target.closest("[data-target]");
-      if(!button||!visible()||modal!==dialog||!mayLeave())return;
-      const target=get(button.dataset.target);
-      if(!target)return;
-      close();
-      if(target.id==="wmMailSettings"){target.click();return;}
-      if(target.id==="wkReminder"){
-        const toggle=get("wmToggle");
-        if(toggle?.getAttribute("aria-expanded")==="true")toggle.click();
-        target.open=true;
-      }else{
-        get("wkReminder").open=false;
-        if(target.getAttribute("aria-expanded")!=="true")target.click();
-      }
-      (target.querySelector("summary")||target).focus();
-      target.scrollIntoView({block:"nearest"});
-    });
     const data=dialog.querySelector(".labData"),status=dialog.querySelector('[role="status"]');
     if(!example){
-      disposeFile=openSettings?mountSettings(data,request,close,{plan:!!get("wmToggle"),mail:!!get("wmMailSettings")}):
+      disposeFile=openSettings?mountSettings(data,request,close,weekly.attachReminders,startWithReminders):
         mountFileCheck(data,current,request,(r,opts,changes)=>resultHTML(r,changes,false,opts),table,close,weekly.journal);
       return;
     }
@@ -275,6 +256,7 @@ export function mountLab(box,request,available,getCurrent=()=>null,weekly,contro
     }
     run();
   }
+  weekly.editReminders(()=>open(settings,true));
   for(const button of [check,settings,sample])button.onclick=()=>open(button);
   return close;
 }

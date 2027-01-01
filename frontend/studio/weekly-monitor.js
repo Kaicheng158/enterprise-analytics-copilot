@@ -3,6 +3,7 @@
 import {t,esc} from "./views.js";
 import {glyph} from "./orbit.js";
 import {shift} from "./weekly-review.js";
+import {downloadReminder} from "./weekly-reminder.js";
 
 const withMail=()=>document.querySelector?.('meta[name="weekly-mail"]')?.content==="preview";
 const zones=["Australia/Melbourne","Asia/Shanghai","UTC"];
@@ -14,11 +15,47 @@ const timeAt=(at,zone)=>at?new Date(at*1000).toLocaleString(t("en-AU","zh-CN"),
   {timeZone:zone,year:"numeric",month:"short",day:"numeric",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}):"—";
 const details=()=>t("Read-only · PostgreSQL 17 demo sales","只读 · PostgreSQL 17 合成销售库");
 
+const weekdayNames=()=>t(["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"],
+  ["周一","周二","周三","周四","周五","周六","周日"]);
+const zoneLabels=()=>t(["Melbourne","Shanghai","UTC"],["墨尔本","北京时间","UTC"]);
+const every=s=>t("Every ","每")+weekdayNames()[s.weekday??0];
+const selectable=["reminders","reports","alerts"];
+
+// Capture only consent and the server's optimistic version. Never post a recipient,
+// a message, a project name or a spreadsheet with a schedule.
+export function emailChoices(mail){
+  if(!mail.verified)return `<small>${t("Verify your test mailbox in account notifications to enable email.",
+    "如需邮件提醒，请先在账号通知中验证测试邮箱。")}</small>`;
+  const local=mail.channel!=="brevo";
+  const option=(key,label)=>`<label><input type="checkbox" id="wmMail-${key}" ${mail[key]?"checked":""}>${label}</label>`;
+  return `<div class="wmMailHead">${glyph("mail",16)}<b>${t("Email","邮件通知")}</b>
+      <small>${local?t("Test inbox only · No external delivery","仅测试收件箱，不外发"):esc(mail.address)+" · Brevo"}</small></div>
+    <div class="wmMailChoices">
+      ${option("reminders",t("Email me when data needs updating","用邮件提醒我更新数据"))}
+      <div id="wmReportMail" hidden>${option("reports",t("Weekly report","每周报告"))}
+        <span id="wmAlertMail" hidden>${option("alerts",t("Risk alerts","风险变化"))}</span>
+      </div>
+    </div>
+    <small id="wmMailDetail" hidden>${mail.details?t("Reports include amounts and product names.","报告将包含金额和商品名。"):
+      t("Emails contain a brief notice only.","邮件仅包含简短通知。")}</small>`;
+}
+
+export function emailChange(mail,get){
+  if(!mail?.verified)return {};
+  const chosen=Object.fromEntries(selectable.map(key=>{
+    const field=get("Mail-"+key);
+    // Hidden choices never grant a new email subscription.
+    return [key,field.closest?.("[hidden]")?mail[key]:field.checked];
+  }));
+  if(selectable.every(key=>chosen[key]===mail[key]))return {};
+  return {mail:{version:mail.version,lang:mail.lang||t("en","zh"),...chosen,details:mail.details}};
+}
+
 function sourceTerms(){
   return `<div class="wmTerms">
     <b>${glyph("library",16)} ${details()}</b>
-    <p>${t("Read the last two completed weeks on Mondays or when you choose Run now.",
-      "每周一或点击「立即运行」时，读取最近两个完整经营周。")}</p>
+    <p>${t("Read the last two complete Monday–Sunday weeks on schedule or when you choose Run now.",
+      "按计划或点击「立即运行」时，读取最近两个完整周（周一至周日）。")}</p>
     <small>${t("Business date, product, units shipped, discounted sales before refunds, settled refunds, net variable cost and currency (AUD).",
       "读取经营日期、商品、发货件数、退款前折后销售额、已结算退款、净变动成本及币种（AUD）。")}</small>
   </div>`;
@@ -30,21 +67,35 @@ export function monitorForm(s){
     <input type="radio" name="source" id="wm${key}" value="${value}" ${s.mode===value?"checked":""} required>
     <span><strong>${title}</strong><small>${note}</small></span></label>`;
   return `<form id="wmSettings" autocomplete="off">
-    <fieldset class="wmOptions">
-      <legend>${t("Every Monday","每周一")}</legend>
-      ${channel("Manual","manual",t("Remind me to upload","提醒我上传数据"),
-        t("I’ll bring my spreadsheet.","在工作台提醒我更新表格。"))}
-      ${channel("Postgres","postgres",t("Generate a weekly report","自动生成周报"),
-        t("Read the PostgreSQL demo source.","自动读取 PostgreSQL 演示库。"))}
-    </fieldset>
-    <div class="wkFields">
-      <label>${t("Monday time","周一执行时间")}<input type="time" id="wmTime" value="${esc(s.time)}" required step="60"></label>
-      <label>${t("Time zone","时区")}<select id="wmZone" required>${zones.map(z=>`<option ${z===s.zone?"selected":""}>${z}</option>`).join("")}</select></label>
+    ${existing?`<div class="wmLive between wrap">
+      <small>${s.status==="paused"?t("Paused","已暂停"):s.nextAt?t("Next reminder · ","下次提醒 · ")+timeAt(s.nextAt,s.zone):
+        t("No further runs before expiry","到期前没有下一次提醒")}</small>
+      ${s.status==="paused"?button("Resume",t("Resume","恢复提醒")):button("Pause",t("Pause","暂停提醒"))}
+    </div>`:""}
+    <div class="wmWhen">
+      <label>${t("Repeat weekly","每周")}<select id="wmDay" required>${weekdayNames().map((day,i)=>
+        `<option value="${i}" ${(s.weekday??0)===i?"selected":""}>${day}</option>`).join("")}</select></label>
+      <label>${t("Time","提醒时间")}<input type="time" id="wmTime" value="${esc(s.time)}" required step="60"></label>
+      <label>${t("Time zone","时区")}<select id="wmZone" required>${zones.map((z,i)=>
+        `<option value="${z}" ${z===s.zone?"selected":""}>${zoneLabels()[i]}</option>`).join("")}</select></label>
     </div>
+    <fieldset class="wmOptions">
+      <legend>${t("Weekly task","提醒内容")}</legend>
+      ${channel("Manual","manual",t("Review my data","提醒我复核数据"),
+        t("Update my spreadsheet in Studio.","由我更新表格，再查看分析。"))}
+      ${channel("Postgres","postgres",t("Automatic report","自动生成周报"),
+        t("Demo database only.","仅使用演示数据库。"))}
+    </fieldset>
     <div id="wmSource" ${pg?"":"hidden"}>
       ${sourceTerms()}
       <label class="wkConsent"><input type="checkbox" id="wmAlerts" ${s.alerts?"checked":""}>
         ${t("Notify me when a new risk appears or clears.","发现新风险或风险解除时通知我。")}</label>
+    </div>
+    ${withMail()?`<div id="wmEmail" aria-live="polite">${t("Checking email preferences…","正在读取邮件偏好…")}</div>`:""}
+    <div class="wmCalendar">
+      ${button("Download",t("Download calendar reminder","下载日历提醒"),"link","download")}
+      <small id="wmDownloaded" role="status">${t("Uses the time above. Import once, then edit in your calendar.",
+        "使用上方时间，导入后在日历里修改或取消。")}</small>
     </div>
     ${existing?`<p class="wkCaution" id="wmSwitch" hidden>${t(
       "Changing the source or time zone starts a new series and deletes existing automatic reports, decisions and inbox messages. Upload reminders stop database access.",
@@ -59,8 +110,8 @@ export function monitorForm(s){
       <label class="wkConsent"><input type="checkbox" id="wmConfirm" required>
         <span id="wmTerms"></span></label>
       <div class="row wrap">
-        ${existing?button("Cancel",t("Cancel","取消")):""}
-        <button type="submit" id="wmSave" class="primary">${existing?t("Save and enable","保存并启用"):t("Enable schedule","启用计划")}</button>
+        ${existing?button("Cancel",t("Undo edits","撤销修改")):""}
+        <button type="submit" id="wmSave" class="primary">${s.status==="active"?t("Save changes","保存修改"):t("Enable reminders","启用提醒")}</button>
       </div>
     </div>
   </form>`;
@@ -95,7 +146,7 @@ function trackOption(r,f,i,state){
     return `<small>${t("Added to decision review below","已加入下方决策复盘")}</small>`;
   }
   if(!state.nextAt)return `<small>${t("Schedule expires before another review.","计划将在下次复盘前到期。")}</small>`;
-  return `<details><summary>${t("Review next Monday","下周一复盘")} · ${esc(shift(r.end,8))}</summary>
+  return `<details><summary>${t("Next review","下次复盘")} · ${esc(shift(r.end,8+(state.weekday??0)))}</summary>
     <p>${t("Save this plan and its baseline until the schedule expires. Compare the next week’s units and contribution in Studio only. Execution is recorded separately.",
       "保存核查计划和基准至计划到期。下周仅在站内对比销量和贡献额，实际执行需另行登记。")}</p>
     ${button("Track"+i,t("Save and track","保存并追踪"),"border")}
@@ -112,7 +163,7 @@ function reviewList(s){
     return `<article class="wmTask">
       <div class="between wrap"><b>${esc(x.product)} · ${plan}</b>
         <strong>${t(...reviewStatus[x.status])}</strong></div>
-      <small>${t("Baseline week ended","基准周截至")} ${esc(x.end)} · ${t("Review","复盘日")} ${esc(shift(x.reviewEnd,1))} · ${esc(s.zone)}</small>
+      <small>${t("Baseline week ended","基准周截至")} ${esc(x.end)} · ${t("Review week ended","复盘周截至")} ${esc(x.reviewEnd)} · ${esc(s.zone)}</small>
       <p>${t("Contribution","贡献额")} ${esc(x.currency)} ${esc(x.baseline.contribution)}${observed?
         " → "+esc(x.observed.contribution)+" ("+esc(x.delta)+")":""} · ${t("Units","销量")} ${esc(x.baseline.units)}${observed?" → "+esc(x.observed.units):""}</p>
       <p>${done?t("Reported complete","自报已执行")+" · "+timeAt(done.at,s.zone)+" · "+t("Other factor","其他影响")+" · "+t(...factors[done.factor]):
@@ -198,7 +249,7 @@ export function monitorOverview(s){
   const failed=issue(s);
   return `<div class="between wrap wmControl">
     <div><b>${pg?details():t("Upload reminder","上传提醒")}</b>
-      <small>${t("Every Monday","每周一")} ${esc(s.time)} · ${esc(s.zone)}${pg&&s.alerts?t(" · Risk alerts on"," · 已开启风险提醒"):""}</small></div>
+      <small>${every(s)} ${esc(s.time)} · ${esc(s.zone)}${pg&&s.alerts?t(" · Risk alerts on"," · 已开启风险提醒"):""}</small></div>
     <div class="row wrap">
       ${button("Edit",t("Edit","编辑"),"link","edit")}
       ${paused?button("Resume",t("Resume","恢复"),"primary"):button("Pause",t("Pause","暂停"),"border")}
@@ -231,10 +282,10 @@ export function monitorOverview(s){
 function summary(s){
   const active=s?.status==="active",paused=s?.status==="paused";
   const sub=active?s.nextAt?t("Next ","下次 ")+timeAt(s.nextAt,s.zone)+" · "+s.zone:
-    t("No further Mondays before expiry","到期前无下一次周一计划") :
+    t("No further runs before expiry","到期前没有下一次提醒") :
     paused?t("Paused","已暂停"):t("Set up reminders or reports","设置站内提醒或自动周报");
   return `<span class="wmClock">${glyph("history",18)}</span><span class="wmCaption${active||paused?" wmConfigured":""}">
-    <strong>${t("Monday reminders & reports","周一提醒与周报")}</strong>${s?badge(unread(s)):""}<span>${esc(sub)}</span>
+    <strong>${t("Weekly reminders & reports","每周提醒与周报")}</strong>${s?badge(unread(s)):""}<span>${esc(sub)}</span>
   </span>${glyph("down",16)}`;
 }
 
@@ -249,19 +300,16 @@ const actions={
   disconnect:["Removed schedule, reports and inbox messages.","已移除计划及其自动周报和站内消息。"]
 };
 
-export function mountMonitor(root,request,active,onUnread){
+export function mountMonitor(root,request,active,onUnread,editInDialog=null){
   const get=id=>root.querySelector("#wm"+id);
   let state,controller,writing=false,dirty=false,stale=false,disposed=false,timer;
+  let configuring=false,mailTask;
   const live=()=>!disposed&&root.isConnected&&active();
   root.innerHTML=`<button type="button" id="wmToggle" aria-controls="wmPanel" aria-expanded="false">${summary()}</button>
     <div id="wmPanel" hidden>
       <p id="wmNotice" role="status"></p><p id="wmError" role="alert"></p>
       ${button("Reload",t("Reload schedule","重新载入计划"),"border")}
       <div id="wmBody"></div>
-      ${withMail()?`<div class="wmFooter between wrap">
-        <small>${t("Choose which updates to receive by email.","设置本项目需要通过邮件接收的通知。")}</small>
-        <button id="wmMailSettings" type="button" class="link" data-action="prefs" data-i="notifications">${glyph("mail",16)}${t("Email notifications","邮件通知")}${glyph("right",14)}</button>
-      </div>`:""}
     </div>`;
   const toggle=get("Toggle"),panel=get("Panel"),body=get("Body"),reload=get("Reload");
   const notice=get("Notice"),error=get("Error");
@@ -273,7 +321,7 @@ export function mountMonitor(root,request,active,onUnread){
     reload.textContent=dirty?t("Discard edits and reload","放弃修改并重新载入"):t("Reload schedule","重新载入计划");
   }
   function forget(){
-    clearTimeout(timer);state=null;dirty=stale=false;
+    mailTask?.abort();clearTimeout(timer);state=null;dirty=stale=false;
     body.replaceChildren();toggle.innerHTML=summary();onUnread(0);
   }
   function expiry(){
@@ -290,34 +338,97 @@ export function mountMonitor(root,request,active,onUnread){
   function form(){
     notice.textContent="";
     dirty=false;
+    let mail,loadingMail=withMail();
     body.innerHTML=monitorForm(state);
     const settings=get("Settings"),confirm=get("Confirm"),database=get("Postgres");
     const update=()=>{
       const pg=database.checked;
       get("Source").hidden=!pg;
+      if(mail?.verified){
+        if(!pg)get("Mail-reports").checked=mail.reports;
+        if(!pg||!get("Alerts").checked)get("Mail-alerts").checked=mail.alerts;
+        get("ReportMail").hidden=!pg;
+        get("AlertMail").hidden=!pg||!get("Alerts").checked;
+        get("MailDetail").hidden=!pg||!(get("Mail-reports").checked||get("Alerts").checked&&get("Mail-alerts").checked);
+      }
       const reset=state.status!=="off"&&(pg!==postgres(state)||get("Zone").value!==state.zone);
       if(get("Switch"))get("Switch").hidden=!reset;
       get("Terms").textContent=reset?t("I agree to reset this series and enable the selected schedule.","同意删除原有周报和消息，并按上述范围启用新计划。"):pg?t("I authorize these read-only checks and saved summaries.","我同意按上述范围只读查询并保存周报。"):
-        t("Send reminders to this project’s inbox.","同意向本项目发送站内提醒。");
+        mail?.verified&&get("Mail-reminders").checked?
+          t("Enable inbox and email reminders.","同意接收站内和邮件提醒。"):
+          t("Enable reminders in this project.","同意接收本项目的站内提醒。");
     };
+    const plan=()=>({weekday:Number(get("Day").value),time:get("Time").value,zone:get("Zone").value});
+    const calendarHint=get("Downloaded").textContent;
+    bind("Download",()=>{
+      if(!live()||panel.hidden||root.closest("[hidden]")||!get("Time").reportValidity())return;
+      try{
+        downloadReminder(plan());
+        if(state.status==="off"&&!database.checked&&!confirm.checked&&!emailChange(mail,get).mail){
+          // A calendar-only visit needs no separate Studio subscription.
+          settings.removeAttribute("data-dirty");
+        }
+        get("Downloaded").textContent=t("Open the file in your calendar. Changes there stay separate from Studio.",
+          "打开下载的文件添加提醒。之后请在日历里单独修改或取消。");
+      }catch{
+        get("Downloaded").textContent=t("Check the time and try again.","请核对提醒时间后再试。");
+      }
+    });
+    async function loadMail(){
+      const task=mailTask=new AbortController();
+      const current=()=>live()&&!task.signal.aborted&&get("Settings")===settings;
+      confirm.disabled=true;
+      get("Save").disabled=true;
+      try{
+        const data=await request("/weekly-mail/load",{method:"POST",headers:{"Content-Type":"application/json"},
+          body:"{}",signal:task.signal,cache:"no-store",redirect:"error"});
+        if(!current())return;
+        if(!data||typeof data.verified!=="boolean"||data.verified&&(
+          ![undefined,"local","brevo"].includes(data.channel)||typeof data.address!=="string"||!data.address.trim()||
+          !data.version||![...selectable,"details"].every(k=>typeof data[k]==="boolean")))throw Error();
+        get("Email").innerHTML=emailChoices(data);
+        const {verified,version,lang,reminders,alerts,reports,details}=data;
+        mail={verified,version,lang,reminders,alerts,reports,details};
+        loadingMail=false;
+        confirm.disabled=get("Save").disabled=false;
+        update();
+      }catch{
+        if(!current())return;
+        get("Email").textContent=t("Email settings unavailable. Reload before saving.","邮件偏好暂时无法核对，请重新载入后再保存。");
+        reload.hidden=false;
+      }
+    }
     update();
+    if(loadingMail)loadMail();
+    for(const op of ["Pause","Resume"])bind(op,()=>{if(!dirty)send(op.toLowerCase());});
     settings.oninput=e=>{
       dirty=true;
+      settings.toggleAttribute?.("data-dirty",true);
+      if([get("Day"),get("Time"),get("Zone")].includes(e.target))get("Downloaded").textContent=calendarHint;
+      for(const op of ["Pause","Resume"])if(get(op))get(op).disabled=true;
       if(e.target!==confirm)confirm.checked=false;
       update();
     };
     settings.onsubmit=e=>{
       e.preventDefault();
-      if(confirm.checked&&settings.reportValidity()){
+      if(!loadingMail&&confirm.checked&&settings.reportValidity()){
         send("save",{mode:database.checked?"postgres":"manual",alerts:database.checked&&get("Alerts").checked,
-          time:get("Time").value,zone:get("Zone").value,confirmed:true});
+          ...plan(),...emailChange(mail,get),confirmed:true});
       }
     };
     bind("Cancel",()=>{if(stale)reload.click();else show();});
   }
   function show(){
+    mailTask?.abort();
     dirty=stale=false;alert("",false);
-    if(state.status==="off")return form();
+    if(configuring)return form();
+    if(state.status==="off"){
+      if(!editInDialog)return form();
+      panel.hidden=true;
+      toggle.setAttribute("aria-expanded","false");
+      body.replaceChildren();
+      return;
+    }
     body.innerHTML=monitorOverview(state);
     for(const op of ["Run","Pause","Resume","Read"])bind(op,()=>send(op.toLowerCase()));
     const current=state.reports[0];
@@ -327,7 +438,7 @@ export function mountMonitor(root,request,active,onUnread){
       bind("Execute"+i,()=>send("execute",{product,end,confirmed:true,factor:get("Factor"+i).value}));
       bind("Forget"+i,()=>send("forget",{product,end,confirmed:true}));
     });
-    bind("Edit",()=>{form();get("Time").focus();});
+    bind("Edit",editInDialog||(()=>{form();get("Day").focus();}));
     const confirm=get("ConfirmRevoke");
     bind("Disconnect",()=>{
       confirm.hidden=false;
@@ -356,6 +467,7 @@ export function mountMonitor(root,request,active,onUnread){
     const task=controller=new AbortController();
     const old=state;
     writing=!load||force;
+    root.toggleAttribute?.("data-saving",!load);
     const controls=writing?body.querySelectorAll("input,select,button"):[];
     for(const control of controls)control.disabled=true;
     if(writing||!old){
@@ -368,6 +480,7 @@ export function mountMonitor(root,request,active,onUnread){
         body:JSON.stringify(data),signal:task.signal,cache:"no-store",redirect:"error"});
       if(!live()||task.signal.aborted)return;
       if(!next||!["active","paused","off"].includes(next.status)||typeof next.version!=="string"||
+        (next.weekday!==undefined&&(!Number.isInteger(next.weekday)||next.weekday<0||next.weekday>6))||
         !zones.includes(next.zone)||!Array.isArray(next.messages)||!Array.isArray(next.reports))throw Error();
       if(load&&!force&&old&&next.version===old.version){
         if(stale&&!dirty){stale=false;alert("",false);}
@@ -403,7 +516,7 @@ export function mountMonitor(root,request,active,onUnread){
       }
     }finally{
       if(controller===task){
-        controller=null;writing=false;
+        controller=null;writing=false;root.toggleAttribute?.("data-saving",false);
         for(const control of controls)control.disabled=false;
       }
     }
@@ -421,7 +534,27 @@ export function mountMonitor(root,request,active,onUnread){
     panel.hidden=true;toggle.setAttribute("aria-expanded","false");
     if(!state||state.status==="off")root.closest("#weekly")?.querySelector?.("#wkSettings")?.focus();
   };
-  return {refresh,open,dispose(){
-    disposed=true;controller?.abort();clearTimeout(timer);root.replaceChildren();state=null;
+  // One live controller per project. Move its form into the dialog so the
+  // background refresh cannot race a second copy or reset unsaved choices.
+  function attach(host){
+    const parent=root.parentNode,anchor=root.nextSibling,wasOpen=!panel.hidden;
+    configuring=true;
+    host.append(root);toggle.hidden=true;panel.hidden=false;
+    if(state&&!writing)show();
+    refresh();
+    return ()=>{
+      mailTask?.abort();
+      configuring=false;
+      if(disposed)return;
+      parent.insertBefore(root,anchor?.parentNode===parent?anchor:null);
+      toggle.hidden=false;
+      panel.hidden=!wasOpen;
+      toggle.setAttribute("aria-expanded",String(wasOpen));
+      if(state)show();
+      if(!state&&!writing)refresh();
+    };
+  }
+  return {refresh,open,attach,dispose(){
+    disposed=true;mailTask?.abort();controller?.abort();clearTimeout(timer);root.replaceChildren();state=null;
   }};
 }

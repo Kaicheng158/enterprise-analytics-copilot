@@ -1,4 +1,4 @@
-"""Project-scoped Monday jobs for the disposable, synthetic Studio only.
+"""Project-scoped weekly jobs for the disposable, synthetic Studio only.
 
 No external scheduler, browser session, model or contact address is required.
 A committed project opt-in authorizes only a fixed synthetic source. The weekly
@@ -66,7 +66,11 @@ def validate(op, params):
     if op in weekly_actions.OPS:
         return weekly_actions.validate(op, params)
     if op == "save":
-        _require(set(params) == {"version", "mode", "time", "zone", "alerts", "confirmed"})
+        _require(set(params) - {"weekday", "mail"} == {"version", "mode", "time", "zone", "alerts", "confirmed"})
+        day = params.get("weekday", 0)
+        _require(type(day) is int and 0 <= day <= 6)
+        if "mail" in params:
+            weekly_mail.validate("save", params["mail"])
         _require(params["mode"] in MODES and params["zone"] in ZONES and params["confirmed"] is True
                  and type(params["alerts"]) is bool and (not params["alerts"] or params["mode"] == "postgres")
                  and type(params["time"]) is str
@@ -75,15 +79,49 @@ def validate(op, params):
         _require(set(params) == {"version"})
 
 
-def next_monday(now, zone, clock):
-    tz = ZoneInfo(zone)
-    local = datetime.fromtimestamp(now, tz)
+def scheduled_at(day, zone, clock):
+    # Build each date from its local wall time. fold=0 selects the first
+    # repeated time and shifts a missing time by the DST gap on that day only.
     hour, minute = map(int, clock.split(":"))
-    due = local.replace(hour=hour, minute=minute, second=0, microsecond=0, fold=0)
-    due += timedelta(days=(-local.weekday()) % 7)
-    if due.timestamp() <= now:
-        due += timedelta(days=7)
-    return int(due.timestamp())
+    local = datetime(day.year, day.month, day.day, hour, minute, tzinfo=ZoneInfo(zone), fold=0)
+    return int(local.timestamp())
+
+
+def _next_weekday(now, zone, clock, weekday):
+    today = datetime.fromtimestamp(now, ZoneInfo(zone)).date()
+    day = today + timedelta(days=(weekday - today.weekday()) % 7)
+    due = scheduled_at(day, zone, clock)
+    return due if due > now else scheduled_at(day + timedelta(days=7), zone, clock)
+
+
+def next_monday(now, zone, clock):
+    """Original Monday default, also used by legacy signed schedules."""
+    return _next_weekday(now, zone, clock, 0)
+
+
+def _next_run(doc, now):
+    zone, clock, day = doc["zone"], doc["time"], doc["weekday"]
+    due = _next_weekday(now, zone, clock, day) if day else next_monday(now, zone, clock)
+    # A later time/day or pause/resume may not authorize a second automatic
+    # read for the same report week. Explicit manual runs remain available.
+    if doc.get("lastScheduledEnd") == closed_sunday(due, zone).isoformat():
+        due = _next_weekday(due, zone, clock, day)
+    return due if due < doc["expires"] else None
+
+
+def _latest_due(doc, now):
+    # Polling may cross a local Monday boundary or miss several weeks. Use
+    # the last elapsed appointment, never the next one or the poll's date.
+    due = doc["nextAt"]
+    if not due or due > now:
+        return now
+    zone, clock, weekday = doc["zone"], doc["time"], doc["weekday"]
+    today = datetime.fromtimestamp(now, ZoneInfo(zone)).date()
+    day = today - timedelta(days=(today.weekday() - weekday) % 7)
+    last = scheduled_at(day, zone, clock)
+    if last > now:
+        last = scheduled_at(day - timedelta(days=7), zone, clock)
+    return max(due, last)
 
 
 def closed_sunday(now, zone):
@@ -92,7 +130,7 @@ def closed_sunday(now, zone):
 
 
 def empty():
-    return dict(version="", status="off", enabled=False, time="09:00", zone="Australia/Melbourne",
+    return dict(version="", status="off", enabled=False, weekday=0, time="09:00", zone="Australia/Melbourne",
                 mode="manual", alerts=False, nextAt=None, expires=None, lastRead=None,
                 reports=[], messages=[], lastIssue=None)
 
@@ -109,8 +147,7 @@ def _risks(report):
     return {f["product"] for f in report["findings"] if f["kind"] == "risk"}
 
 
-def _run(doc, now, source):
-    end = closed_sunday(now, doc["zone"])
+def _run(doc, now, source, end):
     key = end.isoformat()
     if doc["mode"] == "manual":
         _message(doc, "reminder", key, now)
@@ -160,14 +197,16 @@ def change(old, op, params, now, source):
     if op == "disconnect":
         return None
     doc = deepcopy(old) if old else empty()
+    doc.setdefault("weekday", 0)
     if op == "save":
+        weekday = params.get("weekday", doc["weekday"])
         if doc["mode"] != params["mode"] or doc["zone"] != params["zone"]:
             # Different source or reporting calendar starts a fresh series.
             doc = empty()
         doc.update({k: params[k] for k in ("mode", "time", "zone", "alerts")})
-        doc.update(status="active", enabled=True, expires=old["expires"] if old else now+TTL)
+        doc.update(weekday=weekday, status="active", enabled=True, expires=old["expires"] if old else now+TTL)
     elif op in weekly_actions.OPS:
-        weekly_actions.change(doc, op, params, now, next_monday)
+        weekly_actions.change(doc, op, params, now, scheduled_at)
         return doc
     elif op == "read":
         for item in doc["messages"]:
@@ -182,13 +221,15 @@ def change(old, op, params, now, source):
         doc.update(status="active", enabled=True)
     elif op in ("run", "tick"):
         _require(doc["enabled"], 409)
-        _run(doc, now, source)
+        end = closed_sunday(_latest_due(doc, now) if op == "tick" else now, doc["zone"])
+        _run(doc, now, source, end)
+        if op == "tick":
+            doc["lastScheduledEnd"] = end.isoformat()
         if op == "run" and doc["nextAt"] and doc["nextAt"] > now:
             return doc
     else:
         raise ValueError("Unknown monitor operation")
-    due = next_monday(now, doc["zone"], doc["time"])
-    doc["nextAt"] = due if due < doc["expires"] else None
+    doc["nextAt"] = _next_run(doc, now)
     return doc
 
 
@@ -241,7 +282,7 @@ def _store(conn, profile, ids, scope, new, old):
     return new
 
 
-def _transact(profile, ids, op, params, *, user=None, csrf=None, binding=None, clock=None):
+def _transact(profile, ids, op, params, *, user=None, csrf=None, binding=None, clock=None, registration=None):
     if not weekly_store.rehearsal(profile.root):
         raise HTTPException(404, "weekly_unavailable")
     job = op == "tick"
@@ -259,12 +300,16 @@ def _transact(profile, ids, op, params, *, user=None, csrf=None, binding=None, c
         """, ids).fetchone()
         now = int(time.time()) if clock is None else clock
         if row and (not scope or scope != row[0] or row[2] <= now):
+            _require("mail" not in params, 409)
             _remove(conn, ids)
             return False if job else empty()
         old = row[4] if row else None
         if row:
             valid = hmac.compare_digest(sign(profile, "monitor-v1", scope, old).encode(), row[5].encode())
             _require(valid and (old["version"], old["expires"], old["nextAt"]) == row[1:4], 409)
+            # Verify the original payload first. A legacy read does not rotate
+            # its signature, version, grant deadline or next appointment.
+            old.setdefault("weekday", 0)
         if job:
             if not old or not old["enabled"] or not old["nextAt"] or old["nextAt"] > now:
                 return False
@@ -282,11 +327,19 @@ def _transact(profile, ids, op, params, *, user=None, csrf=None, binding=None, c
         if not job and not conn.execute("SELECT clock_timestamp()<%s", (deadline,)).fetchone()[0]:
             raise HTTPException(403, "weekly_changed")
         if old and int(time.time()) >= old["expires"]:
+            _require("mail" not in params, 409)
             _remove(conn, ids)
             return False if job else empty()
         result = old if new == old else _store(conn, profile, ids, scope, new, old)
         if new != old:
             weekly_mail.on_schedule(conn, profile, ids, scope, old, new, now, op)
+        if op == "save" and "mail" in params:
+            mail_expires = weekly_mail.save_with_schedule(conn, profile, ids, scope, now, params["mail"], registration)
+            # A competing writer can delay identity verification. Fail both
+            # edits if a grant or the user session elapsed while waiting.
+            _require(time.time() < min(mail_expires, result["expires"]), 409)
+            if not conn.execute("SELECT clock_timestamp()<%s", (deadline,)).fetchone()[0]:
+                raise HTTPException(403, "weekly_changed")
         return True if job else result
 
 
@@ -294,7 +347,8 @@ def access(profile, user, project_id, binding, csrf, op, params, *, registration
     validate(op, params)
     try:
         ids = (project_id, user.user_id)
-        result = _transact(profile, ids, op, params, user=user, csrf=csrf, binding=binding)
+        result = _transact(profile, ids, op, params, user=user, csrf=csrf, binding=binding,
+                           registration=registration)
         if op in weekly_actions.OPS and not result["version"]:
             raise HTTPException(410, "weekly_expired")
         if op == "run":

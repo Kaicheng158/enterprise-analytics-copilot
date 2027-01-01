@@ -70,6 +70,22 @@ class WeeklyDecisionTests(TestCase):
         with self.assertRaises(HTTPException):
             mon.change(done, "execute", dict(PLAN, factor="price"), T+120, None)
 
+    def test_tracking_requires_a_scheduled_run_after_the_review_sunday_and_before_expiry(self):
+        # The upcoming Sunday is still in progress when a Sunday job fires.
+        for day in range(7):
+            due = T + WEEK + day*86400 - 4*3600
+            doc = mon.change(initial(), "save", dict(SAVE, weekday=day), T, None)
+            doc["expires"] = due
+            with self.subTest(day=day), self.assertRaises(HTTPException):
+                plan(doc)
+            doc["expires"] = due + 1
+            tracked = plan(doc)
+            self.assertEqual(tracked["actions"][0]["reviewEnd"], "2026-01-25")
+            moved = mon.change(tracked, "save", dict(SAVE, weekday=day, time="08:59"), T+1, None)
+            self.assertEqual(moved["actions"], tracked["actions"])
+            reviewed = tick(moved, now=due-60)
+            self.assertEqual(reviewed["actions"][0]["status"], "observed")
+
     def test_review_uses_full_product_point_even_when_risk_disappears(self):
         first = tick(plan(), actual=10001, units=10)
         obs, = first["actions"]

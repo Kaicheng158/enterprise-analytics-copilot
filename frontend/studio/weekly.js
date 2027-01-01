@@ -436,7 +436,7 @@ export function mountWeekly(box,request,active){
   }
   const journal=examples&&mountJournal(area.querySelector("#wkJournal"),request,()=>valid()&&!pending,weeklyError,examples[1],switching);
   // Poll the authenticated inbox only. The server clock owns the actual work.
-  let monitor,interval;
+  let monitor,interval,edit;
   function refreshMonitor(){
     if(!document.hidden&&active()&&!pending&&!journal?.busy())monitor?.refresh();
   }
@@ -448,7 +448,7 @@ export function mountWeekly(box,request,active){
       badge.hidden=count===0;
       badge.textContent=count?String(count):"";
       badge.setAttribute("aria-label",t(count+" unread notifications",count+" 条未读通知"));
-    });
+    },diagnostics?()=>edit?.():null);
     document.addEventListener("visibilitychange",refreshMonitor);
     interval=window.setInterval(refreshMonitor,30000);
     refreshMonitor();
@@ -719,7 +719,13 @@ export function mountWeekly(box,request,active){
     return !view.innerHTML||confirm(t("Uploading a new file will clear the current two-week comparison. Continue?",
       "上传新文件会清除本次两周对比，是否继续？"));
   }
-  return {reset,openFile,canUpload,importProgress,journal,useProject(handler){uploadProject=handler;},busy(flag){modes.hidden=flag;},dispose(){
+  function attachReminders(pane){
+    if(monitor)return monitor.attach(pane);
+    const calendar=area.querySelector("#wkReminder"),anchor=calendar.nextSibling;
+    pane.append(calendar);calendar.open=true;
+    return ()=>{calendar.open=false;area.querySelector(".wkBody").insertBefore(calendar,anchor);};
+  }
+  return {reset,openFile,canUpload,importProgress,journal,attachReminders,editReminders(handler){edit=handler;},useProject(handler){uploadProject=handler;},busy(flag){modes.hidden=flag;},dispose(){
     if(monitor){
       window.clearInterval(interval);
       document.removeEventListener("visibilitychange",refreshMonitor);
