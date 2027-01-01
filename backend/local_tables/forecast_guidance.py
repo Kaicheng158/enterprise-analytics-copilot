@@ -1,5 +1,6 @@
 """Local method advice, separate from executing a forecast or fitting new models."""
 from decimal import Decimal
+from .dialogue import reference
 import re
 import unicodedata
 
@@ -17,7 +18,7 @@ _GROSS = re.compile(r"正向销售额?|销售总额|毛销售额|\bgross\b")
 _SALES = re.compile(r"销售额?|营业额|收入|营收|交易额|(?<![a-z0-9_])(?:sales|revenue|gmv)(?![a-z0-9_])")
 _SHORT = re.compile(r"短期|短线|(?:28|二十八)天|(?:4|四)周|\b(?:short[ -]term|28[ -]days?|four weeks?)\b")
 _TWO = re.compile(r"(?:二十四|24)\s*个?月|(?:两|二|2)\s*年|\b(?:(?:two|2)[ -]years?|24[ -]months?)\b")
-_VALIDATE = re.compile(r"验证|评估|回测|误差|检验|(?<![a-z0-9_])(?:test|validate|validation|evaluat\w*|backtest\w*|errors?|mae|wape)(?![a-z0-9_])")
+_VALIDATE = re.compile(r"验证|评估|回测|误差|检验|(?<![a-z0-9_])(?:test|validate|verify|validation|evaluat\w*|backtest\w*|errors?|mae|wape)(?![a-z0-9_])")
 _WHY = re.compile(r"为什么|原因|依据|解释|\bwhy\b")
 _SEASON = re.compile(r"季节性?|周期性|\bseason\w*\b")
 # Unknown qualifiers, named entities or additional requests belong to the main
@@ -80,6 +81,8 @@ def method_intent(text, prior):
     if not t or len(t) > 240 or "\n" in t:
         return None
     adv = is_guidance(prior)
+    if adv:
+        t = re.sub(reference("method"), "method", t)
     old = ((prior.get("context") or {}).get("forecast_guidance") or {}) if adv else {}
     named = list(dict.fromkeys(m[0] for m in _MODELS.finditer(t)))
     explicit = _FORECAST.search(t)
@@ -140,14 +143,18 @@ def _evidence(panels, metric):
 def guidance(result, text, prior_report=None):
     """Answer a method question only. All labels and numbers come from local, checked results."""
     intent = method_intent(text, prior_report)
-    return build_guidance(result, intent) if intent else None
+    from .dialogue import Dialogue
+    return Dialogue.recover(prior_report).advice(result, intent) if intent else None
+
+
+def validation_steps():
+    return ["Validation · Train on earlier months, predict the next window, then move the cutoff forward. Compare MAE and WAPE on identical dates. Lower is better.",
+            "验证方法 · 只用较早月份训练，预测下一段，再逐次向前移动截止日。同日期、同口径比较 MAE 和 WAPE，误差越低越好。"]
 
 
 def build_guidance(result, intent):
     panels = {(p["metric"], p["by"]): p for p in result["panels"]}
     metric = intent["metric"]
-    if metric == "sales" and ("sales", "month") not in panels and ("gross", "month") in panels:
-        metric = "gross"
     basis, label = {"gross": ("positive sales before reversals", "正向销售额，未扣冲销"),
                     "net": ("net amount after reversals", "扣除冲销后的净交易额"),
                     "sales": ("reported sales", "按表中销售额")}[metric]
@@ -176,8 +183,7 @@ def build_guidance(result, intent):
             advice = [f"Candidate · {names} needs lagged inputs and only features known at forecast time. No measured score here. Test it against the same month last year.",
                       f"模型选择 · {names} 可结合历史销量与已知促销计划。这里没有它的实测误差。回测时不能使用预测日之后才知道的实际价格或销量。"]
     elif kind == "test":
-        advice = ["Validation · Train on earlier months, predict the next window, then move the cutoff forward. Compare MAE and WAPE on identical dates. Lower is better.",
-                  "验证方法 · 只用较早月份训练，预测下一段，再逐次向前移动截止日。同日期、同口径比较 MAE 和 WAPE，误差越低越好。"]
+        advice = validation_steps()
     elif kind == "season":
         advice = ["Seasonality · Compare matching weekdays first. For annual seasonality compare the same month over several years and check promotion dates.",
                   "季节性 · 先检验同星期的规律。判断年度季节性要对照多个年份的同月数据，并核对促销日期。"]
@@ -211,5 +217,7 @@ def build_guidance(result, intent):
                  "验证条件 · 这项金额还没有可比较的日回测结果。请先核实日期与每日金额，暂不对算法排名。"]
     notes = [advice, scope] + ([short] if short else []) + [next_step]
     report = {k: result[k] for k in ("currency", "sources", "rows", "links", "issues")}
+    if (metric, "item") in panels:
+        report["resume_items"] = True
     return dict(report, guidance=VERSION, topic="forecast", panels=evidence, insights=notes,
                 context=dict(topic="forecast", metric=metric, forecast_guidance=intent))

@@ -88,9 +88,11 @@ def build_page(path, digest, until, selected, sheet, offset=0, limit=PAGE_ROWS, 
         check(0 <= sheet < len(sheets), "selection")
     if restrictions is not None:
         from .decision_scope import recalculate
+        from .scope_index import lookup
 
         check(preparation is not None and not export, "selection")
-        result = recalculate(path, selected, preparation, restrictions)
+        replay = lookup(path, digest, until, preparation)
+        result = recalculate(path, selected, preparation, restrictions, replay=replay)
     elif preparation is None:
         check(export is None, "selection")
         result = _grid(path, sheets[sheet][1], offset, limit, column)

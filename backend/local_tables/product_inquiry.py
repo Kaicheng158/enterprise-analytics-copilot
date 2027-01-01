@@ -16,7 +16,7 @@ DEMAND_WORD = re.compile(r"人气|受欢迎|畅销|热销|热卖|销量|卖[的�
 # profitability is unknown. Keep it distinct from merchandise returns and ROI.
 FINANCIAL = r"收益(?!率)|回报(?!率)|\b(?:financial returns?|best return(?! rate)|brings? in (?:the )?most money)\b"
 NET = r"净(?:交易额|销售额|成交额|营收|收入|额)|\bnet (?:sales|revenue|amount|turnover|transaction (?:amount|value))\b"
-GROSS = r"正向销售额|正向交易额|\b(?:gross|positive) (?:sales|revenue|transaction (?:amount|value))\b"
+GROSS = r"正向销售额|毛销售额|销售总额|正向交易额|\b(?:gross|positive) (?:sales|revenue|transaction (?:amount|value))\b"
 # Associate an extreme with the adjacent metric. A global "lowest" cannot
 # change the direction of a different objective in the same sentence.
 _NOUN = {

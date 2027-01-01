@@ -54,6 +54,12 @@ class ForecastScope(TestCase):
         self.assertEqual(germany["context"]["metric"], "net")
         german = {r[0]: r[1] for r in germany["panels"][0]["rows"]}
         self.assertNotEqual(german["weekday8"], "0.00")
+        explain = self.ask("针对刚才那次回测，我该如何验证才稳妥？", uk)
+        self.assertEqual(explain["panels"], uk["panels"])
+        self.assertEqual(explain["insights"][1:], uk["insights"][1:])
+        self.assertEqual(explain["guide_scope"], uk["guide_scope"])
+        self.assertIn("MAE", explain["insights"][0][0])
+        self.assertIn("24", explain["insights"][-1][0])
         original = self.ask("怎么验证？", uk)
         self.assertEqual(uk["panels"], original["panels"])
         all_rows = self.ask("清除全部筛选", germany)
@@ -65,12 +71,26 @@ class ForecastScope(TestCase):
         prior = self.ask("Which method should I use to predict sales for United Kingdom?")
         saved = self.app.turns.read_bytes()
         for text in ("用什么算法预测2025年销售额更准确？", "排除第一名", "只看未知市场，" + QUESTION, "Which model should I use to forecast sales in IT?",
-                     "Which product has the highest sales?", "预测英国和德国未来两年的销售额用哪种模型好？"):
+                     "Which product has the highest sales in Atlantis?", "预测英国和德国未来两年的销售额用哪种模型好？"):
             with self.subTest(text=text):
                 error = self.app.request(dict(text=text, previous=prior["turn"], **self.app.live), expected=(422,))
                 self.assertIn(error["detail"], ("live_method", "live_context", "live_filter", "live_ambiguous"))
                 self.assertEqual(self.app.turns.read_bytes(), saved)
         self.assertFalse(self.app.case.requests)
+
+    def test_scoped_guidance_to_rank_does_not_reopen_other_markets(self):
+        prior = self.ask("Which method should I use to predict sales for United Kingdom?")
+        for mode in ({}, self.app.live):
+            report = self.app.request(dict(text="Which product has the highest sales?",
+                                           previous=prior["turn"], **mode))
+            self.assertEqual(report["rows"], 371)
+            self.assertEqual(report["focus"]["metric"], "net")
+            self.assertTrue(report["focus"]["followup"])
+            self.assertIn("United Kingdom", report["focus"]["scope"][0])
+            self.assertEqual([r[0] for r in report["panels"][0]["rows"]], ["Cedar"])
+            self.assertIn("无法排名", str(report["insights"]))
+            self.assertNotIn("Elm", str(report))
+        self.assertEqual(len(self.app.case.requests), 1)
 
     def test_chinese_conversation_and_execution_boundary(self):
         for text in ("How should I forecast sales for two years?", "我想知道如果要预测未来两年的销售额使用什么模型比较准确呢？",

@@ -440,6 +440,9 @@ def mount(app, ds, cookie, reader, writer, profile, *, planner=OFFLINE, live=Non
             if sheet is not None and sheet not in selected:
                 raise HTTPException(422, "selection")
             plan = dict(sources=result["sources"], excluded=prep["excluded"])
+            if page.get("restrictions") is not None and result.get("replay_digest"):
+                plan["replay_digest"] = result["replay_digest"]
+                plan["replay_owner"] = meta["owner"]
             return meta, state["checksum"], selected, plan
 
         with guard:

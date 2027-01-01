@@ -110,7 +110,13 @@ def _validated(result):
     _require(type(result) is dict and set(result) == counts | {"plan"})
     _require(all(type(result[k]) is int and 0 <= result[k] < 2**31 for k in counts))
     plan = result["plan"]
-    _require(type(plan) is dict and set(plan) == labels | {"drivers", "decision", "checks"})
+    _require(type(plan) is dict and set(plan) - {"views"} == labels | {"drivers", "decision", "checks"})
+    if "views" in plan:
+        views = plan["views"]
+        _require(type(views) is list and len(views) <= 2
+                 and all(type(v) is str and v in ("item", "group", "category", "month", "quarter", "year")
+                         for v in views) and len(set(views)) == len(views) and plan["by"] not in views
+                 and (not views or plan["task"] in ("compare", "overview", "trend")))
     _require(type(plan["drivers"]) is bool and type(plan["decision"]) is bool)
     _require(type(plan["checks"]) is list and len(plan["checks"]) <= 32)
     for item in [plan[k] for k in labels] + plan["checks"]:

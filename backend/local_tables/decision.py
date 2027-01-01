@@ -6,6 +6,10 @@ from .decision_scope import bind, check_edit, describe, UNBOUND
 from .live_evidence import DEMAND, catalog, check_scope, execute, ordered, rank_transition, winners
 from .ranking import COST_METRICS, bound_report, check_basis, cost_blocker, limits_for, oversized_items
 from .reader import Stop, check
+from .dialogue import Dialogue
+from .perspectives import corroborate
+from .forecast_guidance import is_guidance
+from .investigation_v8 import investigate as investigate_choices
 
 TIME = {"month", "quarter", "year"}
 WHY = re.compile(r"为什么|为何|原因|因素|解释|依据|证据|怎么得出|\b(?:why|drivers?|explain\w*|reason\w*|evidence|behind|caus\w*)\b", re.I)
@@ -28,11 +32,11 @@ CRITERIA = (
     ("list_price", r"标价|原价|\blist price\b"),
     ("discount_pct", r"折扣(?!后(?:的)?(?:销售额|成交额|营收|收入))率?|打折幅度|\b(?:effective )?discount(?: rate)?\b"),
     ("unit_cost", r"单位成本|每件成本|单件成本|\b(?:unit cost|cost per unit)\b"),
-    ("profit", r"利润|盈利|赚(?:钱|得最多|的最多)|\b(?:profit(?:ability|able|s)?|earnings)\b"),
+    ("profit", r"利润|盈利|赚(?:钱|得最多|的最多|了?多少)|\b(?:profit(?:ability|able|s)?|earnings)\b"),
     ("financial", inquiry.FINANCIAL),
     ("net", inquiry.NET),
     ("gross", inquiry.GROSS),
-    ("sales", r"销售额|营收|收入|成交额|\b(?:revenue|gmv|turnover|sales (?:amount|value))\b"),
+    ("sales", r"销售额|营业额|营收|收入|成交额|\b(?:revenue|gmv|turnover|sales(?!\s+volume\b))\b"),
     ("units", r"销量|销售量|销售数量|卖得最多|卖出件数|\b(?:units(?: sold)?|quantity|sales volume|volume)\b"),
     ("score", r"评分|\b(?:rating|ratings|review score)\b"),
     ("return_pct", r"退货率|冲销率|\b(?:reversal|return) rate\b"),
@@ -103,11 +107,12 @@ def missing_profit(measures, known):
 def prepare(result, text, prior, rescope, *, local=False):
     """Bind relative requests before spending, and fresh comparisons after routing."""
     check_basis(result, text)
-    if prior:
+    frame = Dialogue.recover(prior)
+    if prior and not is_guidance(prior):
         prior_plan(prior, local=local)
     # Bind filters against the request after removing only explicit, negated
     # objective phrases. Filters and accounting qualifiers remain in force.
-    rules, changed, remaining = bind(result, inquiry.positive_goals(text), prior)
+    rules, changed, remaining = bind(result, inquiry.positive_goals(text), frame.binding_parent(prior))
     if AMBIGUOUS.search(remaining) and prior:
         raise Stop("live_ambiguous")
     if not prior and REFERENCE.search(remaining):
@@ -133,7 +138,7 @@ def prepare(result, text, prior, rescope, *, local=False):
         raise Stop("incomplete_cost")
     if oversized_items(scoped) and not DIRECTION.search(remaining):
         dims = [k for k, pattern in DIMS.items() if re.search(pattern, remaining, re.I)]
-        previous_item = prior and prior_plan(prior, local=local)["by"] == "item"
+        previous_item = frame.dimension == "item"
         if dims == ["item"] or (not dims and previous_item):
             raise Stop("live_groups")
     return scoped, rules, changed, remaining
@@ -144,7 +149,8 @@ def reconcile(result, text, proposal, prior, rules, changed, remaining, *, local
     task = proposal["task"]
     if task == "fields":
         raise Stop("live_fields")
-    previous = prior_plan(prior, local=local) if prior else None
+    frame = Dialogue.recover(prior)
+    previous = prior_plan(prior, local=local) if prior and not is_guidance(prior) else None
     capabilities = catalog(result)
     known = criteria(remaining)
     risk = bool(RISK.search(remaining))
@@ -152,9 +158,12 @@ def reconcile(result, text, proposal, prior, rules, changed, remaining, *, local
     dims = [k for k, pattern in DIMS.items() if re.search(pattern, remaining, re.I)]
     trend = bool(DIRECTION.search(remaining))
     if task in ("scope", "refine"):
-        check(previous or changed, "live_scope" if task == "scope" else "live_context")
+        transfer = is_guidance(prior) and bool(known or inquiry.extrema(remaining)) and bool(dims or trend)
+        check(previous or changed or transfer, "live_scope" if task == "scope" else "live_context")
         # A refusal is not permission to reinterpret an arbitrary new instruction.
-        check(changed or (previous and (why or known or action or trend or LOW.search(remaining)
+        check(transfer or changed or (previous and (why or known or action or trend
+                                        or (task == "refine" and (proposal["drivers"] or proposal["decision"]))
+                                        or LOW.search(remaining)
                                         or HIGH.search(remaining) or proposal["metric"] != "none")), "live_ambiguous")
     check(not UNBOUND.search(remaining), "live_filter")
     if prior or changed or rules:
@@ -166,6 +175,8 @@ def reconcile(result, text, proposal, prior, rules, changed, remaining, *, local
               "quarter" if re.search(r"按季|quarterly", remaining, re.I) else "month")
     elif previous and not dims:
         by = previous["by"]
+        if task == "trend" and explicit and not (why or changed):
+            by = proposal["by"]
     elif task == "overview" and not dims:
         by = proposal["by"]
     elif len(dims) == 1:
@@ -192,9 +203,10 @@ def reconcile(result, text, proposal, prior, rules, changed, remaining, *, local
         basis = next((m for m in ("profit", "net", "sales") if m in available
                       and not (m == "profit" and cost_blocker(result))), None)
         check(basis, "live_metric")
-    elif (item and "sales" in known and "sales" not in available and {"net", "gross"} <= set(available)
-          and not re.search(r"gmv|退款|退货|refund", remaining, re.I)):
-        basis = "net"
+    elif "sales" in known and not re.search(r"gmv|退款|退货|refund", remaining, re.I):
+        resolved = frame.sales(available)
+        if resolved != "sales":
+            basis = resolved
     if basis:
         objective = "financial" if broad else "sales"
         known = list(dict.fromkeys(basis if k == objective else k for k in known))
@@ -269,7 +281,7 @@ def reconcile(result, text, proposal, prior, rules, changed, remaining, *, local
     if item and (loss or price or season or action or why or proposal["decision"]):
         checks = list(dict.fromkeys([*goals, *(m for m in (demand, "profit") if m in available), *checks]))
     transaction = item and {"net", "gross", "returns"} <= set(available)
-    if transaction and (action or why or task == "overview" or proposal["decision"] or metric in ("net", "gross", "returns")
+    if transaction and (action or why or task == "overview" or proposal["decision"] or proposal["drivers"] or metric in ("net", "gross", "returns")
                         or (previous and prior["context"].get("decision"))):
         # Recheck the turnover leader against cancellations and unit demand.
         # The model sees no history and may propose an empty refine.checks.
@@ -302,7 +314,11 @@ def reconcile(result, text, proposal, prior, rules, changed, remaining, *, local
     report["context"] = dict(topic="comparison", filters=rules, decision=plan["decision"])
     if local:
         report["focus"]["local"] = True
+    frame.remember(report)
     if item:
+        if (report["context"].get("amount_basis") in capabilities.get("month", ())
+                and not report["context"].get("restricted")):
+            report["focus"]["can_consult"] = True
         if financial:
             report["context"]["financial"] = True
         if price or season or loss or len(goals) > 1:
@@ -312,6 +328,9 @@ def reconcile(result, text, proposal, prior, rules, changed, remaining, *, local
         inquiry.investigate(report, result, goals, price=price, season=season, loss=loss,
                             proactive=plan["decision"] or task == "overview",
                             stress=risk or bool(previous and why and not known))
+        investigate_choices(report, result, goals, enabled=(
+            (plan["decision"] or plan["drivers"] or task == "overview" or len(goals) > 1)
+            and text == inquiry.positive_goals(text)))
         if previous and previous["by"] == "item":
             rank_transition(report, prior, previous)
         if rules.get("item", [])[:1] == ["exclude"]:
@@ -321,7 +340,11 @@ def reconcile(result, text, proposal, prior, rules, changed, remaining, *, local
             ranking = ordered(report["panels"][0], order == "low")
             if len(ranking) > 2 and len(winners(ranking)) == len(winners(ranking[1:])) == 1:
                 report["focus"]["can_pair"] = True
-    return bound_report(report, orders={**goals, metric: order} if item else {})
+    views = proposal.get("views", ())
+    if not views and previous and by == previous["by"] and metric == previous["metric"] and changed:
+        views = prior["context"].get("views", ())
+    corroborate(report, result, views)
+    return bound_report(report, orders={**goals, metric: order})
 
 
 # Local Studio supports a narrow decision family. Other questions retain the
@@ -357,6 +380,27 @@ def local_review(result, text, prior, rescope):
     return report
 
 
+_BASIS = re.compile(
+    r"(?:按(?:照)?|根据|结合|用|考虑|计入|扣(?:掉|除))"
+    r"(?:(?:表中|现有|已有|已知|原表|这份|实际|提供|数据中|记录|对应|它|该款|的)\s*)*成本"
+    r"(?=(?:[，。,.?？!！\s]|$|(?:来|后|再|帮我|替我|给我|重新|一下|也|再帮我)*"
+    r"(?:算|核算|计算|估算|核对|复算|检查)))")
+
+
+def _multiple_requests(text):
+    """Keep multi-goal briefs with the dispatcher. A preamble alone is no goal."""
+    if re.search(r"[\n;；]|^\s*\d+[.、)]", text):
+        return True
+    parts = re.split(r"(?<!\d)\.\s+|。(?!\s*$)", text)
+    if len(parts) < 2:
+        return False
+    # A single terminal ranking may carry declarative background. Pass the
+    # whole input through binding, including any geographic or time scope.
+    return not (len(parts) == 2 and inquiry.extrema(parts[1])
+                and not (criteria(parts[0]) or action_or_rank(parts[0])
+                         or re.search(r"[?？]|(?:多少|如何|什么)|\b(?:how|which|what|when|who)\b", parts[0], re.I)))
+
+
 def local_report(result, text, prior=None, rescope=None):
     """No provider call. Signed prior turns and source rechecks are owned by routes."""
     product = re.search(DIMS["item"], text, re.I) or _IMPLICIT_ITEM.search(text)
@@ -377,12 +421,21 @@ def local_report(result, text, prior=None, rescope=None):
             and "item" in catalog(result)):
         return business_pulse.review(result, text, prior, rescope)
     if prior is None:
-        if not (overview or (product and (intent or criteria(text))) or (probe and demand)):
-            return None
         if (len(text) > 240 or _SPECIALIST.search(text)
-                or re.search(r"[\n;；]|^\s*\d+[.、)]|(?<!\d)\.\s+|。(?!\s*$)", text)
+                or _multiple_requests(text)
                 or "item" not in catalog(result)):
             return None
+        if not (overview or (product and (intent or criteria(text))) or (probe and demand)):
+            # Named product, no dimension keyword. Preserve specialist routing
+            # unless the request can actually be bound to a unique product.
+            if not criteria(text):
+                return None
+            try:
+                named, _, _ = bind(result, text, None)
+            except Stop:
+                return None
+            if "item" not in named:
+                return None
     from .model_access import guard_question
     guard_question(text)
     check(len(text) <= 240 and not _SPECIALIST.search(text), "live_ambiguous")
@@ -394,7 +447,15 @@ def local_report(result, text, prior=None, rescope=None):
                   if key != "item"), "live_ambiguous")
     known = criteria(remaining)
     demand = inquiry.DEMAND_WORD.search(remaining)
-    if re.search(r"客单价|单价|价格|成本|\b(?:price|cost|average order value)\b", remaining, re.I) and not probe:
+    if is_guidance(prior):
+        # A change of tools needs a concrete target, not the method winner.
+        check(known or demand or overview or inquiry.extrema(remaining), "live_context")
+    # An accounting qualifier modifies a profit request. A cost ranking
+    # or a specified cost category remains a separate measure.
+    roles = remaining
+    if known == ["profit"] and not re.search(r"忽略|别|不(?:按|用|算|含|考虑|计)|无需|去掉|剔除", remaining):
+        roles = re.sub(_BASIS, "", remaining)
+    if re.search(r"客单价|单价|价格|成本|\b(?:price|cost|average order value)\b", roles, re.I) and not probe:
         check(any(k in known for k in ("real_price", "list_price", "unit_cost", "cost")), "live_metric")
     if not (known or probe or demand or overview or changed or action_or_rank(remaining) or WHY.search(remaining)
             or (prior and RISK.search(remaining))):
@@ -403,7 +464,7 @@ def local_report(result, text, prior=None, rescope=None):
         raise Stop("live_metric")
     metric = (known[0] if known else "net" if review_transactions and not (prior or demand or probe)
               else "units" if not prior or probe or demand else "none")
-    plan = dict(task="refine" if prior else "compare", by="item", metric=metric, order="high",
+    plan = dict(task="refine" if prior and not is_guidance(prior) else "compare", by="item", metric=metric, order="high",
                 drivers=bool(overview or WHY.search(remaining)), decision=bool(overview), checks=[])
     return reconcile(scoped, text, plan, prior, rules, changed, remaining, local=True)
 

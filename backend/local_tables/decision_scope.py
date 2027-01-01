@@ -3,6 +3,8 @@ import re
 import unicodedata
 
 from . import product_inquiry
+from .dialogue import Dialogue, inherited_market, reference
+from .region_scope import ONLY
 from .live_evidence import check_scope, ordered, winners
 from .periods import ALIASES, names
 from .ranking import candidate_panels, oversized_items
@@ -14,7 +16,7 @@ PERIOD = re.compile(
     r"\s*(?:[qQ]([1-4])|第?([一二三四1234])季度))?(?!\d)")
 RECENT = re.compile(r"(?:最近|过去|近)\s*(\d{1,3})\s*个?月|\b(?:last|past|most recent)\s+(\d{1,3})\s+months?\b", re.I)
 PREFIX = re.compile(r"(?:只看|只统计|仅看|仅限|只考虑|仅统计|限制在|限定在|限于|仅在|"
-                    r"\b(?:only(?: in| for)?|during|in|for|within|limit to|restrict to|filtered to))\s*$", re.I)
+                    r"\b(?:only(?: in| for)?|during|in|for|within|limit to|restrict to|filtered to|(?:zoom|focus) in on))\s*$", re.I)
 RESET = re.compile(r"清除(?:全部|所有)?筛选|恢复全部(?:数据)?|回到全部(?:数据)?|看全部数据|取消所有限制|"
                    r"\b(?:clear (?:all )?filters|(?:reset to |show |use )?all data|back to (?:the )?(?:full|entire) dataset|use all data)\b", re.I)
 DROP = re.compile(r"(?:排除|剔除|去掉|除去|不考虑|不含|不包括|\b(?:exclude|excluding|without|except|remove|omit))\s*$", re.I)
@@ -24,7 +26,8 @@ TOP = re.compile(r"(?:排除|剔除|去掉|不考虑)(?:(?:上轮|上次|上一�
 # These operations are confined to a verified product branch. In particular
 # "top two by X" is not necessarily a reference to the preceding ranking.
 _PRODUCT_RESET = re.compile(r"(?:恢复|回到)(?:全部|所有)(?:商品|产品)|取消(?:商品|产品)筛选|"
-                            r"\b(?:restore|bring back) all (?:products|items)\b", re.I)
+                            r"\b(?:restore|bring back) all (?:products|items)\b|"
+                            r"\b(?:undo|clear|remove|reset) (?:(?:the|that|this|my|our) )?(?:product|item|sku) filter\b", re.I)
 _UNDO = re.compile(r"(?:撤销|撤回|取消)(?:上次|上一次|上一轮|上轮|最后一次)的?排除|"
                    r"\bundo (?:the )?(?:last|previous) exclusion\b", re.I)
 _RANKED_SUBSET = re.compile(
@@ -73,6 +76,7 @@ _EXTRA = re.compile(r"^[\s，,、]*(?:或|和|与|以及|还有|并且|且|and\b
 _UNKNOWN_REGION = re.compile(r"\bin\s+(?!(?:this|that|the|our|terms|all|each|every|total|general|comparison|particular|order|sales|demand|profit|units|turnover|revenue|volume|price|cost|profitability|quantity|value|future|next)\b)[a-z][\w-]*"
                              r"|在[\u4e00-\u9fff]{1,8}(?:地区|市场|区域)", re.I)
 _REGION_PREFIX = re.compile(r"(?:那|换到|换成|改到|改看|改成|如果看|在|"
+                            rf"\b(?:{ONLY})(?: the)?|"
                             r"\b(?:(?:what about|how about|switch to)(?: the)?|(?:only )?(?:in|for) the))\s*$", re.I)
 _REGION_SUFFIX = re.compile(r"^(?:市场|区域|地区|\s+(?:region|market)\b)", re.I)
 _REGION_FRAGMENT = re.compile(r"(?:市场|区域|地区|\s+(?:region|market))?呢?[\s?.!。！]*", re.I)
@@ -102,6 +106,24 @@ def _region_selector(text, part, prior):
     if prior and not before.strip() and _REGION_FRAGMENT.fullmatch(text[part.end():]):
         return re.fullmatch(r"\s*", before)
     return _REGION_PREFIX.search(before)
+
+
+def _additional_operand(tail):
+    """Separate a list of entities from coordinated operations on a metric.
+
+    No operand is erased. Non-metric text must still pass the residual
+    entity checks; a bare conjunction cannot grant a wider scope.
+    """
+    if not _EXTRA.match(tail):
+        return False
+    from .decision import CRITERIA
+    start = re.match(r"^[\s,]*and\s+(?:then\s+)?"
+                     r"(?:use|rank by|order by|sort by|switch to|change to|go by|compare|look at|"
+                     r"measure by|judge by|consider|count|check|show|review|assess)\s+"
+                     r"(?:(?:the|reported|total|estimated)\s+)?", tail, re.I)
+    if not start:
+        return True
+    return not any(re.match(pattern, tail[start.end():], re.I) for _, pattern in CRITERIA)
 
 
 def _leader(prior):
@@ -147,7 +169,13 @@ def _edit_items(text, rules, prior):
     edit, = edits
     before, after = text[:edit.start()], text[edit.end():]
     check(not RESET.search(before + " " + after), "live_ambiguous")
-    check(not DROP.search(before) and not _EXTRA.match(after), "live_filter")
+    # Grammatical roles: operation, dimension, then a new ranking clause.
+    # A list of names or a second unrelated filter is not a continuation.
+    resume = re.match(r"\s*[,;]?\s*and\s+(?:then\s+)?(?:rank|compare|show|sort|order)\s+"
+                      r"(?:(?:the|our)\s+)?(?:(?:all|full|whole|entire)\s+)?"
+                      r"(?:products|items|skus|catalog(?:ue)?|range|assortment)\s+by\b", after, re.I)
+    check(not DROP.search(before) and (not _EXTRA.match(after) or
+          (edit.re == _PRODUCT_RESET and resume)), "live_filter")
     previous = rules.get("item")
     if edit.re == _RANKED_SUBSET:
         rules["item"] = _ranked_items(prior, edit)
@@ -158,6 +186,31 @@ def _edit_items(text, rules, prior):
         else:
             rules.pop("item")
     return before + " " + after, True
+
+
+_SAME_PERIOD = re.compile(
+    r"(?P<year>(?:这|那|同|该)一?年(?:度)?|当年|\b(?:that|(?:the )?same) year\b)|"
+    r"(?P<month>(?:这|那|同|该)个?月(?:份)?|\b(?:that|(?:the )?same) month\b)|"
+    r"(?P<quarter>(?:这|那|同|该)个?季度|\b(?:that|(?:the )?same) quarter\b)|"
+    r"(?P<period>(?:这|那|同)段时间|\b(?:that|(?:the )?same) period\b)", re.I)
+
+
+def _inherit_period(text, rules):
+    """Resolve a calendar reference only against a matching signed interval."""
+    refs = list(_SAME_PERIOD.finditer(text))
+    if not refs:
+        return text
+    check(len(refs) == 1 and "period" in rules and not (PERIOD.search(text) or RECENT.search(text)),
+          "live_filter")
+    ref, = refs
+    lo, hi = rules["period"]
+    if ref.lastgroup != "period":
+        span = {"month": 1, "quarter": 3, "year": 12}[ref.lastgroup]
+        first, last = int(lo[5:]), int(hi[5:])
+        check(lo[:4] == hi[:4] and last - first + 1 == span and last % span == 0, "live_filter")
+    before = text[:ref.start()]
+    check(not DROP.search(before), "live_filter")
+    return PREFIX.sub(" ", before) + " " + text[ref.end():]
 
 
 def _period(result, text):
@@ -190,6 +243,33 @@ def _period(result, text):
     return None, None
 
 
+def _resolve_prepositions(text, prior):
+    """Classify relations after consuming known entities, before testing leftovers.
+
+    A preposition can introduce a measure, an action or a restriction.
+    Remove only its grammatical marker, leaving every entity, negation and
+    numeric token subject to the original residual scope checks.
+    """
+    from .decision import CRITERIA, RISK, WHY
+
+    def measure(match):
+        tail = text[match.end():]
+        if any(re.match(pattern, tail, re.I) for _, pattern in CRITERIA):
+            return " "
+        return match[0]
+
+    text = re.sub(r"\bin\s+", measure, text, flags=re.I)
+    if prior and (RISK.search(text) or WHY.search(text)):
+        # A verb acting on a unique prior subject does not select a date.
+        # Bare time bounds, calendar names and unresolved objects still stop.
+        def action(match):
+            _leader(prior)
+            return " "
+        text = re.sub(r"\b(?:before|after)\s+(?=[a-z]{2,}ing\s+(?:it|this (?:item|product)|that (?:item|product))\b)",
+                      action, text, flags=re.I)
+    return text
+
+
 def bind(result, question, prior):
     """Parse a bounded set of explicit changes, inheriting only a verified branch."""
     check_edit(question)
@@ -197,23 +277,43 @@ def bind(result, question, prior):
     inherited = prior["context"].get("filters", {}) if prior else {}
     rules = dict(inherited)
     text, item_edit = _edit_items(text, rules, prior)
-    changed = item_edit
+    text, region_ref = inherited_market(text, rules)
+    changed = item_edit or region_ref
     if RESET.search(text):
+        check(not region_ref, "live_filter")
         rules = {}
         changed = True
         text = RESET.sub(" ", text)
+    text = _inherit_period(text, rules)
     hit, period = _period(result, text)
     if hit:
         before = text[:hit.start()]
         check(not DROP.search(before) and not re.search(r"(?:从|自|截至|到|早于|晚于|(?:since|before|after|from|through)\b)\s*$", before, re.I), "live_filter")
         rules["period"] = period
         changed = True
-        text = PREFIX.sub(" ", before) + " " + text[hit.end():]
+        # Trailing exclusivity belongs to the date only at a clause
+        # boundary. Never consume the start of another predicate.
+        tail = re.sub(r"^\s+only(?=\s*(?:$|[.?!,;]))", " ", text[hit.end():], flags=re.I)
+        text = PREFIX.sub(" ", before) + " " + tail
+    if (prior or {}).get("focus", {}).get("by") == "item":
+        # Only replace the direct object of an exclusion operator. The
+        # existing _leader guard still checks identity, ties and coverage.
+        def referent(part):
+            if DROP.search(text[:part.start()]) and re.match(
+                    r"^[\s,.:;!?]*(?:(?:and|then|which|what|how|rank|compare|show)\b|$)",
+                    text[part.end():], re.I):
+                return "it"
+            return part[0]
+        text = re.sub(reference("item"), referent, text, flags=re.I)
     target = TOP.search(text)
     if target:
         dim, name = _leader(prior)
         check(not TOP.search(text, target.end()), "live_ambiguous")
-        check(not _EXTRA.match(text[target.end():]), "live_filter")
+        tail = text[target.end():]
+        continuation = re.match(
+            r"^[\s,]*(?:and|then)\s+(?:then\s+)?(?:rank|compare|show|sort|order)\s+"
+            r"(?:the\s+)?(?:rest|remaining (?:items|products)|others)\s+by\b", tail, re.I)
+        check(not _EXTRA.match(tail) or continuation, "live_filter")
         if "销量" in target[0]:
             check(prior["panels"][0]["metric"] in ("units", "observed_units"), "live_ambiguous")
         if dim in rules:
@@ -226,24 +326,7 @@ def bind(result, question, prior):
         item_edit = dim == "item"
         text = text[:target.start()] + " " + text[target.end():]
         changed = True
-    if prior and EXPLAIN_CHOICE.search(text):
-        # Explaining the choice requires the same comparison, not a new
-        # single-row scope. Still reject a tied or unresolved antecedent.
-        _leader(prior)
-        text = EXPLAIN_CHOICE.sub(lambda m: re.sub(r"它(?:的)?|\bits\b", "", m[0], flags=re.I), text)
-    if pronoun := SINGULAR.search(text):
-        # "Which product sold the most units? Is it losing money?" refers to
-        # the explicit rank in this question, even when another turn precedes it.
-        local_rank = (product_inquiry.LOSS.search(text[pronoun.end():])
-                      and product_inquiry.extrema(text[:pronoun.start()]).keys() == {"units"})
-        if not local_rank:
-            dim, name = _leader(prior)
-            check(dim == "item" and not item_edit and (dim not in rules or
-                  (rules[dim][0] == "include") == (name in rules[dim][1:])), "live_ambiguous")
-            rules[dim] = ["include", name]
-            changed = True
-        text = SINGULAR.sub(" ", text)
-    matched = set()
+    matched = {"group"} if region_ref else set()
     labels = {(p["by"], row[0]) for p in candidate_panels(result) if p["by"] in ("item", "group", "category")
               for row in p["rows"] if row[0] and row[0] != "∅"}
     # Never interpret an ambiguous field binding or a guessed name from a prompt.
@@ -273,18 +356,26 @@ def bind(result, question, prior):
         if not excluded and not included:
             # "商品A的销量" or "profit for product B" denotes a single subject,
             # even when there is no explicit 'only'. Reject unresolved lists.
-            subject = re.search(r"(?:商品|产品|单品|\b(?:product|item|sku)\s+)\s*$", before, re.I)
+            subject = re.search(r"(?:商品|产品|单品|(?:我)?(?:是指|指的是|想问)|\b(?:product|item|sku|I mean)\s+)\s*$", before, re.I)
             if not subject or dim != "item":
                 continue
             included = subject
         check(len(by_name[name.casefold()]) == 1 and dim not in matched, "live_ambiguous")
         (_, name), = by_name[name.casefold()]
-        check(not (dim == "item" and SINGULAR.search(question)), "live_ambiguous")
+        if dim == "item" and SINGULAR.search(text):
+            # A unique overt subject can introduce a pronoun, never resolve
+            # backwards over an earlier referent or an exclusion.
+            check(included and not excluded and not SINGULAR.search(before)
+                  and not EXPLAIN_CHOICE.search(text) and not item_edit, "live_ambiguous")
+            tail = text[part.end():]
+            check(not re.search(r"另|其他|上轮|之前|\b(?:other|another|prior|previous)\b", tail, re.I),
+                  "live_ambiguous")
+            text = text[:part.end()] + SINGULAR.sub(" ", tail)
         check(not (item_edit and dim == "item"), "live_ambiguous")
         tail = text[part.end():]
         if dim == "group":
             tail = _REGION_SUFFIX.sub("", tail)
-        check(_BOUNDARY.match(tail) and not _EXTRA.match(tail), "live_filter")
+        check(_BOUNDARY.match(tail) and not _additional_operand(tail), "live_filter")
         if dim in rules and excluded:
             check(rules[dim] == ["exclude", name], "live_ambiguous")
         matched.add(dim)
@@ -292,8 +383,29 @@ def bind(result, question, prior):
         text = before[:(excluded or included).start()] + " " + tail
         folded = _fold(text)
         changed = True
+    if prior and EXPLAIN_CHOICE.search(text):
+        # Explaining the choice requires the same comparison, not a new
+        # single-row scope. Still reject a tied or unresolved antecedent.
+        _leader(prior)
+        text = EXPLAIN_CHOICE.sub(lambda m: re.sub(r"它(?:的)?|\bits\b", "", m[0], flags=re.I), text)
+    if prior and SINGULAR.search(text) and Dialogue.recover(prior).reviews_choice(text):
+        _leader(prior)
+        text = SINGULAR.sub(" ", text)
+    if pronoun := SINGULAR.search(text):
+        # "Which product sold the most units? Is it losing money?" refers to
+        # the explicit rank in this question, even when another turn precedes it.
+        local_rank = (product_inquiry.LOSS.search(text[pronoun.end():])
+                      and product_inquiry.extrema(text[:pronoun.start()]).keys() == {"units"})
+        if not local_rank:
+            dim, name = _leader(prior)
+            check(dim == "item" and not item_edit and (dim not in rules or
+                  (rules[dim][0] == "include") == (name in rules[dim][1:])), "live_ambiguous")
+            rules[dim] = ["include", name]
+            changed = True
+        text = SINGULAR.sub(" ", text)
     check(not re.search(r"(?:产品|商品|单品)\s*[a-zA-Z0-9]|(?:^|[\s，,])[a-zA-Z0-9]+(?:的)?(?:商品|产品|单品)", text),
           "live_filter")
+    text = _resolve_prepositions(text, prior)
     check(not _UNKNOWN_REGION.search(text) and not _UNKNOWN_ITEM.search(text), "live_filter")
     check(not any(_region_selector(text, part, prior) for part in _PLACE.finditer(text)), "live_filter")
     if changed or prior:
@@ -335,9 +447,9 @@ def restore_items(original, rebuilt):
     return dict(original, **rebuilt)
 
 
-def recalculate(path, indexes, preparation, filters):
+def recalculate(path, indexes, preparation, filters, *, replay=None):
     """Called in the isolated file worker only. Never approximate via global totals."""
-    from .engine import analyze, day
+    from .engine import Workbook, analyze, day
     from .quality import filtered
 
     sources = {s["index"]: s for s in preparation["sources"]}
@@ -357,12 +469,13 @@ def recalculate(path, indexes, preparation, filters):
             selected[dim] = (spec[0] == "include", frozenset(spec[1:]))
     check(set(sources) == set(indexes), "changed")
 
-    def select(rows, index):
+    def select(rows, index, *, prepared=False):
         source = sources[index]
         fields = source["fields"]
         check(all(("date" if dim == "period" else dim) in fields for dim in filters), "selection")
         seen = kept = 0
-        for n, row, formulas in filtered(rows, index, preparation["excluded"]):
+        verified = rows if prepared else filtered(rows, index, preparation["excluded"])
+        for n, row, formulas in verified:
             if n <= source["header"]:
                 yield n, row, formulas
                 continue
@@ -372,18 +485,35 @@ def recalculate(path, indexes, preparation, filters):
                 month = day(row[fields["date"]]).isoformat()[:7]
                 if not lo <= month <= hi:
                     continue
+            # Conjunction is commutative. An unrelated row can be ruled
+            # out even if another predicate is unknown, but a possible
+            # match must never be silently dropped or treated as verified.
+            unknown = False
             for dim, (include, names) in selected.items():
                 value = row[fields[dim]]
-                check(value, "selection")
-                if include != (value in names):
+                if not value:
+                    unknown = True
+                elif include != (value in names):
                     break
             else:
+                check(not unknown, "selection")
                 kept += 1
                 yield n, row, formulas
         check(seen == source["rows"], "changed")
         check(kept > 0, "selection")
 
     blocked = any("expense_unallocated" in s["fields"] for s in sources.values())
-    scoped = analyze(path, indexes, lambda *_: None, row_filter=select, withhold_order_fees=blocked)
+    if replay is None:
+        scoped = analyze(path, indexes, lambda *_: None, row_filter=select, withhold_order_fees=blocked)
+    else:
+        # Only the import worker's committed, single-table stream may skip the
+        # original quality pass. Preserve the same selector and aggregation.
+        check(len(indexes) == len(sources) == 1, "changed")
+        index, = indexes
+        book = Workbook()
+        book.add(index, sources[index]["encoding"], select(replay, index, prepared=True),
+                 prepared=True, withhold_order_fees=blocked)
+        scoped = book.finish(lambda *_: None)
+        check(scoped["sources"][0]["fields"] == sources[index]["fields"], "changed")
     keep = ("rows", "links", "currency", "issues", "sources", "panels", "item_tail", "item_dates_aligned", "recent")
     return {key: scoped[key] for key in keep if key in scoped}

@@ -238,7 +238,9 @@ def investigate_brief(result, question, previous=None, *, prior_report=None, roo
         if advice is not None:
             return advice
         if is_guidance(prior_report):
-            previous = prior_report = None
+            from .decision import local_report
+            # No fallback to a global specialist when a scope is inherited.
+            return local_report(result, text, prior_report, rescope)
     # A provider's specialist handoff (no planner or rescope) cannot
     # manufacture a local decision or inherit a different branch.
     if (rescope is not None or planner is not None) and (

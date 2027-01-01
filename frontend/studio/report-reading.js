@@ -95,8 +95,9 @@ export function followupIdeas(r){
   if(forecastGuide(r))return [
     t("Why this method?","为什么推荐这个方法？"),
     t("How can I validate it?","如何验证？"),
-    r.context.metric==="net"?t("What about gross sales?","换成销售额呢？"):t("What about net sales?","换成净交易额呢？"),
-    t("What about seasonality?","季节性呢？")
+    r.context.metric==="net"?t("What about gross sales?","换成正向销售额呢？"):t("What about net sales?","换成净交易额呢？"),
+    t("What about seasonality?","季节性呢？"),
+    ...(r.resume_items===true?[t("Which product has the highest sales?","哪个商品销售额最高？")]:[])
   ];
   const basis=r.focus||r.panels?.[0];
   if(!basis||["month","quarter","year"].includes(basis.by))return [];
@@ -135,6 +136,9 @@ export function followupIdeas(r){
       ?t("Compare the previous top two by net sales","只看上轮前两名，改按净交易额比较")
       :t("Compare the previous top two by units","只看上轮前两名，改按销量比较"));
   }
+  if(basis.can_consult===true&&basis.by==="item"){
+    ideas.push(t("How should I forecast sales?","怎么预测销售额？"));
+  }
   return ideas;
 }
 
@@ -151,6 +155,8 @@ function checkTitle([en]){
   if(en.startsWith("Sales bridge · "))return t("Sales bridge","量价拆解");
   if(en.startsWith("Margin check · "))return t("Margin check","利润核算");
   if(en.startsWith("Reconciliation · "))return t("Reconciliation","变动核对");
+  if(en.startsWith("Scope breakdown · "))return t("Same scope, another view","同范围分组");
+  if(en.startsWith("Breakdown withheld · "))return t("Coverage gap","分组待核");
   if(en.startsWith("Cross-check · "))return t("Cross-check","同步核对");
   if(en.startsWith("Price · "))return t("Price","价格关系");
   if(en.startsWith("Seasonality · "))return t("Seasonality","季节性");

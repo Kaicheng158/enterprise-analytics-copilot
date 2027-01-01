@@ -54,6 +54,7 @@ def run(folder, *, clock=None):
         write(folder / "progress", dict(stage=stage, rows=rows))
 
     with path.open("rb") as source:
+        original = os.fstat(source.fileno())
         check(hashlib.file_digest(source, "sha256").hexdigest() == meta["digest"], "changed")
     selected = folder / "selection"
     prepare = meta.get("prepare", False)
@@ -73,6 +74,7 @@ def run(folder, *, clock=None):
     summary = {}
     if prepare:
         from .quality import CheckedAggregate, filtered, scan
+        from .scope_index import Recorder
 
         decision = folder / "decision"
         answer = None
@@ -95,8 +97,9 @@ def run(folder, *, clock=None):
         stage = "confirming" if answer is not None else "processing"
         update(stage, 0)
         aggregate = CheckedAggregate(confirmed=answer is not None)
+        recorder = Recorder(aggregate, path, meta, indexes, original)
         quality = scan(path, indexes, lambda _, count: update(stage, count),
-                       aggregate=aggregate, options=options)
+                       aggregate=recorder, options=options)
         catalog_rows = catalog(path)
         summary = dict(quality=quality, selected=[catalog_rows[i][0] for i in indexes])
         if quality["incomplete"] or quality["duplicates"]:
@@ -115,7 +118,7 @@ def run(folder, *, clock=None):
         if quality.get("orderFeeConflict"):
             # A repeated order can invalidate charges on earlier rows, even if
             # the offending line is excluded. Discard all provisional sums.
-            del aggregate
+            del recorder, aggregate
             result = analyze(path, indexes, update, row_filter=lambda rows, i: filtered(rows, i, options),
                              withhold_order_fees=True)
         else:
@@ -127,6 +130,8 @@ def run(folder, *, clock=None):
         # Keep the source selection and counts in the checksummed evidence.
         result["preparation"] = dict(quality=quality, excluded=summary["excluded"])
         summary["issues"] = dict(result["issues"])
+        if not quality.get("orderFeeConflict"):
+            recorder.publish(result)
     else:
         result = analyze(path, indexes, update)
     result["basis"] = BASIS

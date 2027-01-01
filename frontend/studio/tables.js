@@ -506,10 +506,19 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
   const show=s=>{warn("");el("#rawInfo").textContent=s;};
   function recover(code){
     warn(label(code));
-    if(!["live_scope","live_method","live_specialist","live_forecast","clarify"].includes(code))return;
+    const sameTurn=comparison&&previous===comparison.turn&&box.dataset.followup==="true";
+    const canClarify=sameTurn&&["live_filter","live_ambiguous","live_metric","live_fields","live_scope"].includes(code);
+    if(!canClarify&&!["live_scope","live_method","live_specialist","live_forecast","clarify"].includes(code))return;
     const field=el("#rawQuestion"),original=field.value;
-    const example=code==="live_forecast"?t("Which method should I use to forecast sales?","预测销售额用什么方法更可靠？"):"";
-    const title=example?t("Try a method question","改问预测方法"):t("Edit question","修改问题");
+    // Never put a data label, a prior question or a filter value in a
+    // provider draft. The signed parent carries those facts locally.
+    const compare=canClarify&&["live_metric","live_fields","live_ambiguous"].includes(code)
+      &&comparison.focus?.by==="item"&&!comparison.focus.pulse;
+    const example=code==="live_forecast"?t("Which method should I use to forecast sales?","预测销售额用什么方法更可靠？"):
+      compare?followupIdeas(comparison)[0]||"":"";
+    const title=example?(compare?t("Ask about the last result","追问上轮依据"):t("Try a method question","改问预测方法")):
+      t("Edit question","修改问题");
+    if(canClarify)warn(label(code)+" "+t("Your last analysis and filters are unchanged.","已保留上一轮的结果和筛选条件。"));
     const area=el("#rawWarning");
     area.insertAdjacentHTML("beforeend",` <button type="button" class="link" id="reviseAsk">${title}</button>`);
     const button=el("#reviseAsk");
@@ -594,7 +603,9 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
   function renderFollowup(enabled){
     const field=el("#rawQuestion"),head=el("#rawFocus"),area=el("#rawSuggestions");
     const local=enabled&&localParent(),parent=comparison,live=usesDeepSeek();
-    field.placeholder=enabled&&forecastGuide(parent)?t("Ask why, change the time horizon or compare methods.","可以追问原因、改变预测期限，或比较其他方法。"):
+    field.placeholder=enabled&&forecastGuide(parent)?(parent.resume_items===true?
+      t("Compare methods or switch to product rankings with the same filters.","可以比较预测方法，也可以沿用筛选条件，继续问哪些商品卖得好。"):
+      t("Ask why, change the time horizon or compare methods.","可以追问原因、改变预测期限，或比较其他方法。")):
       enabled&&parent.focus?.pulse?t("Ask about the change, or switch measures.","追问这次变化，或换个指标继续核对。"):
       local?t("Ask why, change your goal, or narrow the month or region.","可以追问原因、改变目标，或指定月份和地区。"):
       enabled?t("What would you like to explore next?","接下来想比较或追问什么？"):

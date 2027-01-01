@@ -1053,3 +1053,42 @@ test("Method scope recovery never drops filters, resets the signed comparison or
   await submit("为什么？");
   assert.equal(calls.at(-1).previous,parent);
 });
+
+test("Scoped task handoff uses only generic drafts and a signed parent",async t=>{
+  t.mock.method(globalThis,"setTimeout",()=>0);
+  await setup(hybrid,{hybrid:true});
+  document.documentElement.lang="zh-CN";
+  const parent="c".repeat(64);
+  reply=comparison(parent,{...demand,metric:"net",can_consult:true,scope:["Only Canary","仅限 Canary"]});
+  await submit("分析这个商品");
+  const last=()=>nodes.rawSuggestions.innerHTML.match(/rawIdea\d+/g).at(-1);
+  nodes[last()].onclick();
+  assert.equal(nodes.rawQuestion.value,"怎么预测销售额？");
+  assert.equal(calls.length,1);
+  reply={...guide,context:{metric:"net"},resume_items:true,guide_scope:["Only Canary","仅限 Canary"]};
+  await submit(nodes.rawQuestion.value);
+  assert.equal(calls[1].previous,parent);
+  nodes.rawIdea2.onclick();
+  assert.equal(nodes.rawQuestion.value,"换成正向销售额呢？");
+  nodes.rawQuestion.value="";
+  nodes.rawQuestion.oninput();
+  nodes[last()].onclick();
+  assert.equal(nodes.rawQuestion.value,"哪个商品销售额最高？");
+  assert.equal(calls.length,2);
+  assert.doesNotMatch(nodes.rawSuggestions.innerHTML,/Canary/);
+});
+
+test("A clarification keeps a reversible draft and never sends it or a private label automatically",async t=>{
+  t.mock.method(globalThis,"setTimeout",()=>0);
+  await setup(hybrid,{hybrid:true});
+  reply=comparison("a".repeat(64),{...demand,scope:["Only Canary","仅限 Canary"]});
+  await submit("What sold most?");
+  error={code:"live_ambiguous",status:422};
+  await submit("Which of those?");
+  assert.match(nodes.rawWarning.textContent,/filters are unchanged/);
+  nodes.reviseAsk.onclick();
+  assert.equal(nodes.rawQuestion.value,"Why?");
+  nodes.reviseAsk.onclick();
+  assert.equal(nodes.rawQuestion.value,"Which of those?");
+  assert.equal(calls.length,2);
+});

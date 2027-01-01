@@ -1,5 +1,7 @@
 # Architecture
 
+**[ST-DECIDE / ST-HYBRID · 对话状态和执行图](studio-dialogue-v8.md)** 签名父轮分别恢复工具、金额和筛选。规划仅选择指标和可复算的维度。交叉核对在排名裁剪前完成，索引有独立授权校验和原件回退。
+
 ### [ST-DECIDE · 预测方法咨询](studio-method-advice.md)
 
 问答在调用供应商之前分流。`advisory.method_advice` 解析意图和签名分支，限定范围时复用隔离重算，`forecast_guidance` 只读取已核对的历史面板。原预测执行和模型回执各自独立。
