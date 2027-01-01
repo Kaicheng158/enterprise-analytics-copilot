@@ -528,3 +528,63 @@ body dialog.operatingLab.opConfig {width:min(628px,94vw);max-height:92dvh}
   #opDefaults .opHelpRules {grid-column:1/-1}
   #opDefaults .opThresholdFields label {align-items:start;flex-direction:column;gap:6px}
 }
+
+/* Full-scan comparison in the live report and the read-only weekly journal. */
+.opInsight {
+  margin:14px 0 22px;padding:20px 22px 14px;min-width:0;overflow-wrap:anywhere;
+  background:linear-gradient(130deg,#f1f6fe,#fff 60%,#fff8f1);
+  border:1px solid #dae6f4;border-radius:15px;color:#203c59;font-variant-numeric:tabular-nums
+}
+.opInsight .opInsightTitle,.opInsight .opInsightTools {
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 14px
+}
+.opInsight .opInsightTitle h3 {font-size:19px;font-weight:600;line-height:1.4;margin:0;letter-spacing:-.02em}
+.opInsight .opInsightTitle small,.opInsight .opMetrics small,.opInsight .opMovers small {
+  color:#536b85;font-size:12px;line-height:1.5;display:block
+}
+.opInsight p.opCaution {color:#8b4c2b;font-size:13px;margin:5px 0 0}
+.opInsight .opMetrics {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,183px),1fr));gap:15px;margin:18px 0}
+.opInsight .opMetrics div {min-width:0}
+.opInsight .opMetrics span {font-size:13px;color:#4b6380;display:block}
+.opInsight .opMetrics b {display:block;font-size:25px;font-weight:580;letter-spacing:-.025em;line-height:1.5;color:#1c436e}
+.opInsight .opMetrics div:last-child:not(:first-child) b {color:#995731}
+.opInsight .opFollowUp {background:#ffffffbd;border:1px solid #e1eaf5;border-radius:10px;padding:10px 14px}
+.opInsight .opFollowUp p {margin:0;font-size:13px;line-height:1.65;color:#47607a}
+.opInsight .opFollowUp b {color:#203c59;margin:0 5px}
+.opInsight .opFollowUp svg {display:inline;vertical-align:middle}
+.opInsight .opMovers h4 {font-size:14px;font-weight:600;margin:17px 0 4px}
+.opInsight .opMover {
+  display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) minmax(0,.78fr) auto;
+  align-items:center;gap:5px 14px;padding:8px 0;font-size:13px
+}
+.opInsight .opMover+.opMover {border-top:1px solid #e4ecf4}
+.opInsight .opMover>svg {display:block;width:100%;height:16px}
+.opInsight .opMover strong {text-align:right}
+.opInsight .opMover .opProof[open] {grid-column:1/-1}
+.opInsight .opMover strong:last-child {grid-column:3/-1}
+.opInsight .opInsightTools {margin-top:12px;border-top:1px solid #dce6ef;padding-top:11px}
+.opInsight .opInsightTools:has([open]) {align-items:start}
+.opInsight .opInsightTools button {display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:6px 10px;font-weight:550}
+.opInsight .opInsightTools details {flex:1 1 168px;min-width:0}
+.opInsight .opInsightTools p {font-size:13px;margin:6px 0 0}
+.opInsight .opInsightTools details,.opInsight details.opProof {min-width:0;padding:0;border:0}
+#weekly #wkJournal .opInsight h3 {margin:0}
+#weekly #wkJournal .opInsight .opInsightTools details {margin:0;border:0}
+#weekly #wkJournal .opInsight .opInsightTools summary {padding:3px 0}
+.opInsight .opFollowUp .opProof {margin-top:5px}
+.opInsight .opProof summary,.opInsight .opInsightTools summary {
+  cursor:pointer;color:#355e8a;font-size:13px;font-weight:550;line-height:1.6;padding:3px 0
+}
+@media(max-width:650px){
+  .opInsight {padding:14px}
+  .opInsight .opMetrics {grid-template-columns:1fr;gap:10px;margin:12px 0}
+  .opInsight .opMetrics div {display:grid;grid-template-columns:1fr auto;align-items:center;gap:0 8px}
+  .opInsight .opMetrics b {font-size:20px;text-align:right}
+  .opInsight .opMetrics small {grid-column:1/-1}
+  .opInsight .opMover {grid-template-columns:1fr minmax(0,.65fr);gap:1px 6px}
+  .opInsight .opMover>svg {grid-column:1;grid-row:2}
+  .opInsight .opMover strong:last-child {grid-column:2}
+  .opInsight .opMover .opProof:not([open]) {text-align:right}
+  .opInsight .opInsightTools details {flex-basis:auto}
+  .opInsight .opInsightTools details[open] {flex-basis:100%}
+}

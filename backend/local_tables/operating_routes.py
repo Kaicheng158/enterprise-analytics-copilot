@@ -92,7 +92,12 @@ def mount_import_check(app, base, profile, authorize, session, csrf, snapshot, s
                 if choices.get("period", "pair") not in (("single",) if doc else ("pair", "recent")):
                     raise HTTPException(422, "weekly_period")
                 key = weekly.sign(profile, "rolling-row-id-v1", binding, doc["source"] if doc else meta["digest"])
-                options["rolling"] = dict(key=key, watch=doc["watch"] if doc else [], prior=doc["ids"] if doc else "")
+                options["rolling"] = dict(key=key, summaryOnly=True, watch=doc["watch"] if doc else [], prior=doc["ids"] if doc else "")
+                # A different file cannot supply an authoritative copy of the prior week.
+                if doc and doc["baseline"]["transactions"] and doc["source"] == meta["digest"] and doc.get("projection"):
+                    if doc["projection"] != rolling.projection(choices):
+                        raise HTTPException(422, "weekly_rule")
+                    options["rolling"]["adjacent"] = True
             data = await run_in_threadpool(isolated_result,"backend.local_tables.operating_import",
                                            path,options,ROLLING_OUTPUT if retain else MAX_OUTPUT,
                                            min(960, max(1, meta['until'] - time.time())))

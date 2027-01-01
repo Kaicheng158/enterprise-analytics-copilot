@@ -1,5 +1,11 @@
 # Architecture
 
+### 2027-01-01 · [规划 v7 与同源销售复盘](studio-v7-acceptance.md)
+
+`live_studio` 输出受约束计划。`decision` 和 `decision_scope` 在本地校验目标、上轮排名、并列、排除栈和数据版本。`transaction_checks` 对齐全部商品的交易金额和行数，之后才截取展示。`report-reading.js` 提供后续问题草稿。
+
+`operating_sales` 合并两条按商品排序的周汇总游标，核对总量，保留主要变动与冲销证据。`operating_routes` 只对同一原件、同一映射的交易复盘启用相邻周重算。`rolling_journal` 再比对第二周汇总，沿用原有权限、版本和到期机制。保存路径只生成汇总及核对索引，临时分析保留原行预览。`weekly-insights.js` 同时服务预览和已存复盘。旧文档缺少绑定时只走原复盘路径。
+
 ### 2026-12-30 · [每周分析与文件复用](connected-diagnosis.md)
 
 `weekly.js` 组织入口，`enterprise.js` 在每次进入时读取有效文件的显示信息。主按钮复用项目上传和进度提示，文件大小由既有配置换算成约数，仍按字节校验。`weekly-journal.js` 仅在用户主动展开空闲项目的保存区时发起一次读取，接收新结果或恢复编辑时不触发此快捷读取。`weekly-monitor.js` 保留已设计划的状态与站内消息，未设计划从设置打开。无接口、数据迁移、权限或计费变动。回退前端时一并恢复对应脚本和样式。

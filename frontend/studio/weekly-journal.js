@@ -1,5 +1,6 @@
 // Disposable rehearsal only. A saved baseline and its actions require separate
 // consent. Never read the unsaved notes in the one-session review panel.
+import {transactionInsights} from "./weekly-insights.js";
 import {mappingFor} from "./weekly-fields.js";
 import {esc,t} from "./views.js";
 import {glyph} from "./orbit.js";
@@ -134,6 +135,7 @@ function amount(cents){
   const n=Math.abs(cents);
   return (cents<0?"-":"")+Math.floor(n/100).toLocaleString("en-AU")+"."+String(n%100).padStart(2,"0");
 }
+const savedUnit=base=>base.currency==="XXX"?t("Original units · currency unspecified","原表单位 · 币种未注明"):esc(base.currency);
 function savedTable(headers,rows){
   return `<div class="wkGrid" tabindex="0" role="region" aria-label="${esc(headers[0])}">
     <table><thead><tr>${headers.map(h=>`<th scope="col">${esc(h)}</th>`).join("")}</tr></thead>
@@ -158,13 +160,15 @@ export function rollingReport(base,review){
   const explain=code=>Object.hasOwn(reasons,code)?reasons[code]:t("Check source coverage and values","请核实数据范围与取值");
   const gaps=scope.gaps||[];
   return `${review?`<p>${esc(review.nextStart)} – ${esc(review.nextEnd)} · ${esc(review.revision)}</p>`:""}
+    ${tx&&base.currency==="XXX"?`<p class="wjCaution">${t("Currency unspecified. Check that all amounts share one unit.","原表未注明币种。请核对金额单位是否一致。")}</p>`:""}
+    ${transactionInsights({transactions:tx,weeks,investigation:scope.investigation})}
     ${total}
     ${tx?`<small>${t("Net transaction amounts include reversals. Profit cannot be inferred.","净交易额已计入冲销，不能据此推断利润。")}</small>`:""}
     ${scope.comparable?"":`<p class="wjCaution">${t("Not comparable","暂不可比")} · ${esc((scope.reasons||[]).map(explain).join(" / "))}
       ${t("Check missing days and amounts. A dash means unknown.","请核实缺少的日期或金额，横线表示未知。")}</p>`}
     ${gaps.length?`<details><summary>${t("Check source cells","需核实原表")} · ${scope.gapCount}</summary>
       ${gaps.map(([,cell,code])=>`<p>${cell?esc(cell)+" · ":""}${esc(explain(code))}</p>`).join("")}</details>`:""}
-    ${list.length?`<p>${t("Week two watchlist · up to three products","第二周跟踪商品 · 最多三项")} · ${metric} · ${esc(base.currency)}</p>
+    ${list.length?`<p>${t("Week two watchlist · up to three products","第二周跟踪商品 · 最多三项")} · ${metric} · ${savedUnit(base)}</p>
       ${savedTable([t("Product","商品"),...weeks.map(w=>w.week),...(review?[t("Change","变化")]:[])],list)}`:""}
     ${review?"":base.findings.map(f=>`<p><strong>${esc(f.product)} · ${f.kind==="risk"?t("Check","待核实"):t("Watch","跟踪")}</strong> ${esc(recommendation(base,f))}</p>`).join("")}`;
 }
@@ -185,7 +189,7 @@ export function journalView({baseline:b,expires,reports,records}){
   const example=b.end==="2026-03-08"&&b.currency==="CNY"&&b.basis==="gross"&&b.zone==="Asia/Shanghai";
   return `<div class="wjSaved">
     <h3>${t("Saved baseline","已保存的基准")} · ${esc(b.revision)}</h3>
-    <p>${esc(b.start)} – ${esc(b.end)} · ${esc(b.currency)} · ${esc(b.zone)} · ${esc(b.rule)} ·
+    <p>${esc(b.start)} – ${esc(b.end)} · ${savedUnit(b)} · ${esc(b.zone)} · ${esc(b.rule)} ·
       ${b.basis==="gross"?t("Before refunds","销售额未扣退款"):t("After refunds","销售额已扣退款")}</p>
     <small>${t("Decision time","决策时点")} ${esc(b.asOf)} · ${t("Expires by (device time)","最迟到期（设备时间）")} ${esc(stamp(expires))}</small>
     <details ${last?"":"open"}><summary>${t("Baseline report","基准周报")}</summary>
@@ -195,8 +199,9 @@ export function journalView({baseline:b,expires,reports,records}){
     ${[...latest.values()].map(e=>history(e,b,true)).join("")}
     ${earlier.length?`<details><summary>${t("Earlier decisions","历史决策")} · ${earlier.length}</summary>
        ${earlier.reverse().map(e=>history(e,b,false)).join("")}</details>`:""}
-    ${decisionForm(b)}
+    ${project?"":decisionForm(b)}
     ${last?`<h3>${t("Latest review","最新复盘")} · ${reports.length}</h3>${show(last,reports.length-1)}`:""}
+    ${project?decisionForm(b):""}
     ${last||records.length?`<p>${t("A change alone does not prove the action caused it. Check for promotions, supply changes and other factors.",
       "前后变化不能证明由行动所致，请核对促销、供货等其他影响。")}</p>`:""}
     ${reports.slice(0,-1).map((r,i)=>`<details><summary>${t("Previous review","历史复盘")} · ${i+1}</summary>${show(r,i)}</details>`).join("")}

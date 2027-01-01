@@ -101,6 +101,13 @@ export function followupIdeas(r){
   }else if(basis.by==="item"&&basis.metric!=="return_pct"&&available.has("return_pct")&&ideas.length<3){
     ideas.push(t("Which product has the highest reversal rate?","哪个商品的冲销率最高？"));
   }
+  if(basis.by==="item"&&basis.can_undo===true){
+    ideas.push(t("Undo the last exclusion","撤销上次排除"));
+  }else if(basis.by==="item"&&basis.can_pair===true){
+    ideas.push(basis.metric==="units"
+      ?t("Compare the previous top two by net sales","只看上轮前两名，改按净交易额比较")
+      :t("Compare the previous top two by units","只看上轮前两名，改按销量比较"));
+  }
   return ideas;
 }
 
@@ -168,6 +175,32 @@ export function costAssumptions(r){
     "折扣为扣减比例，单位成本按件计算，整行成本和整单费用各计一次。使用推算利润前请确认。");
 }
 
+// Make the decisions and risks scannable. Keep the original numeric checks
+// in this report, without making another request or changing the text export.
+function findingList(pairs){
+  if(!pairs.length)return "";
+  const groups=new Map();
+  for(const pair of pairs){
+    const title=checkTitle(pair),text=t(...pair),prefix=title+" · ";
+    if(!groups.has(title))groups.set(title,[]);
+    groups.get(title).push(text.startsWith(prefix)?text.slice(prefix.length):text);
+  }
+  const checks=[...groups].map(([title,lines])=>
+    `<dt>${esc(title)}</dt><dd>${lines.map(esc).join("<br>")}</dd>`).join("");
+  return `<dl class="reportFindings">${checks}</dl>`;
+}
+
+function investigation(findings){
+  if(findings.length<4)return findingList(findings);
+  const extra=findings.filter(([en])=>/^(Transaction check|Decision check|Recheck) · /.test(en));
+  const primary=findings.filter(pair=>!extra.includes(pair));
+  if(!extra.length||!primary.length)return findingList(findings);
+  return `${findingList(primary)}<details class="reportArithmetic">
+    <summary>${t("View calculations","查看计算过程")} · ${extra.length}</summary>
+    ${findingList(extra)}
+  </details>`;
+}
+
 export function reading(r){
   const pairs=reportSource(r)&&r.topic==="comparison"?r.insights||[]:[];
   const [main,...notes]=pairs;
@@ -187,10 +220,6 @@ export function reading(r){
   const advice=decision?shown(t(...decision),r.panels):"";
   const quick=limits.filter(([en])=>!en.startsWith("These are associations.")&&!en.startsWith("Units measure "));
   const demand=notes.some(([en])=>en.startsWith("Units measure "));
-  const checks=findings.map(pair=>{
-    const title=checkTitle(pair),text=t(...pair),prefix=title+" · ";
-    return `<dt>${esc(title)}</dt><dd>${esc(text.startsWith(prefix)?text.slice(prefix.length):text)}</dd>`;
-  }).join("");
   const summary=`<section class="reportReading${decision||driver?" withDecision":""}">
     <div><h3>${t("Key finding","核心结论")}</h3><p>${lead}</p>
     ${demand?`<small>${t("Units reflect demand. Individual preferences remain unknown.","销量反映需求，无法据此判断个人偏好。")}</small>`:""}</div>
@@ -199,7 +228,7 @@ export function reading(r){
       <p>${shown(t(...driver),r.panels)}</p>
       <small>${t("This association alone cannot establish a cause.","这项对比只能说明关联，不能确定原因。")}</small></div>`:""}
     </section>
-    ${checks?`<dl class="reportFindings">${checks}</dl>`:""}
+    ${investigation(findings)}
     ${quick.map(pair=>`<p class="reportGap">${esc(t(...pair))}</p>`).join("")}`;
   const detail=`<div class="reportContext">
     ${contrast.length?`<h3>${t("Key comparisons","关键对比")}</h3>

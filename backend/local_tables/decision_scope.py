@@ -18,9 +18,32 @@ PREFIX = re.compile(r"(?:只看|只统计|仅看|仅限|只考虑|仅统计|限�
 RESET = re.compile(r"清除(?:全部|所有)?筛选|恢复全部(?:数据)?|回到全部(?:数据)?|看全部数据|取消所有限制|"
                    r"\b(?:clear (?:all )?filters|(?:reset to |show |use )?all data|back to (?:the )?(?:full|entire) dataset|use all data)\b", re.I)
 DROP = re.compile(r"(?:排除|剔除|去掉|除去|不考虑|不含|不包括|\b(?:exclude|excluding|without|except|remove|omit))\s*$", re.I)
-TOP = re.compile(r"(?:排除|剔除|去掉|不考虑)(?:(?:上轮|上次|上一轮|之前|刚才)的?)?"
+TOP = re.compile(r"(?:排除|剔除|去掉|不考虑)(?:(?:上轮|上次|上一轮|这轮|这一轮|之前|刚才)的?)?"
                  r"(?:第一名|第一位|冠军|上一名|排名第一的商品|销量第一(?:名|的商品|的产品)|它(?!们))(?:以?后|之后)?|"
                  r"\b(?:exclude|excluding|without|remove) (?:the )?(?:(?:current|previous) )?(?:leader|winner|top product|it)\b", re.I)
+# These operations are confined to a verified product branch. In particular
+# "top two by X" is not necessarily a reference to the preceding ranking.
+_PRODUCT_RESET = re.compile(r"(?:恢复|回到)(?:全部|所有)(?:商品|产品)|取消(?:商品|产品)筛选|"
+                            r"\b(?:restore|bring back) all (?:products|items)\b", re.I)
+_UNDO = re.compile(r"(?:撤销|撤回|取消)(?:上次|上一次|上一轮|上轮|最后一次)的?排除|"
+                   r"\bundo (?:the )?(?:last|previous) exclusion\b", re.I)
+_RANKED_SUBSET = re.compile(
+    r"(?:只看|仅看|对比|比较)?(?:上轮|上一轮|刚才|上次)的?(?:排名)?(?P<zh>前两名|第二名)|"
+    r"\b(?:(?:only|compare|show|for) )?(?:the )?previous (?P<en>top two|runner[- ]up)\b", re.I)
+_EXCLUSIONS = 8
+# Never strip the negation from "do not exclude it", or apply only one
+# half of an instruction to undo/restore an ambiguous subset.
+_NEGATED_EDIT = re.compile(
+    r"(?:别|无需|不(?:要|再|用|想|必|应该|需要)?)(?:再|去|把它|改成|改为)?\s*"
+    r"(?:排除|取消|清除|去掉|剔除|除去|撤销|撤回|恢复|回到|只看|仅看|仅限|不考虑|不含|不包括|看上轮)|"
+    r"\b(?:not|never|don['’]t|shouldn['’]t|without)\s+(?:ever\s+)?"
+    r"(?:exclud(?:e|ing)|remov(?:e|ing)|omit|only|restore|clear|undo|compare|restrict|filter|bring back)\b", re.I)
+
+
+def check_edit(text):
+    check(not _NEGATED_EDIT.search(unicodedata.normalize("NFKC", text)), "live_ambiguous")
+
+
 EXPLAIN_CHOICE = re.compile(
     r"(?:为什么|为何).{0,8}(?:选|推|卖|保留|看好|看重)(?:择|荐)?它|为什么是它|"
     r"\bwhy (?:\w+ ){0,3}(?:choose|recommend|prefer|pick|sell) (?:it|that one)\b|"
@@ -88,6 +111,9 @@ def _leader(prior):
     inquiry = prior["context"].get("inquiry", {})
     check(not inquiry.get("loss") and len(inquiry.get("goals", {})) < 2, "live_ambiguous")
     first = prior["panels"][0]
+    if first["groups"] > len(first["rows"]):
+        preview = first.get("ranking", {})
+        check(preview.get("ties") == 1 and preview.get("order") == focus["order"], "live_ambiguous")
     if focus.get("pulse"):
         # A descending or ascending display is not a resolved problem when
         # this report has a gap, a tie or no matching change.
@@ -96,6 +122,42 @@ def _leader(prior):
     names = winners(ranked)
     check(len(names) == 1, "live_ambiguous")
     return focus["by"], names[0]
+
+
+def _ranked_items(prior, match):
+    dim, first = _leader(prior)
+    focus = prior.get("focus") or prior["planning"]["plan"]
+    check(dim == "item" and not focus.get("pulse"), "live_ambiguous")
+    panel = prior["panels"][0]
+    rows = ordered(panel, focus["order"] == "low")
+    # A unique second place requires either the full table or sight of the
+    # third value in a verified sorted prefix. Never break a tie by row order.
+    check(len(rows) >= min(3, panel["groups"]) and len(rows) >= 2
+          and len(winners(rows[1:])) == 1, "live_ambiguous")
+    pair = (match["zh"] or match["en"]).lower() in ("前两名", "top two")
+    return ["include", *([first] if pair else []), rows[1][0]]
+
+
+def _edit_items(text, rules, prior):
+    edits = [m for op in (_PRODUCT_RESET, _UNDO, _RANKED_SUBSET) for m in op.finditer(text)]
+    if not edits:
+        return text, False
+    check(prior, "live_context")
+    check(len(edits) == 1 and not TOP.search(text), "live_ambiguous")
+    edit, = edits
+    before, after = text[:edit.start()], text[edit.end():]
+    check(not RESET.search(before + " " + after), "live_ambiguous")
+    check(not DROP.search(before) and not _EXTRA.match(after), "live_filter")
+    previous = rules.get("item")
+    if edit.re == _RANKED_SUBSET:
+        rules["item"] = _ranked_items(prior, edit)
+    else:
+        check(previous and (edit.re == _PRODUCT_RESET or previous[0] == "exclude"), "live_ambiguous")
+        if edit.re == _UNDO and len(previous) > 2:
+            rules["item"] = previous[:-1]
+        else:
+            rules.pop("item")
+    return before + " " + after, True
 
 
 def _period(result, text):
@@ -130,10 +192,12 @@ def _period(result, text):
 
 def bind(result, question, prior):
     """Parse a bounded set of explicit changes, inheriting only a verified branch."""
+    check_edit(question)
     text = unicodedata.normalize("NFKC", question)
     inherited = prior["context"].get("filters", {}) if prior else {}
     rules = dict(inherited)
-    changed = False
+    text, item_edit = _edit_items(text, rules, prior)
+    changed = item_edit
     if RESET.search(text):
         rules = {}
         changed = True
@@ -148,11 +212,18 @@ def bind(result, question, prior):
     target = TOP.search(text)
     if target:
         dim, name = _leader(prior)
+        check(not TOP.search(text, target.end()), "live_ambiguous")
         check(not _EXTRA.match(text[target.end():]), "live_filter")
         if "销量" in target[0]:
             check(prior["panels"][0]["metric"] in ("units", "observed_units"), "live_ambiguous")
-        check(dim not in rules, "live_ambiguous")
-        rules[dim] = ["exclude", name]
+        if dim in rules:
+            previous = rules[dim]
+            check(dim == "item" and previous[0] == "exclude" and name not in previous[1:]
+                  and len(previous) <= _EXCLUSIONS, "live_ambiguous")
+            rules[dim] = [*previous, name]
+        else:
+            rules[dim] = ["exclude", name]
+        item_edit = dim == "item"
         text = text[:target.start()] + " " + text[target.end():]
         changed = True
     if prior and EXPLAIN_CHOICE.search(text):
@@ -167,7 +238,8 @@ def bind(result, question, prior):
                       and product_inquiry.extrema(text[:pronoun.start()]).keys() == {"units"})
         if not local_rank:
             dim, name = _leader(prior)
-            check(dim == "item" and (dim not in rules or rules[dim] == ["include", name]), "live_ambiguous")
+            check(dim == "item" and not item_edit and (dim not in rules or
+                  (rules[dim][0] == "include") == (name in rules[dim][1:])), "live_ambiguous")
             rules[dim] = ["include", name]
             changed = True
         text = SINGULAR.sub(" ", text)
@@ -208,6 +280,7 @@ def bind(result, question, prior):
         check(len(by_name[name.casefold()]) == 1 and dim not in matched, "live_ambiguous")
         (_, name), = by_name[name.casefold()]
         check(not (dim == "item" and SINGULAR.search(question)), "live_ambiguous")
+        check(not (item_edit and dim == "item"), "live_ambiguous")
         tail = text[part.end():]
         if dim == "group":
             tail = _REGION_SUFFIX.sub("", tail)
@@ -241,7 +314,8 @@ def describe(rules):
         zh.append(period)
     for dim, title, cn in (("group", "Region", "地区"), ("category", "Category", "品类"), ("item", "Product", "商品")):
         if dim in rules:
-            op, name = rules[dim]
+            op, *values = rules[dim]
+            name = ", ".join(values)
             en.append(title + (" ≠ " if op == "exclude" else " = ") + name)
             zh.append(cn + ("排除 " if op == "exclude" else "仅限 ") + name)
     return [" · ".join(en), " · ".join(zh)] if en else None
@@ -270,6 +344,17 @@ def recalculate(path, indexes, preparation, filters):
     # An empty *internal* scope replays the original authorized selection
     # including the committed cleaning decisions, never all workbook sheets.
     check(isinstance(filters, dict) and set(filters) <= {"period", "group", "item", "category"}, "selection")
+    selected = {}
+    for dim, spec in filters.items():
+        check(isinstance(spec, list) and len(spec) >= 2 and all(type(v) is str and v for v in spec), "selection")
+        if dim == "period":
+            check(len(spec) == 2 and spec[0] <= spec[1] and
+                  all(re.fullmatch(r"(?:19|20)\d{2}-(?:0[1-9]|1[0-2])", v) for v in spec), "selection")
+        else:
+            maximum = (2 if spec[0] == "include" else _EXCLUSIONS) if dim == "item" else 1
+            check(spec[0] in ("include", "exclude") and len(spec)-1 <= maximum
+                  and len(set(spec[1:])) == len(spec)-1, "selection")
+            selected[dim] = (spec[0] == "include", frozenset(spec[1:]))
     check(set(sources) == set(indexes), "changed")
 
     def select(rows, index):
@@ -287,12 +372,10 @@ def recalculate(path, indexes, preparation, filters):
                 month = day(row[fields["date"]]).isoformat()[:7]
                 if not lo <= month <= hi:
                     continue
-            for dim, spec in filters.items():
-                if dim == "period":
-                    continue
+            for dim, (include, names) in selected.items():
                 value = row[fields[dim]]
                 check(value, "selection")
-                if (spec[0] == "include") != (value == spec[1]):
+                if include != (value in names):
                     break
             else:
                 kept += 1

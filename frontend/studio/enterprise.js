@@ -65,6 +65,7 @@ export function resultHTML(report,changes,archived=false,options=null){
       <p>${t("The rules changed. This does not indicate a change in business performance.","这里的差异由口径调整产生，不能据此判断经营表现发生变化。")}</p>${difference}</details>`:
     `<h3>${archived?t("Changes at publication","发布时相对当时口径的变化"):t("What changes","与当前口径的差异")}</h3>${difference}`;
   const transactions=!!report.summary?.products?.transactions;
+  const missing=report.missing.filter(k=>!(transactions&&k==="products"&&report.summary.products.weeks?.length));
   const sales=!options||options.chosen.products;
   const customers=!options||options.chosen.customers;
   const products=transactions?
@@ -73,12 +74,12 @@ export function resultHTML(report,changes,archived=false,options=null){
     show("products",[t("Week of","周起始日"),t("Product","商品"),t("Units","销量"),options?.basis==="net"?t("Net sales","净销售额"):t("Sales","折后销售"),t("Refunds","退款"),t("Cost","变动成本"),label("contribution")],
       report.products.map(p=>[p.week,p.sku,p.qty,format(p.sales),format(p.refunds),format(p.cost),format(p.contribution)]));
   return `${comparison}
-    ${report.missing.length?`<p role="alert">${t("Evidence needed","待补证据")} · ${esc(report.missing.map(label).join(" / "))}</p>`:""}
+    ${missing.length?`<p role="alert">${t("Evidence needed","待补证据")} · ${esc(missing.map(label).join(" / "))}</p>`:""}
     <div class="labCards">${report.findings.map(r=>finding(r,format)).join("")}</div>
-    ${report.state==="clear"?`<p>${t("No flags under these rules.","当前口径下无异常。")}</p>`:""}
+    ${report.state==="clear"&&!transactions?`<p>${t("No flags under these rules.","当前口径下无异常。")}</p>`:""}
     <p>${esc(report.total??report.findings.length)} ${transactions?
-      t("flags · Showing up to three. Weekly ranks use positive units. Unobserved dates are unknown. Profit cannot be inferred.",
-        "项提示 · 最多显示三项。按每周正向件数排名，未记录的日期不按零计。仅凭交易额不能推断成本或利润。"):
+      t("flags for weekly bestsellers and other selected checks · Up to three shown. Ranks use positive units. Unobserved dates are unknown. Profit cannot be inferred.",
+        "项畅销品与其他已选检查提示，最多展示三项。畅销品按周正向件数排名，未记录的日期不按零计。仅凭交易额不能推断成本或利润。"):
       sales?t("flags · Showing up to three. Bestseller losses first, then amounts at risk. No fixed costs included.","项提示 · 最多显示三项，优先列出畅销品亏损，再按涉及金额排序。贡献额不含固定成本。"):
       t("flags · Showing up to three.","项提示 · 最多显示三项。")}</p>
     ${sales&&!transactions||customers?`<p>${sales&&!transactions?t("Weekly ranks. A refund-only week can be negative. ","销量按周排名，仅有退款的周也可能为负。"):""}${customers?t("A missed purchase cycle does not prove churn.","到期未复购不代表已经流失。"):""}</p>`:""}

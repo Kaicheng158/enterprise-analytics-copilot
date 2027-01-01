@@ -1,6 +1,6 @@
 import test,{beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {briefText,hasBrief,readable,reading,reportMenu,review} from "../report-reading.js";
+import {briefText,followupIdeas,hasBrief,readable,reading,reportMenu,review} from "../report-reading.js";
 import {report} from "../tables.js";
 import {exportRows} from "../collections.js";
 import {resultsFile} from "../workbench.js";
@@ -29,6 +29,42 @@ const ordered=(text,...terms)=>{
     previous=i;
   }
 };
+
+for(const lang of ["en","zh-CN"])test("Long investigations keep risks up front and all arithmetic one click away · "+lang,()=>{
+  document.documentElement.lang=lang;
+  const zh=lang==="zh-CN";
+  const r=sample();
+  r.turn="q1";r.until=2000;
+  r.focus={by:"item",metric:"net",order:"high",followup:true,can_pair:true};
+  r.insights=[
+    ["Highest net · Birch","净额最高 · Birch"],
+    ["Previous ranking by units.","上轮按销量。"],
+    ["Transaction check · <A> 120 − 40 = 80","交易核对 · <A> 120 − 40 = 80"],
+    ["Decision check · B at 90.00","决策对照 · B 90.00"],
+    ["Risk check · <C> represents 92.78%","风险核对 · <C> 占 92.78%"],
+    ["Trade-off · D sold 4.00 more units","目标冲突 · D 多售 4.00"],
+    ["Risk check · Unverified costs","风险核对 · 成本待核"],
+    ["Next check · Verify invoices.","先核对原单。"]
+  ];
+  const before=structuredClone(r);
+  const {summary}=reading(r);
+  const [lead,extra]=summary.split('<details class="reportArithmetic">');
+  assert.ok(extra);
+  assert.match(lead,zh?/上轮按销量/:/Previous ranking/);
+  assert.ok(lead.includes("92.78%")&&lead.includes("4.00")&&lead.includes(zh?"成本待核":"Unverified costs"));
+  assert.doesNotMatch(lead,/120 − 40|90\.00|<C>/);
+  ordered(extra,"<summary>",zh?"查看计算过程":"View calculations","2","&lt;A&gt; 120 − 40 = 80","90.00","</details>");
+  assert.equal(summary.split("92.78%").length,2);
+  assert.equal(summary.split(zh?">风险核对<":">Risk check<").length,2);
+  assert.ok(followupIdeas(r).includes(zh?"只看上轮前两名，改按销量比较":"Compare the previous top two by units"));
+  assert.deepEqual(r,before);
+  const text=briefText({reply:r,turns:[["q1","Question"]]},"q1",0);
+  for(const row of r.insights)assert.ok(text.includes(row[+zh]));
+  r.focus.can_undo=true;
+  const ideas=followupIdeas(r);
+  assert.ok(ideas.includes(zh?"撤销上次排除":"Undo the last exclusion"));
+  assert.doesNotMatch(ideas.join(" "),/Birch|<A>|<C>/);
+});
 
 test("Presentation rounds after exact integer comparison and preserves tiny nonzero values",()=>{
   assert.equal(readable(raw),"≈9,007,199,254,740,993.99");

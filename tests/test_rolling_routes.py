@@ -53,7 +53,9 @@ class Replay(TestCase):
                 self.before_write()
                 if expected != self.row[0]:
                     raise HTTPException(409, "weekly_changed")
-                self.row = (uuid4().hex, int(time())+3600, change(self.row[2]))
+                updated = change(self.row[2])
+                if updated != self.row[2]:  # Match weekly_store._save's no-op CAS semantics.
+                    self.row = (uuid4().hex, self.row[1] or int(time())+3600, updated)
             return self.row
 
         self.reader = self.enterContext(patch.object(route, "isolated_result", side_effect=read))
@@ -138,6 +140,44 @@ class Replay(TestCase):
         self.assertEqual(error["detail"], dict(code="operating_issue", reason="units", cell="C19"))
         self.assertEqual(self.row[0], saved["version"])
         self.assertFalse(self.row[2]["reports"])
+
+    def test_adjacent_full_scope_review_deduplicates_and_keeps_only_summaries(self):
+        # Reversal product without a prior observation or a place on the watchlist.
+        self.path.write_text(self.path.read_text()+"2026-01-21,B,-1,6,private-r\n")
+        self.meta.update(digest=sha256(self.path.read_bytes()).hexdigest())
+        self.body.update(ticket=self.call("inspect", {})["ticket"])
+        saved = self.call("save", self.body)
+        self.assertEqual(saved["baseline"]["investigation"]["net"], [2100, 2100])
+        self.assertNotIn("projection", saved)
+        review = dict(self.body, version=saved["version"],
+                      choices=dict(self.choices, period="single", through="2026-01-25"))
+        self.call("next", dict(review, adjacent=True), 422)
+        other = dict(review["choices"], chosen=dict(products=dict(sheet=1, mapping={})))
+        self.call("next", dict(review, choices=other), 422)
+        result = self.call("next", review)
+        report, = result["reports"]
+        self.assertEqual(result["baseline"], saved["baseline"])
+        self.assertEqual(report["week"]["rows"], 8)
+        self.assertFalse(report["comparable"])
+        self.assertIsNone(report["items"][0]["delta"])
+        evidence = report["investigation"]
+        self.assertEqual(evidence["net"], [2100, 1500])
+        self.assertEqual(evidence["growth"], "-28.57")
+        self.assertEqual(evidence["focus"]["sku"], "B")
+        self.assertEqual(evidence["adjusted"]["growth"], "0.00")
+        self.assertNotIn("private-", str(self.row))
+        self.assertEqual(result, self.call("next", dict(review, version=result["version"])))
+        self.assertEqual(result["records"], [])
+
+    def test_changed_file_cannot_supply_the_previous_week(self):
+        saved = self.call("save", self.body)
+        self.path.write_text(self.path.read_text().replace("01-13,A,1,", "01-13,A,30,"))
+        self.meta.update(digest=sha256(self.path.read_bytes()).hexdigest())
+        review = dict(self.body, ticket=self.call("inspect", {})["ticket"], version=saved["version"],
+                      choices=dict(self.choices, period="single", through="2026-01-25"))
+        result = self.call("next", review)
+        self.assertNotIn("investigation", result["reports"][0])
+        self.assertEqual(result["baseline"], saved["baseline"])
 
     def test_cas_while_recomputing(self):
         self.before_write = lambda: setattr(self,"row",("peer",0,None))

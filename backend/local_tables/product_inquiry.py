@@ -27,6 +27,8 @@ _NOUN = {
     "financial": FINANCIAL,
     "net": NET,
     "gross": GROSS,
+    "returns": r"冲销(?:金额|额)|\breversal amounts?\b",
+    "return_pct": r"退货率|冲销率|\b(?:return|reversal) rate\b",
     "sales": r"(?<!净)(?<!正向)销售额|(?<!净)营收|(?<!net )(?<!gross )(?<!positive )\b(?:revenue|gmv|sales(?! volume))\b",
 }
 _EXTREME = r"最高|最大|最多|最低|最少|最小|第一名?|\b(?:highest|lowest|most|least|fewest|largest|smallest|minimum|maximum)\b"
@@ -78,26 +80,53 @@ def _labels(names):
     return ", ".join(names[:4]) + (f" (+{len(names)-4})" if len(names) > 4 else "")
 
 
+def separate(text):
+    """Distinguish 'who leads each?' from 'who meets both?'."""
+    return (re.search(r"分别|各自|\b(?:respectively|separately|individually)\b", text, re.I)
+            or len(re.findall(r"哪个|哪款|哪种|谁|\b(?:which|who)\b", text, re.I)) >= 2)
+
+
+def individual_orders(text, known, goals):
+    # Share a superlative only if the request explicitly distributes it.
+    # Do not turn an incidental question about cost into a new cost ranking.
+    if (len(known) > 1 and re.search(r"分别|各自|\b(?:respectively|separately|individually)\b", text, re.I)
+            and not goals):
+        orders = {"low" if _DOWN.fullmatch(m[0]) else "high"
+                  for m in re.finditer(rf"{_EXTREME}|\bleads?\b", text, re.I)}
+        if len(orders) == 1:
+            return dict.fromkeys(known, next(iter(orders)))
+        check(not orders, "live_ambiguous")
+    return goals
+
+
 def joint(report, goals):
     panels = {p["metric"]: p for p in report["panels"] if p["by"] == "item"}
-    if not goals.keys() <= panels.keys():
+    individual = report["context"].get("inquiry", {}).get("independent")
+    if not individual and not goals.keys() <= panels.keys():
         return ["The combined ranking is unverified. Check costs, coverage and scope for all products.",
                 "多项排名暂不能合并判断。请核对所有商品的成本、覆盖日期和范围。"]
     common = None
     en, zh = [], []
     for key, direction in goals.items():
+        label, cname = METRICS[key]
+        if key not in panels:
+            en.append(f"Insufficient evidence for {label}. Check coverage and missing inputs")
+            zh.append(f"{cname}证据不足，请核对记录覆盖范围并补齐所需字段")
+            continue
         rows = ordered(panels[key], direction == "low")
         if len(rows) < 2:
             return ["At least two products are required.", "至少需要两个商品才能比较。"]
         names = winners(rows)
         common = set(names) if common is None else common.intersection(names)
         val = amount(key, rows[0][1], report["currency"])
-        label, cname = METRICS[key]
         en.append(f"{'Lowest' if direction == 'low' else 'Highest'} {label} · {_labels(names)} ({val})")
         zh.append(f"{cname}{'最低' if direction == 'low' else '最高'}为 {_labels(names)}（{val}）")
     if report["ranking_limits"]:
         return ["The combined ranking is unverified. Within the retained scope, " + ". ".join(en) + ".",
                 "多项排名暂不能合并判断。仅按当前保留的数据分别核对，" + "，".join(zh) + "。"]
+    if individual:
+        return ["Cross-check · Within the retained scope, " + ". ".join(en) + ".",
+                "同步核对 · 仅在当前保留的范围内，" + "，".join(zh) + "。"]
     same = _labels(sorted(common))
     return [(f"Meets all criteria · {same}. " if same else "No product meets all criteria. ") + ". ".join(en) + ".",
             (f"同时满足条件的商品为 {same}。" if same else "没有商品同时满足全部条件。") + "，".join(zh) + "。"]

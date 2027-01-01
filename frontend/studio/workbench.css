@@ -319,6 +319,14 @@ body:has(#sourcePreview[open]) {overflow:hidden}
 }
 #localTables .reportFindings dt {color:#365c85;font-weight:600}
 #localTables .reportFindings dd {margin:0}
+#localTables .reportFindings:has(+.reportArithmetic) {margin-bottom:4px}
+#localTables .reportArithmetic {margin:0 0 14px}
+#localTables .reportArithmetic summary {
+  color:#365c85;cursor:pointer;font-size:13px;font-weight:550;line-height:1.6;
+  padding:9px 12px;border-radius:8px
+}
+#localTables .reportArithmetic summary:hover {background:#f5f8fc}
+#localTables .reportArithmetic summary:focus-visible {outline:2px solid #587fa9}
 #localTables #rawReport .reportGap {margin:0 0 14px;color:#845027;font-size:13px}
 #localTables #workbenchHighlights .cvVisual {margin-bottom:10px}
 #localTables.workbench #showSource {scroll-margin-top:76px;gap:6px}

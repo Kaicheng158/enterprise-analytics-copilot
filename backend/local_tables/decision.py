@@ -2,16 +2,17 @@
 import re
 
 from . import product_inquiry as inquiry
-from .decision_scope import bind, describe, UNBOUND
-from .live_evidence import DEMAND, catalog, check_scope, execute, rank_transition
+from .decision_scope import bind, check_edit, describe, UNBOUND
+from .live_evidence import DEMAND, catalog, check_scope, execute, ordered, rank_transition, winners
 from .ranking import COST_METRICS, bound_report, check_basis, cost_blocker, limits_for, oversized_items
 from .reader import Stop, check
 
 TIME = {"month", "quarter", "year"}
 WHY = re.compile(r"为什么|为何|原因|因素|解释|依据|证据|怎么得出|\b(?:why|drivers?|explain\w*|reason\w*|evidence|behind|caus\w*)\b", re.I)
-RISK = re.compile(r"风险|隐患|注意什么|谨慎|需要核实|需要复核|\b(?:risks?|pitfalls?|downsides?|caveats?|watch out for)\b", re.I)
+RISK = re.compile(r"风险|隐患|注意什么|谨慎|需要核实|需要复核|可靠吗|稳妥吗|值得信赖吗|"
+                  r"\b(?:risks?|pitfalls?|downsides?|caveats?|watch out for|robust|reliable|red flags?)\b", re.I)
 ACTION = re.compile(r"优先|建议|投入|投放|主推|主打|选哪款|重点发展|加大投入|旗舰|开发|值得|策略|推荐|决策|怎么选|"
-                    r"继续(?:卖|售卖|销售)|\b(?:keep selling|continue (?:selling|to sell))\b|"
+                    r"继续(?:卖|售卖|销售)|下一步|接下来怎么做|怎么处理|\b(?:keep selling|continue (?:selling|to sell)|next steps?|what next)\b|"
                     r"\b(?:recommend\w*|invest\w*|prioriti[sz]\w*|priority|flagship|develop\w*|focus|should|strategy)\b", re.I)
 LOW = re.compile(r"最低|最少|最差|垫底|最小|最便宜|\b(?:lowest|fewest|least|smallest|minimum|worst|cheapest)\b", re.I)
 HIGH = re.compile(r"最高|最多|最强|最大|第一名|最佳|最好|最贵|\b(?:highest|most|maximum|largest|best)\b", re.I)
@@ -78,8 +79,8 @@ def criteria(text, *, priority_only=False):
             prefix, suffix = masked[:match.start()], masked[match.end():]
             if re.search(r"(?:不看|不考虑|不用|忽略|不要用|而不是|\bnot|\binstead of)\s*$", prefix, re.I):
                 continue
-            priority = bool(re.search(r"(?:优先(?:考虑)?|换成|换看|改用|改成|改为|主要看|更看重|"
-                                      r"\bprioriti[sz]e|\bfocus on|\bswitch to)\s*$", prefix, re.I)
+            priority = bool(re.search(r"(?:优先(?:考虑|看)?|换成|换看|改用|改成|改为|改按|主要看|更看重|更关心|更在意|"
+                                      r"\bprioriti[sz]e|\bfocus on|\bswitch to|\bcare more about)\s*$", prefix, re.I)
                             or re.match(r"\s*(?:优先|为主|为准|第一|instead|first|as (?:the )?priority)", suffix, re.I))
             matches.append((not priority, match.start(), key))
             masked = prefix + " " * len(match[0]) + suffix
@@ -87,6 +88,7 @@ def criteria(text, *, priority_only=False):
 
 
 def standalone(text):
+    check_edit(text)
     if re.fullmatch(r"[\s?？!！。.]*(?:为什么|为何|为什么是它|为什么推荐它|它呢|why|why so|why that one|what about it|what about that)[\s?？!！。.]*", text, re.I):
         raise Stop("live_context")
 
@@ -145,7 +147,7 @@ def reconcile(result, text, proposal, prior, rules, changed, remaining, *, local
     previous = prior_plan(prior, local=local) if prior else None
     capabilities = catalog(result)
     known = criteria(remaining)
-    risk = bool(prior and RISK.search(remaining))
+    risk = bool(RISK.search(remaining))
     why, action = risk or bool(WHY.search(remaining)), bool(ACTION.search(remaining))
     dims = [k for k, pattern in DIMS.items() if re.search(pattern, remaining, re.I)]
     trend = bool(DIRECTION.search(remaining))
@@ -202,6 +204,10 @@ def reconcile(result, text, proposal, prior, rules, changed, remaining, *, local
     price = item and bool(inquiry.PRICE.search(remaining))
     season = item and bool(inquiry.SEASON.search(remaining))
     loss = item and bool(inquiry.LOSS.search(remaining))
+    independent = False
+    if item and inquiry.separate(remaining):
+        goals = inquiry.individual_orders(remaining, known, goals)
+        independent = len(goals) > 1
     requests_demand = item and (price or season or loss or inquiry.DEMAND_WORD.search(remaining))
     # Scope-only follow-ups repeat the checks on fresh data. A changed objective
     # starts a new investigation, without reviving an earlier recommendation.
@@ -209,6 +215,7 @@ def reconcile(result, text, proposal, prior, rules, changed, remaining, *, local
         saved = prior["context"].get("inquiry", {})
         if saved:
             goals = saved.get("goals", {})
+            independent = saved.get("independent", False)
             price, season, loss = (saved.get(k, False) for k in ("price", "season", "loss"))
             requests_demand = price or season or loss
     if goals and "units" in goals and demand == "observed_units":
@@ -238,7 +245,7 @@ def reconcile(result, text, proposal, prior, rules, changed, remaining, *, local
         # An explicit change of objective wins over secondary cross-checks.
         suggested = explicit and proposal["metric"] in known and not action and not criteria(remaining, priority_only=True)
         metric = proposal["metric"] if suggested else known[0]
-    elif previous and (not explicit or (not dims and (changed or why))):
+    elif previous and (not explicit or (not dims and (changed or why or action))):
         metric = previous["metric"]
     elif explicit:
         metric = proposal["metric"]
@@ -262,7 +269,7 @@ def reconcile(result, text, proposal, prior, rules, changed, remaining, *, local
     if item and (loss or price or season or action or why or proposal["decision"]):
         checks = list(dict.fromkeys([*goals, *(m for m in (demand, "profit") if m in available), *checks]))
     transaction = item and {"net", "gross", "returns"} <= set(available)
-    if transaction and (action or why or proposal["decision"] or metric in ("net", "gross", "returns")
+    if transaction and (action or why or task == "overview" or proposal["decision"] or metric in ("net", "gross", "returns")
                         or (previous and prior["context"].get("decision"))):
         # Recheck the turnover leader against cancellations and unit demand.
         # The model sees no history and may propose an empty refine.checks.
@@ -300,11 +307,20 @@ def reconcile(result, text, proposal, prior, rules, changed, remaining, *, local
             report["context"]["financial"] = True
         if price or season or loss or len(goals) > 1:
             report["context"]["inquiry"] = dict(goals=goals, price=price, season=season, loss=loss)
+            if independent:
+                report["context"]["inquiry"]["independent"] = True
         inquiry.investigate(report, result, goals, price=price, season=season, loss=loss,
                             proactive=plan["decision"] or task == "overview",
                             stress=risk or bool(previous and why and not known))
         if previous and previous["by"] == "item":
             rank_transition(report, prior, previous)
+        if rules.get("item", [])[:1] == ["exclude"]:
+            report["focus"]["can_undo"] = True
+        if (not loss and len(goals) < 2 and metric in ("net", "units")
+                and {"net", "units"} <= {p["metric"] for p in report["panels"] if p["by"] == "item"}):
+            ranking = ordered(report["panels"][0], order == "low")
+            if len(ranking) > 2 and len(winners(ranking)) == len(winners(ranking[1:])) == 1:
+                report["focus"]["can_pair"] = True
     return bound_report(report, orders={**goals, metric: order} if item else {})
 
 
@@ -314,7 +330,9 @@ _SPECIALIST = re.compile(r"预测|趋势|订单量|运费|交付|配送|库存|�
                          r"\b(?:forecast\w*|predict\w*|projection\w*|delivery|shipping|inventory|orders|"
                          r"customers?|trend\w*|monthly|quarterly|yearly|year.over.year)\b", re.I)
 _OVERVIEW = re.compile(r"经营诊断|风险和机会|风险与机会|哪些问题值得关注|有什么值得关注|"
-                       r"\b(?:business health|risks and opportunities|what should (?:I|we) focus on)\b", re.I)
+                       r"哪些.{0,6}(?:风险|隐患)|有什么异常|最值得关注|这份数据(?:能)?告诉(?:我|我们)什么|"
+                       r"\b(?:business health|risks and opportunities|what should (?:I|we) focus on|"
+                       r"what stands out|any red flags|what risks)\b", re.I)
 _IMPLICIT_ITEM = re.compile(r"哪一款|畅销|热销|热卖|哪款|主打|旗舰|\b(?:best[- ]?sellers?|flagship)\b", re.I)
 _UNSUPPORTED_DECISION = re.compile(r"排名前|前[两几\d]+|至少\d|不低于|不少于|多于|以上|以下|"
                                    r"流失|毛利润|净利润|净利率|利润增速|增幅|增长率|相关系数|弹性|显著性|"
@@ -347,7 +365,14 @@ def local_report(result, text, prior=None, rescope=None):
     demand = inquiry.DEMAND_WORD.search(text)
     intent = probe or demand or action_or_rank(text)
     from . import business_pulse
-    if (business_pulse.request(text, prior) and not _SPECIALIST.search(text)
+    available = catalog(result).get("item", ())
+    # Only a non-temporal question supports this review of signed transactions.
+    # A request for change must still meet the separate paired-period contract.
+    review_transactions = (overview and {"net", "gross", "returns"} <= set(available)
+                           and not (prior or {}).get("focus", {}).get("pulse")
+                           and not any(p.search(text) for p in (business_pulse.UP, business_pulse.DOWN,
+                                                               business_pulse.RECENT, business_pulse.CURRENT)))
+    if (not review_transactions and business_pulse.request(text, prior) and not _SPECIALIST.search(text)
             and not any(re.search(p, text, re.I) for k, p in DIMS.items() if k != "item")
             and "item" in catalog(result)):
         return business_pulse.review(result, text, prior, rescope)
@@ -376,7 +401,8 @@ def local_report(result, text, prior=None, rescope=None):
         raise Stop("live_ambiguous")
     if not (known or probe or demand or overview or ACTION.search(remaining) or prior):
         raise Stop("live_metric")
-    metric = known[0] if known else "units" if (not prior or probe or demand or overview) else "none"
+    metric = (known[0] if known else "net" if review_transactions and not (prior or demand or probe)
+              else "units" if not prior or probe or demand else "none")
     plan = dict(task="refine" if prior else "compare", by="item", metric=metric, order="high",
                 drivers=bool(overview or WHY.search(remaining)), decision=bool(overview), checks=[])
     return reconcile(scoped, text, plan, prior, rules, changed, remaining, local=True)

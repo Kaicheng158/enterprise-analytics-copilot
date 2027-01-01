@@ -349,10 +349,26 @@ async function run(){
     document.querySelector(".opResult .labCard").innerText.includes("C"));
   await click("dialog.operatingLab header button");
   await rawCheck("sales.csv","InvoiceDate,StockCode,Quantity,UnitPrice\n"+
+    "2026-01-05,S1,10,1\n2026-01-05,S2,-2,1.25\n"+
     "2026-01-18,S1,10,1.25\n2026-01-18,S1,-1,1.25\n","1.25");
   await check("signed sales",()=>document.querySelector(".opTotals tbody").innerText.includes("11.25")&&
     /reversals|冲销/i.test(document.querySelector(".opResult .labCard").innerText)&&
     !/Contribution|贡献额/.test(document.querySelector(".opTotals").innerText));
+  await check("nonleader reversal comparison",()=>{
+    const panel=document.querySelector(".opInsight");
+    return panel.querySelector(".opCaution").innerText.length>0&&
+      panel.querySelector(".opFollowUp b").innerText.includes("S2")&&
+      [...panel.querySelectorAll(".opMetrics b")].map(b=>b.innerText).join("|")==="+50.00%|+12.50%|66.67%";
+  });
+  await click(".opFollowUp .opProof>summary");
+  await check("one click to reversal evidence",()=>{
+    const rows=document.querySelectorAll(".opFollowUp tbody tr");
+    return rows.length===1&&rows[0].cells[0].innerText==="3"&&rows[0].innerText.includes("S2");
+  });
+  await click(".opMover .opProof>summary");await layout();
+  await click(".opGoReview");
+  await check("jump to consent without saving",()=>document.activeElement.id==="opConsent"&&
+    !document.querySelector("#opConsent").checked&&document.querySelector("#opSave").disabled);
   await click("dialog.operatingLab header button");
   await rollingChecks();
   const nodeId=await loadWorkbook(true);

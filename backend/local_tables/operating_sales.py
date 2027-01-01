@@ -10,9 +10,12 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 from functools import lru_cache
 import hashlib
+from heapq import merge
 import hmac
+from itertools import groupby
 import json
 from math import ulp
+from operator import itemgetter
 import re
 
 from . import operating
@@ -142,7 +145,11 @@ class _RollingIndex:
     WIDTH = 16
 
     def __init__(self, request, single, has_id, ids):
-        check(type(request) is dict and set(request) == {"key", "prior", "watch"}, "confirm")
+        check(type(request) is dict and set(request) - {"adjacent", "summaryOnly"} == {"key", "prior", "watch"}, "confirm")
+        self.summary_only = request.get("summaryOnly", False)
+        check(type(self.summary_only) is bool, "confirm")
+        self.adjacent = request.get("adjacent", False)
+        check(type(self.adjacent) is bool and (not self.adjacent or single), "confirm")
         key, prior, watch = request["key"], request["prior"], request["watch"]
         check(type(key) is str and re.fullmatch("[a-f0-9A-F]{64}", key), "confirm")
         check(type(watch) is list and len(watch) <= 60 and
@@ -209,6 +216,9 @@ def _stream(db, path, opt, mapping, choices, start, end, marker, gaps, ids):
     gross = choices["basis"] == "gross"
     count = included = gap_count = normalized = 0
     cached_rows = {}
+    # Only re-read week two for a server-verified same-source, same-mapping
+    # transaction review. The earlier IDs are already in the signed index.
+    lower = start - timedelta(days=7) if tx and getattr(ids, "adjacent", False) else start
     order = None
     letters = {k:column_name(v) for k,v in mapping.items()}
     for _, enc, rows in tables(path, [opt["sheet"]], lambda *_:None, preserve=True,
@@ -232,13 +242,13 @@ def _stream(db, path, opt, mapping, choices, start, end, marker, gaps, ids):
                     order = next(iter(dates)) if len(dates) == 1 else _anchor(path, opt, mapping["day"])
                 check(order in dates, "date")
                 day = dates[order]
-            if day < start or day > end:
+            if day < lower or day > end:
                 check(choices.get("period","pair") != "pair", "period")
                 continue
             if "currency" in fields:
                 marker[0] = letters["currency"] + str(number)
                 check(fields["currency"] == choices["currency"], "currency")
-            if "id" in fields:
+            if day >= start and "id" in fields:
                 marker[0] = letters["id"] + str(number)
                 check(not ids.repeated(operating.key(fields["id"])), "duplicate")
             marker[0] = letters["sku"] + str(number)
@@ -272,6 +282,8 @@ def _stream(db, path, opt, mapping, choices, start, end, marker, gaps, ids):
             inserted = db.execute(_UPSERT, (w, sku, 1 << d, qty, sales, refund, cost,
                                             str(number), number, refund or 0, number, tx, tx))
             check(inserted.rowcount, "duplicate")
+            if w < 0:
+                continue
             included += 1
             # Cache raw cells for small inputs only. Later selected rows are replayed.
             if included <= 2_000:
@@ -335,9 +347,98 @@ def _week(db, w, first_day, tx, subtract, rankable):
     return products, total, stats
 
 
-def _evidence(path, opt, mapping, items, cached):
+def _change(earlier, later):
+    """Percent of observed net, never a forecast or a like-for-like assertion."""
+    delta = later - earlier
+    growth = None
+    if earlier > 0:
+        # Round the exact integer fraction once (half away from zero). Do not
+        # expose floats or turn a tiny negative change into negative zero.
+        points, remainder = divmod(abs(delta) * 10_000, earlier)
+        points += 2 * remainder >= earlier
+        sign = "-" if delta < 0 and points else ""
+        growth = f"{sign}{points//100}.{points%100:02d}"
+    return dict(net=[earlier, later], delta=delta, growth=growth)
+
+
+def _investigate(db, periods, first_week=0):
+    """Join both weeks by SKU without re-reading the file or building a second index.
+
+    Each input cursor walks one range of the (week, sku) primary key. Only
+    the three largest absolute changes and one reversal exposure survive.
+    Missing SKU-weeks contribute no lines to the observed sum. Presence is
+    recorded separately, so an absent observation isn't a verified zero.
+    """
+    streams = [db.execute("""
+        SELECT sku, w-?, positive-refund, refund, reversal, sample, mask
+        FROM totals WHERE w=? ORDER BY sku""", (first_week, w+first_week)) for w in (0, 1)]
+    focus, drivers = None, []
+    top = ties = reversals = count = 0
+    same_products = True
+    totals = [0, 0]
+    days = [[0] * 7 for _ in range(2)]
+    focus_masks = [0, 0]
+    for sku, group in groupby(merge(*streams), key=itemgetter(0)):
+        net, refunds, masks = [0, 0], [0, 0], [0, 0]
+        examples, reversal_rows = [], []
+        for _, w, value, refund, reversal, sample, mask in group:
+            net[w], refunds[w], masks[w] = value, refund, mask
+            totals[w] += value
+            if refund:
+                reversal_rows.append(reversal)
+            examples.append(sample)
+            while mask:
+                days[w][(mask & -mask).bit_length() - 1] += 1
+                mask &= mask - 1
+        same_products &= all(masks)
+        exposure = sum(refunds)
+        reversals += exposure
+        count += exposure > 0
+        delta = net[1] - net[0]
+        # Both cursor ranges are SKU-ordered, so the first equal candidate
+        # wins deterministically regardless of the original line order.
+        if top and exposure == top:
+            ties += 1
+        driver = delta and (len(drivers) < 3 or abs(delta) > abs(drivers[-1]["delta"]))
+        if not driver and exposure <= top:
+            continue
+        candidate = dict(sku=sku, net=net, refunds=refunds, delta=delta,
+                         rows=list(dict.fromkeys(reversal_rows + examples)), refundRows=reversal_rows,
+                         present=[bool(mask) for mask in masks])
+        if exposure > top:
+            focus, top, ties, focus_masks = candidate, exposure, 1, masks
+        if driver:
+            drivers.append(candidate)
+            drivers.sort(key=lambda item: -abs(item["delta"]))
+            del drivers[3:]
+    check(totals == [period["net"] for period in periods]
+          and reversals == sum(period["refunds"] for period in periods), "reconcile")
+    reasons = []
+    if any(p["days"] < 7 for p in periods):
+        reasons.append("coverage")
+    if not same_products:
+        reasons.append("products")
+    adjusted = None
+    if focus:
+        # Removing the entire SKU on both sides may empty one or both weeks.
+        # Excluding only its negative lines would fabricate a better result.
+        remaining = [sum(n > ((mask >> d) & 1) for d, n in enumerate(week))
+                     for week, mask in zip(days, focus_masks)]
+        if all(remaining):
+            adjusted = _change(*(v - s for v, s in zip(totals, focus["net"])))
+            adjusted["days"] = remaining
+    return dict(_change(*totals), rule="signed-net-review-v1", reasons=reasons,
+                reversalCount=count, reversals=reversals, focus=focus, focusTies=ties,
+                adjusted=adjusted, drivers=drivers)
+
+
+def _evidence(path, opt, mapping, items, cached, investigation):
     order = sorted(items, key=lambda r: not (r["leader"] and
                    (r["refunds"] if opt["transactions"] else (r["contribution"] or 0) < 0)))
+    if investigation:
+        if investigation["focus"]:
+            order.append(investigation["focus"])
+        order.extend(investigation["drivers"])
     numbers = list(dict.fromkeys(n for item in order for n in item["rows"]))
     needed = set(numbers) - cached.keys()
     if not opt["transactions"] and not needed:
@@ -379,7 +480,7 @@ def evaluate_sales(path, opt, mapping, choices, part, *, rolling=None, snapshot=
                 index = _RollingIndex(rolling, weeks == 1, "id" in mapping, ids) if rolling is not None else None
                 rows, included, gap_count, cache, normalized = _stream(
                     db, path, opt, mapping, choices, start, end, marker, gaps, index or ids)
-            groups, = db.execute("SELECT count(*) FROM totals").fetchone()
+            groups, = db.execute("SELECT count(*) FROM totals WHERE w>=0").fetchone()
             full = True
             if not tx:
                 full = (included == 7 * groups and
@@ -394,16 +495,31 @@ def evaluate_sales(path, opt, mapping, choices, part, *, rolling=None, snapshot=
                 items.extend(subset)
                 periods.append(stats)
                 total += flags
+            investigation = (_investigate(db, periods)
+                             if tx and weeks == 2 and all(w["rows"] for w in periods) else None)
             state = index.snapshot(db, periods, items, subtract, full) if index else None
+            if tx and index and index.adjacent:
+                _, _, previous = _week(db, -1, start - timedelta(days=7), True, True, True)
+                if previous["rows"] and periods[0]["rows"]:
+                    state["previous"] = previous
+                    state["adjacent"] = _investigate(db, [previous, periods[0]], first_week=-1)
+            summary_only = index and index.summary_only
             del index  # Release the binary tokens before replaying selected evidence.
         if any(s["contribution"] is None for s in periods):
             gaps.append(["products","","transaction_cost" if tx else "missing"])
             gap_count += 1
-        part.update(rows=_evidence(path,opt,mapping,items,cache), total=rows)
+        # A retained summary never needs raw evidence. Avoid replaying an
+        # entire large workbook a second time just to discard those rows.
+        part.update(rows=[] if summary_only else _evidence(path,opt,mapping,items,cache,investigation),
+                    total=rows)
         if state is not None:
             snapshot.update(state)
-        return items, gaps, dict(rows=rows, included=included, excluded=rows-included, groups=groups,
-                                 transactions=tx, normalizedPrices=normalized, total=total, weeks=periods, missing=bool(gaps), gapCount=gap_count)
+        stats = dict(rows=rows, included=included, excluded=rows-included, groups=groups,
+                     transactions=tx, normalizedPrices=normalized, total=total, weeks=periods,
+                     missing=bool(gaps), gapCount=gap_count)
+        if investigation:
+            stats["investigation"] = investigation
+        return items, gaps, stats
     except (ValueError, Stop, OverflowError, KeyError, TypeError) as exc:
         code = str(exc) if isinstance(exc,Stop) else "reconcile"
         part.update(rows=[], total=0)

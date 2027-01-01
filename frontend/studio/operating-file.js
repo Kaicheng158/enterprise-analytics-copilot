@@ -2,6 +2,7 @@ import {esc,t} from "./views.js";
 import {glyph} from "./orbit.js";
 import {journalRequest,rollingReport} from "./weekly-journal.js";
 import {shift} from "./weekly-review.js";
+import {transactionInsights} from "./weekly-insights.js";
 
 const kinds=["products","stock","invoices","customers"];
 const fields=()=>({
@@ -60,7 +61,7 @@ const currencies=[
   ["CNY","Chinese yuan","人民币"],["USD","US dollar","美元"],["AUD","Australian dollar","澳元"],
   ["GBP","British pound","英镑"],["EUR","Euro","欧元"],["HKD","Hong Kong dollar","港币"],
   ["SGD","Singapore dollar","新加坡元"],["JPY","Japanese yen","日元"],["CAD","Canadian dollar","加元"],
-  ["NZD","New Zealand dollar","新西兰元"]
+  ["NZD","New Zealand dollar","新西兰元"],["XXX","Unspecified · original units","原表未注明 · 按原单位"]
 ];
 
 function currencyPicker(defaults=false){
@@ -568,7 +569,12 @@ export function mountFileCheck(host,current,request,render,table,close,journal){
         const compare=last?.scope===scope&&last.rules!==rules?last.report:null;
         const changes=compare?ruleDelta(compare,report):[];
         const result=main.querySelector(".opResult");
-        const errors=gaps.map(([k,cell,code])=>{
+        const sales=report.summary?.products;
+        const canReview=!!rollingAction(saved,choices,sales?.transactions);
+        const insights=transactionInsights(sales,evidence.products,table,canReview);
+        // A signed transaction sheet never establishes profit. Show this
+        // permanent limitation once, separate from correctable input errors.
+        const errors=gaps.filter(([k,,code])=>!(insights&&k==="products"&&code==="transaction_cost")).map(([k,cell,code])=>{
           const explanation=k==="customers"&&code==="coverage"?
             t("Check for valid orders and enough purchase history to cover the reorder cycle.","请检查是否有有效购买记录，以及观察期是否覆盖复购周期。"):
             hint()[code]||t("Check IDs, amounts and dates in this sheet.","请核实这张表的编号、金额和日期。");
@@ -577,25 +583,32 @@ export function mountFileCheck(host,current,request,render,table,close,journal){
         const sources=k=>`<details><summary>${k==="products"&&report.summary?.products?.transactions?t("Sales & reversals","销售与冲销"):labels()[k]} · ${esc(evidence[k].sheet)}</summary>
           ${evidence[k].total>evidence[k].rows.length?`<p>${t("Source sample","原行示例")} · ${evidence[k].rows.length} / ${evidence[k].total}</p>`:""}
           ${table(["#",...evidence[k].columns],evidence[k].rows)}</details>`;
-        const sales=report.summary?.products;
         const partial=changes.length&&Object.keys(choices.chosen).some(k=>
           report.summary?.[k]?.groups>report[k].length||compare?.summary?.[k]?.groups>compare[k].length);
         const formula=sales?.transactions?t("Net amount = signed quantities × unit price, summed by week.","净交易额按带符号数量 × 单价，逐行计算后按周相加。"):choices.basis==="gross"?t("Sales − settled refunds − line cost","折后销售额 − 已结算退款 − 整行净变动成本"):t("Net sales − line cost. Refunds are already deducted.","净销售额 − 整行净变动成本。退款已扣除。");
-        result.innerHTML=`<div class="labLine"><b>${t("Priority review","优先核查")} · ${esc(choices.currency)}</b>
+        const currency=choices.currency==="XXX"?t("Original units · currency unspecified","原表单位 · 币种未注明"):esc(choices.currency);
+        result.innerHTML=`<div class="labLine"><b>${t("Priority review","优先核查")} · ${currency}</b>
             <span>${esc(choices.through)} · ${esc(response.revision)}</span></div>
           ${compare?`<p>${t("Same file · flags before and after the rule change","同一文件 · 口径调整前后的提示数")}　${compare.total} → ${report.total}</p>`:""}
           ${partial?`<small>${t("Row-level changes compare only groups visible in both previews.","明细差异仅对照两次预览中都可见的分组。")}</small>`:""}
-          ${errors.length?`<ul class="opGaps">${errors.join("")}${gapCount>errors.length?`<li>${t("Total issues","共需核实")} · ${gapCount}</li>`:""}</ul>`:""}
+          ${insights}
+          ${errors.length?`<ul class="opGaps">${errors.join("")}${gapCount>gaps.length?`<li>${t("Total issues","共需核实")} · ${gapCount}</li>`:""}</ul>`:""}
           ${weeklyTotals(sales)}
           ${choices.chosen.products?`<p class="opNotes">${formula}</p>`:""}
-          ${saved&&sales?.weeks?.length?'<div class="opRolling"></div>':""}
           ${render(report,choices,changes)}
           <details class="opRaw"><summary>${t("Check original records","核对原始记录")}</summary>
           ${Object.keys(evidence).map(sources).join("")}</details>
+          ${saved&&sales?.weeks?.length?'<div class="opRolling" tabindex="-1"></div>':""}
           ${weekly&&sales?.weeks?.length===2&&!sales.transactions&&choices.period==="pair"&&sales.rows<=2000&&sales.weeks.every(w=>w.items<=100)?`<button type="button" class="opWeekly">${t("Compare daily product totals","查看商品日汇总对比")}</button>`:""}`;
         last={scope,rules,report};
         const rolling=result.querySelector(".opRolling");
         if(rolling)offer(rolling,choices,sales.transactions,review);
+        const jump=result.querySelector(".opGoReview");
+        if(jump&&rolling)jump.onclick=()=>{
+          // Navigate only. Both the baseline and the review still need explicit consent.
+          (rolling.querySelector("input,button")||rolling).focus({preventScroll:true});
+          rolling.scrollIntoView({block:"nearest"});
+        };
         const next=result.querySelector(".opWeekly");
         if(next)next.onclick=()=>{close();weekly();};
         main.inert=false;

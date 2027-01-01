@@ -5,12 +5,20 @@ ledger. Only the worker sees raw rows. The keyed duplicate index and the
 full-population fingerprints are private to this server-side document.
 """
 from datetime import date, datetime, timedelta, timezone
+import hashlib
+import json
 
 from .weekly import display
 from .weekly_journal import ROLLING_RULE as RULE, require
 
 _WEEK = ("week", "through", "rows", "days", "items", "qty", "sales", "refunds", "net", "cost", "contribution")
 _PRODUCT = ("week", "qty", "sales", "refunds", "net", "cost", "contribution", "days", "rowCount")
+
+
+def projection(choices):
+    """Bind the review to the same sheet and field choices, never just the column names."""
+    spec = choices["chosen"]["products"]
+    return hashlib.sha256(json.dumps(spec, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
 def _read(result, choices, now, *, single):
@@ -80,7 +88,9 @@ def start(result, choices, digest, now):
                     transactions=tx, metric=metric, weeks=weeks, findings=findings, items=items,
                     revision=digest[:12], gaps=result["gaps"], gapCount=stats["gapCount"],
                     comparable=not reasons, reasons=reasons)
-    return dict(baseline=baseline, source=digest, roles=roles, reports=[], records=[],
+    if tx and stats.get("investigation"):
+        baseline["investigation"] = stats["investigation"]
+    return dict(baseline=baseline, source=digest, projection=projection(choices), roles=roles, reports=[], records=[],
                 **{k: index[k] for k in ("ids", "watch", "coverage", "fingerprint", "hasId")})
 
 
@@ -111,6 +121,10 @@ def append_week(doc, result, choices, digest, now):
     report = dict(nextStart=current["week"], nextEnd=current["through"], nextAsOf=as_of,
                   week=current, items=items, gaps=result["gaps"], gapCount=stats["gapCount"],
                   comparable=not reasons, reasons=reasons, digest=index["fingerprint"])
+    if index.get("adjacent"):
+        require(base["transactions"] and doc["source"] == digest and doc.get("projection") == projection(choices)
+                and index["previous"] == base["weeks"][1], "changed")
+        report["investigation"] = index["adjacent"]
     reports = doc["reports"]
     for number, previous in enumerate(reports, start=1):
         if all(previous[k] == v for k, v in report.items()):

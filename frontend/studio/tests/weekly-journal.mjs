@@ -246,6 +246,19 @@ for(const lang of ["en","zh-CN"]){
   });
 }
 
+test("Saved review reopens the all-product sensitivity check without any raw attachment",()=>{
+  document.documentElement.lang="zh-CN";
+  const data=rollingData(true),r=data.reports[0];
+  data.baseline.currency="XXX";
+  r.investigation={rule:"signed-net-review-v1",net:[300,400],delta:100,growth:"33.33",drivers:[],
+    reasons:["coverage","products"],reversalCount:1,reversals:50,focusTies:1,
+    focus:{sku:"<B>",net:[0,-50],delta:-50,refunds:[0,50],present:[false,true]},
+    adjusted:{net:[300,450],delta:150,growth:"50.00",days:[7,6]}};
+  const html=journalView(data);
+  for(const text of ["原表未注明币种","&lt;B&gt;","33.33%","50.00%","暂不可比"])assert.ok(html.includes(text),text);
+  assert.doesNotMatch(html,/<B>|never expose|undefined|NaN/);
+  assert.ok(html.indexOf("最新复盘")<html.indexOf('id="wjRecord"'));
+});
 test("Reopening from a project dialog rechecks access and cannot discard decision edits",async t=>{
   const {journal,root,calls,fields}=panel();
   t.after(()=>journal.reset());
