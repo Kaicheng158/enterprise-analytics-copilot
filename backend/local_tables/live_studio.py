@@ -21,6 +21,9 @@ from backend.planning.dynamic_deepseek_adapter import ENDPOINT, NoRedirect
 from backend.planning.planner_safety import PlannerCostGuard
 from backend.planning.structured_provider import PlannerGenerationConfig, PlannerMessage
 from .brief import investigate_brief
+from .advisory import method_advice
+from .forecast_guidance import is_guidance
+from .requirements import FORECAST
 from .live_budget import StudioBudget
 from .live_evidence import catalog
 from .ranking import check_basis, cost_blocker, oversized_items
@@ -216,6 +219,14 @@ class StudioLive:
         guard_question(text)
         # The outbound catalog is invariant across branches and filters.
         check_basis(result, text)
+        # Resolve a method consultation against existing local evidence
+        # before building any provider request or reserving a call.
+        advice = method_advice(result, text, prior_report, rescope)
+        if advice is not None:
+            recheck()
+            return advice
+        if is_guidance(prior_report):
+            prior_report = None
         if not prior_report:
             standalone(text)
         previous_change = bool((prior_report or {}).get("focus", {}).get("pulse"))
@@ -277,8 +288,10 @@ class StudioLive:
             # Explicit model-selected specialist path. Never invoke the offline planner.
             try:
                 report = investigate_brief(result, text, planner=None, revision=revision, recheck=recheck)
-            except Stop:
-                raise Stop("live_scope") from None
+            except Stop as exc:
+                if str(exc) != "clarify":
+                    raise
+                raise Stop("live_forecast" if FORECAST.search(text) else "live_specialist") from None
         else:
             if task == "fields":
                 raise Stop("live_fields")
@@ -290,6 +303,8 @@ class StudioLive:
             if bound != text:
                 prepared = prepare(result, text, prior_report, rescope)
             scoped, rules, changed, remaining = prepared or prepare(result, text, None, rescope)
+            if task == "scope" and not prior_report and not changed and FORECAST.search(text):
+                raise Stop("live_forecast")
             report = reconcile(scoped, text, plan, prior_report, rules, changed, remaining)
         report["planning"] = dict(provider="deepseek", model="deepseek-flash", version=POLICY,
                                   receipt=key, **record)

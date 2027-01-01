@@ -13,6 +13,7 @@ const chrome=spawn(process.env.EAC_CHROME||"/Applications/Google Chrome.app/Cont
   "--remote-debugging-pipe","about:blank"
 ],{stdio:["ignore","ignore","ignore","pipe","pipe"]});
 const pending=new Map(), delay=ms=>new Promise(r=>setTimeout(r,ms));
+let guideTurns=0;
 let id=0, stash="", sid, stage="chrome", issue="", localQuestions=0, done=false;
 function send(method,params={}){
   const key=++id;
@@ -28,10 +29,15 @@ function frame(m){
   if(url.origin!==origin||/\/(?:brevo|send|mail|issue|deliver)(?:\/|$)/.test(url.pathname))issue="external";
   if(url.pathname.endsWith("/ask")){
     const body=JSON.parse(request.postData||"{}");
-    if(!request.postData||(simulated?
-        (body.live!==true||body.funding!=="platform"||!!body.previous!==!!localQuestions||localQuestions>=5):
-        !!body.live))issue="mode";
-    localQuestions++;
+    if(simulated&&guideTurns<2){
+      if(!request.postData||body.live!==true||body.funding!=="platform"||!!body.previous!==!!guideTurns)issue="guide mode";
+      guideTurns++;
+    }else{
+      if(!request.postData||(simulated?
+          (body.live!==true||body.funding!=="platform"||!!body.previous!==!!localQuestions||localQuestions>=5):
+          !!body.live))issue="mode";
+      localQuestions++;
+    }
   }
   const proceed=issue?send("Fetch.failRequest",{requestId,errorReason:"BlockedByClient"}):
                       send("Fetch.continueRequest",{requestId});
@@ -91,7 +97,10 @@ async function layout(){
   },width);
 }
 async function loadWorkbook(weekly=false){
-  await wait("page",()=>!!document.querySelector("#rawFile"));
+  await wait("page",initial=>{
+    const input=document.querySelector("#rawFile");
+    return !!input&&(!initial||(!input.disabled&&!!input.onchange&&!!input.closest('[data-empty="true"]')));
+  },simulated);
   const {root}=await send("DOM.getDocument");
   const {nodeId}=await send("DOM.querySelector",{nodeId:root.nodeId,selector:"#rawFile"});
   const field=weekly?(await send("DOM.querySelector",{nodeId:root.nodeId,selector:"#wkUpload"})).nodeId:nodeId;
@@ -166,6 +175,24 @@ async function investigation(){
   await click("#readTables");
   await wait("pricing",()=>!!document.querySelector("#rawAsk")?.offsetWidth&&
     document.querySelector("#rawMode")?.value==="deepseek");
+  const advice=width===390?["预测未来两年销售额，推荐哪种方法？","如何验证？"]:
+    ["Which method should I use to predict sales over the next two years?","How can I validate it?"];
+  for(let i=0;i<advice.length;i++){
+    if(i)await click("#rawFollow");
+    await fill("#rawQuestion",advice[i]);
+    await click("#rawAsk");
+    await wait("forecast advice "+i,i=>{
+      const report=document.querySelector("#rawReport");
+      const focus=report?.querySelector(".reportFocus"),advice=report?.querySelector(".reportReading");
+      return !!focus?.offsetWidth&&!!advice?.offsetWidth&&/no model call|不扣次数/i.test(focus.innerText)&&
+        (i?/validation|验证方法/i:/start here|建议/i).test(advice.innerText)&&
+        /24/.test(report.querySelector(".reportFindings")?.innerText)&&
+        document.querySelector("#rawMode").selectedOptions[0].textContent.includes("5/5");
+    },i);
+    await check("advice layout",()=>document.documentElement.scrollWidth<=innerWidth);
+  }
+  if(guideTurns!==2||localQuestions!==0)throw Error("forecast advice");
+  await click("#rawReset");
   const questions=JSON.parse(fs.readFileSync(path.join(folder,"questions.json"),"utf8"));
   for(let i=0;i<5;i++){
     if(i)await click("#rawFollow");

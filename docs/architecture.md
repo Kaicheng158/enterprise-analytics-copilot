@@ -1,5 +1,9 @@
 # Architecture
 
+### [ST-DECIDE · 预测方法咨询](studio-method-advice.md)
+
+问答在调用供应商之前分流。`advisory.method_advice` 解析意图和签名分支，限定范围时复用隔离重算，`forecast_guidance` 只读取已核对的历史面板。原预测执行和模型回执各自独立。
+
 ### 2027-01-01 · [规划 v7 与同源销售复盘](studio-v7-acceptance.md)
 
 `live_studio` 输出受约束计划。`decision` 和 `decision_scope` 在本地校验目标、上轮排名、并列、排除栈和数据版本。`transaction_checks` 对齐全部商品的交易金额和行数，之后才截取展示。`report-reading.js` 提供后续问题草稿。

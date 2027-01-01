@@ -287,7 +287,7 @@ export function workbench(box,request,memory){
     const path=node("#reportPath"),deck=node("#rawDeck");
     path.innerHTML=`<div class="row"><button class="link" data-action="${from}">${g("left",15)}${from==="charts"?charts():reports()}</button>
       <span>/</span><small>${t("Report","报告")} ${pad(item.number)}</small></div>
-      ${reportMenu(exportRows(r).length>0,hasBrief(r))}`;
+      ${reportMenu(exportRows(r).length>0,hasBrief(r),r)}`;
     const menu=node("#reportDownloads"),trigger=menu.querySelector("summary");
     deck.textContent=t("PowerPoint · PPTX","演示文稿 · PPTX");
     menu.querySelector("[data-slides]").append(deck);

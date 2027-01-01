@@ -64,6 +64,59 @@ def unit(p, currency):
     return currency if currency != "¤" else "source amount"
 
 
+def method_advice(box, entry, revision, index, total):
+    """Render the saved answer even when the file cannot support a backtest."""
+    report = entry["report"]
+    zh = bool(re.search(r"[\u3400-\u9fff]", entry["text"]))
+    lang = int(zh)
+    title = "预测方法建议" if zh else "FORECAST METHOD GUIDANCE"
+    box("", 0, 0, 1280, 720, 1, "000000", "F4F7FB")
+    box("", 0, 0, 1280, 9, 1, "000000", "2259CE")
+    box(f"STUDIO     /     {title}                      {index:02} / {total:02}", 54, 30, 1170, 35, 14, "2259CE")
+    box(entry["text"], 54, 75, 1170, 85, 26, "132B50")
+
+    # A guidance page contains historical errors only. Never substitute a projection
+    # for an error panel, or line up errors by their independent ranking positions.
+    methods = {p["metric"]: p for p in report["panels"] if p["by"] == "method"}
+    mae = next((methods[k] for k in ("mae_gross", "mae_net") if k in methods), None)
+    notes = report["insights"]
+    height = 448 / max(len(notes), 1)
+    for i, pair in enumerate(notes):
+        box(pair[lang], 54, 174 + i*height, 620 if mae else 1165, height - 6,
+            17 if i == 0 else 15, "132B50" if i == 0 else "37577A")
+    if mae:
+        gross = mae["metric"] == "mae_gross"
+        metric = ("Gross sales", "正向销售额") if gross else ("Net amount", "净交易额")
+        heading = "历史回测误差" if zh else "Historical backtest errors"
+        box("", 705, 175, 520, 445, 1, "000000", "FFFFFF")
+        box(f"{heading} · {metric[lang]}", 725, 191, 480, 50, 16, "132B50")
+        units = unit(mae, report["currency"])
+        if zh and units == "source amount":
+            units = "原表单位"
+        relative = methods.get("wape_gross" if gross else "wape_net", {})
+        rates = {row[0]: row[1] for row in relative.get("rows", []) if row[1] is not None}
+        box("方法" if zh else "Method", 725, 252, 208, 40, 14, "37577A")
+        box(f"MAE · {units}", 935, 252, 162, 40, 13, "37577A")
+        if rates:
+            box("WAPE", 1100, 252, 108, 40, 13, "37577A")
+        names = {"last": ("Last value", "末值"), "mean7": ("7-day mean", "近七日均值"),
+                 "week": ("Same day last week", "上周同日"),
+                 "weekday8": ("8-week weekday mean", "八周同星期均值")}
+        rows = sorted((row for row in mae["rows"] if row[1] is not None), key=lambda row: D(row[1]))
+        step = 220 / max(len(rows), 1)
+        for i, (method, error, *_) in enumerate(rows):
+            y = 300 + i * step
+            box(names[method][lang] if method in names else method, 725, y, 208, step, 13, "132B50")
+            box(error, 935, y, 162, step, 13, "132B50")
+            if rates:
+                box(rates[method] + "%" if method in rates else "—", 1100, y, 108, step, 13, "132B50")
+        box("误差越小，历史表现越好。未来表现仍需验证。" if zh else
+            "Lower errors indicate better historical performance. Future accuracy remains uncertain.",
+            725, 534, 480, 66, 13, "37577A")
+    box(f"Revision {revision}   /   {report['rows']} input rows   /   local snapshot",
+        54, 655, 1165, 34, 13, "37577A")
+
+
 def page(entry, revision, index, total):
     report = entry["report"]
     parts = []
@@ -71,6 +124,9 @@ def page(entry, revision, index, total):
     def box(*args, **kw):
         parts.append(draw(args[0], len(parts) + 2, *args[1:], **kw))
 
+    if report["topic"] == "forecast" and report.get("guidance") == "forecast-method-v1":
+        method_advice(box, entry, revision, index, total)
+        return slide(parts)
     if report["topic"] == "gap":
         box("STUDIO     /     EVIDENCE GAP", 54, 36, 1160, 58, 20, "2259CE")
         box(entry["text"], 54, 110, 1160, 205, 28, "132B50")

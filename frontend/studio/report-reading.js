@@ -37,6 +37,7 @@ function shown(text,panels){
 // Only the server interprets scope. These localized descriptions are for display,
 // never inserted into a question or used to reconstruct an analysis request.
 export function focusRange(r){
+  if(forecastGuide(r)&&r.guide_scope)return t(...r.guide_scope);
   return r?.focus?.scope?t(...r.focus.scope):"";
 }
 
@@ -46,12 +47,32 @@ export function localComparison(r){
   return r?.topic==="comparison"&&r.focus?.local===true&&!r.planning;
 }
 
+// A method answer has explicit local attribution. An ordinary forecast,
+// a model plan or a turn with unknown measurements must never qualify.
+export function forecastGuide(r){
+  return r?.topic==="forecast"&&r.guidance==="forecast-method-v1"&&
+    !Object.hasOwn(r,"planning")&&!Object.hasOwn(r,"focus")&&
+    (!Object.hasOwn(r,"guide_scope")||(Array.isArray(r.guide_scope)&&r.guide_scope.length===2&&
+      r.guide_scope.every(x=>typeof x==="string"&&x.trim())))&&
+    ["gross","net","sales"].includes(r.context?.metric)&&
+    Array.isArray(r.insights)&&r.insights.length>0&&r.insights.every(pair=>
+      Array.isArray(pair)&&pair.length===2&&pair.every(s=>typeof s==="string"&&s.trim()))&&
+    Array.isArray(r.panels)&&r.panels.length<=2&&r.panels.every((p,i)=>
+      p?.by==="method"&&p.metric===(i?"wape_":"mae_")+r.context.metric&&
+      p.groups===4&&Array.isArray(p.rows)&&p.rows.length===4&&p.rows.every(row=>
+        Array.isArray(row)&&["last","mean7","week","weekday8"].includes(row[0])&&
+        typeof row[1]==="string"&&/^\d+(?:\.\d+)?$/.test(row[1])&&Number.isSafeInteger(row[2])&&row[2]>0&&row[2]<=84));
+}
+
 export function reportSource(r){
+  if(forecastGuide(r))return t("Forecast advice · Local analysis · No model call or quota used",
+    "预测方法建议 · 本机分析 · 未调用模型，不扣次数");
   if(localComparison(r))return t("Local analysis · No model call","本机分析 · 未调用模型");
   return r?.planning?.provider==="deepseek"?t("Planned by DeepSeek · Calculated locally","DeepSeek 规划 · 本机计算"):"";
 }
 
 export function focusDescription(r){
+  if(forecastGuide(r))return [t("Forecast methods","预测方法"),label(r.context.metric),focusRange(r)].filter(Boolean).join(" · ");
   const focus=r.focus||r.panels?.[0];
   if(!focus)return "";
   const panel=r.panels?.find(p=>p.metric===focus.metric&&p.by===focus.by);
@@ -71,6 +92,12 @@ export function focusDescription(r){
 
 // Use a closed vocabulary. A display name, question or cell can contain private text.
 export function followupIdeas(r){
+  if(forecastGuide(r))return [
+    t("Why this method?","为什么推荐这个方法？"),
+    t("How can I validate it?","如何验证？"),
+    r.context.metric==="net"?t("What about gross sales?","换成销售额呢？"):t("What about net sales?","换成净交易额呢？"),
+    t("What about seasonality?","季节性呢？")
+  ];
   const basis=r.focus||r.panels?.[0];
   if(!basis||["month","quarter","year"].includes(basis.by))return [];
   const available=new Set(r.panels.filter(p=>p.by===basis.by).map(p=>p.metric));
@@ -135,7 +162,7 @@ function checkTitle([en]){
 }
 const isAdvice=pair=>!checkTitle(pair)&&/^(Next check · |Defer investment |Check costs and reversals for |For |Shortlist |This ranking alone |No positive |There is no unique leader)/.test(pair[0]);
 export function hasBrief(r){
-  return r?.topic==="comparison"&&!!reportSource(r)&&r.insights?.length>0&&!!r.panels?.length;
+  return forecastGuide(r)||(r?.topic==="comparison"&&!!reportSource(r)&&r.insights?.length>0&&!!r.panels?.length);
 }
 
 // Accept only the requested, freshly reauthorized turn. Do not serialize
@@ -144,6 +171,8 @@ export function briefText(snapshot,turn,now=Date.now()){
   const r=snapshot?.reply;
   const matches=snapshot?.turns?.filter(([key])=>key===turn);
   if(!turn||!hasBrief(r)||r.turn!==turn||!(r.until*1000>now)||matches?.length!==1)throw Error("Unavailable");
+  if(forecastGuide(r))return [t("Forecast method advice","预测方法建议"),matches[0][1],focusDescription(r),
+    ...r.insights.map(pair=>t(...pair)),reportSource(r)].join("\n\n")+"\n";
   const [main,...notes]=r.insights;
   const advice=notes.find(isAdvice);
   const findings=notes.filter(checkTitle);
@@ -202,6 +231,15 @@ function investigation(findings){
 }
 
 export function reading(r){
+  if(forecastGuide(r)){
+    const [[title,lead],...notes]=r.insights.map(pair=>{
+      const line=t(...pair),pos=line.indexOf(" · ");
+      return pos>0?[esc(line.slice(0,pos)),esc(line.slice(pos+3))]:[t("Forecast methods","预测方法"),esc(line)];
+    });
+    const details=notes.map(([heading,body])=>`<dt>${heading}</dt><dd>${body}</dd>`).join("");
+    return {summary:`<section class="reportReading"><div><h3>${title}</h3><p>${lead}</p></div></section>
+      ${details?`<dl class="reportFindings">${details}</dl>`:""}`,detail:""};
+  }
   const pairs=reportSource(r)&&r.topic==="comparison"?r.insights||[]:[];
   const [main,...notes]=pairs;
   if(!main)return {summary:"",detail:""};
@@ -255,13 +293,13 @@ export function review(r){
   return names.length?`<span class="reportReview">${glyph("checks",15)}${esc(names.join(" · "))}</span>`:"";
 }
 
-export function reportMenu(hasRows,withBrief=false){
+export function reportMenu(hasRows,withBrief=false,report=null){
   const result=(id,fmt)=>`<button type="button" id="${id}" data-format="${fmt.toLowerCase()}">${glyph("table",15)}${fmt}</button>`;
   return `<details id="reportDownloads"><summary>${glyph("download",15)}${t("Export report","导出报告")}${glyph("down",14)}</summary>
     <div class="reportChoices">
-      ${hasRows?`<strong>${t("This report","当前报告")}</strong>
+      ${hasRows||(withBrief&&forecastGuide(report))?`<strong>${t("This report","当前报告")}</strong>
         ${withBrief?`<div><button type="button" id="saveBrief" data-format="txt">${glyph("reports",15)}${t("Report summary · TXT","报告摘要 · TXT")}</button></div>`:""}
-        <div>${result("saveCSV","CSV")}${result("saveTSV","TSV")}${result("saveJSON","JSON")}</div>`:""}
+        ${hasRows?`<div>${result("saveCSV","CSV")}${result("saveTSV","TSV")}${result("saveJSON","JSON")}</div>`:""}`:""}
       <strong>${t("All saved reports for this file","当前文件的全部已保存报告")}</strong>
       <div data-slides></div>
     </div></details>`;

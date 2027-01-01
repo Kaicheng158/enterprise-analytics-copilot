@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {bindTables} from "../tables.js";
+import {bindTables,report} from "../tables.js";
 import {importFailure,importProgress,importRecovery} from "../table-labels.js";
 
 // Test the existing DOM binding against synthetic replies, without a browser or provider.
@@ -44,7 +44,7 @@ async function setup(status,opts={},history=null){
   if(url==="/r2")return {stage:"ready",rows:12,briefs:true,until,live:status};
   if(url==="/r2/history")return {turns:[]};
   if(url==="/r2/ask"){calls.push(JSON.parse(opts.body));return reply}
-  if(url==="/r1")return {stage:"ready",rows:10,briefs:true,until,live:status};
+  if(url==="/r1")return {stage:"ready",revision:"abcdef012345",rows:10,briefs:true,until,live:status};
   if(url.startsWith("/r1/history"))return history||{turns:[]};
   if(url==="/r1/ask"){calls.push(JSON.parse(opts.body));if(error)throw error;return reply}
   throw Error(url);
@@ -934,4 +934,122 @@ test("A local review cannot cross files, reset, stale editors, specialist report
   nodes.rawQuestion.value="Later?";
   await old({preventDefault(){},submitter});
   assert.equal(calls.length,0);
+});
+
+const guide={
+  ...common,topic:"forecast",guidance:"forecast-method-v1",revision:"abcdef012345",
+  turn:"a".repeat(64),context:{metric:"gross"},live:hybrid,
+  insights:[["Advice · Try a seasonal baseline.","建议 · 比较季节基准。"],["History · <demo>","数据范围 · <示例>"],
+    ["Two years · Check longer horizons.","两年预测 · 还需要更长的验证期。"]]
+};
+
+for(const lang of ["en","zh-CN"]){
+  test("Local method advice keeps its own attribution and editable follow-ups in DeepSeek mode · "+lang,async t=>{
+    t.mock.method(globalThis,"setTimeout",()=>0);
+    const box=await setup(hybrid,{hybrid:true});
+    document.documentElement.lang=lang;
+    const zh=lang==="zh-CN";
+    reply=guide;
+    await submit(zh?"要预测未来两年的销售额，哪种模型比较准确？":"Which method should I use to forecast sales?");
+    assert.equal(nodes.rawMode.value,"deepseek");
+    assert.match(nodes.rawMode.options[0].textContent,/5\/5/);
+    const compact=report(guide,true).split('id="sourceEvidence"')[0];
+    for(const html of [nodes.rawReport.innerHTML,compact]){
+      assert.match(html,zh?/未调用模型，不扣次数/:/No model call or quota used/);
+      assert.match(html,zh?/季节基准.*&lt;示例&gt;.*两年预测/s:/seasonal baseline.*&lt;demo&gt;.*Two years/s);
+      assert.doesNotMatch(html,/DeepSeek|<demo>|<示例>/);
+    }
+    assert.equal(box.dataset.followup,"true");
+    assert.equal(nodes.rawLocalReview.hidden,true);
+    for(const [index,pattern] of [zh?/为什么/:/Why/,zh?/验证/:/validate/,zh?/净交易额/:/net sales/].entries()){
+      nodes["rawIdea"+index].onclick();
+      assert.match(nodes.rawQuestion.value,pattern);
+      assert.equal(calls.length,index+1);
+      const previous=reply.turn;
+      reply={...guide,turn:String(index).repeat(64)};
+      await submit(nodes.rawQuestion.value);
+      assert.equal(calls.at(-1).previous,previous);
+      assert.equal(calls.at(-1).live,true);
+    }
+    nodes.rawReset.onclick();
+    reply=result;
+    await submit();
+    assert.equal(calls.at(-1).previous,null);
+  });
+}
+
+test("Method consultations reopen locally without restoring any paid state",async t=>{
+  t.mock.method(globalThis,"setTimeout",()=>0);
+  await setup(hybrid,{revision:"r1",turn:guide.turn,hybrid:true},{turns:[[guide.turn,draft]],reply:guide});
+  assert.equal(nodes.rawMode.value,"local");
+  nodes.rawIdea1.onclick();
+  assert.equal(calls.length,0);
+  reply={...guide,turn:"b".repeat(64)};
+  await submit(nodes.rawQuestion.value);
+  assert.deepEqual(calls,[{text:"How can I validate it?",previous:guide.turn}]);
+});
+
+test("Only fresh, revision-matched method advice may omit DeepSeek planning",async t=>{
+  t.mock.method(globalThis,"setTimeout",()=>0);
+  for(const invalid of [{topic:"comparison"},{guidance:"other"},{revision:"abcdef012344"},{turn:"old"},
+    {until:until+5},{insights:[]},{panels:[{by:"item"}]},{planning:{provider:"deepseek"}},{focus:demand}]){
+    await setup(hybrid,{hybrid:true});
+    reply={...guide,...invalid};
+    await submit();
+    assert.match(nodes.rawWarning.textContent,/could not be verified/);
+    assert.equal(nodes.rawQuestion.value,draft);
+    assert.equal(calls.length,1);
+    assert.equal(nodes.rawTurns.options.length,0);
+  }
+});
+
+test("Recovery keeps the original draft, requires an explicit send and restores a proposed method question",async t=>{
+  t.mock.method(globalThis,"setTimeout",()=>0);
+  for(const code of ["live_forecast","live_scope","live_specialist","clarify"]){
+    await setup(hybrid,{hybrid:true});
+    if(code==="clarify")choose("local");
+    error={code,status:422};
+    await submit();
+    assert.equal(nodes.rawQuestion.value,draft);
+    nodes.reviseAsk.onclick();
+    if(code==="live_forecast"){
+      assert.match(nodes.rawQuestion.value,/method.*forecast sales/);
+      nodes.reviseAsk.onclick();
+    }
+    assert.equal(nodes.rawQuestion.value,draft);
+    assert.equal(calls.length,1);
+  }
+});
+
+test("Backtest reports show measured values before follow-up and support switching back from net",async t=>{
+  t.mock.method(globalThis,"setTimeout",()=>0);
+  await setup(hybrid,{hybrid:true});
+  reply={...guide,currency:"AUD",context:{metric:"net"},panels:["mae_net","wape_net"].map(metric=>({
+    metric,by:"method",groups:4,rows:["last","mean7","week","weekday8"].map((key,i)=>[key,(i+1)+".20",84,"100.00","84.00"])
+  }))};
+  await submit("Which method should I use for net sales forecasts?");
+  assert.match(nodes.rawReport.innerHTML,/MAE.*1\.20.*WAPE/s);
+  nodes.rawIdea2.onclick();
+  assert.equal(nodes.rawQuestion.value,"What about gross sales?");
+  assert.equal(calls.length,1);
+});
+
+test("Method scope recovery never drops filters, resets the signed comparison or resubmits a draft",async t=>{
+  t.mock.method(globalThis,"setTimeout",()=>0);
+  const parent="f".repeat(64);
+  await setup(hybrid,{hybrid:true});
+  document.documentElement.lang="zh-CN";
+  reply=comparison(parent,{...demand,scope:["Only A","仅统计 A"]});
+  await submit("只看 A 的销量");
+  error={code:"live_method",status:422};
+  const question="这部分记录预测销售额用什么方法？";
+  await submit(question);
+  assert.match(nodes.rawWarning.textContent,/全表回测不能代表筛选后的数据/);
+  nodes.reviseAsk.onclick();
+  assert.equal(nodes.rawQuestion.value,question);
+  assert.equal(calls.length,2);
+  assert.match(nodes.rawFocus.innerHTML,/仅统计 A/);
+  error=null;
+  await submit("为什么？");
+  assert.equal(calls.at(-1).previous,parent);
 });

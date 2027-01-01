@@ -1,6 +1,6 @@
 import {esc,t} from "./views.js";
 import {itemRanking,rankingScope} from "./chart-policy.js";
-import {costAssumptions,focusDescription,focusRange,followupIdeas,localComparison,reading,reportSource} from "./report-reading.js";
+import {costAssumptions,focusDescription,focusRange,followupIdeas,forecastGuide,localComparison,reading,reportSource} from "./report-reading.js";
 import {names} from "./shell.js";
 import {analysisAccess} from "./model-access.js";
 import {glyph,planet} from "./orbit.js";
@@ -251,7 +251,7 @@ export function report(r,compact=false){
     r.focus?.followup?t("Follow-up","追问结果"):compact?"":t("Scope","分析范围"),
     r.focus||range||ranked?focusDescription(r):""
   ].filter(Boolean).join(" · "))}</p>`:"";
-  const header=source?`<p class="rawProvider">${source}${local?"":range?" · "+esc(range):r.insights?.length&&!ranked&&!r.ranking_limits?.length?t(" · Full dataset"," · 全部已导入数据"):""}</p>`:"";
+  const header=source?`<p class="rawProvider">${source}${local||forecastGuide(r)?"":range?" · "+esc(range):r.insights?.length&&!ranked&&!r.ranking_limits?.length?t(" · Full dataset"," · 全部已导入数据"):""}</p>`:"";
   const insights=source&&r.insights?.length?`<div class="rawInsights">${r.insights.map(([en,cn])=>`<p>${esc(t(en,cn))}</p>`).join("")}</div>`:"";
   if(r.topic==="brief"){
     if(!compact)return header+insights+brief(r);
@@ -504,6 +504,27 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
   const content=()=>el("#rawContent"), turns=()=>el("#rawTurns");
   const warn=s=>{el("#rawWarning").textContent=s;};
   const show=s=>{warn("");el("#rawInfo").textContent=s;};
+  function recover(code){
+    warn(label(code));
+    if(!["live_scope","live_method","live_specialist","live_forecast","clarify"].includes(code))return;
+    const field=el("#rawQuestion"),original=field.value;
+    const example=code==="live_forecast"?t("Which method should I use to forecast sales?","预测销售额用什么方法更可靠？"):"";
+    const title=example?t("Try a method question","改问预测方法"):t("Edit question","修改问题");
+    const area=el("#rawWarning");
+    area.insertAdjacentHTML("beforeend",` <button type="button" class="link" id="reviseAsk">${title}</button>`);
+    const button=el("#reviseAsk");
+    let filled=false;
+    button.onclick=()=>{
+      if(field.readOnly||flow?.busyNow()||field!==el("#rawQuestion"))return;
+      if(example&&field.value===(filled?example:original)){
+        field.value=filled?original:example;
+        filled=!filled;
+        button.textContent=filled?t("Restore my question","恢复原问题"):title;
+        field.oninput();
+      }else warn("");
+      field.focus();
+    };
+  }
   // A local stopwatch, not a stage prediction. Never poll or retry an ask.
   async function askOnce(n,payload){
     const wait=el("#rawWait"),activity=el("#askActivity"),clock=el("#askElapsed");
@@ -557,8 +578,8 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
   const usesDeepSeek=()=>el("#rawMode")?.value==="deepseek";
   // The reference belongs to the open report, even if a newer report exists.
   // Only the local Studio endpoint receives the signed turn reference.
-  const anchor=status=>status?.mode&&liveParent&&comparison?.turn===previous?previous:null;
-  const localParent=()=>localComparison(comparison)&&comparison.turn===previous;
+  const anchor=status=>status?.mode&&(liveParent||forecastGuide(comparison))&&comparison?.turn===previous?previous:null;
+  const localParent=()=>(localComparison(comparison)||forecastGuide(comparison))&&comparison.turn===previous;
   function canReview(status){
     const focus=comparison?.focus;
     if(!usesDeepSeek()||!anchor(status)||focus?.by!=="item"||focus.pulse||
@@ -573,7 +594,8 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
   function renderFollowup(enabled){
     const field=el("#rawQuestion"),head=el("#rawFocus"),area=el("#rawSuggestions");
     const local=enabled&&localParent(),parent=comparison,live=usesDeepSeek();
-    field.placeholder=enabled&&parent.focus?.pulse?t("Ask about the change, or switch measures.","追问这次变化，或换个指标继续核对。"):
+    field.placeholder=enabled&&forecastGuide(parent)?t("Ask why, change the time horizon or compare methods.","可以追问原因、改变预测期限，或比较其他方法。"):
+      enabled&&parent.focus?.pulse?t("Ask about the change, or switch measures.","追问这次变化，或换个指标继续核对。"):
       local?t("Ask why, change your goal, or narrow the month or region.","可以追问原因、改变目标，或指定月份和地区。"):
       enabled?t("What would you like to explore next?","接下来想比较或追问什么？"):
       t("What would you like to find out?","你想从这份数据中了解什么？");
@@ -622,6 +644,8 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
     el("#rawHint").textContent=live?(blocked?label(blocked):t(
       "Write a complete question without sensitive details. DeepSeek gets this question and the available analysis options. Data rows and history stay local.",
       "请写完整问题，避免包含敏感信息。仅向 DeepSeek 发送本次问题原文和可用分析能力清单，数据行与历史留在本机。")):
+      continuing&&forecastGuide(comparison)?t("Ask a follow-up locally, without a model call. Switching to DeepSeek clears your draft.",
+        "在本机接续上文，不调用模型。切换到 DeepSeek 会清空草稿。"):
       canResume?t("Local tools start a new analysis. Select DeepSeek to continue the open comparison.","本地工具将开始独立分析。选择 DeepSeek 可接续当前对比。"):
       hybrid&&!blocked?t("Local tools only. Switching to DeepSeek clears the draft and starts a new analysis.",
         "当前仅在本机分析。切换到 DeepSeek 会清空草稿，开始独立分析。"):
@@ -634,9 +658,10 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
         "Today's five free calls are used. Resets at Melbourne midnight. Use your own key or local tools.",
         "今日 5 次免费额度已用完，墨尔本时间午夜重置。可使用个人密钥或本地工具。");
       if(!blocked){
-        const billing=personal?t("Billed to your DeepSeek account. ","费用由你的 DeepSeek 账号承担。"):
-          t("Uses the platform allowance. ","使用平台免费额度。");
-        const context=continuing?t("Studio keeps context local. ","本机衔接上文。"):
+        const billing=personal?t("Model calls are billed to your DeepSeek account. ","模型调用费用由你的 DeepSeek 账号承担。"):
+          t("Model calls use the platform allowance. ","调用模型时使用平台免费额度。");
+        const context=continuing&&forecastGuide(comparison)?t("Recognized method questions stay local and use no calls. ",
+          "识别为预测方法咨询时在本机答复，不扣次数。"):continuing?t("Studio keeps context local. ","本机衔接上文。"):
           previous?t("Starting a new analysis without prior filters. ","新分析不继承上次筛选。"):"";
         el("#rawHint").textContent=billing+context+t(
           "DeepSeek receives only your current question and available analysis options. Files and history stay local. Omit sensitive details.",
@@ -726,7 +751,7 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
     unplannedTurn=null;
     previous=r.turn;
     liveParent=r.planning?.provider==="deepseek"&&!r.planning.specialist&&r.planning.plan?.task!=="local";
-    comparison=localComparison(r)||(liveParent&&r.topic==="comparison")?r:null;
+    comparison=localComparison(r)||forecastGuide(r)||(liveParent&&r.topic==="comparison")?r:null;
     onTurn(r.turn);
     show(q);
     el(".rawSummary")?.remove();
@@ -1091,14 +1116,20 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
         }
         if(live){
           el("#rawQuestion").readOnly=true;
-          ask.textContent=t("DeepSeek · Waiting…","DeepSeek · 等待中…");
+          ask.textContent=t("Checking your question…","正在理解问题…");
         }
         try{
           const result=await askOnce(n,payload);
           if(!current(n))return;
           if(Date.now()>=result.until*1000){expire(n);return;}
           if(live){
-            if(result.planning?.provider!=="deepseek")throw Object.assign(Error(),{code:"live_plan"});
+            // Only this explicitly local answer can return without a paid plan.
+            // Bind it to the active file and a fresh turn, even in model mode.
+            const valid=Object.hasOwn(result,"guidance")?
+              forecastGuide(result)&&/^[a-f0-9]{12}$/.test(s.revision)&&result.revision===s.revision&&
+              result.until===s.until&&result.until*1000>Date.now()&&/^[a-f0-9]{64}$/.test(result.turn)&&result.turn!==previous:
+              result.planning?.provider==="deepseek";
+            if(!valid)throw Object.assign(Error(),{code:"live_plan"});
             s.live=bound?analysisAccess(result.live):result.live||{status:"live_off",remaining:0};
           }
           if(localReview){
@@ -1131,7 +1162,7 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
             return;
           }
           if(!live){
-            if((localParent()||String(e.code).startsWith("live_"))&&[422,429].includes(e.status))warn(label(e.code||"error"));
+            if((localParent()||String(e.code).startsWith("live_")||e.code==="clarify")&&[422,429].includes(e.status))recover(e.code||"error");
             else if(!flow||e.code==="clarify")fail(e);
             else warn(label(e.code||"error"));
             return;
@@ -1139,7 +1170,7 @@ export function bindTables(box,request,{page="studio",revision="",turn="",input=
           // Read current availability only. Never retry a paid request or erase the draft.
           const code=String(e.code||"live_review");
           unplannedTurn=code==="live_plan"?previous:null;
-          warn(label(code));
+          recover(code);
           s.live={status:"live_review",remaining:0};
           try{
             const fresh=await request(path());

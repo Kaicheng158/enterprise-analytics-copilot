@@ -44,11 +44,17 @@ def exercise(profile):
             usage = dict(prompt_tokens=100, completion_tokens=50, total_tokens=150)
             return BytesIO(json.dumps(dict(model="deepseek-flash", id="stub", choices=[choice], usage=usage)).encode())
 
+    guides = []
     original = access.ask
 
     def checked(*args, **kwargs):
         i = len(calls)
         result = original(*args, **kwargs)
+        if result.get("guidance") == "forecast-method-v1":
+            assert i == len(calls) == 0 and "planning" not in result
+            assert result["context"]["forecast_guidance"]["horizon"] == "two"
+            guides.append(result["context"]["forecast_guidance"]["question"])
+            return result
         assert result["panels"][0]["value"] == ("-595.00", "-595.00", "-490.00", "-490.00", "210.00")[i]
         assert result["focus"]["pulse"] == "fortnight" and not result["focus"]["local"]
         assert result["rows"] == (14 if i == 4 else 28)
@@ -62,6 +68,7 @@ def exercise(profile):
           sync.web(profile, weekly_examples=preview.sample_files(), registration=Registration(profile, None))):
         for width in (390, 1320):
             calls.clear()
+            guides.clear()
             with TemporaryDirectory(prefix="eac-enterprise-ui-") as tmp:
                 folder = Path(tmp).resolve()
                 shutil.copyfile(source, folder / source.name)
@@ -71,8 +78,10 @@ def exercise(profile):
                     env={k: os.environ[k] for k in ("PATH", "HOME", "TMPDIR", "EAC_CHROME") if k in os.environ},
                     capture_output=True, text=True, timeout=155, stdin=subprocess.DEVNULL)
                 result = json.loads(run.stdout)
-                assert run.returncode == 0 and result == dict(width=width, simulated=5), result.get("stage")
+                assert run.returncode == 0 and result == dict(width=width, simulated=5), (result.get("stage"), result.get("code"))
                 assert calls == list(range(5))
+                assert guides == ["choice", "test"]
+                print("PASS", width, "two local forecast method turns, simulated balance still 5/5", flush=True)
                 print("PASS", width, "synthetic signup, Pricing, 5 simulated plans, follow-ups, 5 to 0", flush=True)
 
 

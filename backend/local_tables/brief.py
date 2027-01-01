@@ -228,6 +228,17 @@ def investigate_brief(result, question, previous=None, *, prior_report=None, roo
                       planner=MOCK, revision="0"*64, recheck=None, rescope=None):
     check(0 < len(question) <= MAX_TEXT, "question")
     text = question.strip()
+    from .forecast_guidance import is_guidance
+    # Advice needs no planner. A specialist handoff has already gone through
+    # the live preflight, so never attach its receipt to a local advisory.
+    if (rescope is not None or planner is not None) and (previous is None or is_guidance(prior_report)
+            or (prior_report or {}).get("focus", {}).get("local") is True):
+        from .advisory import method_advice
+        advice = method_advice(result, text, prior_report, rescope)
+        if advice is not None:
+            return advice
+        if is_guidance(prior_report):
+            previous = prior_report = None
     # A provider's specialist handoff (no planner or rescope) cannot
     # manufacture a local decision or inherit a different branch.
     if (rescope is not None or planner is not None) and (

@@ -289,3 +289,19 @@ for(const lang of ["en","zh-CN"])test("A changed ranking and its risk stay visib
     zh?"交易核对":"Transaction check","120 − 40 = 80",zh?"风险核对":"Risk check");
   assert.doesNotMatch(summary,/<A>|<risk>|<风险>/);
 });
+
+test("Forecast advice retains scope and limitations in text and row exports",()=>{
+  const r={...sample(),topic:"forecast",turn:"signed",guidance:"forecast-method-v1",context:{metric:"gross"},
+    guide_scope:["Only West","仅限西部"],insights:[["No two-year winner.","未验证两年期表现。"]],panels:[],until:150};
+  delete r.planning;
+  const snapshot={reply:r,turns:[["signed","Best method?"],["another","private question"]]};
+  assert.ok(hasBrief(r));
+  assert.match(briefText(snapshot,r.turn,100),/Only West.*No two-year winner.*No model call/s);
+  assert.doesNotMatch(briefText(snapshot,r.turn,100),/private question/);
+  assert.throws(()=>briefText(snapshot,r.turn,151000));
+  assert.doesNotMatch(reportMenu(false,true,r),/saveCSV/);
+  assert.match(reportMenu(false,true,r),/saveBrief/);
+  r.panels=[{by:"method",metric:"mae_gross",groups:4,
+    rows:["last","week","mean7","weekday8"].map(k=>[k,"10.00",84])}];
+  assert.ok(exportRows(r).slice(1).every(row=>row[4]==="Only West"));
+});
